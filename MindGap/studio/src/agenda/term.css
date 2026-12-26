@@ -1,0 +1,111 @@
+.event-title {
+  position: relative;
+}
+.event-title .term-switch {
+  position: absolute;
+  right: 0;
+  top: -7px;
+  min-height: 33px;
+  gap: 5px;
+}
+.term-fields {
+  display: grid;
+  gap: 12px;
+}
+.term-anchor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.term-fields .field,
+.term-fields input,
+.term-fields select {
+  min-width: 0;
+}
+.term-subject {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.term-subject .row {
+  font-size: 0.9rem;
+}
+.term-range {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 8px;
+  padding: 13px 10px;
+  color: var(--brand-text);
+  background: var(--brand-soft);
+  border-radius: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.term-range span {
+  font-size: 0.83rem;
+}
+.term-range b {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.99rem;
+  white-space: nowrap;
+}
+.term-range span:last-child {
+  padding-left: 5%;
+  border-left: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+.term-action {
+  margin-bottom: 5px;
+}
+.term-action .link {
+  flex: none;
+  min-height: 32px;
+}
+.term-list {
+  border-block: 1px solid var(--line);
+}
+.term-list label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 18px 4.5em 5em 1fr;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px;
+  cursor: pointer;
+  color: var(--sub);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+.term-list label + label {
+  border-top: 1px solid var(--line);
+}
+.term-list label:has(:checked) time {
+  font-weight: 640;
+  color: var(--ink);
+}
+.term-list label:has(:disabled) {
+  cursor: default;
+  background: var(--surface);
+}
+.term-list small {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+  .term-list label:not(:has(:disabled)):hover {
+    background: var(--hover);
+  }
+}
+@media (max-width: 380px) {
+  .term-range {
+    gap: 4px;
+    padding: 11px 5px;
+  }
+  .term-range b {
+    font-size: 0.87rem;
+  }
+  .term-list label {
+    gap: 6px;
+    grid-template-columns: 18px 3.8em 4.5em 1fr;
+  }
+}

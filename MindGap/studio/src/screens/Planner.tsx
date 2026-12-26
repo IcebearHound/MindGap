@@ -1,8 +1,10 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { readIcs, extractNotice } from '../agenda/index.ts';
 import { prepareExam } from '../agenda/ExamReview.tsx';
 import { TimetableView } from '../agenda/TimetableView.tsx';
 import { dayTimes } from '../agenda/timetable.ts';
+import { TermFields, reviewTerm } from '../agenda/TermSchedule.tsx';
+import { termHint, type Term } from '../agenda/term.ts';
 import { canPrepare } from '../agenda/review.ts';
 import { newActivities, toTimeScheduler } from '../agenda/transfer.ts';
 import { recognizePhoto } from '../perception/index.ts';
@@ -182,13 +184,30 @@ function EventEditor({
     ...o,
   }));
   const [repeat, setRepeat] = useState(1);
+  const [byWeek, setByWeek] = useState(false);
+  const termChoices = useRef(new Map<string, boolean>());
+  const [term, setTerm] = useState<Term>(() => ({
+    monday: '',
+    first: 0,
+    last: 0,
+    weekday: 0,
+    cycle: '每周',
+    ...termHint(preview?.draft.detail || ''),
+    // Ordinary appointments have default hours. Only carry explicit times
+    // (e.g. a selected timetable slot or a clock printed in the notice).
+    time: o.time || '',
+    end: o.endDate ? '' : o.end || '',
+  }));
   const exists = w.events.some((e) => e.id === form.id);
-  const prop = (key: keyof Activity) => (e: { target: { value: string } }) =>
-    set((prev) => ({ ...prev, [key]: e.target.value }));
-  const conflict = w.events.find((e) => overlaps(e, form));
+  const prop = (key: keyof Activity) => (e: { target: { value: string } }) => {
+    const value = e.target.value;
+    set((prev) => ({ ...prev, [key]: value }));
+    if (key === 'time' || key === 'end') setTerm((prev) => ({ ...prev, [key]: value }));
+  };
+  const conflict = !byWeek && w.events.find((e) => overlaps(e, form));
   return (
     <Form
-      label={exists ? '保存更改' : '添加到日程'}
+      label={byWeek ? '核对上课日期' : exists ? '保存更改' : '添加到日程'}
       onSubmit={() => {
         const title = form.title.trim();
         if (!title) throw Error('请填写标题。');
@@ -203,6 +222,10 @@ function EventEditor({
         }
         if (item.externalId?.startsWith('prep:') && (item.kind !== '复习' || item.lesson !== o.lesson))
           delete item.externalId;
+        if (byWeek) {
+          reviewTerm(term, item, termChoices.current);
+          return false;
+        }
         const batch = Array.from({ length: repeat }, (_, i) => ({
           ...item,
           id: i ? uid() : item.id,
@@ -247,30 +270,46 @@ function EventEditor({
           className="event-kinds"
         />
       </Field>
-      <Field label="标题">
-        <input
-          data-focus
-          required
-          maxLength={200}
-          placeholder="例如 数据库实验验收"
-          value={form.title}
-          onChange={prop('title')}
-        />
-      </Field>
-      <div className="split">
-        <Field label="日期">
-          <input type="date" required value={form.date} onChange={prop('date')} />
+      <div className="event-title">
+        <Field label="标题">
+          <input
+            data-focus
+            required
+            maxLength={200}
+            placeholder="例如 数据库实验验收"
+            value={form.title}
+            onChange={prop('title')}
+          />
         </Field>
-        <Field label="结束日期">
-          <input type="date" min={form.date} value={form.endDate || form.date} onChange={prop('endDate')} />
-        </Field>
-        <Field label="开始">
-          <input type="time" required value={form.time} onChange={prop('time')} />
-        </Field>
-        <Field label="结束">
-          <input type="time" required value={form.end} onChange={prop('end')} />
-        </Field>
+        {!exists && !o.card && (
+          <button
+            className="link term-switch"
+            type="button"
+            aria-pressed={byWeek}
+            onClick={() => setByWeek(!byWeek)}
+          >
+            <CalendarDays size={16} /> {byWeek ? '改用具体日期' : '按教学周排课'}
+          </button>
+        )}
       </div>
+      {byWeek ? (
+        <TermFields value={term} change={setTerm} />
+      ) : (
+        <div className="split">
+          <Field label="日期">
+            <input type="date" required value={form.date} onChange={prop('date')} />
+          </Field>
+          <Field label="结束日期">
+            <input type="date" min={form.date} value={form.endDate || form.date} onChange={prop('endDate')} />
+          </Field>
+          <Field label="开始">
+            <input type="time" required value={form.time} onChange={prop('time')} />
+          </Field>
+          <Field label="结束">
+            <input type="time" required value={form.end} onChange={prop('end')} />
+          </Field>
+        </div>
+      )}
       {conflict && (
         <Callout tone="peach" icon={Clock}>
           与「{conflict.title}」时间重叠，你仍可以保存。
@@ -299,7 +338,7 @@ function EventEditor({
           ))}
         </select>
       </Field>
-      <div className={exists ? '' : 'split'}>
+      <div className={exists || byWeek ? '' : 'split'}>
         <Field label="地点">
           <input
             value={form.location}
@@ -308,7 +347,7 @@ function EventEditor({
             maxLength={180}
           />
         </Field>
-        {!exists && (
+        {!exists && !byWeek && (
           <Field label="重复">
             <select value={repeat} onChange={(e) => setRepeat(+e.currentTarget.value)}>
               {[1, 2, 4, 6, 8, 12, 14, 16, 18, 20].map((n) => (

@@ -88,7 +88,7 @@ export function dates(text: string, base: Date, { draft, warnings, evidence }: C
 
   const hasDate = found.size > 0;
   text = text.replace(
-    /(?:第\s*)?[0-9一二三四五六七八九十]{1,3}(?:\s*[-至到、,~—]\s*[0-9一二三四五六七八九十]{1,3}){0,12}\s*周|单双周|单周|双周/g,
+    /(?:第\s*)?[0-9一二三四五六七八九十]{1,3}(?:\s*[-至到、,~—–]\s*(?:第\s*)?[0-9一二三四五六七八九十]{1,3}){0,12}\s*周(?:\s*\(\s*[单双]周?\s*\))?|单双周|单周|双周/g,
     () => {
       if (!hasDate) {
         invalid = true;
@@ -187,7 +187,7 @@ function timeOf(match: Match, shared: string) {
 
 export function times(text: string, { draft, warnings, evidence }: Context) {
   const periods =
-    /(?:第\s*)?[0-9一二三四五六七八九十]{1,3}(?:\s*[-至到、,~—]\s*[0-9一二三四五六七八九十]{1,3}){0,12}\s*(?:节|课时)/g;
+    /(?:第\s*)?[0-9一二三四五六七八九十]{1,3}(?:\s*[-至到、,~—–]\s*[0-9一二三四五六七八九十]{1,3}){0,12}\s*(?:节|课时)/g;
   const hasPeriods = periods.test(text);
   text = text.replace(periods, ' ');
   const matches: Match[] = [];
