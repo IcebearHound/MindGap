@@ -136,3 +136,91 @@ test('拒绝不合法时间与超长输入，不裁切成可保存的片段', ()
   const cues = Array(100001).fill(sample.cues[0]);
   assert.throws(() => reviewImport(sql, { caption: { ...caption, cues } }), /拆分/);
 });
+
+const stamped = {
+  ...caption,
+  cues: [
+    { start: 5, end: 8, text: '压入一个元素' },
+    { start: 11, end: 14, text: '栈顶元素' },
+    { start: 23, end: 29, text: '弹出元素' },
+    { start: 35, end: 41, text: '队列元素' },
+  ],
+};
+const point = (index: number, time: string) => ({ index, time });
+const ranges = (cues: Cue[]) => cues.map((c) => [c.start, c.end]);
+
+test('单句平移所有起止时刻，重调不累积，原字幕和录音时长不变', () => {
+  const init = { audio, caption: stamped };
+  const early = reviewImport(sql, { ...init, calibration: [point(1, '8.25')] });
+  assert.deepEqual(ranges(early.timing.cues), [
+    [2.25, 5.25],
+    [8.25, 11.25],
+    [20.25, 26.25],
+    [32.25, 38.25],
+  ]);
+  const late = reviewImport(sql, { ...init, calibration: [point(2, '00:28.5')] });
+  assert.deepEqual(ranges(late.timing.cues), [
+    [10.5, 13.5],
+    [16.5, 19.5],
+    [28.5, 34.5],
+    [40.5, 46.5],
+  ]);
+  assert.equal(late.timing.duration, audio.wave.duration);
+  assert.equal(late.caption, stamped.file);
+  assert.deepEqual(ranges(reviewImport(sql, init).timing.cues), [
+    [5, 8],
+    [11, 14],
+    [23, 29],
+    [35, 41],
+  ]);
+});
+
+test('两句校正刻度：两侧与中间均使用同一换算，入库仍可按这些时间定位', () => {
+  const plan = reviewImport(sql, {
+    audio,
+    caption: stamped,
+    calibration: [point(1, '4'), point(2, '12')],
+  });
+  assert.deepEqual(ranges(plan.timing.cues), [
+    [0, 2],
+    [4, 6],
+    [12, 16],
+    [20, 24],
+  ]);
+  const { original, base, files } = classroom();
+  const ready = includeMaterials(original, base, files, plan);
+  const lesson = parsePackage(ready.next).lessons[0];
+  assert.deepEqual(lesson.cues, plan.timing.cues);
+  assert.deepEqual(
+    timeline(lesson),
+    plan.pages.map((p) => p.row),
+  );
+  assert.equal(ready.files.get(lesson.files[2].id), stamped.file);
+  assert.deepEqual(lesson.anchors, {});
+});
+
+test('校正不能裁掉两端、压扁成零秒或颠倒顺序；需要音频和字幕', () => {
+  const full = { audio, caption: stamped };
+  const one = point(1, '10');
+  for (const bad of [point(1, ''), point(2, '01:75'), point(1, '-1'), point(2, '100'), point(-1, '0')])
+    assert.throws(() => reviewImport(sql, { ...full, calibration: [bad] }));
+  for (const other of [point(0, '20'), point(1, '20'), point(2, '9'), point(2, '10')])
+    assert.throws(() => reviewImport(sql, { ...full, calibration: [one, other] }), /第二句/);
+  assert.throws(() => reviewImport(sql, { ...full, calibration: [point(1, '5')] }), /比录音开头早/);
+  assert.throws(() => reviewImport(sql, { ...full, calibration: [point(2, '60')] }), /超出录音时长/);
+  assert.throws(() => reviewImport(sql, { ...full, calibration: [one, point(2, '10.0000000001')] }));
+  assert.throws(() => reviewImport(sql, { caption: stamped, calibration: [one] }), /需要录音和字幕/);
+  assert.throws(() => reviewImport(sql, { audio, calibration: [one] }), /需要录音和字幕/);
+});
+
+test('原字幕越界时仍可手工校正；未标结束的 TXT 末段以原录音为界', () => {
+  const short = { ...audio, wave: { ...audio.wave, duration: 36 } };
+  const source = { audio: short, caption: stamped };
+  assert.throws(() => reviewImport(sql, source), /超出录音时长/);
+  const result = reviewImport(sql, { ...source, calibration: [point(1, '6')] });
+  assert.equal(result.timing.cues.at(-1)!.end, 36);
+  const txt = { file: new File(['[00:06] 尾声'], '朗读.txt'), cues: [{ start: 6, end: 6, text: '尾声' }] };
+  const retimed = reviewImport(sql, { audio: short, caption: txt, calibration: [point(0, '9.25')] });
+  assert.equal(retimed.openEnd, true);
+  assert.deepEqual(ranges(retimed.timing.cues), [[9.25, 36]]);
+});

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AudioLines,
   Captions,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock3,
   Pause,
   Play,
   Plus,
@@ -13,29 +14,47 @@ import {
 import { lecture } from '../core/engines.ts';
 import { inspectAudio, isBusy, pause, player } from '../core/media.ts';
 import type { Deck, Slide } from '../core/model.ts';
-import { pick, toast, useUI } from '../core/navigation.ts';
+import { pick, toast } from '../core/navigation.ts';
 import { clock, excerpt, precise, sizeOf } from '../core/time.ts';
 import { originLabel } from '../core/timeline.ts';
 import { PageView } from '../reader/index.ts';
-import { ErrorLine, IconBtn, task, useLayer } from '../ui/common.tsx';
-import { reviewImport, type Materials, type Review } from './plan.ts';
+import { ErrorLine, IconBtn, task } from '../ui/common.tsx';
+import { reviewImport, type Calibration, type Materials, type Review } from './plan.ts';
+import { ClockEditor } from './ClockEditor.tsx';
+import { useDraftAudio } from './listen.ts';
 import './combined.css';
 
 export const audioTypes = 'audio/*,.webm,.m4a,.aac,.ogg,.wav,.mp3,.flac';
 export const cueTypes = '.srt,.vtt,.txt';
+type FileKind = 'audio' | 'caption';
 
 export function useMaterials(deck?: Deck) {
-  const [materials, set] = useState<Materials>({});
+  const [draft, show] = useState<{ materials: Materials; plan?: Review; error?: string }>({ materials: {} });
   const [saving, setSaving] = useState(false);
-  const result = useMemo(() => {
-    if (!deck || (!materials.caption && !materials.audio)) return {};
+  const [editing, edit] = useState<Calibration>();
+  const [problem, report] = useState('');
+  function change(points?: Calibration) {
+    edit(points);
+    report('');
+  }
+  // Realign only when a file changes or the learner requests a new preview.
+  // A failed clock adjustment leaves the last confirmed preview untouched.
+  function preview(materials: Materials) {
     try {
-      return { plan: reviewImport(deck.slides, materials) };
+      const plan =
+        deck && (materials.audio || materials.caption) ? reviewImport(deck.slides, materials) : undefined;
+      show({ materials, plan });
     } catch (e) {
-      return { error: e instanceof Error ? e.message : '请检查录音与字幕的时间。' };
+      const error = e instanceof Error ? e.message : '请检查录音与字幕的时间。';
+      if (materials.calibration) return report(error);
+      show({ materials, error });
     }
-  }, [deck, materials]);
-  return { materials, set, saving, setSaving, ...result };
+    change();
+  }
+  const set = (files: Pick<Materials, FileKind>) =>
+    preview({ ...draft.materials, ...files, calibration: undefined });
+  const apply = () => preview({ ...draft.materials, calibration: editing });
+  return { ...draft, set, saving, setSaving, editing, change, problem, apply };
 }
 
 export function OptionalMaterials({
@@ -48,17 +67,22 @@ export function OptionalMaterials({
   draft: ReturnType<typeof useMaterials>;
 }) {
   const [open, toggle] = useState(false);
-  const { materials, set, plan, error, saving } = draft;
-  const { audio, caption } = materials;
-  const summary = [audio && clock(audio.wave.duration), caption && caption.cues.length + ' 段字幕']
+  const { materials, set, plan, error, saving, editing, change } = draft;
+  const { audio, caption, calibration } = materials;
+  const summary = [
+    audio && clock(audio.wave.duration),
+    caption && caption.cues.length + ' 段字幕',
+    calibration && '已校正',
+  ]
     .filter(Boolean)
     .join(' · ');
   const panel = useRef<HTMLDivElement>(null);
+  const adjusted = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (open) panel.current?.scrollIntoView({ block: 'start' });
-  }, [open, materials]);
+    if (open) (adjusted.current || panel.current)?.scrollIntoView({ block: 'start' });
+  }, [open, materials, !!editing]);
 
-  function choose(kind: keyof Materials) {
+  function choose(kind: FileKind) {
     if (isBusy()) return toast('请先结束当前录音。', 'info');
     // Each picker remains single-file for the native document providers.
     // Keep the previous selection until the replacement actually parses.
@@ -67,7 +91,7 @@ export function OptionalMaterials({
         task(
           '正在读取录音',
           (progress, signal) => inspectAudio(f, progress, signal),
-          (wave) => set((prev) => ({ ...prev, audio: { file: f, wave } })),
+          (wave) => set({ audio: { file: f, wave } }),
         ),
       );
     } else {
@@ -75,12 +99,12 @@ export function OptionalMaterials({
         task(
           '读取课堂字幕',
           () => lecture.readTranscript(f),
-          (cues) => set((prev) => ({ ...prev, caption: { file: f, cues } })),
+          (cues) => set({ caption: { file: f, cues } }),
         ),
       );
     }
   }
-  function slot(kind: keyof Materials, label: string, hint: string) {
+  function slot(kind: FileKind, label: string, hint: string) {
     const selected = materials[kind]?.file;
     const Icon = kind === 'audio' ? AudioLines : Captions;
     const detail =
@@ -102,16 +126,32 @@ export function OptionalMaterials({
           </span>
           {selected ? <span className="link">更换</span> : <Plus className="brand-ink" size={18} />}
         </button>
-        {selected && (
-          <IconBtn
-            label={'移除' + label}
-            icon={X}
-            onClick={() => set((prev) => ({ ...prev, [kind]: undefined }))}
-          />
-        )}
+        {selected && <IconBtn label={'移除' + label} icon={X} onClick={() => set({ [kind]: undefined })} />}
       </div>
     );
   }
+  if (audio && caption && editing)
+    return (
+      <div ref={panel}>
+        <ClockEditor
+          audio={audio}
+          cues={caption.cues}
+          points={editing}
+          change={change}
+          problem={draft.problem}
+        />
+      </div>
+    );
+  const adjust = audio && caption && (
+    <button
+      type="button"
+      className="link bundle-clock"
+      onClick={() => change(calibration ?? [{ index: 0, time: '' }])}
+    >
+      <Clock3 size={16} />
+      {calibration ? '修改校正' : '校正字幕时间'}
+    </button>
+  );
   return (
     <div className="bundle" ref={panel} inert={saving}>
       <button
@@ -133,7 +173,34 @@ export function OptionalMaterials({
         <>
           {slot('audio', '录音', 'M4A、WAV、MP3、WebM 等')}
           {slot('caption', '字幕', 'SRT、VTT 或带 [00:23] 的 TXT')}
-          {plan && <Preview plan={plan} file={file} slides={deck.slides} saving={saving} />}
+          {calibration && caption && plan && (
+            <div className="bundle-adjusted" ref={adjusted}>
+              <div className="between">
+                <b>{calibration.length === 1 ? '整体平移' : '两句校正'}</b>
+                {adjust}
+                <button type="button" className="link" onClick={() => set({})}>
+                  恢复原时间
+                </button>
+              </div>
+              {calibration.map(({ index }) => (
+                <small key={index}>
+                  第 {index + 1} 段　{precise(caption.cues[index].start)} →{' '}
+                  {precise(plan.timing.cues[index].start)}
+                </small>
+              ))}
+            </div>
+          )}
+          {plan ? (
+            <Preview
+              plan={plan}
+              file={file}
+              slides={deck.slides}
+              saving={saving}
+              adjust={!calibration && adjust}
+            />
+          ) : (
+            adjust
+          )}
         </>
       )}
       <ErrorLine message={error} />
@@ -147,43 +214,23 @@ function Preview({
   file,
   slides,
   saving,
+  adjust,
 }: {
   plan: Review;
   file: File;
   slides: Slide[];
   saving: boolean;
+  adjust: React.ReactNode;
 }) {
   const { pages, audio, caption, review, timing } = plan;
   const [offset, move] = useState(0);
   const [look, expand] = useState<number>();
   const [playing, listen] = useState<number>();
-  const layer = useLayer();
-  const active = useUI((s) => s.layers.at(-1)?.id === layer);
-  const sound = useRef<HTMLAudioElement>(null);
+  const sound = useDraftAudio(saving ? undefined : audio);
   const paper = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (look != null) paper.current?.scrollIntoView({ block: 'start' });
   }, [look]);
-  useEffect(() => {
-    // This player only reads the draft File. It never seeks the active lesson.
-    const el = sound.current;
-    listen(undefined);
-    if (!audio || !el || !active || saving) return;
-    const src = URL.createObjectURL(audio);
-    el.src = src;
-    const hide = () => {
-      if (document.hidden) el.pause();
-    };
-    document.addEventListener('visibilitychange', hide);
-    return () => {
-      document.removeEventListener('visibilitychange', hide);
-      el.pause();
-      el.removeAttribute('src');
-      el.load();
-      URL.revokeObjectURL(src);
-    };
-  }, [audio, active, plan, saving]);
-
   async function audition(page: number) {
     const el = sound.current!;
     if (!el.paused && playing === page) return el.pause();
@@ -214,23 +261,27 @@ function Preview({
           {caption && ' · ' + timing.cues.length + ' 段字幕'}
         </small>
       </div>
-      <small className="bundle-info">
-        {!caption
-          ? '暂无字幕，按录音时长均分。建课后可在本机转写。'
-          : review
-            ? review + ' 页需核对，建课后可校正起点。'
-            : '每页都有文字匹配，建课后仍可校正起点。'}
-        {plan.openEnd &&
-          (audio
-            ? '末段未标结束，延续到录音末尾。'
-            : '末段未标结束，暂到 ' + precise(timing.duration) + '。')}
-        {plan.overlap && '部分字幕时间重叠，已保留原时间。'}
-      </small>
+      <div className="bundle-info between wrap">
+        <small>
+          {!caption
+            ? '暂无字幕，按录音时长均分。建课后可在本机转写。'
+            : review
+              ? review + ' 页需核对。'
+              : '每页都有文字匹配，建课后仍可校正起点。'}
+          {plan.openEnd &&
+            (audio
+              ? '末段未标结束，延续到录音末尾。'
+              : '末段未标结束，暂到 ' + precise(timing.duration) + '。')}
+          {plan.overlap && '部分字幕时间重叠，已保留原时间。'}
+        </small>
+        {adjust}
+      </div>
       {audio && (
         <audio
           hidden
           preload="metadata"
           ref={sound}
+          onEmptied={() => listen(undefined)}
           onPause={(e) => {
             if (e.currentTarget.paused) listen(undefined);
           }}

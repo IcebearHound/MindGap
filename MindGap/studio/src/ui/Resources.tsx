@@ -344,22 +344,42 @@ function LessonForm({
     <Form
       protect
       dirty={combined}
-      disabled={!!draft.error}
+      disabled={!!draft.error && !draft.editing}
       className={deck && file && !record ? 'bundle-form' : ''}
       extra={
-        combined && (
-          <span className="item-text">
-            <b className="cut" title={file?.name}>
-              {file?.name}
-            </b>
-            <small>共 {draft.materials.audio && draft.materials.caption ? 3 : 2} 个文件 · 一节新课堂</small>
-          </span>
+        draft.editing ? (
+          <Btn tone="quiet" onClick={() => draft.change()}>
+            取消校正
+          </Btn>
+        ) : (
+          combined && (
+            <span className="item-text">
+              <b className="cut" title={file?.name}>
+                {file?.name}
+              </b>
+              <small>共 {draft.materials.audio && draft.materials.caption ? 3 : 2} 个文件 · 一节新课堂</small>
+            </span>
+          )
         )
       }
-      label={original ? '保存更改' : recording ? '建课并录音' : combined ? '确认建课' : '进入课堂'}
+      label={
+        original
+          ? '保存更改'
+          : recording
+            ? '建课并录音'
+            : draft.editing
+              ? '更新对齐预览'
+              : combined
+                ? '确认建课'
+                : '进入课堂'
+      }
       icon={recording ? Mic : Check}
       onSubmit={async (fd) => {
         if (isBusy()) throw Error('请先结束当前录音。');
+        if (draft.editing) {
+          draft.apply();
+          return false;
+        }
         const name = course.trim(),
           title = String(fd.get('title')).trim();
         if (!name || !title) throw Error('请填写课程和本节标题。');
@@ -432,7 +452,7 @@ function LessonForm({
           maxLength={120}
           placeholder="例如 数据库系统"
           onChange={(e) => setCourse(e.target.value)}
-          required
+          required={!draft.editing}
         />
       </Field>
       {subjects.length > 0 && (
@@ -457,7 +477,7 @@ function LessonForm({
           name="title"
           disabled={draft.saving}
           maxLength={200}
-          required
+          required={!draft.editing}
           defaultValue={title}
           placeholder="例如 第三讲 · 聚合与分组"
         />
