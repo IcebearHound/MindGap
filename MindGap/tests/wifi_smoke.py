@@ -74,16 +74,21 @@ def endpoint(browser, side, scripts, errors):
     return page
 
 
-def pair(a, b):
+def pair(a, b, select=None):
     invite = a.evaluate("""async()=>{window.inv=await wifi.createOffer(prepare(),info);return inv.code}""")
+    if select:
+        invite = select(a, invite)
     reply = b.evaluate("""async code=>{
         const join=await wifi.joinOffer(code,prepare(),info)
         join.connected.then(w=>window.wire=w,e=>window.problem=e.message)
         return join.code
     }""", invite)
+    if select:
+        reply = select(b, reply)
     for p, code in ((a, invite), (b, reply)):
         assert p.evaluate("peer.iceGatheringState") == "complete" and 0 < len(code) <= 1600
-        print(len(code), p.evaluate("progress"))
+        if not select:
+            print(len(code), p.evaluate("progress"))
     a.evaluate("async code=>{window.wire=await inv.accept(code)}", reply)
     b.wait_for_function("!!wire||!!problem")
     assert not b.evaluate("problem")

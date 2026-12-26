@@ -35,8 +35,30 @@
 
 ## 复测与实测范围
 
-在 `MindGap` 目录运行 `node --test tests/wifi.test.mts`。已安装本项目依赖、Chrome 和 Python Playwright 时可运行 `py -B tests/wifi_smoke.py`，不需启动网站。脚本将模块放进两个独立 Chrome 进程的内存页面，阻断非测试网页请求，检查实际 ICE 路径、消息边界、逐字节顺序、重复提交、关闭、重配和取消。短码、离线双向配对和跨网接力的界面测试见[本地联调](CONNECT.md#本地联调)。
+在 `MindGap` 目录运行以下命令。后两项需项目依赖、Chrome 和 Python Playwright，使用两个独立 Chrome 进程中的内存页面，不需启动网站。短码、离线配对和跨网接力的界面测试见[本地联调](CONNECT.md#本地联调)。
 
-- 同机两个 Chrome 进程各收集到 2 条 mDNS 候选，邀请码和回应码各 412 字符，实选 host/UDP。大批量正向 25,166,057 字节、反向 984,003 字节逐字节核对通过。临时 Chrome 配置禁用非代理 UDP 时，客户端提示无可用地址并关闭。
+```powershell
+node --test tests/wifi.test.mts
+py -B -X utf8 tests/wifi_smoke.py
+# Windows + PowerShell 7；也可追加 --only IPv6、--only IPv4 或 --only default
+py -B -X utf8 tests/wifi_families.py
+```
+
+### 同机真实 WebRTC 路径
+
+Windows 双栈主机上，两个 Chrome 进程都给出 mDNS 候选。默认交换完整邀请与回应；另两轮只在[测试脚本](../tests/wifi_families.py)中筛选浏览器原有的候选，不替换名称、重排优先级或改动产品设置。三轮都用实际的 WebRTC 数据通道双向传输，逐字节核对通过。
+
+| 交换的候选 | 两端实选路径 | 正向 / 反向 |
+| --- | --- | --- |
+| 全部，保持默认 | IPv4 host/UDP | 4 MiB / 2 MiB |
+| 只保留 IPv6 端口对应的候选 | IPv6 host/UDP | 4 MiB / 2 MiB |
+| 只保留 IPv4 端口对应的候选 | IPv4 host/UDP | 4 MiB / 2 MiB |
+
+判定依据是两端 `getStats()` 实选候选对的端口与测试进程 UDP 套接字的地址族相符，传输期间候选对没有切换，且收发字节数相应增长。IPv6 套接字也可能承载 IPv4，脚本额外检查系统 UDP 发送计数：每个方向至少有一批数据，即使按每个数据报 65,535 字节高估，同期全部 IPv4 数据报也装不下，而 IPv6 计数足够。若背景流量太多、候选缺失或端口无法唯一对应，脚本不判通过。
+
+这证明同机 mDNS 配对能实际走 IPv6，**不表示默认优先 IPv6**。本机有链路本地和全局范围 IPv6 地址，没有 ULA；测试不解析 mDNS 名称来确定具体地址。明文数值 IPv4、IPv6 的信令往返和拒绝规则另有单测。尚未验证两台物理设备间的直连、纯 IPv6 网络或真实蓝牙硬件。
+
+### 其他验证
+
+- `wifi_smoke.py` 中双方各收集到 2 条 mDNS 候选，邀请码和回应码各 412 字符，实选 host/UDP。大批量正向 25,166,057 字节、反向 984,003 字节逐字节核对通过，并检查了消息边界、重复提交、关闭、重配和取消。另用临时 Chrome 配置禁用非代理 UDP 时，客户端提示无可用地址并关闭。
 - 已发布的 Pages 网页和同一台电脑上的 Windows WebView2 客户端曾通过 Wi-Fi 模式双向实传。Android 模拟器（AVD）与主机网络隔离时未能直连。两端手动选择「跨网」后，线上接力已在 Android 模拟器和 Windows 客户端实测。双方核对后，电脑发出邀请，手机用模拟系统相机拍照，电脑在 P3 的 00:26 收到照片笔记；手机随后打开电脑回传的文字便笺。该项使用 WSS 接力，并非 Wi-Fi 直连。
-- 数值 IPv4、IPv6 的信令往返和拒绝规则有单测。上述结果不能证明两台物理设备、纯 IPv6 网络或真实蓝牙硬件的连接效果。
