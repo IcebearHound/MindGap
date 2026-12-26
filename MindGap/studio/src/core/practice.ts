@@ -240,9 +240,21 @@ export function nextVariant(l: Lesson, c: Card, current: Challenge) {
 export function personalized(prefs: Prefs, l: Lesson, page: number) {
   const attempts = l.attempts.filter((x) => x.page === page);
   const last = attempts.at(-1);
-  const response = l.history.filter((h) => h.page === page && h.help).at(-1);
+  // A student can revisit an older answer after today's practice. Neither
+  // its creation date nor its position in a merged thread dates that feedback.
+  let response: Lesson['history'][number] | undefined;
+  let latest = -Infinity;
+  for (const turn of l.history) {
+    if (turn.page !== page || !turn.help) continue;
+    const time = turn.feedbackAt ?? Date.parse(turn.createdAt);
+    const at = Number.isFinite(time) ? time : -Infinity;
+    if (at >= latest) {
+      response = turn;
+      latest = at;
+    }
+  }
   const need = Boolean(last && (!last.correct || last.hint));
-  const explicit = response?.help === '没看懂' && (!last || Date.parse(response.createdAt) > last.answerAt);
+  const explicit = response?.help === '没看懂' && (!last || latest > last.answerAt);
   const profile = { ...prefs };
   let why = '按你的学习画像讲解';
   if (prefs.adaptive && (need || explicit)) {

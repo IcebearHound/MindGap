@@ -212,6 +212,37 @@ test('提示、自评和独立迁移分开统计，讲解随行为证据调整',
   assert.equal(output(false, false).due, day);
   assert.equal(digest(w, day).items.length, 8);
 });
+test('回看旧讲解时用反馈时间，而不是提问时间或合并顺序调整画像', () => {
+  const { w, l, c } = sample();
+  const questionTime = Date.parse(l.history[0].createdAt);
+  for (const delay of [2000, 3000]) {
+    const { attempt } = assess(
+      c,
+      { ...challenge(l, c), options: ['甲', '乙'], key: 1 },
+      '乙',
+      true,
+      false,
+      day,
+    );
+    l.attempts.push({ ...attempt, answerAt: questionTime + delay });
+  }
+  l.history[0].help = '没看懂';
+  l.history[1].help = '有帮助';
+  l.history[1].feedbackAt = questionTime + 1000;
+  const depth = () => personalized(w.prefs, l, 1).profile.depth;
+  assert.equal(depth(), '简短');
+  l.history[0].feedbackAt = questionTime + 4000;
+  assert.equal(depth(), '详细');
+  const restored = parsePackage(JSON.parse(JSON.stringify(w)));
+  assert.equal(personalized(restored.prefs, restored.lessons[0], 1).profile.depth, '详细');
+  assert.equal(personalized(w.prefs, l, 0).profile.depth, w.prefs.depth);
+  l.history[1].feedbackAt = questionTime + 5000;
+  assert.equal(depth(), '简短');
+  l.history[1].help = undefined;
+  assert.equal(depth(), '详细');
+  l.attempts[1].answerAt = questionTime + 6000;
+  assert.equal(depth(), '简短');
+});
 test('分支展开：兄弟节点不重叠，深树无需递归', () => {
   const { l } = sample();
   const root = l.history[0];

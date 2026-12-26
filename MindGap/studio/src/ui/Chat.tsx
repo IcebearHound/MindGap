@@ -26,6 +26,7 @@ import { uid, styles, depths, levels, type Lesson, type Prefs, type Source } fro
 import { change, update, data, getLesson, useData } from '../core/vault.ts';
 import { clock, today } from '../core/time.ts';
 import { parents, engineName, teach, turnVoice } from '../intelligence/coach.ts';
+import { asksForHint, type OneTurn } from '../intelligence/voice.ts';
 import { isReteach, reteachPlan, wasHint, type Reteach } from '../intelligence/reteach.ts';
 import { arrange, fork } from '../core/graph.ts';
 import { compareQuestions } from '../map/Contrast.tsx';
@@ -69,7 +70,7 @@ type AskOptions = {
   time?: number;
   supplement?: boolean;
 };
-const drafts = new WeakMap<Lesson['slides'][number], { text: string; hint: boolean }>();
+const drafts = new WeakMap<Lesson['slides'][number], { text: string; hint: boolean; once?: OneTurn }>();
 export function ask(l: Lesson, page: number, initial = '', opts: AskOptions = {}) {
   pause();
   const p = currentPlace(l);
@@ -203,6 +204,7 @@ export function Composer({
     [error, setError] = useState(''),
     [done, setDone] = useState<string>();
   const [hint, setHint] = useState(draft?.hint ?? !!options.hint);
+  const [once, setOnce] = useState(draft?.once);
   const [retry, setRetry] = useState(options.reteach);
   const [suggestion, setSuggestion] = useState<{
     text: string;
@@ -222,10 +224,14 @@ export function Composer({
   }, []);
   useEffect(() => {
     if (!inline) return;
-    if (q.trim() || hint) drafts.set(slide, { text: q, hint });
+    if (q.trim() || hint || once) drafts.set(slide, { text: q, hint, once });
     else drafts.delete(slide);
-  }, [inline, slide, q, hint]);
-  const { profile, why, hint: guiding } = turnVoice(w.prefs, l, page, options.supplement ? '' : q, hint);
+  }, [inline, slide, q, hint, once]);
+  const {
+    profile,
+    why,
+    hint: guiding,
+  } = turnVoice(w.prefs, l, page, options.supplement ? '' : q, hint, once);
   const preset = !options.supplement && !q && examplePrompt(l.sample, slide.title, slide.text);
   const task = !options.supplement && parseExample(q);
   function fill(text: string) {
@@ -268,6 +274,7 @@ export function Composer({
         time,
         question,
         prefs: w.prefs,
+        once,
         parentId: options.parentId,
         note: options.note,
         hint,
@@ -296,6 +303,7 @@ export function Composer({
       setDone(turn.id);
       setQ('');
       setHint(false);
+      setOnce(undefined);
       if (warning) toast(warning, 'info');
     } catch (e) {
       if (!active()) return;
@@ -496,7 +504,23 @@ export function Composer({
           )}
         </>
       )}
-      <button type="button" className="profile-link" onClick={() => personalize()}>
+      <button
+        type="button"
+        className="profile-link"
+        onClick={() =>
+          personalize(
+            options.supplement
+              ? undefined
+              : {
+                  profile,
+                  why,
+                  once,
+                  lockHint: asksForHint(q, hint),
+                  apply: setOnce,
+                },
+          )
+        }
+      >
         <span className="row-icon">
           <SlidersHorizontal size={17} />
         </span>
@@ -581,6 +605,8 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
     change(lesson, (x) => {
       const hit = x.history.find((v) => v.id === id)!;
       hit.help = hit.help === value ? undefined : value;
+      if (hit.help) hit.feedbackAt = Date.now();
+      else delete hit.feedbackAt;
     });
     if (value === '没看懂' && !retry)
       requestAnimationFrame(() => entry.current?.scrollIntoView({ block: 'nearest' }));
@@ -784,10 +810,14 @@ export function ProfileFields({
   value,
   onChange,
   preview = true,
+  single = false,
+  lockHint = false,
 }: {
   value: Prefs;
   onChange: (p: Prefs) => void;
   preview?: boolean;
+  single?: boolean;
+  lockHint?: boolean;
 }) {
   const p = value;
   return (
@@ -803,12 +833,16 @@ export function ProfileFields({
       </div>
       <div className="field">
         <span>讲解风格</span>
-        <Segments
-          label="讲解风格"
-          value={p.style}
-          options={styles}
-          onChange={(style) => onChange({ ...p, style })}
-        />
+        {lockHint ? (
+          <Callout icon={Lightbulb}>你要求只给提示。这次用启发式提问，不展示答案。</Callout>
+        ) : (
+          <Segments
+            label="讲解风格"
+            value={p.style}
+            options={styles}
+            onChange={(style) => onChange({ ...p, style })}
+          />
+        )}
       </div>
       <div className="field">
         <span>详细程度</span>
@@ -819,12 +853,14 @@ export function ProfileFields({
           onChange={(depth) => onChange({ ...p, depth })}
         />
       </div>
-      <Toggle
-        title="按本页表现调整"
-        sub="卡住时拆解步骤，连续两次无提示答对后先讲重点。不修改你的默认偏好。"
-        checked={p.adaptive}
-        onChange={(adaptive) => onChange({ ...p, adaptive })}
-      />
+      {!single && (
+        <Toggle
+          title="按本页表现调整"
+          sub="卡住时拆开讲，连续两次独立答对后先讲重点。不修改默认偏好。"
+          checked={p.adaptive}
+          onChange={(adaptive) => onChange({ ...p, adaptive })}
+        />
+      )}
       {preview && (
         <div className="preview box">
           <small>风格预览 · 为什么重修仍是一门课？</small>
@@ -834,21 +870,79 @@ export function ProfileFields({
     </div>
   );
 }
-function QuickProfile() {
+type Context = {
+  profile: Prefs;
+  why: string;
+  lockHint: boolean;
+  once?: OneTurn;
+  apply: (choice?: OneTurn) => void;
+};
+function QuickProfile({ context }: { context?: Context }) {
   const [draft, set] = useState(data().prefs);
+  const [specific, choose] = useState(() =>
+    context?.lockHint
+      ? { ...context.profile, style: context.once?.style ?? draft.style }
+      : (context?.profile ?? draft),
+  );
+  const [scope, switchScope] = useState(context ? '只改本次' : '默认画像');
+  const single = scope === '只改本次';
   return (
     <Form
-      label="应用到讲解"
+      label={single ? '应用到本次' : '保存默认画像'}
+      extra={
+        single &&
+        context?.once && (
+          <Btn
+            tone="quiet"
+            onClick={() => {
+              context.apply();
+              requestClose();
+            }}
+          >
+            恢复自动
+          </Btn>
+        )
+      }
       onSubmit={() => {
+        if (single && context) {
+          const { level, style, depth } = specific;
+          context.apply({ level, style, depth });
+          return;
+        }
         update((w) => {
-          w.prefs = draft;
+          const { level, style, depth, adaptive } = draft;
+          Object.assign(w.prefs, { level, style, depth, adaptive });
         });
+        context?.apply();
       }}
     >
-      <ProfileFields value={draft} onChange={set} />
+      {context && (
+        <>
+          <Segments
+            label="应用范围"
+            value={scope}
+            options={['只改本次', '默认画像']}
+            onChange={switchScope}
+          />
+          <p className="sub">
+            {single
+              ? context.once
+                ? '收到回答后，下一题恢复自动调整。'
+                : '当前建议：' + context.why + '。你可以为这一题单独选讲法。'
+              : '保存后用于这道题和以后的提问。题目里的明确要求仍然优先。'}
+          </p>
+        </>
+      )}
+      <ProfileFields
+        value={single ? specific : draft}
+        onChange={single ? choose : set}
+        single={single}
+        lockHint={single && context?.lockHint}
+        preview={!single}
+      />
     </Form>
   );
 }
-export function personalize() {
-  sheet('学习画像', <QuickProfile />);
+export function personalize(context?: Context) {
+  sheet('学习画像', <QuickProfile context={context} />);
 }

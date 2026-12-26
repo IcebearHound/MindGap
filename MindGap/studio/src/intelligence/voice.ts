@@ -10,9 +10,13 @@ const requestHint =
 const standaloneHint = /(?:^|[，。？！：,!?])请?提示(?:[，。？！：,!?]|$)/;
 const direct =
   /直接(?:给(?:出)?|告诉)(?:我)?(?:最终)?(?:答案|结论|结果)|只(?:要|给|说)(?:我)?(?:答案|结论|结果)/;
+export function asksForHint(question: string, onlyHint = false) {
+  const q = question.replace(/\s/g, '');
+  return onlyHint || withhold.test(q) || requestHint.test(q) || standaloneHint.test(q);
+}
 export function voice(adapted: { profile: Prefs; why: string }, question: string, onlyHint = false) {
   const q = question.replace(/\s/g, '');
-  const protectedHint = onlyHint || withhold.test(q) || requestHint.test(q) || standaloneHint.test(q);
+  const protectedHint = asksForHint(q, onlyHint);
   const profile = { ...adapted.profile };
   let style: Prefs['style'] | undefined;
   if (protectedHint) style = '启发';
@@ -34,7 +38,24 @@ export function voice(adapted: { profile: Prefs; why: string }, question: string
   return { profile, hint, why: changed ? '按这次提问调整，不改变默认画像' : adapted.why };
 }
 
-export function turnVoice(prefs: Prefs, l: Lesson, page: number, question: string, hint?: boolean) {
+export type OneTurn = Pick<Prefs, 'level' | 'style' | 'depth'>;
+export function turnVoice(
+  prefs: Prefs,
+  l: Lesson,
+  page: number,
+  question: string,
+  hint?: boolean,
+  once?: OneTurn,
+) {
+  if (once) {
+    const locked = asksForHint(question, hint);
+    const style = locked ? '启发' : once.style;
+    return {
+      profile: { ...prefs, level: once.level, style, depth: once.depth },
+      hint: style === '启发',
+      why: locked ? '仅本次 · 按要求只给提示' : '仅本次 · 回答后恢复学习画像',
+    };
+  }
   const adapted = personalized(prefs, l, page);
   // Feedback can change depth, but should not override a preference for hints.
   if (prefs.style === '启发') adapted.profile.style = '启发';

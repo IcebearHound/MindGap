@@ -53,11 +53,12 @@ def default(a, folder):
     a.tap("没看懂")
     expect(a.l(".reteach-entry")).to_have_count(0)
     expect(a.l("body")).not_to_contain_text("下次会换一种方式")
-    assert not snapshot(a, prompt)["turns"][0].get("help")
+    withdrawn = snapshot(a, prompt)["turns"][0]
+    assert not withdrawn.get("help") and "feedbackAt" not in withdrawn
     a.tap("没看懂")
     a.shot("desktop-feedback")
     before = snapshot(a, prompt)
-    assert len(before["turns"]) == 1
+    assert len(before["turns"]) == 1 and before["turns"][0]["feedbackAt"] > 0
     a.tap("换个讲法")
     expect(a.top.locator(".prompt-box")).to_have_text(prompt)
     expect(a.b("推导", a.top)).to_have_attribute("aria-pressed", "true")
@@ -225,6 +226,55 @@ def engine(a, _folder):
     assert snapshot(a, prompt)["prefs"]["model"] == "@qwen"
 
 
+def temporary(a, folder):
+    prompt = "用类比讲，course_id=[A,A,NULL]，三种 COUNT 各是多少？"
+    before = snapshot(a, prompt)
+    a.l(".cover-title").click()
+    a.tab("AI 讲解")
+    a.l(".chat-input textarea").fill(prompt)
+    link = a.l(".profile-link").first
+    link.click()
+    a.tap("进阶", a.top)
+    a.tap("案例", a.top)
+    a.tap("简短", a.top)
+    a.shot("phone-voice-choice")
+    a.tap("应用到本次", a.top)
+    expect(link).to_contain_text("进阶 · 案例 · 简短")
+    a.tab("笔记")
+    a.tab("AI 讲解")
+    expect(link).to_contain_text("仅本次")
+    a.tap("提示模式")
+    expect(link).to_contain_text("启发")
+    link.click()
+    expect(a.top).to_contain_text("不展示答案")
+    a.close()
+    a.tap("只给提示")
+    expect(link).to_contain_text("进阶 · 案例 · 简短")
+    a.tap("发送问题")
+    expect(a.l(".answer-head")).to_contain_text("案例 · 简短", timeout=95000)
+    a.tap("追问")
+    ask = a.top.locator(".profile-link")
+    expect(ask).to_contain_text("入门 · 类比 · 标准")
+    ask.click()
+    a.tap("推导", a.top)
+    a.tap("应用到本次", a.top)
+    expect(ask).to_contain_text("推导")
+    ask.click()
+    a.tap("恢复自动", a.top)
+    expect(ask).to_contain_text("类比")
+    a.close()
+    current = snapshot(a, prompt)
+    assert before["prefs"] == current["prefs"] and len(current["turns"]) == 1
+    a.tap("新提问")
+    link.click()
+    a.tap("默认画像", a.top)
+    a.tap("推导", a.top)
+    a.tap("详细", a.top)
+    a.tap("保存默认画像", a.top)
+    expect(link).to_contain_text("入门 · 推导 · 详细")
+    assert snapshot(a, prompt)["prefs"] == {**before["prefs"], "style": "推导", "depth": "详细"}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=4183)
@@ -235,7 +285,7 @@ def main():
         args.output.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(prefix="mindgap-reteach-") as folder, sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True, channel="chrome")
-        cases = [(default, (1400, 940)), (personalized, (1280, 850)), (phone, (360, 800))]
+        cases = [(temporary, (340, 760)), (default, (1400, 940)), (personalized, (1280, 850)), (phone, (360, 800))]
         if args.stub_model:
             cases.append((engine, (1200, 840)))
         for case, size in cases:

@@ -156,6 +156,7 @@ const turn = z.object({
   note: key.optional(),
   sample: z.boolean().optional(),
   help: z.enum(['有帮助', '没看懂']).optional(),
+  feedbackAt: z.number().int().nonnegative().optional(),
 });
 export type Turn = z.infer<typeof turn>;
 const derived = z

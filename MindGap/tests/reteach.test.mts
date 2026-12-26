@@ -42,6 +42,25 @@ function setup(question: string, mode = '条件复算 · 类比 · 标准') {
   return { lesson, parent };
 }
 
+test('本题讲法只改基础、风格与详略，提示保护仍有效', () => {
+  const { lesson } = setup(speed);
+  const prefs = Object.freeze({ ...defaults, model: '@qwen' });
+  const override = { level: '进阶', style: '案例', depth: '简短', model: 'ignored' } as const;
+  const once = turnVoice(prefs, lesson, 1, '帮我详细推导这一步', false, override);
+  assert.deepEqual(once.profile, { ...prefs, level: '进阶', style: '案例', depth: '简短' });
+  assert.match(once.why, /仅本次/);
+  for (const [q, force] of [
+    ['只给思路', false],
+    ['别告诉我答案，帮我推导', false],
+    ['给出结果', true],
+  ] as const) {
+    const guarded = turnVoice(prefs, lesson, 1, q, force, override);
+    assert.equal(guarded.profile.style, '启发');
+    assert.equal(guarded.hint, true);
+  }
+  assert.equal(turnVoice(prefs, lesson, 1, speed).profile.depth, '详细');
+});
+
 test('原回答实际用过类比，就换成推导；一次性设定优先于原问题中的讲法，不改用户画像', () => {
   const { lesson, parent } = setup('请用类比讲解。' + sql);
   const prefs = Object.freeze({

@@ -5,7 +5,7 @@ import { findEvidence, pageSource } from './retrieval.ts';
 import { call, platform } from '../core/native.ts';
 import { tutor } from '../core/engines.ts';
 import { parseExample, explainExample, relatedExample } from './checked.ts';
-import { turnVoice } from './voice.ts';
+import { turnVoice, type OneTurn } from './voice.ts';
 import { finishReteach, isReteach, reteachPlan, retryMaterial, type Reteach } from './reteach.ts';
 import { guide } from '../grounding/index.ts';
 import { checksCount, countRule, modelOrGuide } from './generation.ts';
@@ -34,6 +34,7 @@ export type Prompt = {
   question: string;
   prefs: Prefs;
   parentId?: string | null;
+  once?: OneTurn;
   note?: string;
   hint?: boolean;
   reteach?: Reteach;
@@ -154,7 +155,7 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
   const { l, page, time, question, prefs, parentId, note, onText, onStage, signal } = params;
   const { profile, hint } = prior
     ? { profile: prefs, hint: prefs.style === '启发' }
-    : turnVoice(prefs, l, page, question, params.hint);
+    : turnVoice(prefs, l, page, question, params.hint, params.once);
   const slide = l.slides[page];
   const supplement = params.purpose === 'supplement';
   const path = parents(l, parentId);
