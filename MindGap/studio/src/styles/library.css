@@ -1,0 +1,238 @@
+.input-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 12px;
+  padding: 0 13px;
+  color: var(--sub);
+  border: 1px solid var(--border);
+  background: var(--paper);
+}
+.input-search input {
+  background: transparent;
+  min-height: 40px;
+  flex: 1;
+  padding: 7px 0;
+  color: var(--ink);
+  border: none;
+}
+.input-search:focus-within {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.input-search input:focus-visible {
+  box-shadow: none;
+}
+.lookup form {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  padding: 3px 0 11px;
+  z-index: 4;
+}
+.lookup form > .btn {
+  flex: none;
+}
+.lecture-row {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+}
+.lecture-row:last-child {
+  border: 0;
+  padding-bottom: 4px;
+}
+.lecture-row.short {
+  padding: 11px 0;
+}
+.lecture-row.short:last-child {
+  padding-bottom: 0;
+}
+.lecture-row .ico-btn {
+  color: var(--sub);
+}
+.lecture-row .brand-ink {
+  color: var(--brand-text);
+}
+.resume-row {
+  display: flex;
+  gap: 14px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.lecture-row.short .resume-row {
+  gap: 12px;
+}
+.resume-row b {
+  font-weight: 650;
+}
+.asset-stat,
+.date-stat {
+  font-size: 0.86rem;
+  color: var(--sub);
+  white-space: nowrap;
+  min-width: 80px;
+}
+.asset-stat {
+  padding: 9px;
+  border-radius: 10px;
+}
+.date-stat {
+  text-align: center;
+}
+.lib-columns {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--gap);
+}
+.folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.folder-list button {
+  padding: 12px 13px;
+  text-align: left;
+  justify-content: flex-start;
+  border-radius: 12px;
+  gap: 11px;
+  font-size: 0.97rem;
+  color: var(--fore);
+}
+.folder-list button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--brand-text);
+  font-weight: 670;
+  box-shadow: var(--shade);
+}
+.folder-list button svg {
+  fill: var(--tint);
+  color: var(--accent);
+}
+.folder-list small {
+  color: var(--sub);
+  font-weight: 520;
+}
+.folder-list .new-folder {
+  color: var(--sub);
+  font-size: 0.9rem;
+  margin-top: 6px;
+  fill: none;
+}
+.lib-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 11px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.lib-tools .input-search {
+  font-size: 0.9rem;
+  max-width: 215px;
+}
+.lib-tools .input-search input {
+  min-height: 36px;
+}
+.lib-note {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lib-note > .link {
+  padding: 3px 0;
+  font-size: 0.86rem;
+}
+@media (hover: hover) {
+  .asset-stat:hover,
+  .folder-list button:hover {
+    background: var(--hover);
+    color: var(--brand-text);
+  }
+  .resume-row:hover b {
+    color: var(--brand-text);
+  }
+}
+@media (max-width: 1280px) {
+  .lib-columns {
+    grid-template-columns: 175px minmax(0, 1fr);
+  }
+  .lecture-row {
+    gap: 6px;
+  }
+  .date-stat {
+    display: none;
+  }
+}
+@media (max-width: 1150px) {
+  .lib-columns {
+    grid-template-columns: 1fr;
+  }
+  .folder-list {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 1px 0;
+  }
+  .folder-list button {
+    flex: none;
+    padding: 9px 12px;
+    max-width: 200px;
+  }
+  .folder-list button.new-folder {
+    margin-top: 0;
+  }
+}
+@media (max-width: 760px) {
+  .library-page .page-heading {
+    flex-direction: column;
+  }
+  .library-page .heading-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .library-page .asset-stat {
+    display: none;
+  }
+  .lib-tools .input-search {
+    max-width: 100%;
+    flex: auto;
+  }
+  .lib-tools .segments {
+    width: 100%;
+  }
+  .lib-tools .segments button {
+    flex: 1;
+  }
+  .lecture-row:not(.short) {
+    padding: 14px 0;
+    gap: 1px;
+  }
+  .resume-row {
+    gap: 9px;
+  }
+  .resume-row .course-icon {
+    width: 39px;
+    height: 39px;
+  }
+  .resume-row b {
+    font-size: 0.94rem;
+  }
+  .lookup form {
+    flex-wrap: wrap;
+  }
+  .lookup form .btn {
+    font-size: 0.86rem;
+    padding-inline: 11px;
+  }
+  .lookup .input-search {
+    min-width: 130px;
+  }
+  .lookup .input-search input {
+    font-size: 0.92rem;
+  }
+}

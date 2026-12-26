@@ -1,0 +1,46 @@
+.composer .prompts:has(.check-preset) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.prompts .check-preset {
+  gap: 4px;
+  color: var(--brand-text);
+  background: var(--brand-soft);
+  border-color: transparent;
+  font-weight: 560;
+}
+.prompts .check-preset:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.checked-lab .check-long {
+  grid-template-columns: 1fr;
+}
+.checked-lab .check-long > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 14px;
+}
+.checked-lab .field,
+.thread .prompt-box {
+  overflow-wrap: anywhere;
+}
+.checked-lab .callout > div,
+.checked-lab .between .rich {
+  min-width: 0;
+}
+.checked-lab .between {
+  flex-wrap: wrap;
+}
+.checked-lab .rich .math > .katex,
+.checked-thread .rich .math > .katex {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.checked-thread .rich .katex-display {
+  margin: 0.5em 0 0;
+}

@@ -1,0 +1,219 @@
+.pc-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pc-tools,
+.pc-settings,
+.pc-settings label,
+.pc-opening,
+.pc-working {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.pc-opening {
+  min-height: 160px;
+  justify-content: center;
+  color: var(--sub);
+  flex-wrap: wrap;
+}
+.pc-settings {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: var(--fore);
+  font-size: 0.94rem;
+}
+.pc-settings label {
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pc-settings select {
+  width: auto;
+  padding: 7px 10px;
+  min-height: 37px;
+}
+.pc-stage,
+.pc-result {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  background-color: var(--wash);
+}
+.pc-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  min-height: min(35dvh, 270px);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pc-loading {
+  pointer-events: none;
+  opacity: 0.7;
+}
+.pc-image {
+  position: relative;
+  width: min(100%, calc(var(--photo-aspect) * clamp(140px, 47dvh, 480px)));
+  aspect-ratio: var(--photo-aspect);
+  touch-action: none;
+  cursor: move;
+}
+.pc-image.drawing {
+  cursor: crosshair;
+}
+.pc-image > canvas,
+.pc-image > svg,
+.pc-lens > canvas,
+.pc-lens > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pc-point {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  cursor: grab;
+  touch-action: none;
+  border-radius: 50%;
+}
+.pc-point:disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.pc-point.held {
+  cursor: grabbing;
+  z-index: 1;
+}
+.pc-point i {
+  border: 3px solid #fff;
+  background: #6751ed;
+  border-radius: 50%;
+  width: 19px;
+  height: 19px;
+  box-shadow: 0 1px 5px #111636a1;
+  pointer-events: none;
+}
+.pc-point:hover i,
+.pc-point:focus-visible i,
+.pc-point.held i {
+  width: 23px;
+  height: 23px;
+  background: #4636ba;
+}
+.pc-lens {
+  position: absolute;
+  top: 10px;
+  z-index: 2;
+  width: 98px;
+  height: 98px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 4px 21px #10133d66;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pc-tip {
+  font-size: 0.89rem;
+  color: var(--sub);
+  text-align: center;
+}
+.pc-result {
+  width: 100%;
+  min-height: 156px;
+  max-height: clamp(174px, 49dvh, 500px);
+}
+.pc-result.enlarged {
+  height: clamp(174px, 49dvh, 500px);
+}
+.pc-preview {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  display: flex;
+  overscroll-behavior: contain;
+}
+.pc-preview img {
+  width: auto;
+  height: auto;
+  max-height: 100%;
+  max-width: 100%;
+  margin: auto;
+  flex: none;
+}
+.pc-preview.enlarged img {
+  max-width: none;
+  max-height: none;
+}
+.pc-meta {
+  margin-top: -6px;
+}
+.pc-meta .btn {
+  color: var(--brand-text);
+}
+.pc-working {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  background: color-mix(in srgb, var(--paper) 76%, transparent);
+  font-weight: 600;
+}
+@media (max-width: 540px) {
+  .pc-sheet {
+    gap: 12px;
+  }
+  .pc-point i {
+    width: 21px;
+    height: 21px;
+  }
+  .pc-image {
+    width: min(100%, calc(var(--photo-aspect) * clamp(124px, 44dvh, 450px)));
+  }
+  .pc-tools {
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .pc-tools .btn.small {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .pc-tools .grow {
+    display: none;
+  }
+  .pc-tip {
+    font-size: 0.88rem;
+    text-align: left;
+  }
+  .pc-stage {
+    min-height: min(30dvh, 245px);
+  }
+  .pc-actions .btn {
+    padding-inline: 11px;
+  }
+  .pc-settings label {
+    gap: 6px;
+  }
+}
+@media (max-width: 365px) {
+  .pc-tools {
+    gap: 4px;
+  }
+  .pc-tools .btn.small {
+    padding-inline: 5px;
+    gap: 3px;
+  }
+  .pc-actions .btn {
+    font-size: 0.88rem;
+    padding-inline: 8px;
+  }
+  .pc-tip {
+    font-size: 0.84rem;
+  }
+}

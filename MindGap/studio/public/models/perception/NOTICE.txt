@@ -1,0 +1,39 @@
+知隙 MindGap | 离线语音与照片识别组件
+以下文件随应用分发；网址仅供查看来源，不参与运行时下载。
+
+1. 中文语音：k2-fsa，Icefall Zipformer WenetSpeech small（Apache-2.0）
+https://huggingface.co/k2-fsa/icefall-asr-zipformer-wenetspeech-small/tree/fce700ecd587c46c5609bd77638f11dca2dcd16f
+  exp/encoder-epoch-12-avg-2.int8.onnx
+  exp/decoder-epoch-12-avg-2.onnx
+  exp/joiner-epoch-12-avg-2.int8.onnx
+  data/lang_char/tokens.txt
+权重和词表未修改。许可全文：LICENSE-2.0.txt。
+
+2. 照片识字：PaddlePaddle Authors，PP-OCRv6（Apache-2.0）
+https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_det_onnx/tree/2ba1506c0380b8f0b03dd142459aac66d4421f6c
+https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/tree/b8f84f0b80c529de40b4fbb3544b84fa7233a513
+原始 inference.onnx 分别更名为 tiny_det.onnx 和 small_rec.onnx，未改动权重。
+修改说明：将后者 inference.yml 的 PostProcess.character_dict 按原序导出为
+characters.json，省略其他设置。许可全文：LICENSE-2.0.txt。
+
+3. 课件同音词辅助：Unicode Character Database 17.0.0
+© 2025 Unicode®, Inc. Unicode and the Unicode Logo are registered trademarks
+of Unicode, Inc. in the U.S. and other countries.
+https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip
+readings.json 为 Unihan_Readings.txt 中 kMandarin 的子集，仅收录语音词表中的汉字，
+多音字取首个读音。许可全文：LICENSE-UNICODE.txt（Unicode License v3）。
+
+4. 音频解封装：Mediabunny 1.66.8
+Copyright (c) 2026-present, Vanilagy and contributors
+This Source Code Form is subject to the terms of the Mozilla Public License,
+v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain
+one at https://mozilla.org/MPL/2.0/.
+Unmodified source code for this version is available in the src/ directory of
+https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz
+以上 MPL-2.0 库经应用构建工具打包；对应源码在上述归档的 package/src/ 目录。
+许可全文：LICENSE-MEDIABUNNY.txt。
+
+5. 本机推理：ONNX Runtime Web 1.23.2
+Copyright (c) Microsoft Corporation. MIT License.
+https://github.com/microsoft/onnxruntime/tree/v1.23.2
+许可全文：LICENSE-ORT.txt，上游第三方声明：ORT-ThirdPartyNotices.txt。

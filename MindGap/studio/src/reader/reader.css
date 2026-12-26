@@ -1,0 +1,193 @@
+.mg-reader {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #e9e9f1;
+  border-radius: 12px;
+  overflow: clip;
+  background: white;
+  color: #1d1b29;
+  color-scheme: only light;
+}
+.mg-reader [hidden] {
+  display: none !important;
+}
+.mg-reader-window {
+  position: relative;
+  overflow: clip;
+  width: 100%;
+  text-align: start;
+  line-height: normal;
+  font-weight: 400;
+  letter-spacing: normal;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-y;
+}
+.mg-reader-window:focus-visible {
+  outline: 2px solid #604bde;
+  outline-offset: -3px;
+}
+.mg-reader-zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+.mg-reader-window ::selection,
+.mg-reader-prose::selection {
+  background: rgba(127, 98, 255, 0.31);
+}
+.mg-reader-prose {
+  aspect-ratio: auto !important;
+  box-sizing: border-box;
+  padding: clamp(18px, 4%, 56px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  line-height: 1.9;
+}
+.mg-reader-notice,
+.mg-reader-error {
+  padding: 20px;
+  line-height: 1.6;
+  font-size: 14px;
+  color: #626177;
+}
+.mg-reader-notice {
+  background: #f6f5ff;
+}
+.mg-reader-error {
+  text-align: center;
+}
+.mg-reader-loading {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16/9;
+}
+.mg-reader-loading::before {
+  content: '';
+  width: 22px;
+  height: 22px;
+  border: 2px solid #e5e0ff;
+  border-top-color: #604bde;
+  border-radius: 50%;
+  animation: mg-reader-spin 0.9s linear infinite;
+}
+@keyframes mg-reader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg-reader-loading::before {
+    animation: none;
+  }
+}
+.mg-reader .mg-reader-reset {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 3;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 99px;
+  border: 1px solid #ffffff52;
+  background: #302c48e6;
+  color: white;
+  font: 500 13px system-ui;
+  cursor: pointer;
+}
+.mg-reader-pptx,
+.mg-reader-pdf {
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  text-align: initial;
+  color: black;
+  font:
+    16px Arial,
+    'Microsoft YaHei',
+    'Noto Sans SC',
+    sans-serif;
+}
+.mg-reader-pptx :is(span, text, tspan) {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+.mg-reader-pptx img {
+  -webkit-user-drag: none;
+}
+.mg-reader-pdf > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mg-reader .mg-reader-hit {
+  position: absolute;
+  z-index: 2;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+  border-bottom: 4px solid #7957dfaa;
+}
+.mg-reader .mg-reader-hit.mg-reader-inverse {
+  border-color: #ded6ff;
+}
+.mg-reader-hit:focus-visible {
+  outline: 3px solid #604bde;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .mg-reader .mg-reader-hit:hover,
+  .mg-reader-layer span:hover,
+  .mg-reader-pptx span:hover {
+    background-color: rgb(135 101 255 / 0.16);
+  }
+}
+
+/* Geometry variables are written by Mozilla PDF.js 6 TextLayer; adapted
+   from pdfjs-dist/web/pdf_viewer.css (Apache-2.0, reader/pdf/LICENSE).
+   Canvas supplies ink; the overlay must stay transparent even on selection. */
+.mg-reader-layer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  overflow: clip;
+  line-height: 1;
+  word-spacing: normal;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  --min-font-size: 1;
+}
+.mg-reader-layer :is(span, br) {
+  position: absolute;
+  cursor: text;
+  white-space: pre;
+  color: transparent;
+  transform-origin: 0 0;
+  user-select: text;
+  -webkit-user-select: text;
+  font-size: calc(var(--mg-text-scale) * var(--min-font-size) * var(--font-height, 0px));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size)));
+}
+.mg-reader-layer ::selection {
+  color: transparent;
+}
+.mg-reader-layer[data-main-rotation='90'] {
+  transform: rotate(90deg) translateY(-100%);
+}
+.mg-reader-layer[data-main-rotation='180'] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+.mg-reader-layer[data-main-rotation='270'] {
+  transform: rotate(270deg) translateX(-100%);
+}

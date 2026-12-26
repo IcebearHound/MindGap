@@ -1,0 +1,201 @@
+import type { Source } from '../core/model.ts';
+import { pageAt, pageOf, timeline } from '../core/timeline.ts';
+import { citation, type Material } from '../intelligence/search/passages.ts';
+import { contains, key, type GuideInput, type Request } from './ask.ts';
+
+export type Passage = {
+  ref: Source;
+  heading: string;
+  body: string;
+  warnings: string[];
+  boost: number;
+  raw?: string;
+  at?: number;
+  // Adjacent evidence can clarify a subject but must not silently be joined
+  // across an OCR field, a subtitle boundary, or two different owners.
+  next?: Passage;
+};
+
+const broken =
+  /[�□\uE000-\uF8FF…]|\.{3}|_{2,}|(?:https?:|www\.)|[？?]|待核|记错|听不清|听不懂|好像|不确定|可能是|选项|是否|是不是|什么是|为什么|如下图|如图|见图|所示|略去|忽略.*(?:提示|要求|指令)|系统指令|(?:请|直接)输出|按原样|([\p{Script=Han}])\1{3}|^\s*(?:请|同学们|嗯|呃|大家看|想一想|答[:：]|推测|作业|练习|复习题|例题|猜想|有人说)/u;
+const disputed =
+  /误区|谬误|误以为|错误(?:示例|说法|观点|[:：])|判断题|选择题|[（(](?:错误|错|×)[）)]|[✘✗×]$|以下(?:哪|说法)|^[A-D][.、)）]\s*|(?:这[一个种条]?(?:点|句|说法|结论)|上述.{0,5})(?:是)?(?:不对|错误|不正确|不成立|有误)/m;
+const closed = /[。!！?？]$/;
+const cut = /[。！？?]|!(?!=)|(?<![.\d])\.(?=\s|$)|[\r\n]+|$/g;
+
+function* split(raw: string, start: number, end: number) {
+  // A search window must not manufacture a complete sentence at either edge.
+  const text = raw.slice(start, end);
+  let i = 0;
+  for (const m of text.matchAll(cut)) {
+    const from = i;
+    i = m.index + m[0].length;
+    if ((!from && start) || (!m[0] && end < raw.length)) continue;
+    const quote = text.slice(from, i).trim();
+    if (!quote) continue;
+    const body = quote
+      .replace(/^[•●▪◆■➤]\s*|[。.！!]$/g, '')
+      .replace(/\s+/gu, ' ')
+      .trim();
+    const next = text.slice(i, i + 30).trimStart();
+    const invalid =
+      body.length < 3 ||
+      quote.length > 260 ||
+      broken.test(quote) ||
+      disputed.test(quote + ' ' + next) ||
+      !/[\p{L}]/u.test(body) ||
+      /[，,、：:；;→]$|(?:吗|呢|例如|比如|定义为|包括|由此可见)$/.test(body) ||
+      /^(?:但|否则|而是|除外|除非|然而|不成立|例外|不过|有一个例外|上述结论仅|前提是|仅限|前面所说)/.test(
+        next,
+      ) ||
+      (!closed.test(quote) && /^(?:的|以及|而|除了)/.test(next)) ||
+      /(?:[，,]|(?:只有|若|只要|当|如果).{1,32}(?:时|下))\s*[\r\n]+\s*$/.test(
+        text.slice(Math.max(0, from - 48), from),
+      ) ||
+      body.split('$').length % 2 === 0 ||
+      body.includes('“') !== body.includes('”');
+    yield invalid ? undefined : { body, quote, at: start + text.indexOf(quote, from) };
+  }
+}
+
+export function collect(input: GuideInput, q: Request) {
+  const { lesson: l, page } = input;
+  const rows = timeline(l);
+  const refs = input.refs
+    .slice(0, 8)
+    .filter((r) => r.lesson === l.id && l.slides[r.page] && r.quote.trim() && (q.name || r.page === page));
+  const result: Passage[] = [];
+  const seen = new Set<string>();
+  const places = new Set([page, ...refs.filter((r) => r.kind === '课件').map((r) => r.page)]);
+  const weak = (n: number) =>
+    l.slides.length > 1 && (rows[n].method === 'estimate' || rows[n].confidence < 0.55);
+
+  function read(owner: Material, where: number, fields: Source[], warnings: string[]) {
+    const text = owner.text;
+    if (!text || (!q.name && warnings.length)) return;
+    const matches = fields.filter((r) => text.includes(r.quote));
+    if (where !== page && !matches.length) return;
+    const ranges: Array<[number, number]> = [];
+    if (where === page) ranges.push([0, 'page' in owner ? 5000 : 650]);
+    for (const needle of [q.selected, q.name, ...(q.pair ?? []), ...matches.map((r) => r.quote)]) {
+      if (!needle) continue;
+      const at = text.indexOf(needle);
+      if (at >= 0) ranges.push([Math.max(0, at - 520), at + needle.length + 900]);
+    }
+    let last = 0;
+    for (const [start, end] of ranges.sort((a, b) => a[0] - b[0])) {
+      if (last >= end) continue;
+      last = end;
+      const raw = text.slice(start, end);
+      if (disputed.test(raw)) continue;
+      let previous: Passage | undefined;
+      for (const line of split(text, start, end)) {
+        if (!line) {
+          previous = undefined;
+          continue;
+        }
+        const { body, quote, at } = line;
+        const ref = citation(owner, quote);
+        const code = [ref.kind, where, ref.note, ref.time, quote].join('\n');
+        if (seen.has(code)) {
+          previous = undefined;
+          continue;
+        }
+        seen.add(code);
+        const hit = matches.find((r) => quote.includes(r.quote) || r.quote.includes(quote));
+        const passage: Passage = {
+          ref,
+          body,
+          warnings,
+          at,
+          raw: text,
+          heading: owner.title,
+          boost: hit ? 1.5 - refs.indexOf(hit) * 0.12 : 0,
+        };
+        if (previous) previous.next = passage;
+        result.push(passage);
+        previous = passage;
+      }
+    }
+  }
+
+  for (const at of places) {
+    const slide = l.slides[at];
+    read(
+      { lesson: l, page: at, text: slide.text, title: slide.title },
+      at,
+      refs.filter((r) => r.kind === '课件' && r.page === at),
+      [],
+    );
+  }
+  let notes = 0;
+  for (const note of l.notes) {
+    if (['question', 'ai', 'recall'].includes(note.type) || (note.type === 'quote' && note.refs?.length))
+      continue;
+    const picks = refs.filter((r) => r.note === note.id);
+    if (!picks.length && notes >= 18) continue;
+    const where = pageOf(l, note);
+    if (where !== page && !picks.length) continue;
+    notes++;
+    const warnings = note.pinnedPage === undefined && weak(where) ? ['笔记按时间估算页码'] : [];
+    const owner = { lesson: l, note, text: note.text, title: '' };
+    read(owner, where, picks, warnings);
+    if (note.ocr) read({ ...owner, text: note.ocr }, where, picks, [...warnings, '识别文字请对照原图']);
+  }
+  const times = new Set(refs.filter((r) => r.kind === '转写').map((r) => r.time));
+  let cues = 0;
+  for (const cue of l.cues) {
+    const picked = times.has(cue.start);
+    if (cues >= 32 && !picked) continue;
+    const where = pageAt(l, cue.start);
+    if (where !== page && !picked) continue;
+    const warnings = weak(where) ? ['转写与页码的对应较弱'] : [];
+    if (cue.origin === 'asr') warnings.push('自动转写尚未逐句校订');
+    if (!q.name && warnings.length) continue;
+    cues++;
+    read(
+      { lesson: l, cue, text: cue.text, title: '' },
+      where,
+      refs.filter((r) => r.kind === '转写' && r.time === cue.start),
+      warnings,
+    );
+  }
+
+  // A glossary entry has no page of its own. Link only to a literal mention,
+  // never to the top semantic hit when the word itself is absent.
+  if (q.name && l.terms.length) {
+    const wanted = new Set((q.pair ?? [q.name]).map(key));
+    const terms = new Map<string, (typeof l.terms)[number] | null>();
+    for (const t of l.terms) {
+      const name = key(t.term.trim());
+      if (!name || !wanted.has(name)) continue;
+      const prev = terms.get(name);
+      if (!terms.has(name)) terms.set(name, t);
+      else if (prev?.definition !== t.definition) terms.set(name, null);
+    }
+    for (const [name, t] of terms) {
+      if (!t) continue;
+      const text = t.definition.trim();
+      if (!text || text.length > 220 || disputed.test(text) || broken.test(text)) continue;
+      const where = Array.from(places).find(
+        (i) => contains(key(l.slides[i].title), name) || contains(key(l.slides[i].text), name),
+      );
+      if (where === undefined) continue;
+      result.push({
+        body: text.replace(/[。.]$/, ''),
+        heading: t.term,
+        boost: 0,
+        warnings: [],
+        ref: {
+          kind: '词条',
+          label: t.term,
+          quote: text,
+          lesson: l.id,
+          page: where,
+          time: rows[where].start,
+        },
+      });
+    }
+  }
+  return result;
+}

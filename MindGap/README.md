@@ -1,0 +1,65 @@
+# 知隙客户端 · 0.9.0
+
+[开始使用](../README.md) · [网页体验](https://icebearhound.github.io/MindGap/) · [互传与同步](docs/CONNECT.md)
+
+## 安装
+
+- **电脑**：Windows 10 1809 或更新版本、x64、Microsoft Edge WebView2 Evergreen。运行 `MindGap-Windows-x64-0.9.0-Setup.exe`，或完整解压同版 ZIP 后启动 `MindGap.exe`。体验版未做发行代码签名。两种启动方式默认共用 `%LOCALAPPDATA%\MindGap\Study`；若需独立资料库，在可写目录用 `MindGap.exe --portable`，不要转发含有 `MindGapData` 的文件夹。
+- **手机**：[Android 9+，WebView 110+](docs/ANDROID.md)。测试 APK 使用项目本地开发签名。换签名、卸载或清空应用前，先在「资料接力」导出可恢复的完整备份。
+- **网页**：首次联网打开 [GitHub Pages](https://icebearhound.github.io/MindGap/)。想完整离线使用，在「学习画像 → 安装与离线使用」提前下载离线包；安装和下载是两步。[离线与更新](docs/WEB.md)
+
+默认使用本机中文 BGE 检索、原文引导和有明确适用范围的题型复算；内置普通话转写和照片识字。生成式讲解另选 **学习画像 → 讲解引擎 → 选择本机模型文件**，导入 [Qwen3-0.6B-Q4_K_M.gguf](tools/licenses/Qwen3-0.6B-Q4_K_M.md) 后启用。设备需有足够内存，短题也可能有误或等待较久。Windows 还可以选择已运行的本机 Ollama。模型文件、提醒权限和界面外观不跨设备同步。
+
+## 从源码运行
+
+使用 Node.js 24 和 npm，以下命令均在本目录。`studio/index.html` 是新版构建入口，**不要双击仓库下的 `index.html` 启动新版**，那是保存早期资料入口的[旧原型](docs/PROTOTYPE.md)。
+
+```powershell
+npm ci
+npm run dev
+# 浏览器打开 http://127.0.0.1:4176/ ；Ctrl+C 停止
+npm test
+npm run build
+npm run verify:publish
+npm run preview
+# 生产预览 http://127.0.0.1:4177/
+```
+
+正式 Worker 不接受开发服务器的浏览器来源；离线学习不受影响。对接本地 Worker 的方法见[本地联调](docs/CONNECT.md)。构建会准备 ORT、图标、课件阅读器、[许可清单](docs/THIRD_PARTY.md)和 PWA 版本目录。离线清单生成后不得再改 `dist` 内的字节。
+
+### 打包原生客户端
+
+先完成上面的生产构建。在 Windows 上使用 PowerShell 7.2+，产物默认位于仓库根的 `release`。两端打包直接复用同一份 `dist`。只需安装要构建的平台工具：
+
+```powershell
+# Windows：.NET 10 SDK、Inno Setup 7（含简体中文语言文件）
+./tools/windows.ps1 -Compiler 'C:\Program Files\Inno Setup 7\ISCC.exe'
+# 只构建解压包，无需 Inno Setup
+./tools/windows.ps1 -PortableOnly
+# Android：JDK 17、Android SDK Platform 36、Build Tools 36.0.0
+./tools/android.ps1
+```
+
+不要将签名密钥、个人备份、真实二维码或发布包提交到源代码仓库。Android 正式签名说明见 [ANDROID.md](docs/ANDROID.md)。私有仓库主分支按[发布工作流](../.github/workflows/pages.yml)仅上传通过白名单检查的 `dist`，不部署 Worker；后端独立使用 [D1 迁移与 Worker 发布](docs/CLOUD-SERVER.md)。
+
+### 回归验证
+
+`npm test` 运行客户端与云端策略单测及严格类型检查。安装 Python 3.10+、Playwright 和 Chrome，保持生产预览打开，另起终端运行：
+
+```powershell
+py -X utf8 tests/client_smoke.py --output ../.work/evidence
+```
+
+测试使用新建的临时配置和模拟媒体，涵盖可点击来源、画像追问、局部遮挡、图像识字、闭卷复习、保存恢复、删除与归档等。`tests/link_smoke.py` 专测双设备互联，`tests/ui_smoke.py` 针对旧原型。`tests/ink_smoke.py` 和 `tests/handout_smoke.py` 提供专项验证。
+
+## 项目结构
+
+| 目录 | 责任 |
+| --- | --- |
+| `studio/src/core` | 课堂与资料结构、事务保存、录音回放、时间线、学习包 |
+| `studio/src/screens`、`ui` | 响应式工作台、笔记编辑、课程与日程交互 |
+| `studio/src/intelligence`、`grounding`、`perception` | 资料检索、题型复算、个性化解释和本机识别 |
+| `studio/src/link`、`network`、`pwa` | 近端传输、密钥账号和同步、前端离线缓存 |
+| `native` | Windows WinForms/WebView2、Android 原生服务和 WebView |
+| `cloud` | 专用 Cloudflare Worker、D1 schema 与本地测试 |
+| `tools`、`tests`、`docs` | 打包、授权、专项回归与使用文档 |

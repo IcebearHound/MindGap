@@ -1,0 +1,90 @@
+import type { Lesson, Note, Workspace, Attempt } from './model.ts';
+import { pageOf } from './timeline.ts';
+import { proofLabel } from './practice.ts';
+
+export type Gap = ReturnType<typeof gapFor>;
+type Links = { cards: Lesson['cards']; asked: Lesson['history']; attempts: Attempt[]; self: Attempt[] };
+function index(l: Lesson) {
+  const links = new Map<string, Links>();
+  const at = (id: string) => {
+    let slot = links.get(id);
+    if (!slot) {
+      slot = { cards: [], attempts: [], asked: [], self: [] };
+      links.set(id, slot);
+    }
+    return slot;
+  };
+  const refs = new Map<string, Links>();
+  for (const c of l.cards)
+    if (c.note) {
+      const item = at(c.note);
+      item.cards.push(c);
+      refs.set(c.id, item);
+    }
+  for (const h of l.history) if (h.note) at(h.note).asked.push(h);
+  for (const a of l.attempts) refs.get(a.card)?.[a.self ? 'self' : 'attempts'].push(a);
+  return at;
+}
+export function gapFor(l: Lesson, n: Note, linked = index(l)(n.id)) {
+  const page = pageOf(l, n);
+  const { cards, attempts, self, asked } = linked;
+  const last = attempts.at(-1);
+  const tested = last && last.correct && !last.hint;
+  const current = cards.filter((c) => !c.archived);
+  const best =
+    current.find((c) => last?.card === c.id) ??
+    current.find((c) => c.topic || c.derived?.options) ??
+    current[0];
+  const status = last
+    ? proofLabel(attempts, last)
+    : self.length
+      ? '仅有自评'
+      : n.solved
+        ? '手动解决'
+        : asked.length
+          ? '已问过，待验证'
+          : '待解惑';
+  return { l, n, page, cards, asked, attempts, last, self, best, status, tested: !!tested };
+}
+// A shared page alone does not show that an exercise tests this question.
+export function gaps(w: Workspace) {
+  return w.lessons
+    .flatMap((l) => {
+      const at = index(l);
+      return l.notes.filter((n) => n.type === 'question').map((n) => gapFor(l, n, at(n.id)));
+    })
+    .sort(
+      (a, b) =>
+        Number(!!a.n.sample) - Number(!!b.n.sample) ||
+        Number(!!a.n.solved) - Number(!!b.n.solved) ||
+        b.n.updated - a.n.updated,
+    );
+}
+
+export function latestStumbles<T extends { a: Attempt }>(newest: T[]) {
+  const seen = new Set<string>();
+  return newest.filter(({ a }) => {
+    if (seen.has(a.card)) return false;
+    seen.add(a.card);
+    return !a.correct || a.hint;
+  });
+}
+/** Only count a recovery once per card for a date, following an earlier
+ * wrong or assisted attempt on a previous date, on a new objective item. */
+export function recovered(w: Workspace, day: string) {
+  return w.lessons.flatMap((l) => {
+    const prior = new Map<string, { questions: Set<string>; needsHelp: boolean }>();
+    const passed = new Map<string, { l: Lesson; a: Attempt }>();
+    for (const a of l.attempts) {
+      if (a.self || a.day > day) continue;
+      const seen = prior.get(a.card) ?? { questions: new Set<string>(), needsHelp: false };
+      if (a.day < day) {
+        seen.needsHelp = !a.correct || a.hint;
+      } else if (!a.correct || a.hint) passed.delete(a.card);
+      else if (seen.needsHelp && !seen.questions.has(a.question.trim())) passed.set(a.card, { l, a });
+      seen.questions.add(a.question.trim());
+      prior.set(a.card, seen);
+    }
+    return [...passed.values()];
+  });
+}

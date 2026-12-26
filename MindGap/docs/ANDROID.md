@@ -1,0 +1,45 @@
+# 知隙 Android 客户端
+
+在 Android 9（API 28）及以上的手机上安装 `MindGap-Android-0.9.0.apk`，打开「知隙」即可使用。需要系统 WebView 110 或更新版本；如果看到版本提示，请先更新 Android 系统 WebView 或 Chrome。上课前可在飞行模式下试录十秒，拍一张照片，再停止并回听，确认麦克风和录音环境合适。
+
+## 录音、资料和提醒
+
+- **录音。** 先取得授课者和相关人员许可，再在前台开始录音并授权麦克风。录音由 Android 前台服务处理；打开系统相机、文件选择器或熄屏时，录音仍可继续。单次最长 4 小时，剩余空间不足时会提前停止。暂停期间不累加课堂时间。允许通知后也可在通知栏停止录音，回到知隙完成入库。
+- **文件。** 文件选择器只授予本次选中的内容，不需要整个存储空间的访问权。系统相机向本次拍摄专用的临时地址写入照片，无需向知隙授予相机权限。来自其他应用的分享只进入临时区；确认来源和内容后再导入。导出时请保留原扩展名；“分享”会打开系统分享界面，接收方的处理取决于所选应用。
+- **提醒。** 允许系统通知并开启应用内提醒后，原生端最多安排最近 60 条未来提醒。使用非精确闹钟，省电策略可能延迟送达。设备重启或强行停止应用后，请再次打开知隙，让日程重新同步。
+- **保留数据。** 正常停止的录音先保存在私有目录，界面确认已保存后再清理临时音频。强行停止进程、设备关机或空间耗尽可能使进行中的录音不完整。卸载、清空应用数据或切换签名之前，请先导出并核对学习包。
+
+## 构建可安装 APK
+
+在 Windows 使用 PowerShell 7.2+、JDK 17、Android SDK Platform 36 和 Build Tools 36.0.0。设置当前终端的 `JAVA_HOME` 与 `ANDROID_HOME`，分别指向 JDK 和 SDK 根目录。下列命令从 `MindGap` 目录执行：
+
+```powershell
+npm ci
+npm run build
+npm run android
+```
+
+已有完整 `dist` 时，直接执行 `./tools/android.ps1` 即可。脚本调用 SDK 内的 aapt2、D8、zipalign、apksigner 和 JDK 编译工具，检查版本号、资源条目及长度，再校验 APK 签名和对齐。此步骤无需联网、Gradle、ADB 或运行中的模拟器。默认产物为 `../release/MindGap-Android-0.9.0.apk`。包名 `cn.mindgap.study`，当前版本码 900，目标 API 36。
+
+首个本地构建会在 `../.work/android` 创建独立的开发证书库和由当前 Windows 用户保护的口令文件。后续开发构建复用该身份，以便覆盖安装。请勿随 APK 分发构建工作目录或密钥。即使是开发签名，应用也不开放 WebView 调试。
+
+**正式签名。** 仅在已有受管签名证书的发布环境中使用。由密钥管理系统注入 `MINDGAP_ANDROID_KEYSTORE`（证书库路径）、`MINDGAP_ANDROID_KEY_ALIAS`、`MINDGAP_ANDROID_STORE_PASS`、`MINDGAP_ANDROID_KEY_PASS`，再执行 `./tools/android.ps1 -Release -OutputApk ../release/MindGap-Android-production.apk`。缺少配置时构建会失败。开发签名与正式签名不能互相覆盖安装。
+
+## 开发联调
+
+可以用独立的可信界面目录验证原生功能，不必改动 `dist`：
+
+```powershell
+./tools/android.ps1 -WebRoot ../.work/android/fixture -OutputApk ../.work/android/smoke.apk
+```
+
+测试目录要有 `index.html` 和独立脚本。夹具和正式应用使用相同的包名与存储源，**只在隔离的测试模拟器中安装夹具**。不要加载不受信任的页面。正式签名只接受项目的 `dist`。
+
+[原生入口](../native/android/app/src/main/java/cn/mindgap/study/StudyActivity.java) 以 `https://appassets.androidplatform.net/index.html` 加载 APK 内资源。[本地资源处理器](../native/android/app/src/main/java/cn/mindgap/study/LocalContent.java) 校验来源与路径，拒绝非本地请求和页面跳转。应用清单不申请 `INTERNET`。WebView 仅通过 [消息桥](../studio/src/core/native.ts) 交换 JSON；外来文件不以可执行脚本类型提供。
+
+- **初始化。** 注册 `mg-back`、`mg-resume`、`mg-incoming`、`mg-event` 监听后发送 `state`。首次 `state` 会释放冷启动时暂存的分享和日程事件。旧页面的操作不要在恢复时重复提交。
+- **录音。** `record.start` 使用小写 UUID 作为录音标识。状态中的 `elapsed` 是毫秒，暂停时保持不变。停止后用 `record.status.pending` 中的标识读取同源 `/recordings/{id}`（M4A、AAC 单声道）。确认本地事务成功后再调用 `record.saved`，失败则保留待处理文件。
+- **导出。** `export.begin` 声明文件名、类型、总字节数与分享意图；依次等待每个 `export.chunk` 完成，原始块最大 256 KiB。原生端核对总长度后才打开系统界面。保存成功在写入完成后返回；分享成功仅表示已交给系统。中断用 `export.cancel` 结束未提交的传输。
+- **接收。** `mg-incoming` 携带文本、错误或临时文件描述 `{url,name,type,size}`。确认导入或主动放弃后调用 `incoming.done` 清理临时文件。过期的收件、拍照和分享缓存会在后续启动时清理。
+
+验收时至少覆盖：首次拒绝与允许录音、暂停和恢复、切换相机、熄屏、通知停止、待入库录音恢复、选择多种扩展名、取消保存和文件往返、通知点入，以及离线 Worker 模型加载。模拟器可验证服务状态、录音容器和时间线；真实课堂的收音质量及厂商后台限制须在目标手机上检查。

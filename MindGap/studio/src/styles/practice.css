@@ -1,0 +1,252 @@
+.suggested {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.suggested details {
+  font-size: 0.9rem;
+  color: var(--sub);
+}
+.suggested summary,
+.suggested label {
+  cursor: pointer;
+}
+.suggested details p {
+  margin-block: 9px;
+}
+.suggested label b {
+  overflow-wrap: anywhere;
+}
+.suggested .badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.review-list {
+  display: flex;
+  flex-direction: column;
+}
+.review-row,
+.review-source {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+}
+.review-row {
+  padding: 15px 0;
+}
+.review-row:not(:last-child) {
+  border-bottom: 1px solid var(--line);
+}
+.review-list .review-row:first-child {
+  padding-top: 6px;
+}
+.review-list .review-row:last-child {
+  padding-bottom: 5px;
+}
+.review-source {
+  flex: 1;
+  justify-content: flex-start;
+  text-align: left;
+}
+.review-source b {
+  font-size: 0.986rem;
+}
+.review-source .item-text {
+  gap: 5px;
+}
+.review-row .btn {
+  gap: 2px;
+  padding: 6px 10px;
+}
+.review-row .btn svg {
+  stroke-width: 2.35;
+}
+.review-page section > .segments {
+  margin-bottom: 20px;
+}
+.review-hero {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr 1fr;
+  align-items: center;
+  margin-bottom: var(--gap);
+  padding: 26px;
+  background: linear-gradient(112deg, var(--brand-soft), var(--paper) 58%);
+}
+.review-big {
+  font-weight: 785;
+  font-size: 2.28rem;
+  color: var(--brand-text);
+  margin: 1px 0 14px;
+}
+.review-big span,
+.stat-block span,
+.stat-block small {
+  font-size: 0.91rem;
+  font-weight: 515;
+  color: var(--sub);
+}
+.stat-block {
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-left: clamp(20px, 4vw, 60px);
+}
+.stat-block b {
+  font-size: 1.92rem;
+  font-weight: 750;
+}
+.stat-block small {
+  font-size: 0.82rem;
+  font-weight: 450;
+}
+.how-spaced {
+  justify-content: flex-start;
+  padding: 14px 16px;
+  border-radius: 14px;
+  font-weight: 530;
+  color: var(--brand-text);
+}
+.how-spaced svg:last-child {
+  margin-left: auto;
+}
+.challenge h3 {
+  font-size: 1.13rem;
+  line-height: 1.82;
+}
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.answers button {
+  padding: 14px 15px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  gap: 12px;
+  font-size: 0.99rem;
+  justify-content: start;
+  text-align: left;
+  word-break: break-word;
+}
+.answers b {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  width: 29px;
+  height: 29px;
+  background: var(--paper);
+  display: grid;
+  place-items: center;
+  font-size: 0.9rem;
+  font-weight: 680;
+  flex: none;
+}
+.answers button[aria-pressed='true'] {
+  color: var(--brand-text);
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+.answers button[aria-pressed='true'] b {
+  color: #fff;
+  background: var(--brand);
+  border-color: transparent;
+}
+.grade-result {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 16px;
+  background: var(--badbg);
+  color: var(--bad);
+  border-radius: 14px;
+}
+.grade-result.pass {
+  background: var(--successbg);
+  color: var(--success);
+}
+.grade-result h2 {
+  color: inherit;
+}
+.grade-result p {
+  font-size: 0.86rem;
+  color: var(--fore);
+  margin-top: 4px;
+}
+.grade-result > span {
+  background: var(--paper);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+@media (hover: hover) {
+  .review-source:hover b {
+    color: var(--brand-text);
+  }
+  .answers button:hover {
+    border-color: var(--brand);
+  }
+}
+@media (max-width: 740px) {
+  .review-hero {
+    grid-template-columns: 1fr 1fr 1fr;
+    padding: 18px;
+    gap: 12px;
+  }
+  .review-hero > div:first-child {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    margin-bottom: 6px;
+  }
+  .review-big {
+    flex: 1;
+    font-size: 1.7rem;
+    margin: 0;
+  }
+  .stat-block {
+    padding-left: 13px;
+  }
+  .stat-block:nth-child(2) {
+    padding-left: 0;
+    border: 0;
+  }
+  .stat-block span {
+    font-size: 0.86rem;
+  }
+  .stat-block b {
+    font-size: 1.4rem;
+  }
+  .stat-block small {
+    font-size: 0.75rem;
+  }
+  .review-row,
+  .review-source {
+    gap: 10px;
+  }
+  .review-source b {
+    font-size: 0.94rem;
+  }
+  .review-source .item-text small {
+    font-size: 0.78rem;
+  }
+  .review-row .btn {
+    padding-inline: 8px;
+  }
+  .review-page .page-heading p {
+    display: none;
+  }
+  .review-row:has(.due-tag) .course-icon {
+    display: none;
+  }
+  .review-row .due-tag {
+    font-size: 0.75rem;
+    max-width: 58px;
+  }
+}

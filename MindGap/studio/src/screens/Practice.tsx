@@ -1,0 +1,814 @@
+import { useState, useMemo } from 'react';
+import { suggestQuestions } from '../questions/index.ts';
+import {
+  ArrowRight,
+  BookCheck,
+  BookOpen,
+  BrainCircuit,
+  CalendarPlus,
+  Check,
+  ChevronRight,
+  Clock3,
+  Eye,
+  Lightbulb,
+  Plus,
+  RotateCcw,
+  Target,
+  Trash2,
+} from 'lucide-react';
+import {
+  allCards,
+  assess,
+  challenge,
+  dueCards,
+  evidence,
+  fromSource,
+  nextVariant,
+  proofLabel,
+} from '../core/practice.ts';
+import { QuestionPanel } from '../ui/Questions.tsx';
+import { findLesson, type Lesson, type Card, type Note, type Attempt } from '../core/model.ts';
+import { clock, relativeDay, today } from '../core/time.ts';
+import { timeline } from '../core/timeline.ts';
+import { useData, change, update, getLesson } from '../core/vault.ts';
+import { openLesson } from '../core/open.ts';
+import {
+  Btn,
+  Badge,
+  IconBtn,
+  Field,
+  Form,
+  Segments,
+  Row,
+  Empty,
+  PageHeader,
+  Section,
+  CourseIcon,
+  Callout,
+  confirmAction,
+  explain,
+  useLayer,
+} from '../ui/common.tsx';
+import { close, go, dismiss, sheet, toast } from '../core/navigation.ts';
+import { addReview } from './Planner.tsx';
+import { Rich } from '../ui/Rich.tsx';
+import { pause } from '../core/media.ts';
+import { RecallFigure } from '../ui/Memory.tsx';
+import '../styles/practice.css';
+
+export function proposals(l: Lesson, page?: number, note?: Note) {
+  pause();
+  sheet('从课件出题', <Proposals id={l.id} page={page} note={note} />, 'l');
+}
+function Proposals({ id, page, note }: { id: string; page?: number; note?: Note }) {
+  const l = findLesson(useData(), id);
+  const [scope, setScope] = useState<'本页' | '整节课'>(page == null ? '整节课' : '本页');
+  const [picked, choose] = useState<Set<string>>(new Set());
+  const [revealed] = useState(() => new Set<string>());
+  const items = useMemo(
+    () => suggestQuestions(l, scope === '本页' ? page : undefined, 12, timeline(l)),
+    [scope, l, page],
+  );
+  const selected = items.filter((i) => picked.has(i.question));
+  return (
+    <Form
+      label={'加入复习 · ' + selected.length}
+      disabled={!selected.length}
+      extra={
+        <Btn small tone="quiet" onClick={() => makeCard(l, page ?? l.page, { note })}>
+          自己写题
+        </Btn>
+      }
+      onSubmit={() => {
+        const cards: Card[] = selected.map(({ question, answer, page, time, ...derived }) => ({
+          ...fromSource(page, time, question, answer, note),
+          question,
+          derived,
+          support: revealed.has(question) ? 'solution' : undefined,
+        }));
+        change(id, (x) => {
+          for (const c of cards)
+            if (!x.cards.some((a) => a.question === c.question && !a.archived)) x.cards.push(c);
+        });
+        dismiss();
+        toast('已加入 ' + cards.length + ' 张复习卡', 'ok', {
+          label: '开始练习',
+          fn: () => practice(getLesson(id), cards[0]),
+        });
+      }}
+    >
+      <div className="between wrap">
+        <Badge tone={l.tone}>{l.title}</Badge>
+        {page != null && !note && (
+          <Segments
+            options={['本页', '整节课']}
+            label="出题范围"
+            value={scope}
+            onChange={(s) => {
+              setScope(s);
+              choose(new Set());
+            }}
+          />
+        )}
+      </div>
+      {note && (
+        <div className="box">
+          <b>关联疑问</b>
+          <p>{note.text}</p>
+        </div>
+      )}
+      <Callout icon={BrainCircuit}>
+        从课件、词条和转写提取条件。迁移题可自动判定，其他题根据原文自评。只加入你选中的题。
+      </Callout>
+      {items.length === 0 && (
+        <Empty title="可用的题目依据不足" detail="补充一段定义、推导或条件，再试一次。也可以自己写题。" />
+      )}
+      {items.map((item) => {
+        const exists = l.cards.some((x) => x.question === item.question && !x.archived);
+        return (
+          <div className="box suggested" key={item.question}>
+            <label className="row">
+              <input
+                type="checkbox"
+                disabled={exists}
+                checked={exists || picked.has(item.question)}
+                onChange={() => {
+                  const next = new Set(picked);
+                  if (!next.delete(item.question)) next.add(item.question);
+                  choose(next);
+                }}
+              />
+              <b>{item.question}</b>
+            </label>
+            <div className="between wrap">
+              <span className="sub small-text">
+                {item.kind}
+                {exists ? ' · 已加入' : ''}
+              </span>
+              <button
+                type="button"
+                className="link"
+                onClick={() => openLesson(l, { page: item.page, time: item.time })}
+              >
+                {item.source} · P{item.page + 1}
+                <ChevronRight size={14} />
+              </button>
+            </div>
+            {item.options && (
+              <div className="actions">
+                {item.options.map((s, i) => (
+                  <Badge tone="gray" key={i}>
+                    {'ABCD'[i]}　{s}
+                  </Badge>
+                ))}
+              </div>
+            )}
+            <details
+              onToggle={(e) => {
+                if (e.currentTarget.open) revealed.add(item.question);
+              }}
+            >
+              <summary>查看依据与参考答案</summary>
+              <p>{item.quote}</p>
+              <div className="brand-ink">
+                {item.key != null ? 'ABCDEF'[item.key] + ' · ' : ''}
+                {item.answer}
+              </div>
+              <p>已查看答案，首次练习不计为独立答对。</p>
+            </details>
+          </div>
+        );
+      })}
+    </Form>
+  );
+}
+export function makeCard(
+  l: Lesson,
+  page: number,
+  entry?: { note?: Note; question?: string; answer?: string; time?: number; figure?: Card['figure'] },
+) {
+  const current = l.slides[page];
+  const n = entry?.note;
+  const q = entry?.question ?? (n?.type === 'question' ? n.text : '用自己的话解释：' + current.title);
+  const ans =
+    entry?.answer ?? (n && n.type !== 'question' ? n.text + (n.ocr ? '\n' + n.ocr : '') : current.text);
+  const card = fromSource(page, entry?.time ?? n?.time ?? timeline(l)[page].start, q, ans, n);
+  if (entry?.figure) card.figure = entry.figure;
+  return editCard(l, card, true);
+}
+function editCard(l: Lesson, c: Card, fresh = false) {
+  if (!fresh && c.derived?.options && challenge(l, c).question === c.question) {
+    change(l.id, (x) => {
+      x.cards.find((card) => card.id === c.id)!.support = 'solution';
+    });
+    c = getLesson(l.id).cards.find((card) => card.id === c.id)!;
+  }
+  sheet(
+    fresh ? '新建复习卡' : '编辑复习卡',
+    <Form
+      protect
+      label={fresh ? '加入复习' : '保存更改'}
+      onSubmit={(form) => {
+        const question = String(form.get('question')).trim(),
+          answer = String(form.get('answer')).trim(),
+          due = String(form.get('due'));
+        if (!question || !answer) throw Error('请输入问题和核对依据。');
+        const card = { ...c, question, answer, due };
+        if ((c.derived || c.topic) && (c.question !== question || c.answer !== answer)) {
+          delete card.derived;
+          delete card.topic;
+          delete card.support;
+        }
+        change(l.id, (x) => {
+          if (fresh) x.cards.push(card);
+          else x.cards = x.cards.map((old) => (old.id === card.id ? card : old));
+        });
+        toast('已加入 · ' + relativeDay(due) + '复习', 'ok', { label: '查看', fn: () => go('review') });
+      }}
+    >
+      <Badge tone={l.tone}>
+        {l.course} · P{c.page + 1} · {clock(c.time)}
+      </Badge>
+      {c.figure && <Callout>练习时将先遮住选区，写下回忆后即可核对原图。区域会随本张卡保存。</Callout>}
+      {(c.derived || c.topic) && (
+        <Callout>
+          更改题目或核对依据后，本卡会改为自评回忆，避免选项与题目不一致。
+          {c.support === 'solution' ? '下次作答会注明已查看答案。' : ''}
+        </Callout>
+      )}
+      <Field label={c.topic ? '知识点' : '合上原文时看到的问题'}>
+        <textarea rows={2} data-focus required maxLength={1800} name="question" defaultValue={c.question} />
+      </Field>
+      <Field label="核对依据">
+        <textarea rows={5} required maxLength={12000} name="answer" defaultValue={c.answer} />
+      </Field>
+      <Field label="复习日期">
+        <input type="date" name="due" required defaultValue={c.due} />
+      </Field>
+    </Form>,
+  );
+}
+export function practice(lesson: Lesson, card?: Card) {
+  pause();
+  const l = getLesson(lesson.id);
+  const c = card
+    ? l.cards.find((x) => x.id === card.id)
+    : l.cards.find((x) => !x.archived && x.page === l.page);
+  if (!c) {
+    const text = l.slides[l.page].text;
+    if (!text) return makeCard(l, l.page);
+    const tmp = fromSource(
+      l.page,
+      l.pos,
+      '复述「' + l.slides[l.page].title + '」的前提、结论，再举一个例子。',
+      text,
+    );
+    change(l.id, (x) => {
+      x.cards.push(tmp);
+    });
+    return practice(l, tmp);
+  }
+  sheet(c.topic || c.derived?.options ? '独立练习' : '闭卷回忆', <Challenge id={l.id} card={c.id} />, 'm');
+}
+function Challenge({ id, card }: { id: string; card: string }) {
+  const key = useLayer(),
+    w = useData(),
+    l = findLesson(w, id),
+    c = l.cards.find((x) => x.id === card)!;
+  const [task] = useState(() => challenge(l, c));
+  const [selected, select] = useState(-1),
+    [draft, setDraft] = useState(''),
+    [hint, showHint] = useState(c.support === 'hint'),
+    [reveal, setReveal] = useState(false);
+  const [result, setResult] = useState<ReturnType<typeof assess>>();
+  function grade(correct: boolean) {
+    if (result) return;
+    const record = assess(c, task, task.options?.[selected] ?? draft, correct, hint);
+    update((d) => {
+      const source = findLesson(d, id);
+      source.attempts.push(record.attempt);
+      source.updated = Date.now();
+      const item = source.cards.find((x) => x.id === card)!;
+      item.step = record.step;
+      item.due = record.due;
+      delete item.support;
+      if (record.passed)
+        d.events.forEach((e) => {
+          if (e.card === card && e.date <= today()) e.completed = true;
+        });
+    });
+    setResult(record);
+  }
+  const next = dueCards(w.lessons).find((x) => x.c.id !== card);
+  const ok = result?.passed;
+  const linked = c.note ? l.notes.find((n) => n.id === c.note && n.type === 'question') : undefined;
+  const different = !!result && nextVariant(l, c, task);
+  const tryAgain = !ok && different;
+  function help() {
+    if (!c.support)
+      change(id, (x) => {
+        x.cards.find((a) => a.id === card)!.support = 'hint';
+      });
+    showHint(true);
+  }
+  const origin = () => openLesson(l, { time: c.time, page: c.page });
+  if (result)
+    return (
+      <div className="stack">
+        <div className={'grade-result ' + (ok ? 'pass' : '')}>
+          <span>{ok ? <Check /> : <RotateCcw />}</span>
+          <div>
+            <h2>
+              {ok
+                ? result.attempt.self
+                  ? '已记录你的自评'
+                  : proofLabel(l.attempts, result.attempt)
+                : result.attempt.correct
+                  ? result.attempt.support === 'solution'
+                    ? '对照答案完成'
+                    : '在提示下完成'
+                  : '再看看这个条件'}
+            </h2>
+            <p>
+              {ok
+                ? '下次复习 · ' + relativeDay(result.due)
+                : tryAgain
+                  ? '换个情境，不看提示再试一次。'
+                  : result.attempt.correct
+                    ? '明天再试一次，先不借助提示。'
+                    : '已经留在复习队列，可以回到当时的课堂。'}
+            </p>
+          </div>
+        </div>
+        {task.options && (
+          <div className="small-text stack">
+            <p className="sub">你的选择：{task.options[selected]}</p>
+            <b className="good">正确答案：{task.options[task.key!]}</b>
+          </div>
+        )}
+        <div className="box">
+          <Rich lesson={l} page={c.page} text={task.explanation} />
+        </div>
+        {c.derived && (
+          <div className="callout tone-jade">
+            <BookOpen size={17} />
+            <div>
+              <b>
+                {c.derived.source} · P{c.page + 1}
+              </b>
+              <p>{c.derived.quote}</p>
+            </div>
+          </div>
+        )}
+        <Row
+          icon={BookOpen}
+          title={l.slides[c.page].title}
+          sub={'回到课堂 · P' + (c.page + 1) + ' · ' + clock(c.time)}
+          onClick={origin}
+        />
+        {linked && (
+          <div className="box stack">
+            <small className="sub">回到当时的疑问</small>
+            <p>{linked.text}</p>
+            {ok && !linked.solved && (
+              <Btn
+                tone="soft"
+                icon={Check}
+                onClick={() =>
+                  change(l.id, (x) => {
+                    const n = x.notes.find((v) => v.id === linked.id)!;
+                    n.solved = true;
+                    n.updated = Date.now();
+                  })
+                }
+              >
+                我能解释了，标记为已解决
+              </Btn>
+            )}
+            {linked.solved && <small className="good">已标记为解决</small>}
+          </div>
+        )}
+        <div className="between wrap">
+          <Btn onClick={() => addReview(l, c)} icon={CalendarPlus}>
+            {result.due <= today(1) ? '明天复测' : '安排复测'}
+          </Btn>
+          <Btn
+            tone="accent"
+            icon={ArrowRight}
+            onClick={() => {
+              close(key);
+              if (tryAgain) practice(l, c);
+              else if (next) practice(next.l, next.c);
+            }}
+          >
+            {tryAgain ? '换道题试试' : next ? '练下一张' : '完成'}
+          </Btn>
+        </div>
+      </div>
+    );
+  return (
+    <div className="stack challenge">
+      <div className="between">
+        <Badge tone={l.tone}>{l.course}</Badge>
+        <small className="sub">
+          {task.label} · {c.support === 'solution' ? '已查看答案' : hint ? '已使用提示' : '无提示'}
+        </small>
+      </div>
+      <h3>{task.question}</h3>
+      {c.figure && <RecallFigure lesson={l} card={c} reveal={reveal} />}
+      {task.options ? (
+        <div role="group" aria-label="选项" className="answers">
+          {task.options.map((o, i) => (
+            <button key={i} type="button" onClick={() => select(i)} aria-pressed={selected === i}>
+              <b>{'ABCDEF'[i]}</b>
+              {o}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Field label="你的解释">
+          <textarea
+            data-focus
+            rows={4}
+            maxLength={1850}
+            placeholder="先写下记得的内容，不用追求完整。"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            readOnly={reveal}
+          />
+        </Field>
+      )}
+      {hint && (
+        <Callout icon={Lightbulb} tone="peach">
+          {task.hint}
+        </Callout>
+      )}
+      {reveal ? (
+        <>
+          <div className="box">
+            <small className="sub">核对依据 · P{c.page + 1}</small>
+            <Rich lesson={l} page={c.page} text={task.explanation} />
+          </div>
+          <div className="between">
+            <Btn onClick={() => grade(false)} icon={RotateCcw}>
+              有遗漏
+            </Btn>
+            <Btn tone="accent" onClick={() => grade(true)} icon={Check}>
+              {hint ? '提示后能解释' : '能独立解释'}
+            </Btn>
+          </div>
+        </>
+      ) : (
+        <div className="between wrap">
+          <Btn tone="quiet" icon={Lightbulb} disabled={hint} onClick={help}>
+            {hint ? '已使用提示' : '给我提示'}
+          </Btn>
+          <Btn
+            tone="accent"
+            icon={task.options ? Check : Eye}
+            disabled={task.options ? selected < 0 : !draft.trim()}
+            onClick={() => (task.options ? grade(selected === task.key) : setReveal(true))}
+          >
+            {task.options ? '提交答案' : '对照原文'}
+          </Btn>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function cardInfo(l: Lesson, c: Card) {
+  sheet('复习卡详情', <CardInfo id={l.id} card={c.id} />);
+}
+function CardInfo({ id, card }: { id: string; card: string }) {
+  const w = useData(),
+    l = findLesson(w, id),
+    c = l.cards.find((c) => c.id === card)!;
+  const log = l.attempts.filter((a) => a.card === card).reverse();
+  return (
+    <div className="stack">
+      <div className="row wrap">
+        <Badge tone={l.tone}>{l.course}</Badge>
+        <Badge tone="gray">{evidence(l, c)}</Badge>
+        <span className="grow" />
+        <IconBtn
+          label={c.archived ? '恢复复习卡' : '移出队列'}
+          icon={c.archived ? RotateCcw : Trash2}
+          onClick={() =>
+            confirmAction(
+              c.archived ? '恢复复习卡？' : '移出复习队列？',
+              '会保留已有练习记录。',
+              () => {
+                change(id, (x) => {
+                  x.cards.find((a) => a.id === card)!.archived = !c.archived;
+                });
+                dismiss();
+              },
+              c.archived ? '恢复' : '移出',
+              !c.archived,
+            )
+          }
+        />
+      </div>
+      <h2>{c.question}</h2>
+      <Row
+        icon={BookOpen}
+        title={l.slides[c.page].title}
+        sub={'P' + (c.page + 1) + ' · ' + clock(c.time) + ' · 回看课堂'}
+        onClick={() => openLesson(l, { page: c.page, time: c.time })}
+      />
+      <div className="actions">
+        <Btn icon={BrainCircuit} tone="accent" onClick={() => practice(l, c)}>
+          开始练习
+        </Btn>
+        <Btn icon={CalendarPlus} onClick={() => addReview(l, c)}>
+          安排日程
+        </Btn>
+        <Btn tone="quiet" onClick={() => editCard(l, c)}>
+          编辑
+        </Btn>
+      </div>
+      {log.length > 0 && (
+        <div>
+          <Section title="练习记录" count={log.length} />
+          {log.map((a) => (
+            <AttemptRow key={a.id} l={l} a={a} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+function AttemptRow({ l, a }: { l: Lesson; a: Attempt }) {
+  return (
+    <Row
+      title={<span className="clamp">{a.question}</span>}
+      sub={
+        relativeDay(a.day) +
+        ' · ' +
+        (a.self ? '自评' : '客观题') +
+        (a.support === 'solution' ? ' · 已阅答案' : a.hint ? ' · 看过提示' : ' · 无提示')
+      }
+      lead={
+        <Badge tone={a.correct && !a.hint ? 'jade' : 'peach'}>
+          {a.correct
+            ? a.support === 'solution'
+              ? '对照答案'
+              : a.hint
+                ? '借助提示'
+                : a.self
+                  ? '自评通过'
+                  : '答对'
+            : '待回看'}
+        </Badge>
+      }
+      onClick={() =>
+        sheet(
+          '练习记录',
+          <div className="stack">
+            <Badge tone={a.correct && !a.hint ? 'jade' : 'peach'}>{proofLabel(l.attempts, a)}</Badge>
+            <h3>{a.question}</h3>
+            <small className="sub">你的回答</small>
+            <p className="pre">{a.prompt}</p>
+            {a.correctChoice && <b className="good">正确选项：{a.correctChoice}</b>}
+            <small className="sub">核对依据</small>
+            <Rich lesson={l} page={a.page} text={a.answer} />
+            <Btn onClick={() => openLesson(l, { page: a.page })}>回到 P{a.page + 1}</Btn>
+          </div>,
+        )
+      }
+    />
+  );
+}
+export function ReviewList({
+  limit,
+  day = today(),
+  all = false,
+  archived = false,
+}: {
+  limit?: number;
+  day?: string;
+  all?: boolean;
+  archived?: boolean;
+}) {
+  const w = useData();
+  const list = archived
+    ? w.lessons.flatMap((l) => l.cards.filter((c) => c.archived).map((c) => ({ c, l })))
+    : all
+      ? allCards(w.lessons)
+      : dueCards(w.lessons, day);
+  if (!list.length)
+    return (
+      <Empty
+        icon={BookCheck}
+        title={archived ? '还没有移出的复习卡' : '当前队列已清空'}
+        detail={archived ? '移出后可以在这里恢复。' : '从课件页、笔记或一条答疑中创建复习卡。'}
+      />
+    );
+  return (
+    <div className="review-list">
+      {list.slice(0, limit).map(({ c, l }) => (
+        <div className="review-row" key={c.id}>
+          <button className="review-source" onClick={() => cardInfo(l, c)}>
+            <CourseIcon lesson={l} size={42} />
+            <div className="item-text">
+              <b className="cut">{c.question}</b>
+              <small className="cut">
+                {l.course} · P{c.page + 1} ·{' '}
+                {c.sample && !l.attempts.some((a) => a.card === c.id) ? '示例' : evidence(l, c)}
+              </small>
+            </div>
+          </button>
+          {all && (
+            <small className={'due-tag ' + (c.due < today() ? 'bad' : 'sub')}>{relativeDay(c.due)}</small>
+          )}
+          {archived ? (
+            <Btn tone="quiet" small onClick={() => cardInfo(l, c)}>
+              查看
+            </Btn>
+          ) : (
+            <Btn tone="soft" small onClick={() => practice(l, c)}>
+              练习
+              <ChevronRight size={13} />
+            </Btn>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+export default function Review() {
+  const w = useData(),
+    cards = dueCards(w.lessons);
+  const attempts = w.lessons
+    .flatMap((l) => l.attempts.map((a) => ({ l, a })))
+    .sort((x, y) => y.a.answerAt - x.a.answerAt);
+  const independent = attempts.filter(({ a }) => a.correct && !a.hint && !a.self);
+  const [mode, setMode] = useState<'待复习' | '全部' | '记录' | '已移出'>('待复习');
+  const first = cards[0];
+  return (
+    <div className="page review-page">
+      <PageHeader title="复习" sub="先尝试，再对照。提示和独立完成分开记录。">
+        {w.lessons.length > 0 && (
+          <Btn
+            icon={BrainCircuit}
+            tone="accent"
+            onClick={() =>
+              sheet(
+                '选择出题课堂',
+                <>
+                  {w.lessons.map((l) => (
+                    <Row
+                      key={l.id}
+                      lead={<CourseIcon lesson={l} />}
+                      title={l.title}
+                      sub={l.course}
+                      onClick={() => proposals(l)}
+                    />
+                  ))}
+                </>,
+              )
+            }
+          >
+            从课件出题
+          </Btn>
+        )}
+        <Btn
+          icon={Plus}
+          onClick={() => {
+            if (!w.lessons.length) return go('library');
+            sheet(
+              '从课件创建复习卡',
+              <>
+                {w.lessons.map((l) => (
+                  <Row
+                    lead={<CourseIcon lesson={l} />}
+                    key={l.id}
+                    title={l.title}
+                    sub={l.course}
+                    onClick={() =>
+                      sheet(
+                        '选择课件页',
+                        <>
+                          {l.slides.map((s, i) => (
+                            <Row
+                              key={i}
+                              lead={<Badge>P{i + 1}</Badge>}
+                              title={s.title}
+                              onClick={() => {
+                                dismiss();
+                                makeCard(l, i);
+                              }}
+                            />
+                          ))}
+                        </>,
+                      )
+                    }
+                  />
+                ))}
+              </>,
+            );
+          }}
+        >
+          复习卡
+        </Btn>
+      </PageHeader>
+      <section className="surface review-hero">
+        <div>
+          <div className="row sub">
+            <BrainCircuit size={19} />
+            今日可练
+          </div>
+          <div className="review-big">
+            {cards.length}
+            <span> 张复习卡</span>
+          </div>
+          {first ? (
+            <Btn tone="accent" onClick={() => practice(first.l, first.c)}>
+              开始练习
+              <ArrowRight size={16} />
+            </Btn>
+          ) : (
+            <Btn tone="soft" onClick={() => go('library')}>
+              回到课程
+            </Btn>
+          )}
+        </div>
+        <div className="stat-block">
+          <span>独立答对</span>
+          <b>{independent.length}</b>
+          <small>客观题 · 无提示</small>
+        </div>
+        <div className="stat-block">
+          <span>辅助作答</span>
+          <b>{attempts.filter((x) => x.a.hint).length}</b>
+          <small>提示或答案</small>
+        </div>
+        <div className="stat-block">
+          <span>自评记录</span>
+          <b>{attempts.filter((x) => x.a.self).length}</b>
+          <small>闭卷回忆</small>
+        </div>
+      </section>
+      <div className="equal-side">
+        <section className="surface pad">
+          <Segments
+            label="复习队列"
+            value={mode}
+            options={['待复习', '全部', '记录', '已移出']}
+            onChange={setMode}
+          />
+          {mode === '记录' ? (
+            <div className="attempts">
+              {attempts.length ? (
+                attempts.map(({ a, l }) => <AttemptRow a={a} l={l} key={a.id} />)
+              ) : (
+                <Empty title="尚未练习" icon={Target} />
+              )}
+            </div>
+          ) : (
+            <ReviewList all={mode === '全部'} archived={mode === '已移出'} />
+          )}
+        </section>
+        <div className="stack">
+          <QuestionPanel />
+          <section className="surface pad">
+            <Section title="课件回忆" icon={BookOpen} />
+            {w.lessons.length ? (
+              w.lessons.map((l) => (
+                <Row
+                  key={l.id}
+                  title={l.title}
+                  sub={l.course + ' · ' + l.slides.length + ' 页'}
+                  lead={<CourseIcon lesson={l} />}
+                  onClick={() => openLesson(l, { study: true })}
+                />
+              ))
+            ) : (
+              <Empty title="还没有课件" />
+            )}
+          </section>
+          <button
+            className="callout tone-iris how-spaced"
+            onClick={() =>
+              explain(
+                '复习日期的安排',
+                <>
+                  <p>
+                    每次无提示答对或自评通过后，下一次间隔依次变为 1、3、7、14、30、60
+                    天。答错后留在今天，使用提示后答对则明天再练。
+                  </p>
+                  <p>自评和借助提示均不计入「独立答对」。日程提醒按你手动安排的时间触发。</p>
+                </>,
+              )
+            }
+          >
+            <Clock3 size={18} />
+            复习日期是怎么算的？
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

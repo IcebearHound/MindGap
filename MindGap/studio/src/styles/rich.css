@@ -1,0 +1,84 @@
+.pre,
+.rich {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rich {
+  font-size: 0.975rem;
+  line-height: 1.93;
+  color: var(--fore);
+  user-select: text;
+}
+.rich.live {
+  cursor: text;
+}
+.rich .math {
+  display: inline;
+  white-space: normal;
+  color: var(--ink);
+}
+.math .katex-display {
+  overflow: auto;
+  padding: 0 0 4px;
+}
+.rich code {
+  font-size: 0.92em;
+  padding: 2px 5px;
+  color: var(--brand-text);
+  background: var(--brand-soft);
+  border-radius: 5px;
+}
+.inline-term {
+  display: inline;
+  line-height: inherit;
+  font-weight: inherit;
+  vertical-align: baseline;
+  color: inherit;
+  font-size: inherit;
+  box-shadow: inset 0 -0.38em 0 #8f80fb24;
+  border-radius: 2px;
+  text-decoration: underline;
+  text-decoration-color: #8b7cec88;
+  text-decoration-style: dotted;
+  text-underline-offset: 4px;
+  user-select: text;
+}
+.inline-term:hover {
+  color: var(--brand-text);
+  box-shadow: inset 0 -1.35em 0 #8f80fb26;
+}
+.cite {
+  border-radius: 8px;
+  background: var(--wash);
+  color: var(--sub);
+  padding: 5px 8px;
+  gap: 5px;
+  font-size: 0.79rem;
+  white-space: nowrap;
+  font-weight: 545;
+}
+.cite:hover {
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.source-row .item-text b {
+  font-size: 0.93rem;
+  font-weight: 500;
+  line-height: 1.67;
+}
+.concept {
+  border-radius: 14px;
+  padding: 17px 19px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  margin-top: -4px;
+}
+.concept h2 {
+  color: var(--brand-text);
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+  font-size: 1.15rem;
+}
+.concept p {
+  white-space: pre-line;
+}

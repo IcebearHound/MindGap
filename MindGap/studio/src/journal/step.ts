@@ -1,0 +1,117 @@
+import type { Activity, Card, Lesson, Note, Workspace } from '../core/model.ts';
+import { dateLabel, dayOf, eventStart } from '../core/time.ts';
+import { liveQueues } from '../core/digest.ts';
+import { support, type DayRecord } from './evidence.ts';
+
+type Step = { title: string; why: string; event?: Activity } & (
+  | { kind: 'practice'; l: Lesson; c: Card }
+  | { kind: 'note'; l: Lesson; n: Note }
+  | { kind: 'page'; l: Lesson; page: number }
+  | { kind: 'event'; event: Activity }
+);
+
+export const when = (e: Activity, day: string) =>
+  (e.date === day ? '今天' : dateLabel(e.date)) + ' ' + e.time + ' · ' + e.kind;
+const related = (e: Activity, l: Lesson) =>
+  e.lesson ? e.lesson === l.id : !!e.course.trim() && e.course.trim() === l.course.trim();
+
+export function nextStep(w: Workspace, week: DayRecord[], now = new Date()): Step | undefined {
+  const current = dayOf(now);
+  if (week.at(-1)?.day !== current) return;
+  const { issues, due, near } = liveQueues(w, now);
+  const soon = near.find(
+    (e) => e.kind !== '复习' && e.date <= current && eventStart(e) < +now + 60 * 60 * 1000,
+  );
+  if (soon)
+    return {
+      kind: 'event',
+      event: soon,
+      title: soon.title,
+      why: soon.location || '查看时间、地点和准备事项。',
+    };
+  const review = near.find((e) => e.kind === '复习' && e.card && e.date === current);
+  if (review) {
+    const l = w.lessons.find((l) => l.id === review.lesson);
+    const c = l?.cards.find((c) => !c.archived && c.id === review.card);
+    if (l && c)
+      return { kind: 'practice', l, c, event: review, title: c.question, why: '这是你排在今天的复习。' };
+  }
+  const targets = near.filter((e) => e.kind === '考试' || e.kind === '实验' || e.kind === '复习');
+  const records = week.slice().reverse();
+  const seen = new Set<string>();
+  const retries: Step[] = [];
+  for (const { l, a } of records.flatMap((d) => d.attempts)) {
+    if (seen.has(a.card)) continue;
+    seen.add(a.card);
+    const help = support(a);
+    if (a.correct && !help) continue;
+    const c = l.cards.find((c) => c.id === a.card && !c.archived);
+    if (!c) continue;
+    const event = targets.find((e) => related(e, l));
+    const why =
+      help === 'solution'
+        ? '上次对照了答案，先合上资料再试。'
+        : help
+          ? '上次看过提示，这次先独立想一遍。'
+          : a.self
+            ? '上次自评有遗漏，再试着复述一遍。'
+            : '上次没有答对，重试时留意题目的条件。';
+    retries.push({ kind: 'practice', l, c, title: a.question, why, event });
+  }
+  for (const event of targets) {
+    const retry = retries.find((s) => s.event === event);
+    if (retry) return retry;
+    const issue = issues.find((x) => related(event, x.l));
+    if (issue)
+      return { kind: 'note', ...issue, event, title: issue.n.text, why: '这门课还有一个疑问，回原页核对。' };
+    const card = due.find((x) => related(event, x.l));
+    if (card)
+      return {
+        kind: 'practice',
+        ...card,
+        event,
+        title: card.c.question,
+        why: '这张卡已到期，先做一次回忆练习。',
+      };
+  }
+  if (retries.length) return retries[0];
+  if (issues.length)
+    return {
+      kind: 'note',
+      ...issues[0],
+      title: issues[0].n.text,
+      why: '这个疑问还未解决，回到原页再想一次。',
+    };
+  if (due.length)
+    return { kind: 'practice', ...due[0], title: due[0].c.question, why: '这张卡已到期，试着不看资料回答。' };
+  const event = targets[0] ?? near[0];
+  if (event) return { kind: 'event', title: event.title, event, why: '查看日程，给准备工作留出时间。' };
+  for (const d of records) {
+    const note = d.notes[0];
+    if (note)
+      return {
+        kind: 'note',
+        ...note,
+        title: note.n.text || note.l.title,
+        why: '尝试用自己的话复述，再与这条笔记核对。',
+      };
+    const question = d.questions[0];
+    if (question)
+      return {
+        kind: 'page',
+        l: question.l,
+        page: question.h.page,
+        title: question.h.question,
+        why: '先回答曾经问过的问题，再回原页核对。',
+      };
+    const item = d.attempts[0];
+    if (item)
+      return {
+        kind: 'page',
+        l: item.l,
+        page: item.a.page,
+        title: item.a.question,
+        why: '试着解释答案的依据，再对照原页。',
+      };
+  }
+}

@@ -1,0 +1,787 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { SquareDashed } from 'lucide-react';
+import { openMasks, hasOriginal, RecallCheck } from '../ui/Memory.tsx';
+import {
+  ArrowLeft,
+  ArrowRight,
+  AudioLines,
+  AudioWaveform,
+  BookCheck,
+  BookOpen,
+  BrainCircuit,
+  CalendarClock,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Edit3,
+  Eye,
+  EyeOff,
+  Folder,
+  GraduationCap,
+  Headphones,
+  Lightbulb,
+  Link2,
+  List,
+  Maximize,
+  MessageCircle,
+  Mic,
+  Minimize,
+  MoreHorizontal,
+  Network,
+  NotebookPen,
+  Paperclip,
+  Plus,
+  Presentation,
+  Settings,
+  Share2,
+  Sparkles,
+  Target,
+  Type,
+  Waypoints,
+} from 'lucide-react';
+import { useData, getLesson, data, change } from '../core/vault.ts';
+import { type Lesson as Course, uid } from '../core/model.ts';
+import { today, excerpt, clamp } from '../core/time.ts';
+import { useUI, ui, back, focusMode, go, sheet, toast, work, type Tab } from '../core/navigation.ts';
+import { openMap } from '../core/open.ts';
+import { isBusy, usePlayer, player, loadTrack, playPause, pause, goPage } from '../core/media.ts';
+import { timeline, originLabel, notesAt, cuesAt } from '../core/timeline.ts';
+import { findEvidence } from '../intelligence/retrieval.ts';
+import { MonitorSmartphone } from 'lucide-react';
+import { LinkShortcut, openLink } from '../link/Peer.tsx';
+import {
+  Badge,
+  Btn,
+  IconBtn,
+  CourseIcon,
+  Section,
+  More,
+  Row,
+  Field,
+  Empty,
+  Callout,
+  task,
+} from '../ui/common.tsx';
+import { editTerm, explore, SourceRow } from '../ui/Rich.tsx';
+import { NoteItem, allNotes, noteEditor, photoNote, exportNotes } from '../ui/Notes.tsx';
+import { ask, askHint, supplement, showTurn, Composer } from '../ui/Chat.tsx';
+import { Slide, editSlide, pagePicker } from '../ui/Slides.tsx';
+import { CaptureBar, Playback, Transcript, setAnchor, proofread } from '../ui/Tape.tsx';
+import { manageLesson, attach, confirmRecord, filesFor, startASR } from '../ui/Resources.tsx';
+import { planPage } from './Planner.tsx';
+import { practice, cardInfo, makeCard, proposals } from './Practice.tsx';
+import { shareLesson } from './Transfer.tsx';
+import { openHandout } from '../handout/index.ts';
+import '../styles/lesson.css';
+
+const tabs = [
+  { key: 'notes', title: '笔记', icon: NotebookPen },
+  { key: 'audio', title: '转写', icon: AudioLines },
+  { key: 'chat', title: 'AI 讲解', icon: Sparkles },
+  { key: 'links', title: '关联', icon: Link2 },
+] as const;
+type At = { l: Course; i: number };
+function notes(l: Course) {
+  pause();
+  allNotes(l);
+}
+function PageNotes({ l, i }: At) {
+  const list = useMemo(() => notesAt(l, i), [l, i]);
+  const all = l.notes;
+  const busy = usePlayer((p) => p.recording !== 'off');
+  return (
+    <div className="page-notes">
+      <div className="between">
+        <button className="notes-link" onClick={() => notes(l)}>
+          <b>本页笔记</b>
+          <span>{list.length}</span>
+        </button>
+        <More onClick={() => notes(l)}>全部 {all.length} 条</More>
+      </div>
+      {!list.length ? (
+        <Empty
+          title="给这一页留下线索"
+          detail={busy ? '录音继续，笔记会自动定位到当前时刻。' : '记录一个疑问，或让 AI 对照本页整理要点。'}
+          icon={NotebookPen}
+        >
+          <Btn tone="soft" icon={Plus} small onClick={() => noteEditor(l)}>
+            记一笔
+          </Btn>
+        </Empty>
+      ) : (
+        list.map((n) => <NoteItem l={l} n={n} key={n.id} />)
+      )}
+      {!busy && (
+        <button className="add-supplement" onClick={() => supplement(l, i)}>
+          <Sparkles size={17} />
+          对照课堂补记
+          <ChevronRight size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+function Connections({ l, i }: At) {
+  const pieces =
+    l.slides[i].title +
+    '\n' +
+    l.slides[i].text +
+    '\n' +
+    cuesAt(l, i)
+      .map((c) => c.text)
+      .join('\n');
+  const terms = l.terms.filter((t) => pieces.toLowerCase().includes(t.term.toLowerCase()));
+  const questions = l.history
+    .filter((x) => x.page === i)
+    .slice(-8)
+    .reverse();
+  const cards = l.cards.filter((c) => c.page === i && !c.archived);
+  function semantic() {
+    const ls = data().lessons;
+    task(
+      '查找相关课堂',
+      async (progress) => {
+        progress(0.23, '在本机比对其他页面与笔记…');
+        return findEvidence(ls, excerpt(pieces, 156), undefined, 10);
+      },
+      ({ choices, matched, warning }) => {
+        const rows = choices.filter((s) => s.lesson !== l.id || s.page !== i);
+        sheet(
+          '相似课堂片段',
+          <div className="stack">
+            {warning && <Callout tone="peach">{warning}</Callout>}
+            {matched && rows.length ? (
+              rows.map((s, k) => <SourceRow source={s} key={k} />)
+            ) : (
+              <Empty title="没有找到足够相关的片段" />
+            )}
+          </div>,
+        );
+      },
+    );
+  }
+  return (
+    <div className="stack nearby">
+      <div>
+        <Section title="本页词条" count={terms.length}>
+          <More onClick={() => editTerm(l)}>添加词条</More>
+        </Section>
+        <div className="actions prompts">
+          {terms.slice(0, 24).map((x, k) => (
+            <button type="button" key={k} onClick={() => explore(l, i, x.term)}>
+              {x.term}
+            </button>
+          ))}
+        </div>
+        {!terms.length && <p className="sub small-text">点击课件文字查看释义，或创建自己的词条。</p>}
+        {l.terms.length > 0 && (
+          <button
+            type="button"
+            className="link full-glossary"
+            onClick={() => sheet('本课词库', <Glossary l={l} i={i} />)}
+          >
+            全部词条 · {l.terms.length}
+            <ChevronRight size={14} />
+          </button>
+        )}
+      </div>
+      <div>
+        <Section title="复习卡" count={cards.length}>
+          <More onClick={() => proposals(l, i)}>从本页出题</More>
+        </Section>
+        {cards.map((c) => (
+          <Row
+            icon={BookCheck}
+            key={c.id}
+            title={<span className="clamp">{c.question}</span>}
+            sub={c.due + ' 复习'}
+            onClick={() => cardInfo(l, c)}
+          />
+        ))}
+        <Btn small tone="soft" icon={Plus} onClick={() => makeCard(l, i)}>
+          自制复习卡
+        </Btn>
+      </div>
+      <div>
+        <Section title="相关问答" count={questions.length}>
+          <More onClick={() => openMap(l.id)}>对话地图</More>
+        </Section>
+        {questions.map((h) => (
+          <Row
+            icon={MessageCircle}
+            key={h.id}
+            title={<span className="clamp">{h.question}</span>}
+            sub={h.mode}
+            onClick={() => showTurn(l, h.id)}
+          />
+        ))}
+        {!questions.length && (
+          <button type="button" className="link" onClick={() => ask(l, i)}>
+            提出一个问题
+            <ArrowRight size={15} />
+          </button>
+        )}
+      </div>
+      <Row icon={Network} title="找相似片段" sub="在课程资料里寻找相关知识" onClick={semantic} />
+      <Row
+        icon={CalendarClock}
+        title="安排本页复习"
+        sub="寻找空闲时间，加入学习日程"
+        onClick={() => planPage(l, i)}
+      />
+    </div>
+  );
+}
+function Glossary({ l, i }: At) {
+  const [q, filter] = useState(''),
+    [count, more] = useState(60);
+  const entries = l.terms.filter((t) =>
+    (t.term + ' ' + t.definition).toLowerCase().includes(q.toLowerCase()),
+  );
+  return (
+    <div className="stack">
+      <input
+        type="search"
+        placeholder="查找词条"
+        aria-label="查找词条"
+        value={q}
+        onChange={(e) => filter(e.target.value)}
+      />
+      <div>
+        {entries.slice(0, count).map((t, k) => (
+          <Row
+            key={k}
+            title={t.term}
+            sub={<span className="clamp">{t.definition}</span>}
+            onClick={() => explore(l, i, t.term)}
+          />
+        ))}
+        {entries.length > count && <Btn onClick={() => more(count + 60)}>显示更多</Btn>}
+      </div>
+    </div>
+  );
+}
+function lessonMenu(l: Course, i: number) {
+  pause();
+  sheet(
+    '课堂工具',
+    <div>
+      <Row icon={MonitorSmartphone} title="设备互联" sub="接收手机拍照、课堂文件和便笺" onClick={openLink} />
+      <Row icon={Paperclip} title="关联课堂资料" sub="录音、照片、字幕和附件" onClick={() => attach(l)} />
+      <Row icon={Folder} title="课堂文件" sub={l.files.length + ' 个附件'} onClick={() => filesFor(l)} />
+      {l.audio && (
+        <Row icon={AudioWaveform} title="本机语音转写" sub="在设备上识别普通话" onClick={() => startASR(l)} />
+      )}
+      {l.cues.length > 0 && (
+        <Row
+          icon={Headphones}
+          title="对照课件听校"
+          sub="回听疑似误识的词，逐处采纳"
+          onClick={() => proofread(l)}
+        />
+      )}
+      <Row icon={Headphones} title={l.audio ? '重新记课' : '开始录音'} onClick={() => confirmRecord(l)} />
+      {l.audio && <Row icon={Target} title="校正课件与录音" onClick={() => setAnchor(l, i)} />}
+      <Row icon={Edit3} title="校订本页文字" onClick={() => editSlide(l, i)} />
+      {hasOriginal(l) && (
+        <Row
+          icon={SquareDashed}
+          title="原页挖空复习"
+          sub="框住答案，一处一处回想"
+          onClick={() => openMasks(l, i)}
+        />
+      )}
+      <Row icon={BrainCircuit} title="从课件出题" onClick={() => proposals(l, i)} />
+      <Row icon={Waypoints} title="对话地图" onClick={() => openMap(l.id)} />
+      <Row icon={CalendarClock} title="安排本页复习" onClick={() => planPage(l, i)} />
+      <Row
+        icon={BookOpen}
+        title="随课讲义"
+        sub="选取笔记、照片和原声片段，生成离线网页"
+        onClick={() => openHandout(getLesson(l.id))}
+      />
+      <Row
+        icon={Download}
+        title="导出本课笔记"
+        sub="Markdown · 含时间、页码和课堂依据"
+        onClick={() => work(() => exportNotes(getLesson(l.id)))}
+      />
+      <Row icon={Share2} title="分享与接力" onClick={() => shareLesson(l.id)} />
+      <Row icon={Settings} title="管理课堂" onClick={() => manageLesson(l)} />
+    </div>,
+  );
+}
+function PageControls({
+  l,
+  i,
+  plain,
+  setPlain,
+}: {
+  l: Course;
+  i: number;
+  plain: boolean;
+  setPlain: (x: boolean) => void;
+}) {
+  const busy = usePlayer((p) => p.recording !== 'off');
+  const row = timeline(l)[i],
+    n = l.slides.length;
+  const original = hasOriginal(l),
+    alternate = l.sample || original;
+  const count = l.masks?.[i]?.length ?? 0;
+  return (
+    <div className="page-controls">
+      <div className="page-start">
+        <button className="open-index" onClick={() => pagePicker(l, i)}>
+          <List size={17} />
+          <span>目录</span>
+        </button>
+        {original && !busy && (
+          <button
+            title="原页挖空复习"
+            aria-label="原页挖空复习"
+            className={'display-mode open-masks' + (count ? ' saved' : '')}
+            onClick={() => openMasks(l, i)}
+          >
+            <SquareDashed size={16} />
+            <span>挖空</span>
+            {count > 0 && <b>{count}</b>}
+          </button>
+        )}
+      </div>
+      <span className="grow" />
+      <div className="page-rocker">
+        <IconBtn icon={ChevronLeft} label="上一页" disabled={i === 0} onClick={() => goPage(i - 1)} />
+        <button aria-label={'第 ' + (i + 1) + ' 页，共 ' + n + ' 页'} onClick={() => pagePicker(l, i)}>
+          <b>{i + 1}</b>
+          <span>/ {n}</span>
+        </button>
+        <IconBtn icon={ChevronRight} label="下一页" disabled={i === n - 1} onClick={() => goPage(i + 1)} />
+      </div>
+      <span className="grow" />
+      <div className="slide-options">
+        {!busy && (l.audio || l.cues.length > 0) && (
+          <button
+            type="button"
+            aria-label={'页码定位：' + originLabel(row)}
+            title={originLabel(row)}
+            className="anchor-label"
+            onClick={() => setAnchor(l, i)}
+          >
+            <Link2 size={15} />
+            <span>{originLabel(row)}</span>
+          </button>
+        )}
+        {alternate && (
+          <button className="display-mode" onClick={() => setPlain(!plain)}>
+            {plain ? <Presentation size={16} /> : <Type size={16} />}
+            {plain ? (l.sample ? '交互' : '原页') : '文字'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+type Recall = { text: string; visible: boolean; saved?: string };
+// Keep unsaved drafts in memory when moving between the class and its map.
+// They never enter an exported package; replacing/deleting a page drops them.
+const drafts = new WeakMap<Course['slides'][number], string>();
+function Mask({
+  l,
+  i,
+  answer,
+  write,
+}: {
+  l: Course;
+  i: number;
+  answer: Recall;
+  write: (next: Recall) => void;
+}) {
+  const prompt = l.slides[i].title;
+  return (
+    <div className="recall-mask">
+      <div className="mask-symbol">
+        <EyeOff size={27} />
+      </div>
+      <div className="centered">
+        <Badge tone={l.tone}>闭卷回忆 · P{i + 1}</Badge>
+        <h2>{prompt}</h2>
+        <p>不看原文，试着描述关键条件和结论。</p>
+      </div>
+      <textarea
+        rows={4}
+        value={answer.text}
+        onChange={(e) => write({ ...answer, text: e.target.value })}
+        maxLength={6000}
+        aria-label="我的回忆"
+        placeholder="我记得这一页讲的是…"
+      />
+      <div className="actions">
+        <Btn tone="accent" icon={Eye} onClick={() => write({ ...answer, visible: true })}>
+          对照原文
+        </Btn>
+        <Btn icon={Lightbulb} onClick={() => askHint(l, i)}>
+          给我提示
+        </Btn>
+      </div>
+    </div>
+  );
+}
+function RecallReview({
+  l,
+  i,
+  answer,
+  write,
+}: {
+  l: Course;
+  i: number;
+  answer: Recall;
+  write: (next: Recall) => void;
+}) {
+  const cards = l.cards.filter((c) => c.page === i && !c.archived);
+  const origin = timeline(l)[i].start;
+  function save() {
+    if (!answer.text.trim()) return;
+    const id = answer.saved || uid();
+    change(l.id, (x) => {
+      const entry = x.notes.find((n) => n.id === id);
+      if (entry) {
+        entry.text = answer.text.trim();
+        entry.updated = Date.now();
+      } else
+        x.notes.push({
+          id,
+          type: 'recall',
+          text: answer.text.trim(),
+          created: today(),
+          time: origin,
+          pinnedPage: i,
+          updated: Date.now(),
+          star: false,
+        });
+    });
+    write({ ...answer, saved: id });
+    toast('本次回忆已保存在本页笔记。');
+  }
+  return (
+    <div className="stack recall-after">
+      <div className="between">
+        <h3>我的回忆</h3>
+        <Btn small icon={EyeOff} onClick={() => write({ ...answer, visible: false })}>
+          遮住原文
+        </Btn>
+      </div>
+      <Field label="对照课件，标出遗漏的条件">
+        <textarea
+          aria-label="补充我的回忆"
+          value={answer.text}
+          onChange={(e) => write({ ...answer, text: e.target.value })}
+          rows={4}
+          maxLength={6000}
+        />
+      </Field>
+      <div className="actions">
+        <Btn small tone="soft" disabled={!answer.text.trim()} icon={NotebookPen} onClick={save}>
+          {answer.saved ? '更新笔记' : '保存到笔记'}
+        </Btn>
+        <Btn
+          small
+          icon={Sparkles}
+          onClick={() =>
+            ask(
+              l,
+              i,
+              answer.text
+                ? '对照这一页，检查我的解释有没有漏掉条件：' + answer.text.slice(0, 1400)
+                : '解释一下这页的关键条件。',
+            )
+          }
+        >
+          检查理解
+        </Btn>
+      </div>
+      <RecallCheck l={l} i={i} text={answer.text} />
+      <hr />
+      <Section title="独立自测" count={cards.length}>
+        <More onClick={() => proposals(l, i)}>从课件出题</More>
+      </Section>
+      {cards.map((c) => (
+        <Row
+          key={c.id}
+          icon={BrainCircuit}
+          title={c.question}
+          sub={c.topic ? '变式练习' : c.derived?.kind || '闭卷回忆'}
+          onClick={() => practice(l, c)}
+        />
+      ))}
+      {!cards.length && (
+        <Btn icon={Plus} onClick={() => makeCard(l, i)}>
+          为本页制作复习卡
+        </Btn>
+      )}
+      <Btn tone="quiet" icon={CalendarClock} onClick={() => planPage(l, i)}>
+        安排本页复测
+      </Btn>
+    </div>
+  );
+}
+function LessonRoom({ id }: { id: string }) {
+  const l = useData().lessons.find((l) => l.id === id)!;
+  const r = useUI((s) => s.route);
+  const tab = r.tab || 'notes',
+    study = !!r.study;
+  const [plain, reading] = useState(false);
+  const focus = useUI((s) => s.focus);
+  const [answers, respond] = useState<Record<number, Recall>>({});
+  const i = usePlayer((s) => (s.id === id ? clamp(s.page, 0, l.slides.length - 1) : l.page));
+  const busy = usePlayer((s) => s.recording !== 'off');
+  const answer = answers[i] || { text: drafts.get(l.slides[i]) || '', visible: false };
+  const write = (a: Recall) => {
+    if (
+      a.text.trim() &&
+      (!a.saved || getLesson(id).notes.find((n) => n.id === a.saved)?.text !== a.text.trim())
+    )
+      drafts.set(l.slides[i], a.text);
+    else drafts.delete(l.slides[i]);
+    respond((v) => ({ ...v, [i]: a }));
+  };
+  const hidden = study && !answer.visible;
+  const stage = useRef<HTMLDivElement>(null),
+    panel = useRef<HTMLDivElement>(null),
+    body = useRef<HTMLDivElement>(null);
+  const selected = useRef<HTMLDivElement>(null);
+  function tabTo(next: Tab) {
+    useUI.setState({ route: { ...r, tab: next } });
+    if (innerWidth <= 850)
+      requestAnimationFrame(() => selected.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+  function toggle() {
+    pause();
+    if (focus) focusMode(false);
+    useUI.setState({ route: { ...r, study: !study } });
+    if (!study) write({ ...answer, visible: false });
+  }
+  useLayoutEffect(() => {
+    const entry = getLesson(id);
+    let live = true;
+    if (!isBusy())
+      work(async () => {
+        await loadTrack(entry, r.page ?? entry.page, r.time ?? entry.pos);
+        if (live && r.node === 'autoplay' && !r.study && player().ready) await playPause();
+      });
+    if (r.node && entry.notes.some((n) => n.id === r.node))
+      requestAnimationFrame(() => {
+        const note = document.getElementById('note-' + r.node);
+        if (!note || !live) return;
+        note.scrollIntoView({ block: 'nearest' });
+        note.classList.add('highlight-note');
+      });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  useLayoutEffect(() => {
+    stage.current?.scrollTo(0, 0);
+    panel.current?.scrollTo(0, 0);
+    if (study) body.current?.scrollTo(0, 0);
+  }, [i, study, tab, hidden]);
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.isComposing ||
+        e.defaultPrevented ||
+        ui().layers.length ||
+        (e.target as HTMLElement).closest('input,select,textarea,[contenteditable]')
+      )
+        return;
+      const p = player();
+      if (p.id !== id) return;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        goPage(p.page + (e.key === 'ArrowLeft' ? -1 : 1));
+      } else if (e.code === 'Space' && !(e.target as HTMLElement).closest('button') && !study && !busy) {
+        e.preventDefault();
+        work(playPause);
+      } else if (e.key.toLowerCase() === 'f' && !busy && !study) {
+        e.preventDefault();
+        focusMode(!ui().focus);
+      }
+    }
+    function paste(e: ClipboardEvent) {
+      if (study || e.defaultPrevented || ui().layers.length || !e.clipboardData) return;
+      if (e.target instanceof HTMLElement && e.target.closest('input,textarea,[contenteditable]')) return;
+      const file = Array.from(e.clipboardData.files).find((f) => f.type.startsWith('image/'));
+      if (!file) return;
+      e.preventDefault();
+      work(() => photoNote(getLesson(id), file));
+    }
+    window.addEventListener('keydown', keys);
+    window.addEventListener('paste', paste);
+    return () => {
+      window.removeEventListener('keydown', keys);
+      window.removeEventListener('paste', paste);
+    };
+  }, [id, study, busy]);
+  const mask = { l, i, answer, write };
+  return (
+    <div className={'lesson-room' + (study ? ' studying' : '') + (focus ? ' focused' : '')}>
+      <header className="lesson-head">
+        <IconBtn
+          icon={ArrowLeft}
+          label="返回"
+          className="back-lesson"
+          onClick={() => {
+            if (!isBusy()) pause();
+            back();
+          }}
+        />
+        <CourseIcon lesson={l} size={39} />
+        <button className="lesson-name" type="button" onClick={() => lessonMenu(l, i)}>
+          <small className="cut">
+            {l.course}
+            {l.sample ? ' · 示例' : ''}
+          </small>
+          <b className="cut">{l.title}</b>
+        </button>
+        <span className="grow" />
+        {!study && !busy && (
+          <>
+            <Btn icon={Paperclip} tone="quiet" className="lesson-attach" onClick={() => attach(l)}>
+              关联资料
+            </Btn>
+            <Btn
+              icon={l.audio ? Sparkles : Mic}
+              tone="soft"
+              className="lesson-explain"
+              onClick={() => (l.audio ? ask(l, i) : confirmRecord(l))}
+            >
+              {l.audio ? '讲解本页' : '开始录音'}
+            </Btn>
+          </>
+        )}
+        {!busy && (
+          <Btn
+            icon={study ? BookOpen : GraduationCap}
+            tone={study ? 'soft' : 'accent'}
+            className="review-toggle"
+            onClick={toggle}
+          >
+            {study ? '回到课堂' : '闭卷复习'}
+          </Btn>
+        )}
+        {!busy && !study && (
+          <IconBtn
+            icon={focus ? Minimize : Maximize}
+            label={focus ? '退出专注' : '专注模式'}
+            onClick={() => focusMode(!focus)}
+          />
+        )}
+        <LinkShortcut />
+        <IconBtn icon={MoreHorizontal} label="课堂工具" onClick={() => lessonMenu(l, i)} />
+      </header>
+      <div className="lesson-body" ref={body}>
+        <div className="stage-column">
+          <div className="desk" ref={stage}>
+            <div className="sheet-stage">
+              {hidden ? (
+                <Mask {...mask} />
+              ) : (
+                <Slide l={l} i={i} plain={plain} onPlain={() => reading(true)} />
+              )}
+            </div>
+          </div>
+          <div className="stage-foot">
+            <PageControls l={l} i={i} plain={plain} setPlain={reading} />
+            {!study && <Playback l={l} page={i} />}
+          </div>
+        </div>
+        {!focus && (
+          <aside className="notebook" ref={selected}>
+            {study ? (
+              hidden ? (
+                <div className="study-aside">
+                  <BookCheck size={35} />
+                  <h3>先试着回忆</h3>
+                  <p>已暂时隐藏笔记和转写。核对后再回听原声，或用变式题验证理解。</p>
+                  {hasOriginal(l) && (
+                    <Btn icon={SquareDashed} onClick={() => openMasks(l, i)}>
+                      原页挖空复习
+                    </Btn>
+                  )}
+                  {l.cards.some((c) => !c.archived && c.page === i) && (
+                    <Btn
+                      tone="soft"
+                      icon={BrainCircuit}
+                      onClick={() =>
+                        practice(
+                          l,
+                          l.cards.find((c) => !c.archived && c.page === i),
+                        )
+                      }
+                    >
+                      直接自测
+                    </Btn>
+                  )}
+                </div>
+              ) : (
+                <div className="notebook-content" ref={panel}>
+                  <RecallReview {...mask} />
+                </div>
+              )
+            ) : (
+              <>
+                <div className="note-tabs" role="tablist" aria-label="课堂侧栏">
+                  {tabs.map((x) => (
+                    <button
+                      key={x.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={x.key === tab}
+                      onClick={() => tabTo(x.key)}
+                    >
+                      <x.icon size={16} />
+                      {x.title}
+                    </button>
+                  ))}
+                </div>
+                <CaptureBar l={l} />
+                <div className="notebook-content" ref={panel} role="tabpanel">
+                  {tab === 'notes' ? (
+                    <PageNotes l={l} i={i} />
+                  ) : tab === 'audio' ? (
+                    busy ? (
+                      <Empty
+                        icon={AudioLines}
+                        title="保存录音后再转写"
+                        detail="翻页、拍照、手写和疑问标记会随录音一起保存。"
+                      />
+                    ) : (
+                      <Transcript key={i} l={l} page={i} />
+                    )
+                  ) : tab === 'chat' ? (
+                    <Composer key={i} id={id} inline page={i} />
+                  ) : (
+                    <Connections l={l} i={i} />
+                  )}
+                </div>
+              </>
+            )}
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}
+export default function LessonScreen() {
+  const w = useData(),
+    id = useUI((s) => s.route.id);
+  if (!id || !w.lessons.some((l) => l.id === id))
+    return (
+      <Empty title="课堂已移除">
+        <Btn onClick={() => go('library')}>返回课程资料</Btn>
+      </Empty>
+    );
+  return <LessonRoom id={id} />;
+}

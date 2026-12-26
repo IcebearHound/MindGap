@@ -1,0 +1,240 @@
+.composer .chat-input {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 13px 14px;
+  transition: 0.2s ease;
+}
+.chat-input:focus-within {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.chat-input textarea {
+  resize: vertical;
+  line-height: 1.85;
+  border: 0;
+  box-shadow: none !important;
+  outline: 0;
+  min-height: 69px;
+  padding: 0;
+  font-size: 0.975rem;
+}
+.send {
+  border-radius: 11px;
+  width: 36px;
+  height: 36px;
+  background: var(--brand);
+  color: white;
+}
+.hint-btn {
+  font-size: 0.84rem;
+  gap: 4px;
+  min-height: 30px;
+  color: var(--sub);
+  border-radius: 8px;
+  padding: 5px 7px;
+}
+.hint-btn.on {
+  color: #a46421;
+  background: #fff1d7;
+}
+.prompts button {
+  color: var(--sub);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 6px 9px;
+  border-radius: 9px;
+  font-size: 0.83rem;
+}
+.source-title,
+.ai-meta,
+.answer-head,
+.ai-wait,
+.branch-head,
+.profile-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.source-title {
+  font-weight: 560;
+  font-size: 0.94rem;
+}
+.ai-meta {
+  font-size: 0.82rem;
+  gap: 5px;
+  color: var(--sub);
+}
+.ai-meta svg,
+.answer-head,
+.ai-wait {
+  color: var(--brand-text);
+}
+.profile-link {
+  width: 100%;
+  text-align: left;
+  padding: 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  justify-content: flex-start;
+  gap: 11px;
+}
+.profile-link b {
+  font-size: 0.92rem;
+}
+.profile-link .row-icon {
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.preview small {
+  color: var(--brand-text);
+}
+.preview p {
+  font-size: 0.92rem;
+  margin-top: 9px;
+}
+.profile-fields > .segments,
+.profile-fields .field > .segments {
+  width: 100%;
+}
+.branch-head {
+  font-size: 0.92rem;
+  color: var(--sub);
+  word-break: break-word;
+}
+.prompt-box {
+  font-size: 1rem;
+  padding: 13px 16px;
+  line-height: 1.75;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  border-radius: 13px;
+  font-weight: 570;
+}
+.answer-head {
+  font-size: 0.86rem;
+  font-weight: 625;
+}
+.feedback {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  flex-wrap: wrap;
+}
+.thread .rich {
+  font-size: 1rem;
+}
+.thread .btn.small {
+  font-size: 0.85rem;
+  padding-inline: 10px;
+}
+.recent-questions {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.recent-questions .section-title h2 {
+  font-size: 1.04rem;
+}
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  margin-top: 8px;
+}
+.skeleton i {
+  height: 13px;
+  border-radius: 10px;
+  background: linear-gradient(100deg, var(--wash) 30%, var(--brand-soft) 45%, var(--wash) 60%);
+  background-size: 300%;
+  animation: shimmer 2s linear infinite;
+}
+.skeleton i:nth-child(2) {
+  width: 85%;
+}
+.skeleton i:last-child {
+  width: 54%;
+}
+@keyframes shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+@media (hover: hover) {
+  .profile-link:hover,
+  .prompts button:hover,
+  .hint-btn:hover {
+    background: var(--hover);
+    color: var(--brand-text);
+  }
+}
+.checked-lab .row input {
+  text-align: center;
+  max-width: 180px;
+  font-variant-numeric: tabular-nums;
+}
+.checked-lab .row {
+  justify-content: center;
+}
+.checked-lab .row button {
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.checked-lab input[type='range'] {
+  width: 100%;
+  accent-color: var(--brand);
+  padding: 0;
+  min-height: 30px;
+}
+.check-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.check-values > div {
+  background: var(--surface);
+  padding: 15px 6px;
+  border-radius: 13px;
+  text-align: center;
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.check-values > div:nth-child(2) {
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.check-values b {
+  font-size: 1.08rem;
+  font-variant-numeric: tabular-nums;
+}
+.check-values small {
+  font-size: 0.82rem;
+}
+.check-table {
+  max-height: 32dvh;
+  overflow: auto;
+}
+.check-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.93rem;
+}
+.check-table :is(th, td) {
+  padding: 8px 6px;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.check-table :is(th, td):first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.check-table th {
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+}
+.check-table svg {
+  color: var(--success);
+}

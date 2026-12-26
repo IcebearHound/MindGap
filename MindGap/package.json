@@ -1,0 +1,51 @@
+{
+  "name": "mindgap-study",
+  "private": true,
+  "version": "0.9.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/assets.mjs && vite --host 127.0.0.1",
+    "check": "tsc --noEmit",
+    "build": "node tools/assets.mjs && node tools/icons.mjs && npm run check && vite build && node tools/notices.mjs && node tools/pwa.mjs",
+    "verify:publish": "node tools/publish-check.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "unit": "node --test tests/*.cjs tests/*.test.mts cloud/tests/policy.test.mjs",
+    "test": "npm run unit && npm run check",
+    "format": "prettier --write studio/src studio/index.html vite.config.ts",
+    "windows": "pwsh -NoProfile -File ./tools/windows.ps1",
+    "android": "pwsh -NoProfile -File ./tools/android.ps1"
+  },
+  "dependencies": {
+    "@aiden0z/pptx-renderer": "1.4.0",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource-variable/noto-sans-sc": "5.3.2",
+    "@wllama/wllama": "4.1.0",
+    "@wllama/wllama-compat": "4.1.0",
+    "@zip.js/zip.js": "2.28.0",
+    "idb": "8.0.4",
+    "immer": "11.2.26",
+    "jsqr": "1.4.0",
+    "katex": "0.19.1",
+    "lucide-react": "1.24.0",
+    "mediabunny": "1.66.8",
+    "onnxruntime-web": "1.23.2",
+    "pdfjs-dist": "6.5.438",
+    "qrcode": "1.5.4",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "zod": "4.6.7",
+    "zustand": "5.1.1"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "@types/katex": "0.16.8",
+    "@types/node": "24.19.2",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.1.2",
+    "prettier": "3.9.6",
+    "typescript": "5.9.3",
+    "vite": "8.3.5"
+  }
+}

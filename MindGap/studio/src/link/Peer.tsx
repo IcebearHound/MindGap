@@ -1,0 +1,772 @@
+import { useEffect, useState } from 'react';
+import {
+  ArrowDownToLine,
+  ArrowLeftRight,
+  Bluetooth,
+  BookOpen,
+  Camera,
+  Check,
+  CloudOff,
+  Download,
+  FileArchive,
+  FileUp,
+  Image,
+  Inbox,
+  Laptop,
+  Link2,
+  Link2Off,
+  LoaderCircle,
+  MessageSquare,
+  MonitorSmartphone,
+  NotebookPen,
+  Paperclip,
+  QrCode,
+  ScanLine,
+  Send,
+  ShieldCheck,
+  Smartphone,
+  Trash2,
+  Wifi,
+  X,
+} from 'lucide-react';
+import { current, type Lesson } from '../core/model.ts';
+import { useData, data, getLesson } from '../core/vault.ts';
+import { platform, isAndroid, saveAs } from '../core/native.ts';
+import { isBusy, player } from '../core/media.ts';
+import { sizeOf, clock } from '../core/time.ts';
+import { close, pick, sheet, toast, ui, work } from '../core/navigation.ts';
+import {
+  Toggle,
+  Badge,
+  Btn,
+  Callout,
+  confirmAction,
+  CourseIcon,
+  ErrorLine,
+  Field,
+  Form,
+  IconBtn,
+  Row,
+  Section,
+  Segments,
+  task,
+  useLayer,
+} from '../ui/common.tsx';
+import { ReadCode, Code } from '../network/Code.tsx';
+import { endpoint } from '../network/api.ts';
+import { incomingFile } from '../App.tsx';
+import { selectLesson } from '../screens/Library.tsx';
+import { noteEditor, photoNote, Photo, showNote } from '../ui/Notes.tsx';
+import { addReference } from '../ui/Resources.tsx';
+import { currentClass } from './classroom.ts';
+import {
+  seenInbox,
+  setCameraTarget,
+  disconnect,
+  useLink,
+  startPair,
+  manualResponse,
+  confirmPair,
+  link,
+  inFlight,
+  clearInbox,
+  clearQuestion,
+  sendCourse,
+  sendPhoto,
+  transferPending,
+  panelOpener,
+  type Inbox as Delivery,
+} from './session.ts';
+import { webBleSupported, androidBleSupported } from './bluetooth/index.ts';
+import { windowsBleSupported } from './windows/index.ts';
+import { beginExchange, inspectExchange } from './Exchange.tsx';
+import { wifiSupported } from './wifi/index.ts';
+import { type FileState, type Lane, type Offer } from './files.ts';
+
+const known: Record<Offer['kind'], string> = {
+  photo: '课堂照片',
+  file: '文件',
+  lesson: '单节课堂',
+  library: '完整资料',
+  note: '文字便笺',
+  sync: '同步资料',
+  reply: '回传结果',
+};
+export function openLink() {
+  if (ui().layers.at(-1)?.title === '设备互联') return;
+  if (ui().layers.at(-1)?.title === '课堂工具') close();
+  sheet('设备互联', <PairPanel />, 'm');
+}
+panelOpener(openLink);
+function attention(s: ReturnType<typeof useLink.getState>) {
+  return s.asked || s.stage === 'confirm' || s.from?.state === 'waiting' || s.inbox.some((i) => !i.seen);
+}
+export function LinkShortcut({ always = false }: { always?: boolean }) {
+  const active = useLink((s) => s.stage !== 'idle' && s.stage !== 'error'),
+    ready = useLink((s) => s.stage === 'ready'),
+    unread = useLink(attention);
+  if (!always && !active && !unread) return null;
+  return (
+    <button
+      className={'ico-btn peer-quick ' + (ready ? 'linked' : '')}
+      aria-label="设备互联"
+      title="设备互联"
+      type="button"
+      onClick={openLink}
+    >
+      {ready ? <Link2 size={19} /> : <MonitorSmartphone size={19} />}
+      {unread && <i />}
+    </button>
+  );
+}
+export function DirectCard() {
+  const s = useLink();
+  const ready = s.stage === 'ready',
+    title = ready
+      ? s.status
+      : s.stage === 'idle' || s.stage === 'error'
+        ? '连接手机或电脑'
+        : s.stage === 'confirm'
+          ? '核对连接'
+          : '继续配对';
+  return (
+    <section className="surface pad cloud-card direct-card">
+      <div className="row">
+        <span className="sync-symbol">
+          <MonitorSmartphone size={27} />
+        </span>
+        <div className="item-text">
+          <h2>设备直传</h2>
+          <small>{ready ? s.status : 'Wi-Fi · 蓝牙'}</small>
+        </div>
+        <Badge tone={ready ? 'jade' : 'iris'}>{ready ? '已连接' : '免账号'}</Badge>
+      </div>
+      <p className="sub">
+        {ready
+          ? '在手机上拍照，直接放进电脑正在记录的课堂。也可以互传文件、文字和整节课。'
+          : '手机拍板书，电脑接着记。同一局域网或蓝牙配对，文件直接在两台设备之间传送。'}
+      </p>
+      <div className="actions">
+        <Btn tone="accent" icon={ready ? Send : Link2} onClick={openLink}>
+          {ready ? '传送资料' : title}
+        </Btn>
+        {!!s.inbox.length && (
+          <Btn tone="quiet" icon={Inbox} onClick={openLink}>
+            收件箱 {s.inbox.length}
+          </Btn>
+        )}
+      </div>
+    </section>
+  );
+}
+function CountDown({ until }: { until: number }) {
+  const [now, tick] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <small className="dim">{clock(Math.max(0, Math.ceil((until - now) / 1000)))}</small>;
+}
+function PairPanel() {
+  const s = useLink();
+  const [channel, choose] = useState<'wifi' | 'bluetooth'>('wifi');
+  const [ble, available] = useState<boolean>();
+  const [input, setInput] = useState('');
+  const [showJoin, join] = useState(false);
+  const busy = !['idle', 'error', 'ready'].includes(s.stage);
+  useEffect(() => {
+    if (channel !== 'bluetooth') return;
+    let live = true;
+    const test = isAndroid
+      ? androidBleSupported()
+      : platform === 'windows'
+        ? windowsBleSupported()
+        : Promise.resolve(webBleSupported());
+    test
+      .then((v) => {
+        if (live) available(v);
+      })
+      .catch(() => {
+        if (live) available(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [channel]);
+  function cancel() {
+    disconnect();
+    setInput('');
+    join(false);
+  }
+  function enter() {
+    const pin = input.trim();
+    if (!pin || pin.startsWith('MG1.')) return toast('请使用另一台设备的配对码，不是账号密钥。', 'info');
+    if (s.stage === 'display') return void manualResponse(pin);
+    void startPair(pin.startsWith('MGW1.') ? 'offline' : 'wifi', pin);
+  }
+  const reader = (answer: boolean) => (
+    <div className="stack code-entry">
+      <Field
+        label={answer ? '填入另一端的回应码' : '输入配对码'}
+        hint={
+          answer
+            ? '请从加入方复制完整回应码，或拍摄它的二维码。'
+            : '可输入 16 位短码，也可以粘贴 MGW1. 开头的离线邀请。'
+        }
+      >
+        <textarea
+          rows={2}
+          spellCheck={false}
+          autoComplete="off"
+          autoCapitalize="none"
+          name="pair-code"
+          maxLength={1650}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder={answer ? 'MGW1.…' : 'XXXX-XXXX-XXXX-XXXX'}
+        />
+      </Field>
+      <ReadCode accept={setInput} />
+      <Btn tone="accent" icon={Link2} disabled={!input.trim()} onClick={enter}>
+        {answer ? '核对回应' : '加入连接'}
+      </Btn>
+    </div>
+  );
+  return (
+    <div className="stack peer-panel">
+      {s.stage === 'ready' ? (
+        <Connected />
+      ) : !busy ? (
+        <>
+          <ErrorLine message={s.stage === 'error' ? s.status : undefined} />
+          <Segments
+            label="连接方式"
+            value={channel}
+            onChange={(v) => {
+              choose(v);
+              join(false);
+              setInput('');
+            }}
+            options={[
+              { id: 'wifi', label: 'Wi-Fi', icon: Wifi },
+              { id: 'bluetooth', label: '蓝牙', icon: Bluetooth },
+            ]}
+          />
+          {channel === 'wifi' ? (
+            <>
+              <div className="pair-steps">
+                <span>
+                  <Laptop />
+                  <b>一端发起</b>
+                </span>
+                <i />
+                <QrCode />
+                <i />
+                <span>
+                  <Smartphone />
+                  <b>另一端加入</b>
+                </span>
+              </div>
+              {!wifiSupported() ? (
+                <ErrorLine message="当前浏览器无法建立同网连接。请更新 WebView、使用新版浏览器或尝试蓝牙。" />
+              ) : showJoin ? (
+                <>
+                  {reader(false)}
+                  <Btn tone="quiet" small onClick={() => join(false)}>
+                    返回发起端
+                  </Btn>
+                </>
+              ) : (
+                <>
+                  <p className="sub">
+                    两台设备连接同一个 Wi-Fi 或局域网，任一端发起。支持 IPv4 /
+                    IPv6，校园网请检查是否允许设备互访。
+                  </p>
+                  <div className="peer-start">
+                    <Btn
+                      tone="accent"
+                      icon={QrCode}
+                      onClick={() => {
+                        setInput('');
+                        void startPair(endpoint ? 'wifi' : 'offline');
+                      }}
+                    >
+                      发起配对
+                    </Btn>
+                    <Btn icon={ScanLine} onClick={() => join(true)}>
+                      扫码或输码加入
+                    </Btn>
+                  </div>
+                  {endpoint && (
+                    <Row
+                      icon={CloudOff}
+                      title="无外网，离线配对"
+                      sub="互扫两次，也可复制邀请与回应码"
+                      onClick={() => {
+                        setInput('');
+                        void startPair('offline');
+                      }}
+                    />
+                  )}
+                  <small className="sub">
+                    {endpoint ? '短码通过 Cloudflare 暂存加密的连接信息，资料不经过中转。' : ''}
+                    只和你身边信任的设备配对，核对两屏后再发送。
+                  </small>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <Callout icon={Bluetooth}>
+                在知隙 Android
+                客户端打开「等待连接」，再在电脑端选择手机。配对后核对两屏数字。适合便笺和小图，课件与录音建议使用
+                Wi-Fi。
+              </Callout>
+              {ble === false && (
+                <ErrorLine
+                  message={
+                    isAndroid
+                      ? '此设备不支持蓝牙低功耗广播或蓝牙未开启。'
+                      : platform === 'windows'
+                        ? '蓝牙未开启或设备不支持，请使用 Wi-Fi。'
+                        : '本浏览器不支持网页蓝牙。请改用支持 Web Bluetooth 的 Chrome / Edge 或 Wi-Fi。'
+                  }
+                />
+              )}
+              <Btn
+                tone="accent"
+                icon={Bluetooth}
+                spin={ble === undefined}
+                disabled={!ble}
+                onClick={() => void startPair('bluetooth')}
+              >
+                {isAndroid ? '等待连接' : '选择蓝牙手机'}
+              </Btn>
+              <small className="sub">
+                蓝牙每份上限 6 MB。「拍照传送」会缩小大图。需要原图可用「发送文件」。
+              </small>
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="between">
+            <Badge icon={s.mode === 'bluetooth' ? Bluetooth : Wifi}>
+              {s.mode === 'bluetooth' ? '蓝牙' : s.mode === 'offline' ? '离线配对' : 'Wi-Fi'}
+            </Badge>
+            {s.expires && <CountDown until={s.expires} />}
+          </div>
+          {s.stage === 'confirm' ? (
+            <>
+              <h3>另一台设备也显示这组数字吗？</h3>
+              <div className="verify-pin" aria-label="核对码">
+                <span>{s.token?.slice(0, 3)}</span>
+                <span>{s.token?.slice(3)}</span>
+              </div>
+              <p className="sub">请在两台设备上确认。数字不一致时取消，重新配对。</p>
+              <Btn tone="accent" icon={Check} spin={s.checked} onClick={() => void confirmPair()}>
+                {s.checked ? '等待另一端确认' : '数字一致，确认连接'}
+              </Btn>
+            </>
+          ) : (
+            <>
+              {s.token && (
+                <Code
+                  value={s.token}
+                  caption={
+                    s.stage === 'respond'
+                      ? '回应码 · 让发起端读取'
+                      : s.mode === 'offline'
+                        ? '离线邀请 · 让加入端读取'
+                        : '配对码 · 让另一端扫码或输入'
+                  }
+                />
+              )}
+              {!s.token && (
+                <div className="row">
+                  <LoaderCircle className="spin" size={20} />
+                  <b>{s.status}</b>
+                </div>
+              )}
+              {s.stage === 'display' && s.mode === 'offline' ? (
+                reader(true)
+              ) : s.token ? (
+                <p className="sub small-text">
+                  {s.stage === 'respond'
+                    ? '在发起端点「拍摄二维码」或填入回应码。'
+                    : '另一端打开「资料接力 → 连接手机或电脑 → 扫码或输码加入」。'}{' '}
+                  {s.status}
+                </p>
+              ) : null}
+            </>
+          )}
+          <Btn tone="quiet" onClick={cancel}>
+            取消配对
+          </Btn>
+        </>
+      )}
+      {!!s.inbox.length && <Deliveries items={s.inbox} />}
+    </div>
+  );
+}
+function Connected() {
+  const s = useLink();
+  const held = inFlight(s.to);
+  useData();
+  const target = currentClass();
+  const phone =
+    isAndroid || (platform === 'web' && matchMedia('(pointer:coarse) and (max-width: 820px)').matches);
+  const capture = () => pick('image/*', (f) => sendPhoto(f), true);
+  function end() {
+    if (transferPending())
+      return confirmAction(
+        '中止传送并断开？',
+        '正在传的文件不会保留。之前已收完的内容仍在收件箱。',
+        () => disconnect(),
+        '断开',
+      );
+    disconnect();
+  }
+  return (
+    <>
+      <div className="between wrap">
+        <Badge tone="jade" icon={ShieldCheck}>
+          {s.status} · 加密传输
+        </Badge>
+        <Btn small tone="quiet" icon={Link2Off} onClick={end}>
+          断开
+        </Btn>
+      </div>
+      {s.asked && (
+        <Callout tone="jade" icon={Camera}>
+          <b>对方希望你拍张课堂照片</b>
+          <p>确认允许拍摄后再打开相机。</p>
+          <div className="actions">
+            <Btn tone="accent" small disabled={held} onClick={capture}>
+              拍照传送
+            </Btn>
+            <Btn small tone="quiet" onClick={clearQuestion}>
+              忽略
+            </Btn>
+          </div>
+        </Callout>
+      )}
+      {s.from && <Status lane="from" item={s.from} />}
+      <div className="peer-actions">
+        {phone && !s.asked && (
+          <Btn icon={Camera} tone="soft" disabled={held} onClick={capture}>
+            拍照传送
+          </Btn>
+        )}
+        {!phone && !s.asked && (
+          <Btn icon={Smartphone} tone="soft" onClick={() => work(askPhoto)}>
+            请手机拍照
+          </Btn>
+        )}
+        <Btn icon={Image} disabled={held} onClick={() => pick('image/*', sendPhoto)}>
+          传送照片
+        </Btn>
+        <Btn icon={FileUp} disabled={held} onClick={() => pick('', (f) => link().offer(f, 'file'))}>
+          发送文件
+        </Btn>
+        <Btn icon={MessageSquare} disabled={held} onClick={sendMemo}>
+          发送便笺
+        </Btn>
+        <Btn icon={BookOpen} disabled={held} onClick={sendLibrary}>
+          传课堂与进度
+        </Btn>
+        <Btn icon={ArrowLeftRight} disabled={held} onClick={beginExchange}>
+          双向同步
+        </Btn>
+      </div>
+      {s.to && <Status lane="to" item={s.to} />}
+      {target && (
+        <div className="peer-direct">
+          <Toggle
+            title="照片直入本课"
+            checked={s.cameraTarget === target.id}
+            onChange={(yes) => setCameraTarget(yes ? target.id : undefined)}
+            sub={<>收到的照片自动保存到「{target.title}」并标记当时的页码和秒数。切换课堂或断开即关闭。</>}
+          />
+          {s.cameraTarget && (
+            <small className="sub">
+              只自动接收单张不超过 16 MB 的 JPG、PNG、WebP，本次连接最多 64 MB。其他内容仍需确认。
+            </small>
+          )}
+        </div>
+      )}
+      <small className="sub">
+        请保持两端在前台。
+        {s.mode === 'bluetooth'
+          ? '每份不超过 6 MB，大图会压缩；发送原件请用「发送文件」。'
+          : '单个文件最多 512 MB。'}{' '}
+      </small>
+    </>
+  );
+}
+export async function askPhoto() {
+  if (useLink.getState().stage !== 'ready') {
+    openLink();
+    return;
+  }
+  await link().askCamera();
+  toast('已发送拍照邀请。对方同意后可手动拍照。');
+}
+function Status({ item, lane }: { item: FileState; lane: Lane }) {
+  const from = lane === 'from';
+  const shot = useLink((s) => (from && s.saved?.delivery === item.file.id ? s.saved : undefined));
+  const delivery = useLink((s) => (from ? s.inbox.find((i) => i.offer.id === item.file.id) : undefined));
+  const exchange = delivery && (delivery.offer.kind === 'sync' || delivery.offer.kind === 'reply');
+  const names = {
+    waiting: from ? '对方想发给你' : '等待对方接收',
+    progress: from ? '正在接收' : '正在发送',
+    delivered: from ? '已放入收件箱' : '已送达对方收件箱',
+    declined: '已拒绝',
+    cancelled: '传送已取消',
+    failed: '传送中断，请检查连接和收件箱空间',
+  };
+  return (
+    <div className="stack box link-status" role="status">
+      <div className="row">
+        <span className="row-icon">{from ? <ArrowDownToLine size={18} /> : <Send size={17} />}</span>
+        <div className="item-text">
+          <b className="cut">{item.file.name}</b>
+          <small>
+            {shot
+              ? '已存入课堂 · P' + (shot.page + 1) + ' · ' + clock(shot.time)
+              : names[item.state] + ' · ' + sizeOf(item.file.size)}
+          </small>
+        </div>
+        {shot ? (
+          <Btn
+            small
+            icon={NotebookPen}
+            onClick={() => work(() => showNote(getLesson(shot.lesson), shot.note))}
+          >
+            查看笔记
+          </Btn>
+        ) : (
+          delivery && (
+            <Btn
+              small
+              tone={exchange ? 'soft' : 'quiet'}
+              onClick={() => (exchange ? inspectExchange(delivery) : showItem(delivery))}
+            >
+              {exchange ? '核对资料' : '查看'}
+            </Btn>
+          )
+        )}
+        {inFlight(item) && (
+          <IconBtn
+            icon={X}
+            label={from && item.state === 'waiting' ? '拒绝接收' : '取消传送'}
+            onClick={() =>
+              work(() => link().stop(lane, from && item.state === 'waiting' ? 'declined' : 'cancelled'))
+            }
+          />
+        )}
+      </div>
+      {item.state === 'progress' && <progress value={item.bytes} max={item.file.size} />}
+      {from && item.state === 'waiting' && (
+        <Btn icon={Download} tone="accent" onClick={() => work(() => link().accept(item.file.id))}>
+          接收{known[item.file.kind]}
+        </Btn>
+      )}
+    </div>
+  );
+}
+function sendMemo() {
+  sheet(
+    '发送便笺',
+    <Form
+      icon={Send}
+      label="发给对方"
+      protect
+      onSubmit={async (fd) => {
+        const text = String(fd.get('text')).trim();
+        if (!text) throw Error('请先输入便笺。');
+        await link().offer(new File([text], '课堂便笺.txt', { type: 'text/plain' }), 'note');
+      }}
+    >
+      <Field label="文字内容">
+        <textarea name="text" required data-focus rows={5} maxLength={10000} />
+      </Field>
+    </Form>,
+  );
+}
+function sendLibrary() {
+  if (isBusy()) return toast('请先停止并保存录音。', 'info');
+  function start(id?: string) {
+    const send = () => {
+      task('整理资料', (progress, signal) => sendCourse(id, progress, signal));
+    };
+    confirmAction(
+      id ? '发送这节课？' : '发送全部学习资料？',
+      id
+        ? '包含该课的附件、笔记、对话、作答与关联日程。'
+        : '包括全部课件、照片、录音、笔记、对话、练习、日程、画像和日报。请只发给自己的设备。对方可在接收后选择合并或恢复。',
+      () => {
+        close(picker);
+        send();
+      },
+      '发送',
+      false,
+    );
+  }
+  const picker = sheet(
+    '传课堂与进度',
+    <div>
+      <Row
+        title="全部学习资料"
+        sub="发送完整学习包，接收端可核对并恢复"
+        icon={FileArchive}
+        onClick={() => start()}
+      />
+      <hr />
+      {data().lessons.map((l) => (
+        <Row
+          key={l.id}
+          lead={<CourseIcon lesson={l} />}
+          title={l.title}
+          sub={l.course + ' · ' + l.notes.length + ' 条笔记'}
+          onClick={() => start(l.id)}
+        />
+      ))}
+    </div>,
+  );
+}
+function Deliveries({ items }: { items: Delivery[] }) {
+  return (
+    <div>
+      <Section title="收件箱" count={items.length} icon={Inbox} />
+      <small className="sub">仅在本次打开期间保留。请及时放入课堂或另存文件。</small>
+      {items.map((item) => (
+        <Row
+          key={item.offer.id}
+          title={<span className="cut">{item.file.name}</span>}
+          sub={
+            known[item.offer.kind] +
+            ' · ' +
+            sizeOf(item.file.size) +
+            ' · ' +
+            new Date(item.received).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+          }
+          icon={item.offer.kind === 'photo' ? Image : FileArchive}
+          onClick={() => showItem(item)}
+        />
+      ))}
+    </div>
+  );
+}
+function showItem(item: Delivery) {
+  seenInbox(item.offer.id);
+  sheet('收到的' + known[item.offer.kind], <OpenItem item={item} />);
+}
+function OpenItem({ item }: { item: Delivery }) {
+  const { file, offer, spot } = item;
+  const layer = useLayer(),
+    w = useData();
+  const l = w.lessons.find((row) => row.id === spot?.lesson) ?? current(w);
+  const position =
+    l && spot && l.id === spot.lesson && l.slides[spot.page]
+      ? {
+          time: Math.min(isBusy() && player().id === l.id ? player().time : l.duration, spot.time),
+          page: spot.page,
+        }
+      : undefined;
+  const place = position ? ' · P' + (position.page + 1) + ' · ' + clock(position.time) : '';
+  const isPicture =
+    offer.kind === 'photo' ||
+    file.type.startsWith('image/') ||
+    /\.(jpe?g|png|gif|heic|avif|webp)$/i.test(file.name);
+  const [memo, setMemo] = useState('');
+  useEffect(() => {
+    if (offer.kind === 'note') void file.text().then(setMemo);
+  }, [file, offer.kind]);
+  function keep(target: Lesson) {
+    if (isBusy() && player().id !== target.id) throw Error('正在录音，请先使用正在进行的课堂。');
+    const place = target.id === l?.id ? position : undefined;
+    if (isPicture) photoNote(target, file, false, place);
+    else if (offer.kind === 'note') noteEditor(target, { text: memo, place });
+    else {
+      addReference(target.id, file);
+      close(layer);
+    }
+  }
+  const usable =
+    /\.(mgpack|mglegacy|events|ics|json|mp3|wav|m4a|aac|webm|ogg|flac|srt|vtt|pptx|pdf|md|markdown|lens|txt)$/i.test(
+      file.name,
+    );
+  const store = isPicture || offer.kind === 'note';
+  return (
+    <div className="stack">
+      <div>
+        <h3>{file.name}</h3>
+        <small className="sub">{sizeOf(file.size)} · 来自已配对设备</small>
+      </div>
+      {(offer.kind === 'sync' || offer.kind === 'reply') && (
+        <Btn tone="accent" icon={ArrowLeftRight} onClick={() => inspectExchange(item)}>
+          核对资料
+        </Btn>
+      )}
+      {['library', 'sync', 'reply'].includes(offer.kind) && (
+        <small className="sub">学习包本身没有口令。另存时请妥善保管，勿公开分享。</small>
+      )}
+      {isPicture && (
+        <div className="peer-photo">
+          <Photo file={file} alt="收到的课堂照片" />
+        </div>
+      )}
+      {memo && <p className="box pre">{memo}</p>}
+      {!store && usable && (
+        <Btn
+          tone={offer.kind === 'reply' || offer.kind === 'sync' ? 'soft' : 'accent'}
+          icon={BookOpen}
+          onClick={() => work(() => incomingFile(file))}
+        >
+          {/\.mgpack$/i.test(file.name) ? '查看学习包并合并' : '导入知隙'}
+        </Btn>
+      )}
+      {l && (
+        <div>
+          <Row
+            icon={store ? NotebookPen : Paperclip}
+            title={store ? '放入当前课堂' : '保存为课堂附件'}
+            sub={l.title + (store ? place : '')}
+            onClick={() => work(() => keep(l))}
+          />
+          {w.lessons.length > 1 && !isBusy() && (
+            <Row
+              icon={BookOpen}
+              title="选择其他课堂"
+              onClick={() => selectLesson('选择接收课堂', (target) => work(() => keep(target)))}
+            />
+          )}
+        </div>
+      )}
+      <div className="between wrap">
+        <Btn icon={Download} onClick={() => work(() => saveAs(file.name, file))}>
+          另存文件
+        </Btn>
+        <Btn
+          tone="quiet"
+          icon={Trash2}
+          small
+          onClick={() =>
+            confirmAction(
+              '移出收件箱？',
+              '已保存进课堂的内容不会受到影响。',
+              () => {
+                clearInbox(offer.id);
+                close(layer);
+              },
+              '移出',
+            )
+          }
+        >
+          移出收件箱
+        </Btn>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,33 @@
+# 知隙 · MindGap
+
+[打开网页端](https://icebearhound.github.io/MindGap/)　·　[安装与开发](MindGap/README.md)　·　[手机和电脑互传](MindGap/docs/CONNECT.md)　·　[从早期原型迁移](MindGap/docs/MIGRATION.md)
+
+**把一道没弄懂的题，带回老师讲它的那一分钟。** 在课上点「没跟上」，留下一条带页码和时间的疑问。课后从这个问题回听、追问、做变式题。答对了，再看是独立完成还是用过提示。
+
+## 90 秒试一节课
+
+1. 打开《聚合与分组》第 3 页。小林重修一次，选课表里有两行，应该算几门课？把第二行课程号改成空值，观察三种计数的变化。
+2. 点「没跟上」，再打开笔记的时间戳。换到「AI 讲解」，输入 `course_id=[DB01, DB01, NULL, OS02]，三种 COUNT 各是多少？`。点「换条件验证」，追加一行空值，先猜哪一个数会变。
+3. 到第 4 页，进入「闭卷复习」。先写出没选课时为什么会出现 1 和 0，再对照原话；点证据能听到相应片段。另可在「对话地图」对照重修和左连接两条追问。
+4. 有两台设备时，在同一 Wi-Fi 下打开「设备互联」。电脑打开「照片直入本课」，手机拍一张测试纸。电脑按收到邀请时的页码和秒数保存，不用离开课堂。
+
+内置三节可移除示例课，数据库课含约 75 秒合成语音。示例记录不计入个人学习表现。也可以直接从课件、空白课堂或录音开始。
+
+## 三个入口，一份可带走的资料
+
+| 入口 | 最适合 |
+| --- | --- |
+| Windows x64 | 大屏课件、录音、键盘操作、接收手机板书；支持 WebView2 和原生蓝牙。 |
+| [Android 9+](MindGap/docs/ANDROID.md) | 课堂录音、系统相机、接收外部分享、系统通知、蓝牙等待连接。 |
+| [网页与 PWA](MindGap/docs/WEB.md) | 免安装体验、按需下载离线包、浏览器间直传。应使用自己信任的浏览器配置。 |
+
+不登录也能学习、备份和直传。账号只在启用 [Cloudflare 同步](MindGap/docs/CONNECT.md) 时需要。首次同步会先列出内容，默认不自动上传。请先取得录音、拍照和分享许可。
+
+## 设计与实现
+
+- **课堂**：[原页阅读](MindGap/docs/READER.md) · [时间与内容对齐](MindGap/docs/ALIGNMENT.md) · [转写与 OCR](MindGap/docs/PERCEPTION.md) · [转写校订](MindGap/docs/PROOFING.md) · [板书矫正](MindGap/docs/PHOTO.md) · [手写批注](MindGap/docs/INK.md)
+- **问答**：[语义检索](MindGap/docs/RETRIEVAL.md) · [原文精讲](MindGap/docs/GROUNDING.md) · [条件复算](MindGap/docs/CHECKED.md) · [对话地图](MindGap/docs/MAP.md)
+- **复习**：[闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
+- **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
+
+当前是 0.9.0 参赛体验版。网页公开的是构建产物；源代码、测试、云端部署文件和客户端工程保存在本私有仓库。

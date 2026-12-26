@@ -1,0 +1,270 @@
+/* Scoped to the exam preview and its time editor. */
+.prep,
+.prep .prep-drafts {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.prep-target {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.prep-target > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.prep-target b {
+  font-size: 1.05rem;
+}
+.prep-target small,
+.prep-item small,
+.prep-time > span {
+  color: var(--sub);
+}
+.prep-icon {
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 14px;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.prep-scope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.prep-scope > label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1 1 240px;
+  font-size: 0.94rem;
+}
+.prep-scope > label > b {
+  flex: none;
+}
+.prep-scope select {
+  min-height: 40px;
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  font-size: 0.94rem;
+}
+.prep summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  color: var(--brand-text);
+  font-weight: 560;
+  cursor: pointer;
+  font-size: 0.9rem;
+  min-height: 38px;
+}
+.prep summary::-webkit-details-marker {
+  display: none;
+}
+.prep details[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.prep-chapters[open] {
+  width: 100%;
+}
+.prep-chapters > div {
+  max-height: 170px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.prep-chapters label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 9px 12px;
+  font-size: 0.93rem;
+  overflow-wrap: anywhere;
+}
+.prep-booked {
+  padding-inline: 12px;
+  background: var(--surface);
+  border-radius: 12px;
+}
+.prep-booked summary {
+  color: var(--success);
+}
+.prep-booked[open] {
+  padding-bottom: 8px;
+}
+.prep-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 0.97rem;
+  margin-bottom: -8px;
+}
+.prep-summary span {
+  color: var(--sub);
+  font-size: 0.87rem;
+  font-variant-numeric: tabular-nums;
+}
+.prep-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.prep-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+  padding: 13px 0;
+}
+.prep-list li:first-child {
+  border-top: 1px solid var(--line);
+}
+.prep-list label {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  cursor: pointer;
+}
+.prep-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.prep-item small {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-weight: 500;
+}
+.prep-item small .badge {
+  flex: none;
+  font-size: 0.76rem;
+  padding: 2px 7px;
+}
+.prep-item > b {
+  font-size: 1rem;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.prep-why {
+  font-size: 0.86rem;
+  color: var(--sub);
+  line-height: 1.55;
+}
+.prep-list .is-skipped .prep-item {
+  opacity: 0.56;
+}
+.prep-time {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  text-align: left;
+  font-size: 0.94rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--brand-text);
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.prep-time svg {
+  grid-column: 2;
+  grid-row: 1/3;
+}
+.prep-time > span {
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+.prep .form-actions {
+  margin-top: 0;
+  position: sticky;
+  bottom: -23px;
+  padding: 12px 0 20px;
+  margin-bottom: -20px;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  z-index: 1;
+}
+.prep-length {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.94rem;
+}
+.prep-fields input {
+  min-width: 0;
+}
+@media (hover: hover) {
+  .prep-time:hover,
+  .prep-chapters label:hover {
+    background: var(--hover);
+  }
+}
+@media (max-width: 620px) {
+  .prep,
+  .prep .prep-drafts {
+    gap: 13px;
+  }
+  .prep-scope {
+    gap: 4px;
+  }
+  .prep-list li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .prep-list label {
+    gap: 11px;
+    align-items: flex-start;
+  }
+  .prep-list input[type='checkbox'] {
+    margin-top: 2px;
+  }
+  .prep-item {
+    gap: 3px;
+  }
+  .prep-time {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    margin-left: 29px;
+    gap: 7px;
+    min-height: 38px;
+    padding: 6px 10px;
+    flex-wrap: wrap;
+  }
+  .prep-time svg {
+    margin-left: auto;
+  }
+  .prep .form-actions {
+    bottom: calc(-22px - env(safe-area-inset-bottom));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    margin-bottom: calc(-16px - env(safe-area-inset-bottom));
+  }
+  .prep-fields {
+    gap: 10px;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .prep-fields input {
+    padding-inline: 6px;
+  }
+}

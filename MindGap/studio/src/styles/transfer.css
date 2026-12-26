@@ -1,0 +1,87 @@
+.transfer {
+  max-width: 1100px;
+  margin: auto;
+}
+.handoff-hero {
+  padding: clamp(24px, 4vw, 46px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 34px;
+  background: linear-gradient(110deg, var(--paper), var(--brand-soft));
+  margin-bottom: var(--gap);
+}
+.handoff-hero > div:first-child {
+  max-width: 530px;
+}
+.handoff-hero h2 {
+  font-size: 1.58rem;
+}
+.handoff-hero p {
+  margin: 11px 0 22px;
+  color: var(--sub);
+}
+.sync-art {
+  display: flex;
+  align-items: center;
+  color: var(--brand-text);
+  flex: 1;
+  max-width: 300px;
+}
+.sync-art > svg {
+  stroke-width: 1.45;
+}
+.sync-art i {
+  flex: 1;
+  margin: 0 12px;
+  border-top: 2px dashed currentColor;
+  opacity: 0.4;
+}
+.sync-art span {
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  width: 57px;
+  height: 57px;
+  border-radius: 18px;
+  box-shadow: 0 7px 20px #5c4bd327;
+}
+.transfer-content {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  align-items: start;
+  gap: var(--gap);
+}
+.transfer-content p {
+  font-size: 0.95rem;
+}
+.transfer-content hr {
+  margin: 4px 0;
+}
+.package-list {
+  max-height: 27vh;
+  overflow: auto;
+}
+.package-list .row {
+  padding: 7px 0;
+}
+@media (max-width: 940px) {
+  .sync-art {
+    display: none;
+  }
+  .transfer-content {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 500px) {
+  .handoff-hero {
+    padding: 18px;
+  }
+  .handoff-hero h2 {
+    font-size: 1.25rem;
+  }
+  .handoff-hero .btn {
+    font-size: 0.88rem;
+    padding-inline: 12px;
+  }
+}

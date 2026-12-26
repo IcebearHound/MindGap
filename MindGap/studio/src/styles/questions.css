@@ -1,0 +1,85 @@
+.next-gap,
+.gap-steps button {
+  color: var(--ink);
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+.next-gap {
+  margin-block: 4px 16px;
+}
+.next-gap span,
+.gap-steps button > span:nth-child(2) {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+.next-gap small,
+.gap-trace small,
+.gap-trace p {
+  color: var(--sub);
+  font-size: 0.83rem;
+  line-height: 1.65;
+  font-weight: 445;
+  overflow-wrap: anywhere;
+}
+.next-gap svg,
+.gap-steps button > svg {
+  color: var(--dim);
+  flex-shrink: 0;
+}
+.gap-trace {
+  display: grid;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.gap-trace .between > b {
+  font-size: 0.97rem;
+}
+.gap-steps {
+  position: relative;
+}
+.gap-steps:before {
+  position: absolute;
+  content: '';
+  left: 15px;
+  width: 2px;
+  top: 24%;
+  bottom: 25%;
+  background: var(--border);
+}
+.gap-steps button {
+  padding-block: 7px;
+  position: relative;
+}
+.gap-steps button > span:first-child {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--brand-text);
+  background: var(--brand-soft);
+  border-radius: 50%;
+}
+.gap-steps button > span.complete {
+  background: var(--successbg);
+  color: var(--success);
+}
+@media (hover: hover) {
+  .gap-steps button:hover b,
+  .next-gap:hover b {
+    color: var(--brand-text);
+  }
+}

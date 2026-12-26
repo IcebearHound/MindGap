@@ -1,0 +1,710 @@
+import { useEffect, useLayoutEffect, useState, useRef, type DragEvent } from 'react';
+import {
+  ArrowLeftRight,
+  ArrowUpRight,
+  Bell,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  CircleHelp,
+  Flag,
+  GraduationCap,
+  HardDrive,
+  House,
+  Layers3,
+  LibraryBig,
+  LoaderCircle,
+  Mic,
+  NotebookPen,
+  PenLine,
+  Plus,
+  Radio,
+  RotateCcw,
+  Search,
+  Settings,
+  Sparkles,
+  Sunrise,
+  Upload,
+  Waypoints,
+} from 'lucide-react';
+import { useSpace, useData, data, flush, getLesson } from './core/vault.ts';
+import { current } from './core/model.ts';
+import { go, back, sheet, toast, work, useUI, ui, type Screen } from './core/navigation.ts';
+import { openLesson } from './core/open.ts';
+import { dueCards } from './core/practice.ts';
+import {
+  usePlayer,
+  player,
+  isBusy,
+  discardTake,
+  recover,
+  pause,
+  persistPlayhead,
+  clearPlayer,
+  finishTake,
+} from './core/media.ts';
+import { clock, today, eventStart, onDay } from './core/time.ts';
+import { notifyState, isAndroid, call, setAlarms, type ImportData } from './core/native.ts';
+import {
+  Btn,
+  Badge,
+  IconBtn,
+  Overlays,
+  Avatar,
+  Row,
+  Section,
+  confirmAction,
+  explain,
+  Empty,
+} from './ui/common.tsx';
+import { noteEditor, photoNote } from './ui/Notes.tsx';
+import { importAudio, quickStart, importCourse, importCues, newClass, startASR } from './ui/Resources.tsx';
+import Today from './screens/Today.tsx';
+import Library, { findInLibrary, selectLesson } from './screens/Library.tsx';
+import Planner, { eventInfo, readSchedule, noticeEditor } from './screens/Planner.tsx';
+import Review from './screens/Practice.tsx';
+import LessonScreen from './screens/Lesson.tsx';
+import MapScreen from './screens/Map.tsx';
+import Preferences from './screens/Preferences.tsx';
+import Digest from './screens/Digest.tsx';
+import Transfer, { shareLesson, importPack } from './screens/Transfer.tsx';
+import { LinkShortcut } from './link/Peer.tsx';
+import { transferPending } from './link/session.ts';
+import { cloudEvents, useCloud } from './network/sync.ts';
+import './styles/frame.css';
+
+const nav = [
+  { screen: 'today', title: '今日学习', short: '今日', icon: House },
+  { screen: 'library', title: '课程资料', short: '课程', icon: LibraryBig },
+  { screen: 'schedule', title: '学习日程', short: '日程', icon: CalendarDays },
+  { screen: 'review', title: '复习', short: '复习', icon: Layers3 },
+  { screen: 'digest', title: '学习日报', short: '日报', icon: Sunrise },
+  { screen: 'map', title: '对话地图', short: '地图', icon: Waypoints },
+  { screen: 'transfer', title: '资料接力', short: '接力', icon: ArrowLeftRight },
+  { screen: 'prefs', title: '学习画像', short: '画像', icon: Settings },
+] as const;
+const views = {
+  today: Today,
+  library: Library,
+  review: Review,
+  lesson: LessonScreen,
+  map: MapScreen,
+  digest: Digest,
+  schedule: Planner,
+  prefs: Preferences,
+  transfer: Transfer,
+};
+function brand() {
+  return (
+    <button className="brand" onClick={() => go('today')} aria-label="知隙首页">
+      <img src="./logo.svg" alt="" />
+      <span>
+        <b>知隙</b>
+        <small>MindGap</small>
+      </span>
+    </button>
+  );
+}
+function sideMenu() {
+  sheet(
+    '学习空间',
+    <div>
+      {nav.map(({ screen, title, icon }) => (
+        <Row
+          key={screen}
+          title={title}
+          icon={icon}
+          active={screen === ui().route.screen}
+          onClick={() => go(screen)}
+        />
+      ))}
+      <Row title="使用指南" icon={CircleHelp} onClick={guide} />
+    </div>,
+    's',
+  );
+}
+function addNote(text?: string) {
+  const w = data();
+  const l = w.pending ? getLesson(w.pending.lesson) : current(w);
+  if (!l) {
+    if (text) newClass({ title: '随手记', slides: [{ title: '文字摘录', text }], terms: [] });
+    else newClass();
+  } else noteEditor(l, { text });
+}
+function quickNote() {
+  addNote();
+}
+function guide() {
+  sheet(
+    '使用指南',
+    <div className="stack">
+      <div className="callout tone-iris">
+        <GraduationCap size={20} />
+        <div>
+          <b>第一次用知隙？</b>
+          <p>试着在《聚合与分组》里把第二条选课记录改成空值，再关上课件做一道变式题。</p>
+        </div>
+      </div>
+      <div>
+        {data().lessons.some((l) => l.sample === 'sql') && (
+          <Row
+            icon={BookOpen}
+            title="体验示例课堂"
+            sub="跟随 75 秒合成录音，查看选课记录与板书"
+            onClick={() =>
+              openLesson(
+                data().lessons.find((l) => l.sample === 'sql')!,
+                { page: 2 },
+              )
+            }
+          />
+        )}
+        <Row
+          icon={Mic}
+          title="录下自己的第一节课"
+          sub="导入课件或直接录音，翻页、拍照、手写时自动打点"
+          onClick={quickStart}
+        />
+        <Row
+          icon={Flag}
+          title="按一下「没跟上」"
+          sub="把刚错过的内容记为一个问题，回听从四秒前开始"
+          onClick={() =>
+            explain(
+              '给错过的内容打点',
+              <p>
+                在课堂录音或回放中点「没跟上」。问题会保存到本页笔记，课后可回听原声、请 AI
+                讲解，或制成复习卡。选择「已解决」后它会退出待处理列表。
+              </p>,
+            )
+          }
+        />
+        <Row
+          icon={Sparkles}
+          title="让讲解更适合自己"
+          sub="调整基础、风格和详细程度，也可以导入本机生成模型"
+          onClick={() => go('prefs')}
+        />
+        <Row
+          icon={ArrowLeftRight}
+          title="从另一台设备继续"
+          sub="带走笔记、课件与练习进度"
+          onClick={() => go('transfer')}
+        />
+      </div>
+      {!isAndroid && (
+        <div className="stack">
+          <Section title="键盘操作" />
+          <div className="key-ledger">
+            {[
+              ['搜索全部资料', 'Ctrl K'],
+              ['记一笔', 'Ctrl N'],
+              ['上 / 下一页', '←  →'],
+              ['播放 / 暂停', 'Space'],
+              ['退出专注或返回', 'Esc'],
+            ].map(([a, b]) => (
+              <div className="between" key={a}>
+                <span>{a}</span>
+                <kbd>{b}</kbd>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>,
+  );
+}
+function agendaPopup() {
+  const list = onDay(data().events, today()).filter((e) => !e.completed);
+  sheet(
+    '今日安排',
+    <div>
+      {list.map((e) => (
+        <Row
+          key={e.id}
+          title={e.title}
+          sub={e.time + ' – ' + e.end + (e.location ? ' · ' + e.location : '')}
+          icon={CalendarDays}
+          side={e.sample ? <Badge tone="gray">示例</Badge> : undefined}
+          onClick={() => eventInfo(e.id)}
+        />
+      ))}
+      {!list.length && <Empty icon={CheckCircle2} title="今天没有未完成的安排" />}
+      <hr />
+      <Row
+        title="进入日程表"
+        sub="管理课表、考试、实验和提醒"
+        icon={ArrowUpRight}
+        onClick={() => go('schedule')}
+      />
+    </div>,
+    's',
+  );
+}
+function Sidebar({ screen }: { screen: Screen }) {
+  const w = useData(),
+    count = dueCards(w.lessons).length;
+  const saving = useSpace((s) => s.save);
+  const navItem = ({ screen: target, title, icon: Icon }: (typeof nav)[number]) => (
+    <button
+      type="button"
+      aria-label={title}
+      title={title}
+      aria-current={target === screen || (target === 'library' && screen === 'lesson') ? 'page' : undefined}
+      key={target}
+      onClick={() => go(target)}
+    >
+      <Icon size={20} />
+      <span className="grow">{title}</span>
+      {target === 'review' && count > 0 ? <b>{count}</b> : null}
+    </button>
+  );
+  return (
+    <aside className="rail">
+      {brand()}
+      <nav aria-label="主要功能">
+        {nav.slice(0, 4).map(navItem)}
+        <small className="rail-label">学习助手</small>
+        {nav.slice(4, 6).map(navItem)}
+      </nav>
+      <div className="grow" />
+      <div className="rail-foot">
+        <nav aria-label="管理">{nav.slice(6).map(navItem)}</nav>
+        <button
+          type="button"
+          className="disk-state"
+          aria-label="本机存储说明"
+          onClick={() =>
+            explain(
+              '此设备上的学习资料',
+              <>
+                <p>
+                  你的笔记、录音、图片和问答会自动保存到这台设备。系统清理应用数据或卸载前请先导出完整备份。
+                </p>
+                <Btn tone="soft" icon={ArrowLeftRight} onClick={() => go('transfer')}>
+                  资料接力与备份
+                </Btn>
+              </>,
+            )
+          }
+        >
+          {saving === 'idle' ? (
+            <CheckCircle2 size={15} />
+          ) : saving === 'saving' ? (
+            <LoaderCircle className="spin" size={15} />
+          ) : (
+            <HardDrive size={15} />
+          )}
+          <span>{saving === 'idle' ? '已保存到本机' : saving === 'saving' ? '正在保存' : '尚未保存'}</span>
+        </button>
+      </div>
+    </aside>
+  );
+}
+function Bottom({ screen }: { screen: Screen }) {
+  return (
+    <nav className="bottom-nav" aria-label="底部导航">
+      {nav.slice(0, 4).map(({ screen: target, short, icon: Icon }) => (
+        <button key={target} aria-current={target === screen ? 'page' : undefined} onClick={() => go(target)}>
+          <Icon size={21} />
+          <span>{short}</span>
+        </button>
+      ))}
+      <button className="quick-create" onClick={quickStart} aria-label="新建或录音">
+        <span>
+          <Plus size={27} />
+        </span>
+      </button>
+    </nav>
+  );
+}
+function Header() {
+  const w = useData(),
+    name = w.prefs.name;
+  const alerts = onDay(w.events, today()).filter(
+    (e) => !e.completed && !e.sample && eventStart(e) > Date.now(),
+  );
+  return (
+    <header className="titlebar">
+      <div className="brand-phone">{brand()}</div>
+      <button type="button" className="command" onClick={() => findInLibrary()} aria-label="搜索全部资料">
+        <Search size={18} />
+        <span>搜索课程、笔记、知识点…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <span className="grow desktop-only" />
+      <div className="utilities">
+        <Btn className="desktop-only" icon={PenLine} small tone="quiet" onClick={quickNote}>
+          记一笔
+        </Btn>
+        <LinkShortcut always />
+        <IconBtn icon={CircleHelp} className="desktop-only" label="使用指南" onClick={guide} />
+        <button
+          className="ico-btn agenda-bell"
+          type="button"
+          title="今日安排"
+          aria-label="今日安排"
+          onClick={agendaPopup}
+        >
+          <Bell size={20} />
+          {alerts.length > 0 && <i />}
+        </button>
+        <button
+          type="button"
+          className="user-profile desktop-only"
+          aria-label="个人设置"
+          onClick={() => go('prefs')}
+        >
+          <Avatar name={name} />
+          {name && <b className="cut">{name}</b>}
+          <ChevronDown size={14} />
+        </button>
+        <button type="button" className="phone-menu" aria-label="更多功能" onClick={sideMenu}>
+          <Avatar name={name} />
+        </button>
+      </div>
+    </header>
+  );
+}
+function RecordingBanner() {
+  const p = usePlayer();
+  const live = ['paused', 'live'].includes(p.recording);
+  if (!p.id) return null;
+  return (
+    <button className="recording-banner" onClick={() => openLesson(p.id)}>
+      <Radio size={18} />
+      {live ? (p.recording === 'paused' ? '已暂停' : '正在录音') + ' · ' + clock(p.time) : '查看录音状态'}
+      <ChevronRight size={15} />
+    </button>
+  );
+}
+function takeRecovery() {
+  sheet(
+    '恢复课堂录音',
+    <div className="stack">
+      <p>{player().failure || '检测到尚未保存的录音。'} 笔记会保留在课堂中。</p>
+      <Btn
+        icon={RotateCcw}
+        tone="accent"
+        onClick={() =>
+          work(async () => {
+            await recover();
+            if (player().id) openLesson(player().id);
+          })
+        }
+      >
+        尝试恢复
+      </Btn>
+      {data().pending && (
+        <Btn
+          tone="warning"
+          onClick={() =>
+            confirmAction(
+              '放弃未保存的录音？',
+              '仅移除这次未完成的声音片段，无法撤销。已保存的笔记不会被删除。',
+              async () => {
+                await discardTake();
+                go('today');
+              },
+              '放弃录音',
+            )
+          }
+        >
+          放弃这次录音
+        </Btn>
+      )}
+    </div>,
+    's',
+  );
+}
+export function incomingFile(file: File) {
+  const name = file.name.toLowerCase();
+  if (/\.(mgpack|mglegacy)$/.test(name)) return importPack(file);
+  if (/\.(events|ics|json)$/.test(name)) return readSchedule(file);
+  if (file.type.startsWith('image/') || /\.(jpe?g|png|webp|bmp|avif|heic)$/.test(name))
+    return sheet(
+      '从图片开始',
+      <div>
+        <Row
+          icon={CalendarDays}
+          title="识别日程通知"
+          sub={file.name}
+          onClick={() => noticeEditor('', file)}
+        />
+        <Row
+          icon={NotebookPen}
+          title="放入课堂笔记"
+          sub="选择所在课堂，再核对页码和文字"
+          onClick={() => selectLesson('选择关联课堂', (l) => photoNote(l, file))}
+        />
+      </div>,
+    );
+  if (file.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|webm|ogg|flac)$/.test(name))
+    return selectLesson('关联录音到课堂', (l) => importAudio(l.id, file));
+  if (/\.(srt|vtt)$/.test(name)) return selectLesson('关联字幕到课堂', (l) => importCues(l.id, file));
+  if (/\.(pptx|pdf|md|markdown|lens|txt)$/.test(name)) return importCourse(file);
+  toast('请选择课件、录音、图片、字幕、日程或知隙学习包。', 'info');
+}
+async function receive(incoming: ImportData) {
+  if ('error' in incoming) throw Error(incoming.error);
+  if ('text' in incoming) {
+    return sheet(
+      '收到分享的文字',
+      <div>
+        <p className="box clamp">{incoming.text}</p>
+        <Row
+          icon={CalendarDays}
+          title="从通知识别日程"
+          sub="先核对提取的日期、时间与地点"
+          onClick={() => noticeEditor(incoming.text)}
+        />
+        <Row icon={NotebookPen} title="保存到当前课堂" onClick={() => addNote(incoming.text)} />
+      </div>,
+    );
+  }
+  try {
+    const r = await fetch(incoming.url);
+    if (!r.ok) throw Error('分享的文件无法读取，请从原应用重新分享。');
+    const blob = await r.blob();
+    if (incoming.size && blob.size !== incoming.size) throw Error('没有读到完整文件，请重新分享。');
+    await incomingFile(new File([blob], incoming.name, { type: incoming.type || blob.type }));
+  } finally {
+    await call('incoming.done', { url: incoming.url }).catch(() => {});
+  }
+}
+const system = matchMedia('(prefers-color-scheme:dark)');
+function useHost() {
+  useEffect(cloudEvents, []);
+  const w = useData(),
+    { prefs } = w;
+  const [night, set] = useState(system.matches);
+  const saving = useSpace((s) => s.save);
+  const rec = usePlayer((s) => s.recording);
+  const dark = prefs.theme === 'system' ? night : prefs.theme === 'dark';
+  const [date, refresh] = useState(today());
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.scale = prefs.font === '大字' ? 'large' : 'normal';
+    document.documentElement.dataset.reduced = prefs.reduceMotion ? 'yes' : 'no';
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#151720' : '#f6f7fb');
+  }, [dark, prefs.font, prefs.reduceMotion]);
+  useEffect(() => {
+    const theme = () => set(system.matches);
+    const exit = () => {
+      if (!back() && isAndroid) work(() => call('background'));
+    };
+    const show = (e: Event) => work(() => receive((e as CustomEvent).detail));
+    const saved = (e: Event) => {
+      const l = getLesson((e as CustomEvent).detail);
+      toast('录音已保存 · ' + clock(l.duration), 'ok', { label: '本机转写', fn: () => startASR(l) });
+    };
+    const reminder = (e: Event) => eventInfo((e as CustomEvent).detail.id);
+    const resume = () => refresh(today());
+    const key = (e: KeyboardEvent) => {
+      if (ui().layers.length || e.isComposing || e.defaultPrevented) return;
+      const action = e.key.toLowerCase();
+      if (e.ctrlKey || e.metaKey) {
+        if (action === 'k') {
+          e.preventDefault();
+          findInLibrary();
+        }
+        if (action === 'n') {
+          e.preventDefault();
+          quickNote();
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        back();
+      }
+    };
+    const save = () => {
+      persistPlayhead();
+      void flush().catch(() => {});
+    };
+    const closing = (e: Event) =>
+      work(async () => {
+        const { token, stop } = (e as CustomEvent<{ token: string; stop: boolean }>).detail;
+        let state = 'failed';
+        try {
+          if (stop && ['live', 'paused'].includes(player().recording)) await finishTake();
+          if (!isBusy()) {
+            pause();
+            await flush();
+            if (useSpace.getState().save === 'idle' && !data().pending) {
+              const draft =
+                transferPending() ||
+                useCloud.getState().busy ||
+                ui().layers.some((layer) => layer.dirty?.()) ||
+                document.querySelector('[data-unsaved="true"]');
+              state = draft ? 'draft' : 'saved';
+            }
+          }
+        } finally {
+          await call('close.ready', { state, token });
+        }
+      });
+    const cleanup: { [key: string]: EventListener } = {
+      'mg-back': exit,
+      'mg-incoming': show,
+      'mg-event': reminder,
+      'mg-resume': resume,
+      'mg-saved': saved,
+      'mg-closing': closing,
+      pagehide: save,
+    };
+    for (const [name, cb] of Object.entries(cleanup)) window.addEventListener(name, cb);
+    window.addEventListener('keydown', key);
+    system.addEventListener('change', theme);
+    const time = window.setInterval(resume, 30000);
+    if (data().pending)
+      work(async () => {
+        try {
+          await recover();
+          if (player().id) openLesson(player().id);
+        } catch {
+          if (player().recording !== 'recover') takeRecovery();
+        }
+      });
+    return () => {
+      for (const [name, cb] of Object.entries(cleanup)) window.removeEventListener(name, cb);
+      window.removeEventListener('keydown', key);
+      system.removeEventListener('change', theme);
+      clearInterval(time);
+    };
+  }, []);
+  useEffect(() => {
+    if (rec === 'recover') takeRecovery();
+  }, [rec]);
+  useEffect(() => {
+    notifyState(dark, rec !== 'off', saving !== 'idle');
+  }, [dark, rec, saving]);
+  useEffect(() => {
+    if (isAndroid) {
+      void setAlarms(prefs.alert ? w.events : [], prefs.lead).catch(() => {
+        if (prefs.alert) toast('未能更新系统提醒，请检查通知设置。', 'error');
+      });
+      return;
+    }
+    if (!prefs.alert) return;
+    function remind() {
+      const now = Date.now();
+      const upcoming = w.events.filter(
+        (e) =>
+          !e.completed &&
+          !e.sample &&
+          now >= eventStart(e) - prefs.lead * 60000 &&
+          now < eventStart(e) + 60000,
+      );
+      for (const e of upcoming) {
+        const key = 'notice-' + e.id + '-' + eventStart(e);
+        if (sessionStorage.getItem(key)) continue;
+        sessionStorage.setItem(key, 'shown');
+        toast(e.time + ' · ' + e.title, 'info', { label: '查看', fn: () => eventInfo(e.id) });
+      }
+    }
+    remind();
+    const t = window.setInterval(remind, 25000);
+    return () => clearInterval(t);
+  }, [w.events, prefs.alert, prefs.lead, date]);
+  return date;
+}
+function Frame() {
+  const screen = useUI((s) => s.route.screen),
+    focus = useUI((s) => s.focus),
+    routeKey = useUI((s) => s.route.key);
+  const View = views[screen];
+  const opened = screen === 'lesson',
+    hidden = opened || focus;
+  const day = useHost();
+  const rec = usePlayer((p) => p.recording !== 'off');
+  const problem = useSpace((s) => s.problem),
+    status = useSpace((s) => s.save);
+  const [drop, setDrop] = useState(false);
+  const page = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    page.current?.scrollTo(0, 0);
+    if (!opened && !isBusy() && player().id) {
+      pause();
+      clearPlayer();
+    }
+  }, [routeKey, opened]);
+  function drag(e: DragEvent) {
+    e.preventDefault();
+    if (e.dataTransfer.types.includes('Files')) setDrop(true);
+  }
+  function receiveDrop(e: DragEvent) {
+    e.preventDefault();
+    setDrop(false);
+    if (ui().layers.length) return toast('请先完成当前操作，再拖入文件。', 'info');
+    if (e.dataTransfer.files.length !== 1) return toast('请一次拖入一个文件。', 'info');
+    work(() => incomingFile(e.dataTransfer.files[0]));
+  }
+  return (
+    <div
+      className={'frame' + (hidden ? ' deep' : '') + (focus ? ' focus' : '')}
+      onDragEnter={drag}
+      onDragOver={(e) => e.preventDefault()}
+      onDragLeave={(e) => {
+        if (!e.relatedTarget) setDrop(false);
+      }}
+      onDrop={receiveDrop}
+    >
+      {!hidden && <Sidebar screen={screen} />}
+      <div className="workspace">
+        {!hidden && <Header />}
+        {problem && (
+          <div className="save-warning">
+            <span>{problem}</span>
+            {status === 'failed' && (
+              <Btn small onClick={() => work(flush)}>
+                重试
+              </Btn>
+            )}
+            <Btn small onClick={() => shareLesson()}>
+              导出
+            </Btn>
+          </div>
+        )}
+        {rec && !opened && <RecordingBanner />}
+        <main className={opened ? 'classroom' : 'viewport scroll'} ref={page}>
+          <div className={opened ? 'stage-root' : 'content'}>
+            <View key={routeKey || day} />
+          </div>
+        </main>
+        {!hidden && <Bottom screen={screen} />}
+      </div>
+      {drop && (
+        <div className="drop-screen">
+          <div>
+            <Upload size={32} />
+            松开以导入文件
+          </div>
+        </div>
+      )}
+      <Overlays />
+    </div>
+  );
+}
+export default function App() {
+  const status = useSpace((s) => s.save);
+  if (status === 'opening' || status === 'broken')
+    return (
+      <div className="boot">
+        <img width={60} src="./logo.svg" alt="" />
+        <h2>知隙 · MindGap</h2>
+        {status === 'broken' ? (
+          <>
+            <p>{useSpace.getState().problem}</p>
+            <Btn onClick={() => location.reload()}>重新打开</Btn>
+          </>
+        ) : (
+          <span className="sub">正在打开本机资料库…</span>
+        )}
+      </div>
+    );
+  return <Frame />;
+}

@@ -1,0 +1,143 @@
+import type { Activity } from './model.ts';
+import { uid } from './model.ts';
+import { eventStart, sortEvents } from './time.ts';
+
+export type ImportData =
+  { name: string; type: string; size: number; url: string } | { text: string } | { error: string };
+type Packet = {
+  id: string;
+  ok: boolean;
+  data: unknown;
+  error?: string;
+  event?: 'back' | 'resume' | 'incoming' | 'event' | 'export' | 'closing';
+};
+type WebHost = {
+  postMessage: (message: unknown) => void;
+  addEventListener: (event: string, cb: (e: MessageEvent) => void) => void;
+};
+type DeviceWindow = Window & { MindGapNative?: WebHost; chrome?: { webview?: WebHost } };
+const android = (window as DeviceWindow).MindGapNative;
+const desktop = (window as DeviceWindow).chrome?.webview;
+export const platform = android ? 'android' : desktop ? 'windows' : 'web';
+export const label = android ? 'Android' : desktop ? 'Windows' : '浏览器';
+export const isAndroid = !!android;
+const waiting = new Map<
+  string,
+  { resolve: (data: unknown) => void; reject: (e: Error) => void; timer: number }
+>();
+function receive(result: Packet) {
+  if (result.event) {
+    window.dispatchEvent(new CustomEvent('mg-' + result.event, { detail: result.data }));
+    return;
+  }
+  const req = waiting.get(result.id);
+  if (!req) return;
+  waiting.delete(result.id);
+  window.clearTimeout(req.timer);
+  if (result.ok) req.resolve(result.data);
+  else req.reject(Error(result.error || '客户端操作没有完成。'));
+}
+window.addEventListener('mindgap-native', (ev) => receive((ev as CustomEvent).detail));
+desktop?.addEventListener('message', (e) => receive(e.data));
+export function call<T = unknown>(op: string, data: unknown = {}, timeout = 20000): Promise<T> {
+  if (!android && !desktop) return Promise.reject(Error('请在知隙客户端中使用此功能。'));
+  const id = uid();
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      waiting.delete(id);
+      reject(Error('等待客户端响应超时。'));
+    }, timeout);
+    waiting.set(id, { resolve: (v) => resolve(v as T), reject, timer });
+    try {
+      if (android) android.postMessage(JSON.stringify({ id, op, data }));
+      else desktop!.postMessage({ id, op, data });
+    } catch (e) {
+      clearTimeout(timer);
+      waiting.delete(id);
+      reject(e);
+    }
+  });
+}
+export async function saveAs(name: string, file: Blob, share = false, onProgress?: (f: number) => void) {
+  const safe = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '') || 'MindGap';
+  if (!android) {
+    if (share && navigator.share && navigator.canShare) {
+      const item = { files: [new File([file], safe, { type: file.type || 'application/octet-stream' })] };
+      if (navigator.canShare(item)) {
+        await navigator.share(item);
+        return;
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = safe;
+    if (desktop) {
+      // WebView2 owns the save dialog. A click alone is not proof of a save.
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const cleanup = () => {
+            clearTimeout(timer);
+            window.removeEventListener('mg-export', finish);
+          };
+          const finish = (e: Event) => {
+            const { url, state } = (e as CustomEvent<{ url: string; state: string }>).detail;
+            if (url !== a.href) return;
+            cleanup();
+            if (state === 'saved') resolve();
+            else if (state === 'cancelled') reject(new DOMException('已取消保存。', 'AbortError'));
+            else reject(Error('文件未能写入，请检查剩余空间或改选其他位置。'));
+          };
+          const timer = window.setTimeout(() => {
+            cleanup();
+            reject(Error('未收到保存结果，请检查文件是否已写入。'));
+          }, 900000);
+          window.addEventListener('mg-export', finish);
+          try {
+            a.click();
+          } catch (e) {
+            cleanup();
+            reject(e);
+          }
+        });
+      } finally {
+        URL.revokeObjectURL(a.href);
+      }
+      return;
+    }
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 180000);
+    return;
+  }
+  const { token } = await call<{ token: string }>(
+    'export.begin',
+    { name: safe, type: file.type || 'application/octet-stream', size: file.size, share },
+    240000,
+  );
+  try {
+    const size = 192 * 1024;
+    for (let pos = 0; pos < file.size; pos += size) {
+      const bytes = new Uint8Array(await file.slice(pos, pos + size).arrayBuffer());
+      let raw = '';
+      for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      await call('export.chunk', { token, base64: btoa(raw) }, 60000);
+      onProgress?.((pos + bytes.length) / file.size);
+    }
+    await call('export.end', { token }, 120000);
+  } catch (e) {
+    await call('export.cancel', { token }).catch(() => {});
+    throw e;
+  }
+}
+export const exportText = (name: string, body: string, mime = 'text/plain', share = false) =>
+  saveAs(name, new Blob([body], { type: mime + ';charset=utf-8' }), share);
+export function notifyState(dark: boolean, recording: boolean, writing: boolean) {
+  if (desktop || android) void call('state', { dark, recording, writing }).catch(() => {});
+}
+export function setAlarms(events: Activity[], lead: number, request = false) {
+  const items = sortEvents(events)
+    .filter((e) => !e.sample && !e.completed)
+    .map((e) => ({ id: e.id, title: e.title + ' · ' + e.time, when: eventStart(e) - lead * 60000 }))
+    .filter((a) => a.when > Date.now())
+    .slice(0, 60);
+  return call<{ enabled: boolean }>('reminders', { items, request }, 90000);
+}

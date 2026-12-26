@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { join, dirname, basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
+import { createRequire } from 'node:module';
+
+type Build = { version: string; records: [string, number, string, boolean][] };
+const { publicAsset, packagePwa } = createRequire(import.meta.url)('../tools/pwa.mjs') as {
+  publicAsset: (path: string) => boolean;
+  packagePwa: (path: string) => Build;
+};
+const scope = 'https://sample.invalid/MindGap/';
+const shared = fileURLToPath(new URL('../../.work/pwa/', import.meta.url));
+function fixture(t: test.TestContext) {
+  mkdirSync(shared, { recursive: true });
+  const dir = mkdtempSync(join(shared, 'unit-'));
+  t.after(() => {
+    if (dirname(dir) === join(shared, '.').replace(/[\\/]$/, '') && basename(dir).startsWith('unit-'))
+      rmSync(dir, { recursive: true });
+  });
+  for (const folder of ['assets', 'models/bge', 'models/temp'])
+    mkdirSync(join(dir, folder), { recursive: true });
+  const write = (path: string, text: string) => writeFileSync(join(dir, path), text);
+  write(
+    'index.html',
+    '<!DOCTYPE html><html><head><script type="module" src="./assets/index-12345678.js"></script></head></html>',
+  );
+  copyFileSync(new URL('../studio/public/logo.svg', import.meta.url), join(dir, 'logo.svg'));
+  write('touch.png', 'sample image fixture');
+  write('assets/index-12345678.js', 'void 0');
+  write('assets/lecture-ABCDEFGH.wav', '123456789');
+  write('models/bge/vocab.txt', 'first');
+  write('models/temp/account.json', 'not a public asset');
+  write('private.txt', 'unlisted');
+  return { dir, write };
+}
+test('只允许发布清单中的课堂静态资源，不纳入备份、二维码、账号或第三方资源', () => {
+  for (const path of [
+    'index.html',
+    'manifest.webmanifest',
+    'assets/semantic.worker-HGs34__1.js',
+    'reader/pdf/cmaps/A1.bcmap',
+    'ort/ort-wasm-simd-threaded.wasm',
+    'models/bge/model_quantized.onnx',
+  ])
+    assert.ok(publicAsset(path), path);
+  for (const path of [
+    '.env',
+    'account.json',
+    'network.txt',
+    'mindgap-sw.js',
+    'assets/qrcode-ABCDEFGH.png',
+    'assets/link.mgpack',
+    'models/bge/user.json',
+    'models/perception/tokens.txt?v=1',
+    'assets/profile.js',
+    'reader/pdf/../../x.js',
+    'https://example.com/assets/index-12345678.js',
+    '../index.html',
+    '/sibling/index.html',
+  ])
+    assert.ok(!publicAsset(path), path);
+});
+test('构建可重复，内容而非时间决定版本；图标和作用域可直接用于项目子目录', (t) => {
+  const { dir, write } = fixture(t);
+  const a = packagePwa(dir);
+  assert.deepEqual(packagePwa(dir), a);
+  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.webmanifest'), 'utf8'));
+  for (const key of ['start_url', 'scope', 'id']) assert.equal(new URL(manifest[key], scope).href, scope);
+  assert.equal(manifest.display, 'standalone');
+  for (const icon of manifest.icons.filter((i: { sizes: string }) => i.sizes === '512x512')) {
+    const data = readFileSync(join(dir, icon.src));
+    assert.equal(data.readUint32BE(16), 512);
+    assert.equal(data.readUint32BE(20), 512);
+  }
+  const text = readFileSync(join(dir, 'index.html'), 'utf8');
+  assert.equal(text.match(/rel="manifest"/g)?.length, 1);
+  assert.equal(a.records.find((row) => row[0] === 'models/bge/vocab.txt')?.[3], false);
+  assert.ok(a.records.find((row) => row[0] === 'assets/index-12345678.js')?.[3]);
+  assert.ok(!a.records.some((row) => row[0].includes('account') || row[0].includes('private')));
+  write('private.txt', 'ignored');
+  assert.equal(packagePwa(dir).version, a.version);
+  write('models/bge/vocab.txt', 'other');
+  assert.notEqual(packagePwa(dir).version, a.version);
+});
+
+type Cache = Map<string, Response>;
+function worker(dir: string, cache: Cache) {
+  const hooks: Record<string, (event: unknown) => void> = {};
+  const read: string[] = [];
+  const store = {
+    async keys() {
+      return [...cache.keys()].map((url) => new Request(url));
+    },
+    async match(key: string) {
+      return cache.get(key)?.clone();
+    },
+    async put(key: string, r: Response) {
+      cache.set(key, r);
+    },
+    async delete(key: string | Request) {
+      return cache.delete(typeof key === 'string' ? key : key.url);
+    },
+  };
+  const src = readFileSync(join(dir, 'mindgap-sw.js'), 'utf8');
+  const self = {
+    registration: { scope },
+    location: new URL('mindgap-sw.js', scope),
+    navigator: {},
+    addEventListener: (name: string, fn: (event: unknown) => void) => {
+      hooks[name] = fn;
+    },
+  };
+  const context = {
+    self,
+    URL,
+    Response,
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    crypto,
+    caches: {
+      open: async (name: string) => {
+        assert.equal(name, 'mindgap-offline:1:' + scope);
+        return store;
+      },
+    },
+    fetch: async (url: string, init: RequestInit) => {
+      assert.ok(url.startsWith(scope));
+      assert.equal(init.credentials, 'omit');
+      assert.equal(init.redirect, 'error');
+      assert.equal(init.cache, 'no-store');
+      read.push(url);
+      return new Response(readFileSync(join(dir, url.slice(scope.length))));
+    },
+  };
+  runInNewContext(src, context);
+  function run(type: string, properties: object = {}) {
+    let result: Promise<unknown> | undefined;
+    hooks[type]({
+      ...properties,
+      waitUntil: (p: Promise<unknown>) => (result = p),
+      respondWith: (p: Promise<unknown>) => (result = p),
+    });
+    return result;
+  }
+  const get = (path: string, init?: RequestInit) =>
+    run('fetch', { request: new Request(new URL(path, scope), init) }) as Promise<Response> | undefined;
+  async function command(version: string, op: string) {
+    const messages: { type: string; info?: { complete: boolean } }[] = [];
+    await run('message', {
+      data: { kind: 'mindgap-web', version, op },
+      source: { url: scope, type: 'window' },
+      ports: [{ postMessage: (message: { type: string }) => messages.push(message), close() {} }],
+    });
+    return messages.at(-1);
+  }
+  return { run, get, read, command };
+}
+
+test('生成的 SW 按需缓存、校验已发布字节、支持录音区间、隔离旧版和其他页面', async (t) => {
+  const { dir, write } = fixture(t);
+  const data = new Map<string, Response>();
+  const unrelated = scope + 'other';
+  data.set(unrelated, new Response('untouched'));
+  const old = packagePwa(dir);
+  const a = worker(dir, data);
+  await a.run('install');
+  await a.run('activate');
+  assert.ok(!a.read.some((url) => url.includes('models/') || url.endsWith('.wav')));
+  assert.equal(a.get('/other/'), undefined);
+  assert.equal(a.get('https://example.org/MindGap/index.html'), undefined);
+  assert.equal(a.get('index.html?token=secret'), undefined);
+  assert.equal(a.get('api/lessons'), undefined);
+  assert.equal(a.get('models/bge/vocab.txt', { headers: { Authorization: 'private' } }), undefined);
+  assert.equal(a.get('models/bge/vocab.txt', { method: 'POST' }), undefined);
+  assert.equal(a.get('assets/lecture-ABCDEFGH.wav', { cache: 'no-store' }), undefined);
+  const ranged = await a.get('assets/lecture-ABCDEFGH.wav', { headers: { Range: 'bytes=1-3' } })!;
+  assert.equal(ranged.status, 206);
+  assert.equal(ranged.headers.get('Content-Range'), 'bytes 1-3/9');
+  assert.equal(await ranged.text(), '234');
+  assert.equal(
+    (await a.get('assets/lecture-ABCDEFGH.wav', { headers: { Range: 'bytes=9-10' } })!).status,
+    416,
+  );
+  write('models/bge/vocab.txt', 'other');
+  await assert.rejects(a.get('models/bge/vocab.txt')!, /版本|更新/);
+  write('models/bge/vocab.txt', 'first');
+  assert.equal((await a.command(old.version, 'fill'))?.info?.complete, true);
+  write('models/bge/vocab.txt', 'other');
+  const next = packagePwa(dir);
+  const b = worker(dir, data);
+  await b.run('install');
+  assert.equal(await (await a.get('models/bge/vocab.txt')!).text(), 'first');
+  assert.ok((await (await a.get('')!).text()).includes(old.version));
+  await b.run('activate');
+  assert.ok((await (await b.get('')!).text()).includes(next.version));
+  assert.equal((await b.command(old.version, 'clear'))?.type, 'error');
+  assert.equal(await (await b.get('models/bge/vocab.txt')!).text(), 'other');
+  assert.equal((await b.command(next.version, 'clear'))?.info?.complete, false);
+  assert.ok(data.has(unrelated));
+  assert.equal(data.size, next.records.filter((row) => row[3]).length + 1);
+});

@@ -1,0 +1,644 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ArrowUp,
+  AudioLines,
+  ChevronLeft,
+  CornerDownRight,
+  Download,
+  GitFork,
+  Lightbulb,
+  MessageCircle,
+  NotebookPen,
+  Plus,
+  SlidersHorizontal,
+  Sparkles,
+  Square,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
+  Waypoints,
+} from 'lucide-react';
+import { uid, styles, depths, levels, type Lesson, type Prefs, type Source } from '../core/model.ts';
+import { change, update, data, getLesson, useData } from '../core/vault.ts';
+import { clock, today } from '../core/time.ts';
+import { parents, engineName, teach, turnVoice } from '../intelligence/coach.ts';
+import { examplePrompt, parseExample } from '../intelligence/checked.ts';
+import { openExperiment } from './Experiment.tsx';
+import { FlaskConical } from 'lucide-react';
+import { tutor } from '../core/engines.ts';
+import { timeline, pageAt } from '../core/timeline.ts';
+import { pause, currentPlace } from '../core/media.ts';
+import { sheet, toast, dismiss, work } from '../core/navigation.ts';
+import { openLesson, openMap } from '../core/open.ts';
+import { exportText } from '../core/native.ts';
+import { Rich, SourceRow } from './Rich.tsx';
+import {
+  Btn,
+  IconBtn,
+  Field,
+  Form,
+  Badge,
+  Callout,
+  Empty,
+  ErrorLine,
+  Row,
+  Section,
+  Segments,
+  Toggle,
+  confirmAction,
+} from './common.tsx';
+import { makeCard } from '../screens/Practice.tsx';
+import '../styles/chat.css';
+import '../styles/checked.css';
+
+type AskOptions = {
+  parentId?: string;
+  hint?: boolean;
+  note?: string;
+  material?: string;
+  time?: number;
+  supplement?: boolean;
+};
+const drafts = new WeakMap<Lesson['slides'][number], { text: string; hint: boolean }>();
+export function ask(l: Lesson, page: number, initial = '', opts: AskOptions = {}) {
+  pause();
+  const p = currentPlace(l);
+  const t = opts.time ?? (p.page === page ? p.time : timeline(l)[page].start);
+  sheet(
+    opts.supplement ? '对照课堂补记' : opts.parentId ? '继续追问' : '课堂讲解',
+    <Composer id={l.id} page={page} start={initial} options={{ ...opts, time: t }} />,
+    'm',
+  );
+}
+export function showTurn(l: Lesson, id: string) {
+  pause();
+  sheet('讲解分支', <Thread lesson={l.id} id={id} />, 'm');
+}
+export function askHint(l: Lesson, page: number) {
+  ask(l, page, '只给提示，暂时不要给出答案。', { hint: true });
+}
+export function supplement(l: Lesson, page: number) {
+  ask(l, page, '对照这页课件和转写，找出笔记遗漏的内容。', { supplement: true });
+}
+export function Composer({
+  id,
+  page,
+  start = '',
+  inline = false,
+  options = {},
+}: {
+  id: string;
+  page: number;
+  start?: string;
+  inline?: boolean;
+  options?: AskOptions;
+}) {
+  const w = useData(),
+    l = w.lessons.find((x) => x.id === id)!;
+  const slide = l.slides[page];
+  const draft = inline ? drafts.get(slide) : undefined;
+  const [q, setQ] = useState(draft?.text ?? start),
+    [busy, setBusy] = useState(false),
+    [stage, setStage] = useState('');
+  const [text, preview] = useState(''),
+    [error, setError] = useState(''),
+    [done, setDone] = useState<string>();
+  const [hint, setHint] = useState(draft?.hint ?? !!options.hint);
+  const [suggestion, setSuggestion] = useState<{
+    text: string;
+    refs: Source[];
+    time: number;
+    mode: string;
+  }>();
+  const controller = useRef<AbortController | null>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+      controller.current?.abort();
+    };
+  }, []);
+  useEffect(() => {
+    if (!inline) return;
+    if (q.trim() || hint) drafts.set(slide, { text: q, hint });
+    else drafts.delete(slide);
+  }, [inline, slide, q, hint]);
+  const { profile, why, hint: guiding } = turnVoice(w.prefs, l, page, options.supplement ? '' : q, hint);
+  const preset = !options.supplement && !q && examplePrompt(l.sample, slide.title, slide.text);
+  const task = !options.supplement && parseExample(q);
+  function fill(text: string) {
+    setQ((current) => current || text);
+    input.current?.focus();
+  }
+  const previous = options.parentId ? l.history.find((h) => h.id === options.parentId) : null;
+  const question = options.supplement ? '帮我补充这页遗漏的要点。' : q.trim() || '请讲解这页：' + slide.title;
+  async function runTask() {
+    if (busy || controller.current) return;
+    const p = currentPlace(l);
+    const time = options.time ?? (p.page === page ? p.time : timeline(l)[page].start);
+    pause();
+    setBusy(true);
+    setError('');
+    preview('');
+    const ctl = new AbortController();
+    controller.current = ctl;
+    const active = () => live.current && !ctl.signal.aborted && controller.current === ctl;
+    try {
+      const { turn, warning } = await teach({
+        l,
+        page,
+        time,
+        question,
+        prefs: w.prefs,
+        parentId: options.parentId,
+        note: options.note,
+        hint,
+        material: options.material,
+        purpose: options.supplement ? 'supplement' : 'qa',
+        signal: ctl.signal,
+        onText: (text) => {
+          if (active()) preview(text);
+        },
+        onStage: (stage) => {
+          if (active()) setStage(stage);
+        },
+      });
+      if (!active()) return;
+      if (options.supplement) {
+        setSuggestion({ text: turn.answer, refs: turn.refs, time, mode: turn.mode });
+        return;
+      }
+      change(id, (x) => {
+        if (turn.parentId && !x.history.some((t) => t.id === turn.parentId))
+          throw Error('上一个问题已删除，请重新提问。');
+        x.history.push(turn);
+      });
+      setDone(turn.id);
+      setQ('');
+      setHint(false);
+      if (warning) toast(warning, 'info');
+    } catch (e) {
+      if (!active()) return;
+      setError(e instanceof Error ? e.message : '讲解生成失败，请重试。');
+    } finally {
+      if (live.current && controller.current === ctl) {
+        setBusy(false);
+        controller.current = null;
+      }
+    }
+  }
+  if (done) return <Thread lesson={id} id={done} restart={inline ? () => setDone(undefined) : undefined} />;
+  if (suggestion)
+    return (
+      <Form
+        protect
+        label="采纳为新笔记"
+        icon={NotebookPen}
+        onSubmit={(fd) => {
+          const value = String(fd.get('suggestion')).trim();
+          if (!value) throw Error('补记内容不能为空。');
+          change(id, (x) =>
+            x.notes.push({
+              id: uid(),
+              type: 'ai',
+              created: today(),
+              time: suggestion.time,
+              updated: Date.now(),
+              text: value,
+              refs: suggestion.refs,
+              star: false,
+              pinnedPage: l.audio && pageAt(l, suggestion.time) === page ? undefined : page,
+            }),
+          );
+          toast('补记单独保存，原笔记未改变。');
+        }}
+      >
+        <Badge icon={Sparkles}>{suggestion.mode}</Badge>
+        <Field label="核对后再采纳">
+          <textarea rows={6} name="suggestion" required defaultValue={suggestion.text} />
+        </Field>
+        <div>
+          <Section title="核对依据" />
+          {suggestion.refs.map((s, i) => (
+            <SourceRow key={i} source={s} />
+          ))}
+        </div>
+      </Form>
+    );
+  if (busy)
+    return (
+      <div className="stack">
+        <div className="ai-wait">
+          <Sparkles size={20} />
+          <b>{stage}</b>
+        </div>
+        {text ? (
+          <p className="pre">{text}</p>
+        ) : (
+          <div className="skeleton">
+            <i />
+            <i />
+            <i />
+          </div>
+        )}
+        <div className="end">
+          <Btn
+            icon={Square}
+            small
+            onClick={() => {
+              controller.current?.abort();
+              controller.current = null;
+              setBusy(false);
+              setError('已取消这次请求。');
+            }}
+          >
+            停止
+          </Btn>
+        </div>
+      </div>
+    );
+  return (
+    <div className="stack composer" data-unsaved={!!q && q !== start}>
+      {previous && (
+        <div className="branch-head">
+          <CornerDownRight size={16} />
+          {previous.question}
+        </div>
+      )}
+      {!inline && (
+        <div className="source-title">
+          <Badge tone={l.tone}>P{page + 1}</Badge>
+          <span className="cut">{slide.title}</span>
+        </div>
+      )}
+      {options.supplement ? (
+        <Callout icon={NotebookPen}>
+          只对照本页原文、课堂转写和笔记。可先核对引用并修改，再决定是否保存。
+        </Callout>
+      ) : (
+        <>
+          <div className="chat-input">
+            <textarea
+              ref={input}
+              aria-label="你的问题"
+              data-focus={!inline ? true : undefined}
+              rows={inline ? 3 : 4}
+              placeholder="这一步为什么成立？也可以留空，直接讲解本页…"
+              value={q}
+              onFocus={pause}
+              onChange={(e) => setQ(e.target.value)}
+              maxLength={1800}
+              onKeyDown={(e) => {
+                if (!e.nativeEvent.isComposing && (e.ctrlKey || e.metaKey) && e.key === 'Enter')
+                  void runTask();
+              }}
+            />
+            <div className="between">
+              <button
+                type="button"
+                className={'hint-btn ' + (hint ? 'on' : '')}
+                aria-pressed={hint}
+                onClick={() => setHint(!hint)}
+              >
+                <Lightbulb size={15} />
+                {hint ? '只给提示' : '提示模式'}
+              </button>
+              <button type="button" className="send" onClick={runTask} title="发送问题" aria-label="发送问题">
+                <ArrowUp size={21} />
+              </button>
+            </div>
+          </div>
+          {!q && (
+            <div className="actions prompts">
+              {preset && (
+                <button type="button" className="check-preset" onClick={() => fill(preset.question)}>
+                  <FlaskConical size={15} />
+                  {preset.label}
+                </button>
+              )}
+              {['举一个反例', '换个例子讲', '帮我推导这页'].map((s, i) => (
+                <button
+                  type="button"
+                  key={s}
+                  onClick={() =>
+                    fill(
+                      [
+                        '这页结论的适用条件是什么？举一个反例。',
+                        '用生活中的例子讲解这页。',
+                        '请按步骤推导这页，说明每一步的条件。',
+                      ][i],
+                    )
+                  }
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      <button type="button" className="profile-link" onClick={() => personalize()}>
+        <span className="row-icon">
+          <SlidersHorizontal size={17} />
+        </span>
+        <div className="item-text">
+          <b>
+            {profile.level} · {profile.style} · {profile.depth}
+          </b>
+          <small>{why}</small>
+        </div>
+        <ArrowRight size={16} />
+      </button>
+      <div className="ai-meta" aria-live="polite">
+        {task ? (
+          <>
+            <FlaskConical size={14} />
+            {guiding ? '条件提示 · 只给思路，不展示结果' : '条件复算 · 可修改题目中的参数'}
+          </>
+        ) : (
+          <>
+            <Sparkles size={14} />
+            {engineName(w.prefs)}
+            {!w.prefs.model ? ' · 本机检索与学习提示' : ' · 本机运行，请核对原文'}
+          </>
+        )}
+      </div>
+      <ErrorLine message={error} />
+      {!inline && (
+        <Btn onClick={runTask} tone="accent" icon={Sparkles}>
+          {options.supplement ? '生成补记建议' : guiding ? '给我一个提示' : '生成讲解'}
+        </Btn>
+      )}
+      {inline && (
+        <div className="recent-questions">
+          <Section title="本页提问" count={l.history.filter((x) => x.page === page).length} />
+          {l.history
+            .filter((x) => x.page === page)
+            .slice(-5)
+            .reverse()
+            .map((h) => (
+              <Row
+                key={h.id}
+                title={h.question}
+                sub={h.mode}
+                icon={MessageCircle}
+                onClick={() => showTurn(l, h.id)}
+              />
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?: () => void }) {
+  const [limit, more] = useState(20);
+  const w = useData(),
+    l = w.lessons.find((x) => x.id === lesson),
+    h = l?.history.find((x) => x.id === id);
+  if (!l || !h)
+    return <Empty title="这条分支已移除">{restart && <Btn onClick={restart}>返回提问</Btn>}</Empty>;
+  const children = l.history.filter((c) => c.parentId === id);
+  const example = h.mode.startsWith('条件复算') ? parseExample(h.question) : undefined;
+  function thumb(value: '有帮助' | '没看懂') {
+    change(lesson, (x) => {
+      const hit = x.history.find((v) => v.id === id)!;
+      hit.help = hit.help === value ? undefined : value;
+    });
+    if (value === '没看懂' && w.prefs.adaptive) toast('下次会换一种方式，并讲得更细。', 'info');
+  }
+  return (
+    <div className={'stack thread' + (example ? ' checked-thread' : '')}>
+      <div className="between">
+        {restart ? (
+          <Btn small tone="quiet" icon={ChevronLeft} onClick={restart}>
+            新提问
+          </Btn>
+        ) : (
+          <Badge tone={l.tone}>
+            P{h.page + 1} · {clock(h.time)}
+          </Badge>
+        )}
+        <Btn tone="quiet" small icon={Waypoints} onClick={() => openMap(lesson, id)}>
+          对话地图
+        </Btn>
+      </div>
+      <h3 className="prompt-box">{h.question}</h3>
+      <div className="answer-head">
+        <Sparkles size={18} />
+        {h.mode}
+      </div>
+      <Rich lesson={l} page={h.page} text={h.answer} />
+      {example && (
+        <Btn icon={FlaskConical} tone="soft" onClick={() => openExperiment(l, h, example)}>
+          换条件验证
+        </Btn>
+      )}
+      <div className="actions">
+        {h.refs.map((s, i) => (
+          <SourceRow key={i} source={s} compact />
+        ))}
+      </div>
+      <div className="actions">
+        <Btn
+          tone="accent"
+          icon={GitFork}
+          small
+          onClick={() => ask(l, h.page, '', { parentId: id, time: h.time, note: h.note })}
+        >
+          追问
+        </Btn>
+        <Btn
+          icon={NotebookPen}
+          small
+          onClick={() => {
+            change(lesson, (x) =>
+              x.notes.push({
+                id: uid(),
+                created: today(),
+                updated: Date.now(),
+                time: h.time,
+                pinnedPage: l.audio && pageAt(l, h.time) === h.page ? undefined : h.page,
+                type: 'quote',
+                text: h.question + '\n' + h.answer,
+                star: false,
+                refs: h.refs,
+              }),
+            );
+            toast('已记在 P' + (h.page + 1) + ' 的课堂笔记中。');
+          }}
+        >
+          摘录
+        </Btn>
+        <Btn
+          icon={Plus}
+          small
+          onClick={() =>
+            makeCard(l, h.page, {
+              question: h.question,
+              answer: h.answer,
+              time: h.time,
+              note: l.notes.find((n) => n.id === h.note),
+            })
+          }
+        >
+          复习卡
+        </Btn>
+      </div>
+      <div className="between feedback">
+        <span className="sub small-text">这次讲解</span>
+        <div className="actions">
+          <Btn
+            icon={ThumbsUp}
+            tone={h.help === '有帮助' ? 'soft' : 'quiet'}
+            onClick={() => thumb('有帮助')}
+            small
+          >
+            有帮助
+          </Btn>
+          <Btn
+            icon={ThumbsDown}
+            tone={h.help === '没看懂' ? 'soft' : 'quiet'}
+            onClick={() => thumb('没看懂')}
+            small
+          >
+            没看懂
+          </Btn>
+        </div>
+      </div>
+      <div>
+        <Row
+          icon={AudioLines}
+          title={l.slides[h.page]?.title}
+          sub={'回到课堂 · P' + (h.page + 1) + ' · ' + clock(h.time)}
+          onClick={() => openLesson(l, { page: h.page, time: h.time })}
+        />
+        {h.parentId && (
+          <Row
+            icon={CornerDownRight}
+            title={l.history.find((x) => x.id === h.parentId)?.question}
+            sub="上一个问题"
+            onClick={() => showTurn(l, h.parentId!)}
+          />
+        )}
+        {children
+          .slice(-limit)
+          .reverse()
+          .map((c) => (
+            <Row key={c.id} icon={GitFork} title={c.question} sub="追问" onClick={() => showTurn(l, c.id)} />
+          ))}
+        {children.length > limit && (
+          <Btn small onClick={() => more(limit + 30)}>
+            较早的追问 · 余 {children.length - limit} 条
+          </Btn>
+        )}
+      </div>
+      <div className="between">
+        <Btn
+          small
+          tone="quiet"
+          icon={Download}
+          onClick={() =>
+            work(() =>
+              exportText(l.title + '.jsonl', tutor.atlas(parents(l, id), l.course), 'application/x-ndjson'),
+            )
+          }
+        >
+          导出路径
+        </Btn>
+        <IconBtn
+          icon={Trash2}
+          label="删除这个分支"
+          className="warn"
+          onClick={() =>
+            confirmAction('移除这个问题和后续追问？', '摘录到笔记或复习卡里的文字会保留。', () => {
+              const remove = new Set([id]);
+              for (const t of getLesson(lesson).history)
+                if (t.parentId && remove.has(t.parentId)) remove.add(t.id);
+              change(l.id, (x) => {
+                x.history = x.history.filter((t) => !remove.has(t.id));
+              });
+              dismiss();
+              restart?.();
+            })
+          }
+        />
+      </div>
+    </div>
+  );
+}
+export function ProfileFields({
+  value,
+  onChange,
+  preview = true,
+}: {
+  value: Prefs;
+  onChange: (p: Prefs) => void;
+  preview?: boolean;
+}) {
+  const p = value;
+  return (
+    <div className="stack profile-fields">
+      <div className="field">
+        <span>当前基础</span>
+        <Segments
+          label="当前基础"
+          value={p.level}
+          options={levels}
+          onChange={(level) => onChange({ ...p, level })}
+        />
+      </div>
+      <div className="field">
+        <span>讲解风格</span>
+        <Segments
+          label="讲解风格"
+          value={p.style}
+          options={styles}
+          onChange={(style) => onChange({ ...p, style })}
+        />
+      </div>
+      <div className="field">
+        <span>详细程度</span>
+        <Segments
+          label="详细程度"
+          value={p.depth}
+          options={depths}
+          onChange={(depth) => onChange({ ...p, depth })}
+        />
+      </div>
+      <Toggle
+        title="按本页表现调整"
+        sub="卡住时拆解步骤，连续两次无提示答对后先讲重点。不修改你的默认偏好。"
+        checked={p.adaptive}
+        onChange={(adaptive) => onChange({ ...p, adaptive })}
+      />
+      {preview && (
+        <div className="preview box">
+          <small>风格预览 · 为什么重修仍是一门课？</small>
+          <p className="pre">{tutor.explain({ profile: p, question: '重修为什么要去重？' })}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+function QuickProfile() {
+  const [draft, set] = useState(data().prefs);
+  return (
+    <Form
+      label="应用到讲解"
+      onSubmit={() => {
+        update((w) => {
+          w.prefs = draft;
+        });
+      }}
+    >
+      <ProfileFields value={draft} onChange={set} />
+    </Form>
+  );
+}
+export function personalize() {
+  sheet('学习画像', <QuickProfile />);
+}
