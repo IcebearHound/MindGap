@@ -21,6 +21,8 @@
 
 如果课件、字幕和笔记给出的说法不一致，用[看展案例](MindGap/tests/versions/README.md)检查它能否分别指出三处原文。[72 题复测记录与复验方法](MindGap/docs/VALIDATION.md)把答全、回查和缺项提示分开记录。
 
+对照[两份陌生讲义的首测](MindGap/tests/firstlook/README.md)，看看有出处的答案漏掉了什么。想在课堂里比较，可用[离线试用包](MindGap/tools/field/README.md)记录学生找到课件和原声的用时，再收起资料，让他们独立做一道新题。
+
 ## 三个入口，一份可带走的资料
 
 | 入口 | 最适合 |
