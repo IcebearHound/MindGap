@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import shutil
 from threading import Thread
+from time import monotonic
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
@@ -328,6 +329,17 @@ def main():
         context = browser.new_context(locale="zh-CN", viewport={"width": 1366, "height": 900})
         context.set_default_timeout(40000)
         context.on("page", lambda p: p.on("pageerror", lambda exc: errors.append(str(exc)[:180])))
+        start = monotonic()
+        events = []
+
+        def event(text):
+            events.append(f"{monotonic()-start:.1f}s {text}")
+
+        # Observe, never drive, worker activation. On a failed installation a
+        # closed context would otherwise discard even the URL of a failed asset.
+        context.on("serviceworker", lambda w: event("worker " + urlsplit(w.url).path))
+        context.on("requestfailed", lambda r: event(str(r.failure) + " " + urlsplit(r.url).path))
+        context.on("console", lambda msg: event(msg.text[:220]) if msg.type == "error" else None)
         try:
             with local_site(old) as site:
                 context.on("request", lambda r: errors.append("Unexpected host " + urlsplit(r.url).netloc)
@@ -338,7 +350,17 @@ def main():
             assert not errors, errors
             print("PASS", old.version, "→", new.version, "with offline recovery", flush=True)
         except Exception:
+            print("Service worker events:", events[-12:], flush=True)
+            for build in (old, new):
+                print(build.version, len(build.requests), "requests, last:", build.requests[-4:], flush=True)
             for i, page in enumerate(context.pages):
+                if page.url.startswith(site.url):
+                    print(page.evaluate("""async () => {
+                        const sw = navigator.serviceWorker, reg = await sw?.getRegistration();
+                        return {controller: !!sw?.controller, registered: !!reg,
+                            installing: reg?.installing?.state, waiting: reg?.waiting?.state,
+                            active: reg?.active?.state};
+                    }"""), flush=True)
                 print(page.locator("body").inner_text()[-900:], errors[:4], flush=True)
                 snap(page, args.output, f"failure-{i}")
             raise

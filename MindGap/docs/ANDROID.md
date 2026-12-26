@@ -1,6 +1,6 @@
 # 知隙 Android 客户端
 
-在 Android 9（API 28）及以上的手机上安装 `MindGap-Android-0.9.3.apk`，打开「知隙」即可使用。需要系统 WebView 110 或更新版本；如果看到版本提示，请先更新 Android 系统 WebView 或 Chrome。上课前可在飞行模式下试录十秒，拍一张照片，再停止并回听，确认麦克风和录音环境合适。
+在 Android 9（API 28）及以上的手机上安装 `MindGap-Android-0.9.4.apk`，打开「知隙」即可使用。需要系统 WebView 110 或更新版本；如果看到版本提示，请先更新 Android 系统 WebView 或 Chrome。上课前可在飞行模式下试录十秒，拍一张照片，再停止并回听，确认麦克风和录音环境合适。
 
 ## 录音、资料和提醒
 

@@ -17,11 +17,14 @@ py -B -X utf8 MindGap/tools/demo/build.py
 
 ## 把演示包交给同学
 
-先打包并验收同版 Windows 安装程序、Android APK 和[离线指南](../guide/README.md)。在仓库根目录运行：
+先打包并验收同版 Windows 安装程序、解压版、Android APK 和[离线指南](../guide/README.md)。在仓库根目录运行：
 
 ```powershell
+py -B -X utf8 MindGap/tests/client_assets.py
 py -B -X utf8 MindGap/tools/demo/bundle.py
 ```
+
+第一条命令逐项比对 APK 和解压版中的网页资源与当前 `dist`，加 `--installed "Windows 安装目录"` 可一并检查实际安装结果。请先确认检查通过，再运行第二条命令。
 
 这会在 `release` 新建 `MindGap-版本号-演示包.zip`，不覆盖同名文件。只收集本版的两个安装文件、使用指南和与指南内下载内容逐字节一致的八份材料。需要把[离线问答对照](../qa-gallery/README.md)一起交付时，先核对并生成 `release/问答实测.html`，再给打包命令加 `--include-qa`。可选大模型、资料库、源码和个人账号不在包内。
 
