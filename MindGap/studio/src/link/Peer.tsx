@@ -31,7 +31,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { current, type Lesson } from '../core/model.ts';
+import { current, hasAnswerSources, readerNotice, type Lesson } from '../core/model.ts';
 import { useData, data, getLesson } from '../core/vault.ts';
 import { platform, isAndroid, saveAs } from '../core/native.ts';
 import { isBusy, player } from '../core/media.ts';
@@ -714,9 +714,10 @@ function sendLibrary() {
     };
     confirmAction(
       id ? '发送这节课？' : '发送全部学习资料？',
-      id
+      (id
         ? '包含该课的附件、笔记、对话、作答与关联日程。'
-        : '包括全部课件、照片、录音、笔记、对话、练习、日程、画像和日报。请只发给自己的设备。对方可在接收后选择合并或恢复。',
+        : '包括全部课件、照片、录音、笔记、对话、练习、日程、画像和日报。请只发给自己的设备。对方可在接收后选择合并或恢复。') +
+        (hasAnswerSources(data().lessons.filter((l) => !id || l.id === id)) ? readerNotice : ''),
       () => {
         close(picker);
         send();

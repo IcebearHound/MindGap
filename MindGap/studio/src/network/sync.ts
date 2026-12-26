@@ -4,7 +4,7 @@ import { useSpace, readFile, data, replaceWorkspace, confirmCurrentWorkspace } f
 import { isBusy, pause, player, clearPlayer } from '../core/media.ts';
 import { ui } from '../core/navigation.ts';
 import { examples } from '../core/seed.ts';
-import { parsePackage, type Workspace } from '../core/model.ts';
+import { parsePackage, storedWorkspace, type Workspace } from '../core/model.ts';
 import { label } from '../core/native.ts';
 import { type Session, invalidate } from './account.ts';
 import { endpoint, ServiceError } from './api.ts';
@@ -110,7 +110,11 @@ const baseContext = (s: Session, receipt: Receipt, stamp: string) =>
 
 async function storeBase(s: Session, base: Base, selection: Selection): Promise<SealedBase> {
   const { receipt, state, review } = base;
-  const box = await seal(s.key, utf8(JSON.stringify(state)), baseContext(s, receipt, selection.stamp));
+  const box = await seal(
+    s.key,
+    utf8(JSON.stringify(storedWorkspace(state))),
+    baseContext(s, receipt, selection.stamp),
+  );
   return { receipt, box, stamp: selection.stamp, review };
 }
 async function loadBase(s: Session, selection: Selection): Promise<Base | undefined> {

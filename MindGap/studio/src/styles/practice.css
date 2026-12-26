@@ -114,6 +114,62 @@
   font-size: 1.13rem;
   line-height: 1.82;
 }
+.challenge.revealed {
+  gap: 10px;
+}
+.card-repeat summary {
+  padding-block: 8px;
+  cursor: pointer;
+  font-size: 0.92rem;
+  color: var(--brand-text);
+  font-weight: 580;
+}
+.card-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.card-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.card-reply,
+.card-back {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 9px 12px 12px;
+}
+.card-reply {
+  background: var(--paper);
+}
+.card-reply b {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+}
+.card-reply .pre,
+.card-back .rich {
+  font-size: 0.975rem;
+  line-height: 1.8;
+  max-height: 27dvh;
+  overflow: auto;
+}
+.card-check .link {
+  min-height: 34px;
+}
+.card-check .cite-meta {
+  min-width: 0;
+}
+.card-check .cite-quote small {
+  display: block;
+}
+.challenge .badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .answers {
   display: flex;
   flex-direction: column;
@@ -164,6 +220,10 @@
 .grade-result.pass {
   background: var(--successbg);
   color: var(--success);
+}
+.grade-result.self {
+  background: var(--brand-soft);
+  color: var(--brand-text);
 }
 .grade-result h2 {
   color: inherit;

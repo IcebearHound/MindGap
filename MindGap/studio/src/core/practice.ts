@@ -115,6 +115,12 @@ export type Challenge = {
   hint: string;
   label: string;
 };
+// A legacy topic string alone doesn't mean we have a graded question.
+export function isObjective(c: Card) {
+  if (c.figure) return false;
+  if (c.derived) return !!c.derived.options;
+  return !!c.topic && Object.hasOwn(bank, c.topic);
+}
 export function challenge(l: Lesson, c: Card): Challenge {
   if (c.figure)
     return {
@@ -175,8 +181,11 @@ export function assess(
   const self = !exercise.options;
   hint = hint || !!c.support;
   const passed = correct && !hint;
-  const step = passed ? Math.min(intervals.length - 1, c.step + 1) : 0;
-  const due = shift(day, correct ? intervals[step] || 1 : 0);
+  // A successful extra round is still an attempt (and can complete an
+  // existing calendar task), not another elapsed spacing interval.
+  const early = passed && day < c.due;
+  const step = early ? c.step : passed ? Math.min(intervals.length - 1, c.step + 1) : 0;
+  const due = early ? c.due : shift(day, correct ? intervals[step] || 1 : 0);
   const attempt: Attempt = {
     id: uid(),
     card: c.id,
@@ -193,7 +202,7 @@ export function assess(
     correctChoice: exercise.options?.[exercise.key ?? -1],
     support: c.support ?? (hint ? 'hint' : undefined),
   };
-  return { step, due, attempt, passed };
+  return { step, due, attempt, passed, early };
 }
 export function nextEvent(l: Lesson, c: Card, events: Activity[], day: string): Activity {
   return {
@@ -203,7 +212,7 @@ export function nextEvent(l: Lesson, c: Card, events: Activity[], day: string): 
     course: l.course,
     kind: '复习',
     ...reviewTime(events, day),
-    detail: '先独立作答，再对照本页依据。',
+    detail: isObjective(c) ? '先独立作答，再看解析。' : '先闭卷回忆，再核对卡背和课堂资料，自己评价。',
     location: '',
     page: c.page,
     card: c.id,

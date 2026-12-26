@@ -8,7 +8,8 @@ import { parseExample, explainExample, relatedExample } from './checked.ts';
 import { turnVoice, type OneTurn } from './voice.ts';
 import { finishReteach, isReteach, reteachPlan, retryMaterial, type Reteach } from './reteach.ts';
 import { reply, shortHandout } from '../grounding/reply.ts';
-import { locate } from '../grounding/retrieve.ts';
+import { locate, studyText } from '../grounding/retrieve.ts';
+import { originalNote } from '../grounding/collect.ts';
 import { checksCount, countRule, modelOrGuide } from './generation.ts';
 
 export function parents(l: Lesson, id?: string | null) {
@@ -214,7 +215,7 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
     ? { choices: compact, matched: true }
     : study
       ? await locate(l, page, q, query, !material, signal, session)
-      : await findEvidence([l], query, { lesson: l.id, page }, 6, undefined, session);
+      : await findEvidence([l], query, { lesson: l.id, page }, 6, studyText(), session);
   const { choices, matched } = found;
   signal?.throwIfAborted();
   const primary = pageSource(l, page);
@@ -222,10 +223,12 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
     supplement ? [primary, ...choices.filter((x) => x.page === page && x.kind === '转写')] : choices
   ).slice(0, 4);
   if (!refs.some((r) => r.page === page) && primary.quote) refs.push(primary);
-  const notes = notesAt(l, page).map((n) => ({
-    time: n.time,
-    text: [n.text, n.ocr].filter(Boolean).join(' '),
-  }));
+  const notes = notesAt(l, page)
+    .filter(originalNote)
+    .map((n) => ({
+      time: n.time,
+      text: [n.text, n.ocr].filter(Boolean).join(' '),
+    }));
   const transcript = cuesAt(l, page).map((c) => ({ time: c.start, text: c.text }));
   const base = {
     profile,

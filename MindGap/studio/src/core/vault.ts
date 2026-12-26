@@ -1,12 +1,21 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { produce } from 'immer';
 import { create } from 'zustand';
-import { blank, findLesson, type Workspace, type Lesson, type FileSet } from './model.ts';
+import {
+  blank,
+  findLesson,
+  openStored,
+  storedWorkspace,
+  type StoredWorkspace,
+  type Workspace,
+  type Lesson,
+  type FileSet,
+} from './model.ts';
 import { examples } from './seed.ts';
 import { durableBlob } from './durable.ts';
 
 interface StudyDB extends DBSchema {
-  meta: { key: string; value: { revision: number; workspace: Workspace } };
+  meta: { key: string; value: { revision: number; workspace: StoredWorkspace } };
   files: { key: string; value: Blob };
   take: { key: [string, number]; value: Blob };
 }
@@ -34,9 +43,8 @@ export async function startVault() {
       },
     });
     const stored = await db.get('meta', 'active');
-    if (stored && stored.workspace.version !== 2) throw Error('资料版本更新，请先升级客户端。');
     revision = stored?.revision ?? 0;
-    useSpace.setState({ data: stored?.workspace ?? examples(), save: 'idle' });
+    useSpace.setState({ data: stored ? openStored(stored.workspace) : examples(), save: 'idle' });
     if (!stored) {
       serial++;
       await flush();
@@ -66,7 +74,7 @@ async function writeQueue() {
     const requests = stored.map(([id, value]) => (value ? files.put(value, id) : files.delete(id)));
     await Promise.all([
       ...requests,
-      tx.objectStore('meta').put({ revision: revision + 1, workspace: snapshot }, 'active'),
+      tx.objectStore('meta').put({ revision: revision + 1, workspace: storedWorkspace(snapshot) }, 'active'),
       tx.done,
     ]);
     committed = until;
@@ -151,7 +159,7 @@ export async function replaceWorkspace(
     await Promise.all([
       ...requests,
       ...remove.map((id) => store.delete(id)),
-      tx.objectStore('meta').put({ revision: revision + 1, workspace: next }, 'active'),
+      tx.objectStore('meta').put({ revision: revision + 1, workspace: storedWorkspace(next) }, 'active'),
       tx.done,
     ]);
     revision++;

@@ -3,6 +3,7 @@ import {
   blank,
   defaults,
   parsePackage,
+  storedWorkspace,
   uid,
   type Workspace,
   type FileSet,
@@ -42,7 +43,7 @@ export async function pack(
   const files = w.lessons.flatMap((x) => x.files);
   const bytes = files.reduce((a, b) => a + b.size, 0);
   if (bytes > MAX) throw Error('学习包超过 1.5 GB，请按单节课堂导出。');
-  const body = JSON.stringify({ format, scope, workspace: w });
+  const body = JSON.stringify({ format, scope, workspace: storedWorkspace(w) });
   if (new Blob([body]).size > INDEX) throw Error('记录过多，请按单节课堂导出。');
   const options = password ? { password, encryptionStrength: 3 as const } : {};
   const { ZipWriter, BlobWriter, TextReader, BlobReader } = await archive();
@@ -148,7 +149,12 @@ export function remapCopy(pack: Transfer): Transfer {
     if (!ids.has(id)) ids.set(id, uid());
     return ids.get(id)!;
   }
+  // A local copy can share a Source object between an excerpt, a turn
+  // and a card. structuredClone preserves that alias, unlike a ZIP round-trip.
+  const visited = new WeakSet<Source>();
   function reference(s: Source) {
+    if (visited.has(s)) return;
+    visited.add(s);
     s.lesson = remap(s.lesson);
     if (s.note) s.note = remap(s.note);
   }
@@ -167,6 +173,7 @@ export function remapCopy(pack: Transfer): Transfer {
     for (const n of l.notes) {
       n.id = remap(n.id);
       if (n.file) n.file = remap(n.file);
+      if (n.response) n.response.turn = remap(n.response.turn);
       n.refs?.forEach(reference);
     }
     for (const h of l.history) {
@@ -178,6 +185,7 @@ export function remapCopy(pack: Transfer): Transfer {
     for (const c of l.cards) {
       c.id = remap(c.id);
       if (c.note) c.note = remap(c.note);
+      c.basis?.refs.forEach(reference);
     }
     for (const a of l.attempts) {
       a.id = remap(a.id);

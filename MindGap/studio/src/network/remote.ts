@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { parsePackage, type FileSet, type Workspace, type Attachment } from '../core/model.ts';
+import {
+  parsePackage,
+  storedWorkspace,
+  type FileSet,
+  type Workspace,
+  type Attachment,
+} from '../core/model.ts';
 import type { Session } from './account.ts';
 import { request, ServiceError } from './api.ts';
 import { type Bytes, encode, fresh, join, open, seal, stringOf, utf8 } from './codec.ts';
@@ -101,7 +107,7 @@ export async function readCloud(
   return { head, doc };
 }
 function header(s: Journal) {
-  const bytes = utf8(JSON.stringify(s));
+  const bytes = utf8(JSON.stringify({ ...s, workspace: storedWorkspace(s.workspace) }));
   if (bytes.length > maxDirectory) throw Error('学习记录超过云端目录限制，请按节导出学习包。');
   const list: Bytes[] = [];
   const raw = join(new Uint8Array(4), bytes);

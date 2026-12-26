@@ -13,6 +13,7 @@ import { type Note, type Lesson } from '../core/model.ts';
 import { change, useData } from '../core/vault.ts';
 import { clock } from '../core/time.ts';
 import { gapFor, gaps, type Gap } from '../core/gaps.ts';
+import { isObjective } from '../core/practice.ts';
 import { sheet, toast, close, ui } from '../core/navigation.ts';
 import { showNote } from './Notes.tsx';
 import { showTurn, ask } from './Chat.tsx';
@@ -118,9 +119,14 @@ export function QuestionPanel() {
           </button>
           <div className="between wrap">
             <Badge tone={toShow.tested ? 'jade' : 'peach'}>{toShow.status}</Badge>
+            {toShow.best && !toShow.objective && (
+              <button className="link" onClick={() => link(toShow, true)}>
+                关联客观题
+              </button>
+            )}
             {toShow.best ? (
               <Btn small tone="soft" onClick={() => practice(toShow.l, toShow.best)}>
-                验证一下
+                {toShow.action}
                 <ArrowRight size={14} />
               </Btn>
             ) : (
@@ -137,67 +143,84 @@ export function QuestionPanel() {
   );
 }
 
-export function QuestionTrace({ l, n }: { l: Lesson; n: Note }) {
-  const path = gapFor(l, n);
-  const { page, asked, best, last, self, attempts, tested, status } = path;
-  const lastAsk = asked.at(-1);
-  function link() {
-    const choices = l.cards.filter((c) => c.page === page && !c.archived && !c.note);
-    sheet(
-      '关联验证题',
-      <div className="stack">
-        <Callout>选择真正能检验这条疑问的题目。仅在同一页出现，不代表它们相关。</Callout>
-        {choices.length > 0 && (
-          <div>
-            <Section title="本页已有复习卡" />
-            {choices.map((c) => (
-              <Row
-                key={c.id}
-                title={c.question}
-                icon={Link2}
-                sub={
-                  (c.topic || c.derived?.options ? '客观题' : '原文自评') +
-                  (l.attempts.some((a) => a.card === c.id) ? ' · 含之前的练习记录' : '')
-                }
-                onClick={() => {
-                  change(l.id, (x) => {
-                    const card = x.cards.find((a) => a.id === c.id)!;
-                    card.note = n.id;
-                  });
-                  close();
-                  toast('已关联这张复习卡。');
-                }}
-              />
-            ))}
-          </div>
-        )}
-        <Row
-          icon={BrainCircuit}
-          title="根据本页出题"
-          sub="先审阅题目，只加入与疑问相关的题"
-          onClick={() => proposals(l, page, n)}
-        />
+function link({ l, n, page }: Gap, objectiveOnly = false) {
+  const choices = l.cards.filter(
+    (c) => c.page === page && !c.archived && !c.note && (!objectiveOnly || isObjective(c)),
+  );
+  sheet(
+    objectiveOnly ? '关联客观题' : '关联验证题',
+    <div className="stack">
+      <Callout>只关联能检验这条疑问的题目。同页出现不一定相关。</Callout>
+      <p>{n.text}</p>
+      {choices.length > 0 && (
+        <div>
+          <Section title={objectiveOnly ? '本页可关联的客观题' : '本页已有复习卡'} />
+          {choices.map((c) => (
+            <Row
+              key={c.id}
+              title={c.question}
+              icon={Link2}
+              sub={
+                (isObjective(c) ? '客观题' : '自评卡') +
+                (l.attempts.some((a) => a.card === c.id) ? ' · 含之前的练习记录' : '')
+              }
+              onClick={() => {
+                change(l.id, (x) => {
+                  const card = x.cards.find((a) => a.id === c.id)!;
+                  card.note = n.id;
+                });
+                close();
+                toast('已关联这张复习卡。');
+              }}
+            />
+          ))}
+        </div>
+      )}
+      <Row
+        icon={BrainCircuit}
+        title="根据本页出题"
+        sub={objectiveOnly ? '只看可自动判定的客观题' : '先审阅题目，只加入与疑问相关的题'}
+        onClick={() => proposals(l, page, n, objectiveOnly)}
+      />
+      {!objectiveOnly && (
         <Row
           icon={NotebookPen}
           title="自己写一题"
-          sub="写下核对依据，用于稍后自评"
+          sub="写下卡背，用于稍后自评"
           onClick={() => makeCard(l, page, { note: n })}
         />
-      </div>,
-    );
-  }
-  const label = !best ? '关联验证题' : last?.hint || (last && !last.correct) ? '再试一次' : '开始练习';
-  const detail = last
-    ? last.hint
-      ? last.support === 'solution'
-        ? '这次对照过答案，换一道题独立验证。'
-        : '这次使用了提示。下一次先独立试试。'
-      : last.correct
-        ? '这条记录只反映这道题。下一次可以换个情境再试。'
-        : '先回听当时的讲解，看看遗漏了哪条前提。'
-    : self.length
-      ? '这是自我评价，还没有无提示答对客观题的记录。'
-      : null;
+      )}
+    </div>,
+  );
+}
+export function ObjectiveStep({ l, n }: { l: Lesson; n: Note }) {
+  const path = gapFor(l, n);
+  return (
+    <Btn small tone="soft" onClick={() => (path.objective ? practice(l, path.objective) : link(path, true))}>
+      {path.objective ? '做关联客观题' : '关联客观题'}
+      <ArrowRight size={14} />
+    </Btn>
+  );
+}
+
+export function QuestionTrace({ l, n }: { l: Lesson; n: Note }) {
+  const path = gapFor(l, n);
+  const { page, asked, best, objective, last, self, tested, status } = path;
+  const lastAsk = asked.at(-1);
+  const detail =
+    best && !objective
+      ? '这张卡用来回忆和自评。想验证能否独立答对，请关联一道客观题。'
+      : last
+        ? last.hint
+          ? last.support === 'solution'
+            ? '这次对照过答案，换一道题独立验证。'
+            : '这次使用了提示。下一次先独立试试。'
+          : last.correct
+            ? '这条记录只反映这道题。下一次可以换个情境再试。'
+            : '先回看当时的讲解，看看遗漏了哪条前提。'
+        : self.length
+          ? '这是自我评价，还没有无提示答对客观题的记录。'
+          : null;
   return (
     <div className="gap-trace">
       <div className="between">
@@ -219,12 +242,12 @@ export function QuestionTrace({ l, n }: { l: Lesson; n: Note }) {
           </span>
           <ChevronRight size={16} />
         </button>
-        <button onClick={() => (best ? cardInfo(l, best) : link())}>
-          <span className={tested ? 'complete' : ''}>
+        <button onClick={() => (best ? cardInfo(l, best) : link(path))}>
+          <span className={tested && objective?.id === last?.card ? 'complete' : ''}>
             <BrainCircuit size={16} />
           </span>
           <span>
-            <b>{best ? '验证题 · ' + (attempts.length + self.length) + ' 次练习' : '未关联验证题'}</b>
+            <b>{!best ? '未关联可练的题' : objective ? '客观题 · 可验证' : '自评卡 · 闭卷回忆'}</b>
             <small className="cut">{best?.question || '出一道题，看看能否独立回答'}</small>
           </span>
           <ChevronRight size={16} />
@@ -239,8 +262,8 @@ export function QuestionTrace({ l, n }: { l: Lesson; n: Note }) {
             </button>
           )}
           {best && (
-            <button className="link small-text" onClick={link}>
-              再关联
+            <button className="link small-text" onClick={() => link(path, !objective)}>
+              {objective ? '再关联' : '关联客观题'}
             </button>
           )}
         </div>
@@ -248,15 +271,16 @@ export function QuestionTrace({ l, n }: { l: Lesson; n: Note }) {
           small
           tone="soft"
           icon={best ? BrainCircuit : Link2}
-          onClick={() => (best ? practice(l, best) : link())}
+          onClick={() => (best ? practice(l, best) : link(path))}
         >
-          {label}
+          {path.action}
         </Btn>
       </div>
     </div>
   );
 }
-function related({ l, n, cards }: Gap) {
+function related(path: Gap) {
+  const { l, n, cards } = path;
   sheet(
     '与这条疑问关联的练习',
     <div className="stack">
@@ -264,7 +288,7 @@ function related({ l, n, cards }: Gap) {
         <div key={c.id} className="between">
           <Row
             title={c.question}
-            sub={c.archived ? '已移出队列' : '查看复习卡与答题记录'}
+            sub={(isObjective(c) ? '客观题' : '自评卡') + (c.archived ? ' · 已移出队列' : ' · 查看练习记录')}
             onClick={() => cardInfo(l, c)}
           />
           <Btn
@@ -289,6 +313,15 @@ function related({ l, n, cards }: Gap) {
           </Btn>
         </div>
       ))}
+      <Btn
+        icon={Link2}
+        onClick={() => {
+          close();
+          link(path);
+        }}
+      >
+        再关联
+      </Btn>
     </div>,
   );
 }

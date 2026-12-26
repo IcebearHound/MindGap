@@ -1,4 +1,5 @@
 import type { Prefs } from '../core/model.ts';
+import { readExample } from '../conditional/frequencies.ts';
 
 export type Quadratic = { kind: 'slope'; a: number; b: number; c: number; x: number };
 export type Counter = { kind: 'count'; column: string; rows: (string | null)[]; tokens?: string[] };
@@ -32,6 +33,12 @@ export function relatedExample(kind: Example['kind'], text: string) {
 }
 export function examplePrompt(sample: string | undefined, title: string, text: string) {
   const context = title + ' ' + text.slice(0, 12000);
+  const table = !sample && readExample([{ title, text }], 0);
+  if (table)
+    return {
+      label: '分母为什么变',
+      question: '已知' + table.actor + table.event + '，推断' + table.target + '的概率，分母怎么选？',
+    };
   if (sample === 'sql' || (!sample && relatedExample('count', context)))
     return {
       label: '验算三种计数',

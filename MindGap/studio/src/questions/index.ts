@@ -2,6 +2,7 @@ import { timeline, pageAt } from '../core/timeline.ts';
 import type { Anchor, Lesson, Term } from '../core/model.ts';
 import { normalized, label, review, sentences, usable, type Draft, type Prompt } from './prompts.ts';
 import { transfer } from './variants.ts';
+import { exampleQuote, readExample } from '../conditional/frequencies.ts';
 export { freshVariant, type FreshVariant } from './fresh.ts';
 
 type At = { page: number; time: number };
@@ -168,6 +169,12 @@ export function suggestQuestions(
     const slide = lesson.slides[i];
     const at = { page: i, time: times[i].start };
     vocab.match(slide.title, at, 3);
+    const table = readExample(lesson.slides, i, true);
+    if (table) {
+      const quote = exampleQuote(slide.text, table);
+      if (quote.length <= 180 && usable(normalized(quote)))
+        offer(transfer(normalized(quote), i), at, quote, '课件');
+    }
     read(slide.text, at, '课件');
   }
   for (const cue of lesson.cues) {

@@ -503,7 +503,75 @@ function ratio(rule: keyof typeof ratios, n: number, round: number, key: number)
   );
 }
 
+function denominator(n: number, round: number, key: number, original: number[]) {
+  const [left, right, trait] = [
+    ['绘画组', '摄影组', '戴眼镜'],
+    ['上午场', '下午场', '持学生票'],
+    ['合唱队', '舞蹈队', '会弹琴'],
+  ][round % 3];
+  // Keep both the printed parameters and all answer choices distinct from
+  // the lecture's numbers. The unknown is a raw count, not a reduced fraction.
+  const fresh = (start: number, offset = 0) => {
+    while (original.includes(start) || original.includes(offset + start)) start++;
+    return start;
+  };
+  const both = fresh(13 + (n % 23)),
+    extra = fresh(16 + ((n * 7) % 27), both);
+  const attribute = both + extra;
+  const size = fresh(55 + (n % 29));
+  const a = size === attribute ? fresh(size + 1) : size;
+  const b = fresh(66 + ((n * 11) % 32), a);
+  const direct = round % 2 === 1;
+  const [given, goal] = direct ? ['在' + left, trait] : [trait, '在' + left];
+  const total = direct ? a : attribute,
+    other = direct ? attribute : a;
+  const reason = direct
+    ? '只在' + left + '内统计，不管是否' + trait + '都要计入分母。'
+    : '两组中' + trait + '的人都要计入分母：' + both + ' + ' + extra + ' = ' + attribute + ' 人。';
+  return exercise(
+    '条件概率',
+    key,
+    '参加活动的每人只在一组。' +
+      left +
+      ' ' +
+      a +
+      ' 人，其中 ' +
+      both +
+      ' 人' +
+      trait +
+      '；' +
+      right +
+      ' ' +
+      b +
+      ' 人，其中 ' +
+      extra +
+      ' 人' +
+      trait +
+      '。从这两组的所有人中等可能抽一人，已知此人' +
+      given +
+      '，求此人' +
+      goal +
+      '的概率。按人数列式，分母取多少人？',
+    total + ' 人',
+    [other + ' 人', a + b + ' 人'],
+    reason +
+      '其中有 ' +
+      both +
+      ' 人同时满足两项，所求概率为 ' +
+      both +
+      '/' +
+      total +
+      '。反过来，已知「' +
+      goal +
+      '」才用 ' +
+      other +
+      ' 人作分母。',
+    '把已知条件和要判断的目标分开。先圈出所有满足已知条件的人，不急着数同时满足两项的人。',
+  );
+}
+
 export function scenario(rule: Rule, n: number, round: number, key: number) {
+  if (typeof rule === 'object') return denominator(n, round, key, rule.counts);
   switch (rule) {
     case 'stack':
     case 'queue':

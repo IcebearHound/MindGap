@@ -52,6 +52,7 @@ function sample() {
   };
   l.notes = [n];
   const c = fromSource(1, n.time, '描述出队规则', '先进先出', n);
+  c.created = c.due = day;
   l.cards.push(c);
   const h = {
     id: uid(),

@@ -5,6 +5,7 @@ import { ask, key, type Guide, type GuideInput, type Request } from './ask.ts';
 import { collect, type Passage } from './collect.ts';
 import { choose, type Plan } from './pick.ts';
 import { numberOf, readings, type Definition, type Reading } from './relations.ts';
+import { conditionalReply } from './conditional.ts';
 
 export type { Guide, GuideInput } from './ask.ts';
 
@@ -414,5 +415,7 @@ export function interpret(input: GuideInput) {
 export function guide(input: GuideInput): Guide | undefined {
   if (!input.lesson.slides[input.page]) return;
   const { plan, q } = interpret(input);
+  const probability = conditionalReply(input, q);
+  if (probability) return { answer: probability.answer, refs: probability.refs };
   return plan && render(plan, q);
 }

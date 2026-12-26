@@ -95,6 +95,9 @@ export function addDeck(
         ...x,
         notes: x.notes.map((n) => (n.refs ? { ...n, refs: n.refs.map(remap) } : n)),
         history: x.history.map((h) => (h.refs.length ? { ...h, refs: h.refs.map(remap) } : h)),
+        cards: x.cards.map((c) =>
+          c.basis?.refs.length ? { ...c, basis: { ...c.basis, refs: c.basis.refs.map(remap) } } : c,
+        ),
       };
     }),
     events: w.events.map((e) =>

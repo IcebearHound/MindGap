@@ -15,6 +15,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { useData, data, replaceWorkspace, readFile } from '../core/vault.ts';
+import { hasAnswerSources, readerNotice } from '../core/model.ts';
 import {
   snapshot,
   pack,
@@ -104,6 +105,7 @@ function Send({ lesson }: { lesson?: string }) {
       <p className="sub small-text">
         将包含课件、照片、原声、笔记、问答和练习记录。
         {l ? '仅导出本节关联的日程，不含画像。' : '包含学习画像和日报，模型文件与设备提醒设置不随包传输。'}
+        {hasAnswerSources(target.lessons) && readerNotice}
       </p>
       <Toggle
         checked={protectedPack}

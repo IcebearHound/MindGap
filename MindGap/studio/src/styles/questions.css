@@ -47,6 +47,13 @@
 .gap-trace .between > b {
   font-size: 0.97rem;
 }
+.question-panel .link,
+.gap-trace .link {
+  min-height: 34px;
+}
+.gap-trace .actions {
+  column-gap: 14px;
+}
 .gap-steps {
   position: relative;
 }

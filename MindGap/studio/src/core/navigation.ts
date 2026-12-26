@@ -4,7 +4,9 @@ import { uid, type Source } from './model.ts';
 export type Screen =
   'today' | 'library' | 'lesson' | 'review' | 'schedule' | 'digest' | 'map' | 'prefs' | 'transfer';
 export type Tab = 'notes' | 'audio' | 'chat' | 'links';
-export type QuestionOrigin = { lesson: string; turn: string };
+export type QuestionOrigin = { lesson: string } & (
+  { turn: string; response?: never } | { response: string; turn?: never }
+);
 export type Route = {
   screen: Screen;
   id?: string;

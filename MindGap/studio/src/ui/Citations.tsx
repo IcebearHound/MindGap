@@ -36,9 +36,10 @@ const icons = {
 function sourceIcon(s: Source, l?: Lesson) {
   return s.kind === '转写' && !l?.audio ? Captions : icons[s.kind];
 }
-function inspect(s: Source, lesson: string, turn: string) {
+function inspect(s: Source, lesson: string, turn?: string, response?: string) {
   pause();
-  sheet('核对原文', <CitationDetails source={s} origin={{ lesson, turn }} />);
+  const origin = response ? { lesson, response } : turn ? { lesson, turn } : undefined;
+  sheet('核对原文', <CitationDetails source={s} origin={origin} />);
 }
 
 export function AnnotatedAnswer({
@@ -94,11 +95,13 @@ export function Citations({
   refs,
   lesson,
   turn,
+  response,
   folded,
 }: {
   refs: Source[];
   lesson: string;
-  turn: string;
+  turn?: string;
+  response?: string;
   folded?: boolean;
 }) {
   const lessons = useData().lessons;
@@ -114,7 +117,7 @@ export function Citations({
         className="cite cite-passage"
         key={index}
         aria-haspopup="dialog"
-        onClick={() => inspect(s, lesson, turn)}
+        onClick={() => inspect(s, lesson, turn, response)}
       >
         <span className="cite-meta">
           <Icon size={15} />
@@ -128,7 +131,7 @@ export function Citations({
     );
   }
   return (
-    <section className="citations" aria-label="讲解依据">
+    <section className="citations" aria-label={turn ? '讲解依据' : '所选原文'}>
       {!folded && list.slice(0, 2).map(row)}
       {(folded || list.length > 2) && (
         <details>
@@ -142,7 +145,15 @@ export function Citations({
   );
 }
 
-function CitationDetails({ source: s, origin }: { source: Source; origin: QuestionOrigin }) {
+export function CitationDetails({
+  source: s,
+  origin,
+  previewOnly,
+}: {
+  source: Source;
+  origin?: QuestionOrigin;
+  previewOnly?: boolean;
+}) {
   const l = useData().lessons.find((x) => x.id === s.lesson);
   const result = useMemo(() => resolveCitation(l, s), [l, s]);
   const recording = usePlayer((p) => p.recording !== 'off');
@@ -171,17 +182,20 @@ function CitationDetails({ source: s, origin }: { source: Source; origin: Questi
         {metadata}
         {s.quote && (
           <div className="box">
-            <small className="sub">回答时的摘录</small>
+            <small className="sub">{origin ? '回答时的摘录' : '保存时的摘录'}</small>
             <p className="pre">{s.quote}</p>
           </div>
         )}
         <Callout tone="peach">{result.message}</Callout>
       </div>
     );
+  const words = (text: string) => (
+    <Rich as="span" lesson={l} page={s.page} text={text} clickable={!previewOnly} />
+  );
   const neighbor = (cue: Cue) => (
     <div className="citation-neighbor">
       <small>{precise(cue.start)}</small>
-      <Rich as="span" lesson={l} page={s.page} text={excerpt(cue.text, 78)} />
+      {words(excerpt(cue.text, 78))}
     </div>
   );
   return (
@@ -190,15 +204,15 @@ function CitationDetails({ source: s, origin }: { source: Source; origin: Questi
       {found && (
         <div className="citation-context">
           {found.previous && neighbor(found.previous)}
-          {found.before && <Rich as="span" lesson={l} page={s.page} text={found.before} />}
-          <mark>
-            <Rich as="span" lesson={l} page={s.page} text={found.quote} />
-          </mark>
-          {found.after && <Rich as="span" lesson={l} page={s.page} text={found.after} />}
+          {found.before && words(found.before)}
+          <mark>{words(found.quote)}</mark>
+          {found.after && words(found.after)}
           {found.next && neighbor(found.next)}
         </div>
       )}
-      {result.state === 'preview' && <Rich lesson={l} page={s.page} text={s.quote} />}
+      {result.state === 'preview' && (
+        <Rich lesson={l} page={s.page} text={s.quote} clickable={!previewOnly} />
+      )}
       {result.message && <small className="sub">{result.message}</small>}
       {time && pageRef && (
         <small className="sub">
@@ -206,7 +220,7 @@ function CitationDetails({ source: s, origin }: { source: Source; origin: Questi
         </small>
       )}
       {active && l.audio && time && !recording && <OriginalAudio key={l.audio} l={l} time={s.time} />}
-      {recording ? (
+      {previewOnly ? null : recording ? (
         <Callout>保存本次录音后，就能回到来源位置。</Callout>
       ) : (
         <div className="actions">
@@ -218,7 +232,7 @@ function CitationDetails({ source: s, origin }: { source: Source; origin: Questi
               icon={Sparkles}
               onClick={() =>
                 ask(l, s.page, '这里的“' + excerpt(found.quote, 120) + '”怎么理解？', {
-                  parentId: s.lesson === origin.lesson ? origin.turn : undefined,
+                  parentId: s.lesson === origin?.lesson ? origin.turn : undefined,
                   material: found.quote,
                   time: s.time,
                   note: s.note,

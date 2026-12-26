@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowLeftRight, Check, ShieldCheck } from 'lucide-react';
 import { pack, unpack, type Progress } from '../core/handoff.ts';
 import { data, flush, readFile, replaceWorkspace } from '../core/vault.ts';
-import type { Workspace, FileSet } from '../core/model.ts';
+import { hasAnswerSources, readerNotice, type Workspace, type FileSet } from '../core/model.ts';
 import { clearPlayer, isBusy, pause } from '../core/media.ts';
 import { go, sheet, toast, ui } from '../core/navigation.ts';
 import { sizeOf } from '../core/time.ts';
@@ -53,6 +53,7 @@ export function beginExchange() {
     <div className="stack">
       <p>
         将本机全部课件、照片、录音、笔记、问答、日程、复习进度、画像和日报发给已配对设备。请确认两台都是自己的设备。
+        {hasAnswerSources(data().lessons) && readerNotice}
       </p>
       <p>
         对方核对后可以合并并回传。回传结果也需要你确认。
@@ -194,7 +195,8 @@ function PeerReview({ view }: { view: Plan }) {
     if (!reply)
       return confirmAction(
         '将合并后的全部资料发回？',
-        '所有合并结果都会先保存在本机，再通过当前连接发回另一端。请只在自己的设备之间这样做。',
+        '所有合并结果都会先保存在本机，再通过当前连接发回另一端。请只在自己的设备之间这样做。' +
+          (result && hasAnswerSources(result.lessons) ? readerNotice : ''),
         launch,
         '确认回传全部',
         false,

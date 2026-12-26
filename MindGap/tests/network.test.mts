@@ -186,6 +186,43 @@ test('跨多个加密目录和附件块；首次上传、断点续传、只改�
   ctrl.abort();
   await assert.rejects(read(), { name: 'AbortError' });
 });
+test('目录兼容旧课，带作答的课堂必须由能保留引用的版本读取，不重复发布', async () => {
+  const { run, read, store } = await setup();
+  const w = make(),
+    l = w.lessons[0];
+  const send = async () =>
+    applySync({
+      ...run,
+      expected: w,
+      desired: w,
+      getLocal: async () => {
+        throw Error('无附件');
+      },
+      remote: await read(),
+    });
+  for (const [version, revision] of [
+    [2, 1],
+    [3, 2],
+    [3, 2],
+  ]) {
+    if (version === 3 && l.notes.length === 1)
+      l.notes.push({
+        ...l.notes[0],
+        id: uid(),
+        type: 'recall',
+        text: '我的作答内容',
+        response: { turn: 'old', question: '什么是多路复用？' },
+        refs: [{ lesson: l.id, page: 0, time: 0, kind: '课件', label: '通道', quote: l.slides[0].text }],
+      });
+    const out = await send();
+    assert.equal(out.head.revision, revision);
+    const [id] = out.head.blocks;
+    const raw = await open(run.session.key, store.get(id)!, 'cn.mindgap.sync/1/doc/' + revision + '/0/' + id);
+    assert.equal(JSON.parse(new TextDecoder().decode(raw.subarray(4))).workspace.version, version);
+    assert.deepEqual((await read()).doc!.workspace, portable(w));
+  }
+});
+
 test('云端目录顺序、附件清单和导入前提均做验证', async () => {
   const { run, read } = await setup();
   const local = make();

@@ -1,0 +1,155 @@
+.thread .thread-tools {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.thread .thread-tools .btn {
+  padding-inline: 6px;
+  gap: 5px;
+}
+.thread .thread-tools > .btn:nth-child(2) {
+  color: var(--brand-text);
+}
+.draft-question {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.draft-links,
+.pick-passages {
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.draft-links small,
+.draft-source button:first-child small,
+.pick-quote small {
+  display: block;
+  font-size: 0.84rem;
+  color: var(--sub);
+}
+.draft-source,
+.pick-row {
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding-right: 4px;
+}
+.draft-source button:first-child,
+.pick-quote {
+  text-align: left;
+  padding: 10px 12px;
+  line-height: 1.65;
+  font-size: 0.94rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.draft-source button:first-child {
+  display: block;
+  min-width: 0;
+}
+.draft-source button:first-child small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.sheet-content:has(> .answer-draft) {
+  padding-bottom: 0;
+  scroll-padding-bottom: calc(86px + env(safe-area-inset-bottom));
+}
+.answer-draft .form-actions {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  padding-block: 12px calc(15px + env(safe-area-inset-bottom));
+}
+.draft-source .ico-btn,
+.pick-row .ico-btn {
+  margin-top: 4px;
+  width: 42px;
+  height: 42px;
+}
+.pick-quote {
+  display: grid;
+  grid-template-columns: 21px minmax(0, 1fr);
+  gap: 9px;
+}
+.pick-tick {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--sub);
+}
+.pick-row.chosen {
+  background: var(--brand-soft);
+  border-color: color-mix(in srgb, var(--brand) 45%, var(--line));
+}
+.pick-row.chosen small {
+  color: var(--brand-text);
+}
+.chosen .pick-tick {
+  background: var(--brand);
+  border-color: transparent;
+  color: white;
+}
+.pick-lines {
+  overflow-y: auto;
+  max-height: min(48dvh, 448px);
+  border-block: 1px solid var(--line);
+  padding-block: 10px;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pick-lines > * {
+  flex-shrink: 0;
+}
+.pick-state {
+  padding: 26px 14px;
+  text-align: center;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.passage-query {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.pick-passages .segments button {
+  min-height: 37px;
+}
+@media (max-width: 520px) {
+  .pick-passages .segments button {
+    padding-inline: 7px;
+  }
+  .thread .thread-tools .btn {
+    min-height: 40px;
+  }
+  .draft-question {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .answer-draft textarea {
+    height: 122px;
+  }
+  .pick-lines {
+    max-height: min(51dvh, 470px);
+  }
+}
+@media (hover: hover) {
+  .pick-row:not(.chosen):has(.pick-quote:hover),
+  .draft-source:hover {
+    background: var(--hover);
+  }
+}

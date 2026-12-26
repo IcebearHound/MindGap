@@ -23,5 +23,8 @@ export function removeCourses(w: Workspace, ids: Set<string>, removeReports: boo
       if (n.refs?.some((i) => ids.has(i.lesson))) n.refs = n.refs.filter((i) => !ids.has(i.lesson));
     for (const h of l.history)
       if (h.refs.some((i) => ids.has(i.lesson))) h.refs = h.refs.filter((i) => !ids.has(i.lesson));
+    for (const c of l.cards)
+      if (c.basis?.refs.some((i) => ids.has(i.lesson)))
+        c.basis.refs = c.basis.refs.filter((i) => !ids.has(i.lesson));
   }
 }

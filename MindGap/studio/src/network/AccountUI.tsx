@@ -12,7 +12,7 @@ import {
   Trash2,
   UserPlus,
 } from 'lucide-react';
-import type { Workspace } from '../core/model.ts';
+import { hasAnswerSources, readerNotice, type Workspace } from '../core/model.ts';
 import { sizeOf } from '../core/time.ts';
 import { close, work, toast, sheet } from '../core/navigation.ts';
 import {
@@ -325,10 +325,11 @@ function SyncPreview({ view: initial }: { view: Preview }) {
   );
   const desired = !other ? local : plan === 'merge' ? calculated?.result : plan === 'device' ? local : other;
   const changes = useMemo(() => comparison(local, other, desired), [local, other, desired]);
-  const { bytes, issue } = useMemo(() => {
+  const { bytes, issue, needsUpgrade } = useMemo(() => {
     if (!desired) return {};
     try {
-      return { bytes: attachmentSize(scope.assemble(desired).cloud) };
+      const { cloud } = scope.assemble(desired);
+      return { bytes: attachmentSize(cloud), needsUpgrade: hasAnswerSources(cloud.lessons) };
     } catch (error) {
       return { issue: error instanceof Error ? error.message : '请先核对资料。' };
     }
@@ -439,6 +440,7 @@ function SyncPreview({ view: initial }: { view: Preview }) {
           ? '其余日程、归档日报和画像也会同步。'
           : '含课件、录音、照片、笔记、对话、练习、日程、归档日报和画像。'}
         请确认有权上传。
+        {needsUpgrade && readerNotice}
       </small>
       <div className="between wrap">
         <span className="sub small-text">当前云端占用 {sizeOf(remote.head.size)}</span>

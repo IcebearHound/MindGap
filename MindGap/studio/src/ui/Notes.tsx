@@ -54,7 +54,8 @@ import {
   ErrorLine,
 } from './common.tsx';
 import { makeCard } from '../screens/Practice.tsx';
-import { ask } from './Chat.tsx';
+import { ask, showTurn } from './Chat.tsx';
+import { Citations } from './Citations.tsx';
 import { QuestionTrace } from './Questions.tsx';
 import { SourceRow, Rich } from './Rich.tsx';
 import { Sketch } from '../ink/Sketch.tsx';
@@ -523,13 +524,16 @@ function Details({ id, note }: { id: string; note: string }) {
     cues = cuesAt(l, i);
   const nearest = cues.slice().sort((a, b) => Math.abs(a.start - n.time) - Math.abs(b.start - n.time))[0];
   const isQuestion = n.type === 'question';
+  const response = n.response;
+  const original =
+    response && l.history.find((h) => h.id === response.turn && h.question === response.question);
   const isPhoto = n.type === 'photo' && !!n.file;
   return (
     <div className="stack">
       <div className={isPhoto ? 'between photo-meta' : 'between'}>
         <div className="row">
           <Badge tone={l.tone} icon={noteTypes[n.type]}>
-            {noteLabels[n.type]}
+            {response ? '我的作答' : noteLabels[n.type]}
           </Badge>
           <small className="sub">
             {l.course} · P{i + 1}
@@ -569,7 +573,20 @@ function Details({ id, note }: { id: string; note: string }) {
         </button>
       )}
       {n.id === 'demo-n3' && <BoardDemo />}
+      {response && <div className="prompt-box">{response.question}</div>}
       <Rich text={n.text} lesson={l} page={i} />
+      {response && (
+        <div>
+          {n.refs?.length ? (
+            <>
+              <Section title="我选的原文" count={n.refs.length} />
+              <Citations refs={n.refs} lesson={l.id} response={n.id} />
+            </>
+          ) : (
+            <small className="sub">这次作答未附原文。</small>
+          )}
+        </div>
+      )}
       {n.ocr && (
         <div className="box">
           <small className="sub">图片提取文字</small>
@@ -577,20 +594,48 @@ function Details({ id, note }: { id: string; note: string }) {
         </div>
       )}
       <div className="actions">
+        {response ? (
+          original ? (
+            <Btn icon={Sparkles} onClick={() => showTurn(l, original.id)}>
+              对照原讲解
+            </Btn>
+          ) : (
+            <small className="sub">原提问已移除</small>
+          )
+        ) : (
+          <Btn
+            tone="accent"
+            icon={Sparkles}
+            onClick={() =>
+              ask(l, i, (isQuestion ? '' : '解释这条课堂笔记：') + n.text, {
+                note: n.id,
+                time: n.time,
+                material: isQuestion ? undefined : (n.ocr || n.text).slice(0, 600),
+              })
+            }
+          >
+            结合课件讲解
+          </Btn>
+        )}
         <Btn
-          tone="accent"
-          icon={Sparkles}
+          icon={Plus}
+          tone={response ? 'accent' : undefined}
           onClick={() =>
-            ask(l, i, (isQuestion ? '' : '解释这条课堂笔记：') + n.text, {
-              note: n.id,
-              time: n.time,
-              material: isQuestion ? undefined : (n.ocr || n.text).slice(0, 600),
-            })
+            makeCard(
+              l,
+              i,
+              response
+                ? {
+                    note: n,
+                    question: response.question,
+                    answer: n.text,
+                    time: n.time,
+                    basis: { kind: 'response', refs: n.refs ?? [] },
+                  }
+                : { note: n },
+            )
           }
         >
-          结合课件讲解
-        </Btn>
-        <Btn icon={Plus} onClick={() => makeCard(l, i, { note: n })}>
           复习卡
         </Btn>
       </div>
@@ -611,7 +656,7 @@ function Details({ id, note }: { id: string; note: string }) {
       )}
       {isQuestion && <QuestionTrace l={l} n={n} />}
       <div>
-        <Section title="课堂依据" />
+        <Section title={response ? '作答位置' : '课堂依据'} />
         <Row
           icon={l.audio ? Play : BookOpen}
           title={s.title}
@@ -630,9 +675,7 @@ function Details({ id, note }: { id: string; note: string }) {
             }}
           />
         )}
-        {n.refs?.map((s, i) => (
-          <SourceRow key={i} source={s} />
-        ))}
+        {!response && n.refs?.map((s, i) => <SourceRow key={i} source={s} />)}
       </div>
       <div className="between">
         {n.file ? (
@@ -692,7 +735,7 @@ export function NoteItem({ l, n, context = false }: { l: Lesson; n: Note; contex
           {l.audio || isBusy() ? clock(n.time) : 'P' + (i + 1)}
         </button>
         <Icon size={14} />
-        <small>{n.solved ? '已解决' : noteLabels[n.type]}</small>
+        <small>{n.response ? '我的作答' : n.solved ? '已解决' : noteLabels[n.type]}</small>
         {context && <small className="cut">{l.course}</small>}
         <div className="grow" />
         <IconBtn
@@ -716,6 +759,7 @@ export function NoteItem({ l, n, context = false }: { l: Lesson; n: Note; contex
           showNote(l, n.id);
         }}
       >
+        {n.response && <b className="clamp">{excerpt(n.response.question, 84)}</b>}
         <Rich text={excerpt(n.text, 340)} lesson={l} page={i} />
         {n.file && <Photo id={n.file} alt={n.text} />}
         {n.id === 'demo-n3' && <BoardDemo />}
@@ -800,12 +844,24 @@ export async function exportNotes(l: Lesson) {
         ' · ' +
         clock(n.time) +
         ' · ' +
-        noteLabels[n.type] +
+        (n.response ? '我的作答\n\n' + n.response.question : noteLabels[n.type]) +
         '\n\n' +
         n.text +
         (n.ocr ? '\n\n识别文字：' + n.ocr : '') +
         (n.file ? '\n\n图片文件：' + l.files.find((f) => f.id === n.file)?.name : '') +
-        (n.refs?.map((r) => '\n\n> ' + r.kind + ' ' + clock(r.time) + ' ' + r.quote).join('') || '')
+        (n.refs
+          ?.map(
+            (r) =>
+              '\n\n> ' +
+              r.kind +
+              ' P' +
+              (r.page + 1) +
+              ' · ' +
+              clock(r.time) +
+              ' ' +
+              r.quote.replaceAll('\n', '\n> '),
+          )
+          .join('') || '')
       );
     });
   await exportText(

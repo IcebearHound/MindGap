@@ -1,6 +1,6 @@
 import type { Lesson, Note, Workspace, Attempt } from './model.ts';
 import { pageOf } from './timeline.ts';
-import { proofLabel } from './practice.ts';
+import { isObjective, proofLabel } from './practice.ts';
 
 export type Gap = ReturnType<typeof gapFor>;
 type Links = { cards: Lesson['cards']; asked: Lesson['history']; attempts: Attempt[]; self: Attempt[] };
@@ -31,10 +31,12 @@ export function gapFor(l: Lesson, n: Note, linked = index(l)(n.id)) {
   const last = attempts.at(-1);
   const tested = last && last.correct && !last.hint;
   const current = cards.filter((c) => !c.archived);
-  const best =
-    current.find((c) => last?.card === c.id) ??
-    current.find((c) => c.topic || c.derived?.options) ??
-    current[0];
+  // Older results remain visible after a card is edited or archived. Route
+  // the next action according to what that card can actually test now.
+  const available = current.filter(isObjective);
+  const objective = available.find((c) => last?.card === c.id) ?? available.at(0);
+  const best = objective ?? current.at(0);
+  const action = !best ? '关联验证题' : objective ? '验证一下' : self.length ? '再回忆' : '闭卷回忆';
   const status = last
     ? proofLabel(attempts, last)
     : self.length
@@ -44,7 +46,21 @@ export function gapFor(l: Lesson, n: Note, linked = index(l)(n.id)) {
         : asked.length
           ? '已问过，待验证'
           : '待解惑';
-  return { l, n, page, cards, asked, attempts, last, self, best, status, tested: !!tested };
+  return {
+    l,
+    n,
+    page,
+    cards,
+    asked,
+    attempts,
+    last,
+    self,
+    best,
+    objective,
+    action,
+    status,
+    tested: !!tested,
+  };
 }
 // A shared page alone does not show that an exercise tests this question.
 export function gaps(w: Workspace) {

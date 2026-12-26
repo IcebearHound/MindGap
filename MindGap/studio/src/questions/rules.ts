@@ -1,3 +1,5 @@
+import { compact, conditional, exampleQuote, readExample } from '../conditional/frequencies.ts';
+
 /** The only place allowed to infer a generator from a passage. A keyword
  * alone ("stack", "mean", "COUNT") is not a rule. Keep the distinction
  * between a formula supplied in the lesson and numbers invented for practice. */
@@ -14,6 +16,7 @@ export type Rule =
   | 'weighted'
   | 'sequence'
   | 'density'
+  | { kind: 'conditional'; counts: number[] }
   | 'ohm'
   | 'speed';
 
@@ -143,6 +146,14 @@ function identify(rule: string): Rule | undefined {
 }
 
 export function sourceRule(body: string, term?: string) {
+  if (!term && conditional.test(body)) {
+    const example = readExample([{ title: '', text: body }], 0, true);
+    if (example && exampleQuote(body, example) === body)
+      return {
+        rule: { kind: 'conditional' as const, counts: compact(body).match(/\d+/g)!.map(Number) },
+        length: body.replace(/\s/g, '').length,
+      };
+  }
   const raw = (term && !body.startsWith(term) ? term + '：' : '') + body;
   if (/count\s*\(\s*distinct\s*[:：]/i.test(raw)) return;
   const text = raw

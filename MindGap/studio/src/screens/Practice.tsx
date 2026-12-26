@@ -23,10 +23,13 @@ import {
   dueCards,
   evidence,
   fromSource,
+  isObjective,
   nextVariant,
   proofLabel,
 } from '../core/practice.ts';
-import { QuestionPanel } from '../ui/Questions.tsx';
+import { draftCard, reviseCard, type CardEntry } from '../core/cardBack.ts';
+import { BackField, CardCheck } from '../ui/CardCheck.tsx';
+import { ObjectiveStep, QuestionPanel } from '../ui/Questions.tsx';
 import { findLesson, type Lesson, type Card, type Note, type Attempt } from '../core/model.ts';
 import { clock, relativeDay, today } from '../core/time.ts';
 import { timeline } from '../core/timeline.ts';
@@ -56,18 +59,35 @@ import { pause } from '../core/media.ts';
 import { RecallFigure } from '../ui/Memory.tsx';
 import '../styles/practice.css';
 
-export function proposals(l: Lesson, page?: number, note?: Note) {
+export function proposals(l: Lesson, page?: number, note?: Note, objectiveOnly = false) {
   pause();
-  sheet('从课件出题', <Proposals id={l.id} page={page} note={note} />, 'l');
+  sheet(
+    objectiveOnly ? '从本页出客观题' : '从课件出题',
+    <Proposals id={l.id} page={page} note={note} objectiveOnly={objectiveOnly} />,
+    'l',
+  );
 }
-function Proposals({ id, page, note }: { id: string; page?: number; note?: Note }) {
+function Proposals({
+  id,
+  page,
+  note,
+  objectiveOnly,
+}: {
+  id: string;
+  page?: number;
+  note?: Note;
+  objectiveOnly: boolean;
+}) {
   const l = findLesson(useData(), id);
   const [scope, setScope] = useState<'本页' | '整节课'>(page == null ? '整节课' : '本页');
   const [picked, choose] = useState<Set<string>>(new Set());
   const [revealed] = useState(() => new Set<string>());
   const items = useMemo(
-    () => suggestQuestions(l, scope === '本页' ? page : undefined, 12, timeline(l)),
-    [scope, l, page],
+    () =>
+      suggestQuestions(l, scope === '本页' ? page : undefined, 12, timeline(l)).filter(
+        (q) => !objectiveOnly || q.options,
+      ),
+    [scope, l, page, objectiveOnly],
   );
   const selected = items.filter((i) => picked.has(i.question));
   return (
@@ -75,9 +95,11 @@ function Proposals({ id, page, note }: { id: string; page?: number; note?: Note 
       label={'加入复习 · ' + selected.length}
       disabled={!selected.length}
       extra={
-        <Btn small tone="quiet" onClick={() => makeCard(l, page ?? l.page, { note })}>
-          自己写题
-        </Btn>
+        !objectiveOnly && (
+          <Btn small tone="quiet" onClick={() => makeCard(l, page ?? l.page, { note })}>
+            自己写题 · 自评
+          </Btn>
+        )
       }
       onSubmit={() => {
         const cards: Card[] = selected.map(({ question, answer, page, time, ...derived }) => ({
@@ -118,11 +140,16 @@ function Proposals({ id, page, note }: { id: string; page?: number; note?: Note 
         </div>
       )}
       <Callout icon={BrainCircuit}>
-        从课件、词条和转写提取条件。迁移题可自动判定，其他题根据原文自评。只加入你选中的题。
+        {objectiveOnly
+          ? '这里只列出可判定的客观题。请选能检验这条疑问的题目。'
+          : '有选项的题会自动判定，其他题由你自评。只加入你选中的题。'}
       </Callout>
-      {items.length === 0 && (
-        <Empty title="可用的题目依据不足" detail="补充一段定义、推导或条件，再试一次。也可以自己写题。" />
-      )}
+      {items.length === 0 &&
+        (objectiveOnly ? (
+          <Empty title="本页暂无新的客观题" detail="可以先回忆，等课件补充了可出题的规则再试。" />
+        ) : (
+          <Empty title="可用的题目依据不足" detail="补充一段定义、推导或条件，再试一次。也可以自己写题。" />
+        ))}
       {items.map((item) => {
         const exists = l.cards.some((x) => x.question === item.question && !x.archived);
         return (
@@ -142,7 +169,7 @@ function Proposals({ id, page, note }: { id: string; page?: number; note?: Note 
             </label>
             <div className="between wrap">
               <span className="sub small-text">
-                {item.kind}
+                {item.kind} · {item.options ? '客观题' : '自评'}
                 {exists ? ' · 已加入' : ''}
               </span>
               <button
@@ -182,19 +209,8 @@ function Proposals({ id, page, note }: { id: string; page?: number; note?: Note 
     </Form>
   );
 }
-export function makeCard(
-  l: Lesson,
-  page: number,
-  entry?: { note?: Note; question?: string; answer?: string; time?: number; figure?: Card['figure'] },
-) {
-  const current = l.slides[page];
-  const n = entry?.note;
-  const q = entry?.question ?? (n?.type === 'question' ? n.text : '用自己的话解释：' + current.title);
-  const ans =
-    entry?.answer ?? (n && n.type !== 'question' ? n.text + (n.ocr ? '\n' + n.ocr : '') : current.text);
-  const card = fromSource(page, entry?.time ?? n?.time ?? timeline(l)[page].start, q, ans, n);
-  if (entry?.figure) card.figure = entry.figure;
-  return editCard(l, card, true);
+export function makeCard(l: Lesson, page: number, entry?: CardEntry) {
+  return editCard(l, draftCard(l, page, entry), true);
 }
 function editCard(l: Lesson, c: Card, fresh = false) {
   if (!fresh && c.derived?.options && challenge(l, c).question === c.question) {
@@ -212,36 +228,32 @@ function editCard(l: Lesson, c: Card, fresh = false) {
         const question = String(form.get('question')).trim(),
           answer = String(form.get('answer')).trim(),
           due = String(form.get('due'));
-        if (!question || !answer) throw Error('请输入问题和核对依据。');
-        const card = { ...c, question, answer, due };
-        if ((c.derived || c.topic) && (c.question !== question || c.answer !== answer)) {
-          delete card.derived;
-          delete card.topic;
-          delete card.support;
-        }
+        const card = reviseCard(l, c, question, answer, due);
         change(l.id, (x) => {
           if (fresh) x.cards.push(card);
           else x.cards = x.cards.map((old) => (old.id === card.id ? card : old));
         });
-        toast('已加入 · ' + relativeDay(due) + '复习', 'ok', { label: '查看', fn: () => go('review') });
+        toast((fresh ? '已加入' : '已更新') + ' · ' + relativeDay(due) + '复习', 'ok', {
+          label: '查看',
+          fn: () => go('review'),
+        });
       }}
     >
       <Badge tone={l.tone}>
-        {l.course} · P{c.page + 1} · {clock(c.time)}
+        {l.course} · P{c.page + 1}
+        {l.audio && ' · ' + clock(c.time)}
       </Badge>
       {c.figure && <Callout>练习时将先遮住选区，写下回忆后即可核对原图。区域会随本张卡保存。</Callout>}
-      {(c.derived || c.topic) && (
+      {isObjective(c) && (
         <Callout>
-          更改题目或核对依据后，本卡会改为自评回忆，避免选项与题目不一致。
+          更改题目或卡背后，本卡会改为自评回忆，避免选项与题目不一致。
           {c.support === 'solution' ? '下次作答会注明已查看答案。' : ''}
         </Callout>
       )}
       <Field label={c.topic ? '知识点' : '合上原文时看到的问题'}>
         <textarea rows={2} data-focus required maxLength={1800} name="question" defaultValue={c.question} />
       </Field>
-      <Field label="核对依据">
-        <textarea rows={5} required maxLength={12000} name="answer" defaultValue={c.answer} />
-      </Field>
+      <BackField card={c} />
       <Field label="复习日期">
         <input type="date" name="due" required defaultValue={c.due} />
       </Field>
@@ -257,25 +269,26 @@ export function practice(lesson: Lesson, card?: Card) {
   if (!c) {
     const text = l.slides[l.page].text;
     if (!text) return makeCard(l, l.page);
-    const tmp = fromSource(
-      l.page,
-      l.pos,
-      '复述「' + l.slides[l.page].title + '」的前提、结论，再举一个例子。',
-      text,
-    );
+    const tmp = draftCard(l, l.page, {
+      time: l.pos,
+      question: '复述「' + l.slides[l.page].title + '」的前提、结论，再举一个例子。',
+    });
     change(l.id, (x) => {
       x.cards.push(tmp);
     });
     return practice(l, tmp);
   }
-  sheet(c.topic || c.derived?.options ? '独立练习' : '闭卷回忆', <Challenge id={l.id} card={c.id} />, 'm');
+  sheet(isObjective(c) ? '客观题练习' : '闭卷回忆 · 自评', <Challenge id={l.id} card={c.id} />, 'm');
 }
 function Challenge({ id, card }: { id: string; card: string }) {
   const key = useLayer(),
     w = useData(),
     l = findLesson(w, id),
     c = l.cards.find((x) => x.id === card)!;
-  const [task] = useState(() => challenge(l, c));
+  // Keep the actual variant after grading; the self-review editor may only
+  // change the back of the current card.
+  const [initial] = useState(() => challenge(l, c));
+  const task = initial.options ? initial : challenge(l, c);
   const [selected, select] = useState(-1),
     [draft, setDraft] = useState(''),
     [hint, showHint] = useState(c.support === 'hint'),
@@ -294,7 +307,7 @@ function Challenge({ id, card }: { id: string; card: string }) {
       delete item.support;
       if (record.passed)
         d.events.forEach((e) => {
-          if (e.card === card && e.date <= today()) e.completed = true;
+          if (e.card === card && e.date <= record.attempt.day) e.completed = true;
         });
     });
     setResult(record);
@@ -315,23 +328,27 @@ function Challenge({ id, card }: { id: string; card: string }) {
   if (result)
     return (
       <div className="stack">
-        <div className={'grade-result ' + (ok ? 'pass' : '')}>
+        <div className={'grade-result ' + (result.attempt.self ? 'self' : ok ? 'pass' : '')}>
           <span>{ok ? <Check /> : <RotateCcw />}</span>
           <div>
             <h2>
-              {ok
-                ? result.attempt.self
+              {result.attempt.self
+                ? result.attempt.correct
                   ? '已记录你的自评'
-                  : proofLabel(l.attempts, result.attempt)
-                : result.attempt.correct
-                  ? result.attempt.support === 'solution'
-                    ? '对照答案完成'
-                    : '在提示下完成'
-                  : '再看看这个条件'}
+                  : '自评有遗漏'
+                : ok
+                  ? proofLabel(l.attempts, result.attempt)
+                  : result.attempt.correct
+                    ? result.attempt.support === 'solution'
+                      ? '对照答案完成'
+                      : '在提示下完成'
+                    : '再看看这个条件'}
             </h2>
             <p>
               {ok
-                ? '下次复习 · ' + relativeDay(result.due)
+                ? result.early
+                  ? '本次加练不改期，仍在' + relativeDay(result.due) + '复习。'
+                  : '下次复习 · ' + relativeDay(result.due)
                 : tryAgain
                   ? '换个情境，不看提示再试一次。'
                   : result.attempt.correct
@@ -346,30 +363,30 @@ function Challenge({ id, card }: { id: string; card: string }) {
             <b className="good">正确答案：{task.options[task.key!]}</b>
           </div>
         )}
-        <div className="box">
-          <Rich lesson={l} page={c.page} text={task.explanation} />
-        </div>
-        {c.derived && (
-          <div className="callout tone-jade">
-            <BookOpen size={17} />
-            <div>
-              <b>
-                {c.derived.source} · P{c.page + 1}
-              </b>
-              <p>{c.derived.quote}</p>
-            </div>
-          </div>
+        {task.options ? (
+          <CardCheck l={l} c={c} explanation={task.explanation} />
+        ) : (
+          <details className="card-repeat">
+            <summary>再看卡背和课堂资料</summary>
+            <CardCheck l={l} c={c} />
+          </details>
         )}
         <Row
           icon={BookOpen}
           title={l.slides[c.page].title}
-          sub={'回到课堂 · P' + (c.page + 1) + ' · ' + clock(c.time)}
+          sub={'回到课堂 · P' + (c.page + 1) + (l.audio ? ' · ' + clock(c.time) : '')}
           onClick={origin}
         />
         {linked && (
           <div className="box stack">
             <small className="sub">回到当时的疑问</small>
             <p>{linked.text}</p>
+            {result.attempt.self && (
+              <div className="between wrap">
+                <small className="sub">自评不计入客观题验证</small>
+                <ObjectiveStep l={l} n={linked} />
+              </div>
+            )}
             {ok && !linked.solved && (
               <Btn
                 tone="soft"
@@ -382,7 +399,7 @@ function Challenge({ id, card }: { id: string; card: string }) {
                   })
                 }
               >
-                我能解释了，标记为已解决
+                手动标为已解决
               </Btn>
             )}
             {linked.solved && <small className="good">已标记为解决</small>}
@@ -407,13 +424,15 @@ function Challenge({ id, card }: { id: string; card: string }) {
       </div>
     );
   return (
-    <div className="stack challenge">
-      <div className="between">
-        <Badge tone={l.tone}>{l.course}</Badge>
-        <small className="sub">
-          {task.label} · {c.support === 'solution' ? '已查看答案' : hint ? '已使用提示' : '无提示'}
-        </small>
-      </div>
+    <div className={'stack challenge' + (reveal ? ' revealed' : '')}>
+      {(!reveal || c.support) && (
+        <div className="between wrap">
+          <Badge tone={l.tone}>{l.course}</Badge>
+          <small className="sub">
+            {task.label} · {c.support === 'solution' ? '已查看答案' : hint ? '已使用提示' : '无提示'}
+          </small>
+        </div>
+      )}
       <h3>{task.question}</h3>
       {c.figure && <RecallFigure lesson={l} card={c} reveal={reveal} />}
       {task.options ? (
@@ -426,17 +445,18 @@ function Challenge({ id, card }: { id: string; card: string }) {
           ))}
         </div>
       ) : (
-        <Field label="你的解释">
-          <textarea
-            data-focus
-            rows={4}
-            maxLength={1850}
-            placeholder="先写下记得的内容，不用追求完整。"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            readOnly={reveal}
-          />
-        </Field>
+        !reveal && (
+          <Field label="你的解释">
+            <textarea
+              data-focus
+              rows={4}
+              maxLength={1850}
+              placeholder="先写下记得的内容，不用追求完整。"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+          </Field>
+        )
       )}
       {hint && (
         <Callout icon={Lightbulb} tone="peach">
@@ -445,16 +465,14 @@ function Challenge({ id, card }: { id: string; card: string }) {
       )}
       {reveal ? (
         <>
-          <div className="box">
-            <small className="sub">核对依据 · P{c.page + 1}</small>
-            <Rich lesson={l} page={c.page} text={task.explanation} />
-          </div>
-          <div className="between">
+          <CardCheck l={l} c={c} reply={draft} />
+          <small className="sub">按翻开前的回答自评，不计入客观题答对数。</small>
+          <div className="between wrap">
             <Btn onClick={() => grade(false)} icon={RotateCcw}>
               有遗漏
             </Btn>
             <Btn tone="accent" onClick={() => grade(true)} icon={Check}>
-              {hint ? '提示后能解释' : '能独立解释'}
+              {c.support === 'solution' ? '看过答案后能解释' : hint ? '提示后能解释' : '能独立解释'}
             </Btn>
           </div>
         </>
@@ -469,7 +487,7 @@ function Challenge({ id, card }: { id: string; card: string }) {
             disabled={task.options ? selected < 0 : !draft.trim()}
             onClick={() => (task.options ? grade(selected === task.key) : setReveal(true))}
           >
-            {task.options ? '提交答案' : '对照原文'}
+            {task.options ? '提交答案' : c.figure ? '对照原文' : '翻开卡背'}
           </Btn>
         </div>
       )}
@@ -514,7 +532,7 @@ function CardInfo({ id, card }: { id: string; card: string }) {
       <Row
         icon={BookOpen}
         title={l.slides[c.page].title}
-        sub={'P' + (c.page + 1) + ' · ' + clock(c.time) + ' · 回看课堂'}
+        sub={'P' + (c.page + 1) + (l.audio ? ' · ' + clock(c.time) : '') + ' · 回看课堂'}
         onClick={() => openLesson(l, { page: c.page, time: c.time })}
       />
       <div className="actions">
@@ -571,7 +589,7 @@ function AttemptRow({ l, a }: { l: Lesson; a: Attempt }) {
             <small className="sub">你的回答</small>
             <p className="pre">{a.prompt}</p>
             {a.correctChoice && <b className="good">正确选项：{a.correctChoice}</b>}
-            <small className="sub">核对依据</small>
+            <small className="sub">{a.self ? '作答时的卡背' : '本题解析'}</small>
             <Rich lesson={l} page={a.page} text={a.answer} />
             <Btn onClick={() => openLesson(l, { page: a.page })}>回到 P{a.page + 1}</Btn>
           </div>,
@@ -795,10 +813,11 @@ export default function Review() {
                 '复习日期的安排',
                 <>
                   <p>
-                    每次无提示答对或自评通过后，下一次间隔依次变为 1、3、7、14、30、60
-                    天。答错后留在今天，使用提示后答对则明天再练。
+                    到期后无提示答对或自评通过，下一次间隔依次变为 1、3、7、14、30、60
+                    天。提前加练通过会保留原日期和间隔。
                   </p>
-                  <p>自评和借助提示均不计入「独立答对」。日程提醒按你手动安排的时间触发。</p>
+                  <p>答错或自评有遗漏，今天再练。借助提示或答案完成，明天再练。这两种情况都会重置间隔。</p>
+                  <p>只有无提示答对客观题才计入「独立答对」。日程提醒按你手动安排的时间触发。</p>
                 </>,
               )
             }

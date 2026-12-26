@@ -139,6 +139,8 @@ const note = z.object({
   ocr: body.optional(),
   solved: z.boolean().optional(),
   refs: z.array(source).max(24).optional(),
+  // Keep the wording the learner answered even after a branch is removed.
+  response: z.object({ turn: key, question: body.min(1) }).optional(),
   sample: z.boolean().optional(),
 });
 export type Note = z.infer<typeof note>;
@@ -185,6 +187,14 @@ const card = z.object({
   sample: z.boolean().optional(),
   derived: derived.optional(),
   figure: maskPosition.optional(),
+  // A saved answer is not necessarily a verbatim source. Older cards and
+  // manually edited card backs have no provenance claim.
+  basis: z
+    .object({
+      kind: z.enum(['turn', 'response', 'page', 'note']),
+      refs: z.array(source).max(24),
+    })
+    .optional(),
   support: z.enum(['hint', 'solution']).optional(),
 });
 export type Card = z.infer<typeof card>;
@@ -307,6 +317,22 @@ export const workspaceSchema = z.object({
   pending: session.optional(),
 });
 export type Workspace = z.infer<typeof workspaceSchema>;
+// Old readers discard unknown fields. Only require a newer reader when this
+// particular workspace (or one-lesson export) actually needs the new metadata.
+// Keep the version marker out of in-memory diffs and three-way comparisons.
+const persistedSchema = workspaceSchema.extend({ version: z.union([z.literal(2), z.literal(3)]) });
+export type StoredWorkspace = z.infer<typeof persistedSchema>;
+export function hasAnswerSources(lessons: Lesson[]) {
+  return lessons.some((l) => l.notes.some((n) => n.response) || l.cards.some((c) => c.basis));
+}
+export const readerNotice = '含个人作答或卡背来源，其他设备需使用知隙 0.9.6 或更高版本。';
+export function storedWorkspace(w: Workspace): StoredWorkspace {
+  return hasAnswerSources(w.lessons) ? { ...w, version: 3 } : w;
+}
+export function openStored(w: StoredWorkspace): Workspace {
+  if (w.version !== 2 && w.version !== 3) throw Error('资料版本更新，请先升级客户端。');
+  return { ...w, version: 2 };
+}
 export type FileSet = Map<string, Blob>;
 export const blank = (): Workspace => ({
   version: 2,
@@ -375,9 +401,9 @@ export const typeTone: Record<Activity['kind'], Tone> = {
 // Validate *before* adding a transferred file to the local vault. References
 // never reach the file system and are regenerated when making another copy.
 export function parsePackage(value: unknown): Workspace {
-  const parsed = workspaceSchema.safeParse(value);
+  const parsed = persistedSchema.safeParse(value);
   if (!parsed.success) throw new Error('内容或版本不兼容，请在原设备重新导出学习包。');
-  const w = parsed.data;
+  const w = openStored(parsed.data);
   const seen = new Set<string>();
   const unique = (id: string) => {
     if (seen.has(id)) throw new Error('包内标识重复，无法安全合并。');
@@ -391,6 +417,8 @@ export function parsePackage(value: unknown): Workspace {
     const known = new Set(l.files.map((f) => f.id));
     if (l.cards.some((c) => c.figure && (!l.deck || !!c.topic || !!c.derived)))
       throw Error('图像复习卡缺少对应的原始页面。');
+    if (l.notes.some((item) => item.response && item.type !== 'recall'))
+      throw Error('个人作答的笔记类型不正确。');
     for (const [page, items] of Object.entries(l.masks ?? {})) {
       if (!l.deck || +page >= n) throw Error('挖空标记没有对应的原始页面。');
       items.forEach((m) => unique(m.id));

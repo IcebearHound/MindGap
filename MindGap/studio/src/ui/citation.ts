@@ -6,10 +6,14 @@ import { slideTarget } from './slideText.ts';
 
 // A label can change without changing the quoted sentence. A glossary entry,
 // however, is identified by its name, not just by the text of its definition.
+export function sourceKey({ kind, lesson, note, page, time, label, quote }: Source) {
+  return JSON.stringify([kind, lesson, note, page, time, kind === '词条' && label, quote.trim()]);
+}
+
 export function citationList(refs: Source[]) {
   const seen = new Set<string>();
-  const sources = refs.filter(({ kind, lesson, note, page, time, label, quote }) => {
-    const id = JSON.stringify([kind, lesson, note, page, time, kind === '词条' && label, quote.trim()]);
+  const sources = refs.filter((source) => {
+    const id = sourceKey(source);
     if (seen.has(id)) return false;
     seen.add(id);
     return true;
@@ -72,6 +76,7 @@ export function resolveCitation(l: Lesson | undefined, s: Source): Citation {
   if (s.time < 0 || s.time > l.duration) return unavailable('引用的时间已超出本课范围。');
   const quote = s.quote.trim();
   const fields: Field[] = [];
+  let cueIndex = 0;
   if (s.kind === '课件' || s.kind === '词条') {
     if (s.note) return unavailable('这条引用的来源标记不一致。');
     if (s.kind === '课件') {
@@ -88,7 +93,18 @@ export function resolveCitation(l: Lesson | undefined, s: Source): Citation {
     }
   } else if (s.kind === '转写') {
     if (s.note || pageAt(l, s.time) !== s.page) return unavailable('这段转写与页码的对应已改变。');
-    for (const cue of l.cues) {
+    // Captions are sorted by start time. Several speakers can share a start;
+    // examine all of them without rescanning the entire recording per result.
+    let lo = 0,
+      hi = l.cues.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (l.cues[mid].start < s.time) lo = mid + 1;
+      else hi = mid;
+    }
+    cueIndex = lo;
+    for (let i = lo; i < l.cues.length; i++) {
+      const cue = l.cues[i];
       if (cue.start > s.time) break;
       if (cue.start === s.time) fields.push({ text: cue.text, label: '转写', cue });
     }
@@ -130,7 +146,7 @@ export function resolveCitation(l: Lesson | undefined, s: Source): Citation {
   }
   let message: string | undefined;
   if (cue) {
-    const i = l.cues.indexOf(cue);
+    const i = l.cues.indexOf(cue, cueIndex);
     const prev = l.cues[i - 1],
       next = l.cues[i + 1];
     if (!match.before.trim() && prev && cue.start - prev.end <= 10 && pageAt(l, prev.start) === s.page)

@@ -10,8 +10,9 @@ import { decide } from './decision.ts';
 import { dependent, timing } from './continuation.ts';
 import { wording } from './wording.ts';
 import { rubric } from './rubric.ts';
+import { conditionalReply } from './conditional.ts';
 
-type Reply = Guide & { mode: '原文精讲' | '原句答疑' | '出处对照' | '资料不足' };
+type Reply = Guide & { mode: '原文精讲' | '原句答疑' | '出处对照' | '资料不足' | '条件推演' };
 
 // A short handout fits in the sentence budget. Do not first encode every
 // paragraph and then encode it again, or discard all but one hit per page.
@@ -95,6 +96,8 @@ async function single(
   activity?: string,
 ): Promise<Reply | undefined> {
   const { q, passages, rows, plan } = interpret(input);
+  const probability = !activity && conditionalReply(input, q);
+  if (probability) return probability;
   const need = q.hint ? undefined : requirement(input.question, q);
   const timingRequest = !q.hint && !input.material && !activity && timedSpeech.test(input.question);
   function contrast(sources: Passage[], intro: string): Reply {

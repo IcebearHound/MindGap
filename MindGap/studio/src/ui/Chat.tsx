@@ -38,7 +38,8 @@ import { checksCount, countRule, generatedMode } from '../intelligence/generatio
 import { openExperiment } from './Experiment.tsx';
 import { FlaskConical } from 'lucide-react';
 import { tutor } from '../core/engines.ts';
-import { timeline, pageAt } from '../core/timeline.ts';
+import { timeline, pageAt, pageOf } from '../core/timeline.ts';
+import { showNote } from './Notes.tsx';
 import { pause, currentPlace } from '../core/media.ts';
 import { sheet, toast, dismiss, work, requestClose, type Route } from '../core/navigation.ts';
 import { openLesson, openMap } from '../core/open.ts';
@@ -48,6 +49,8 @@ import { AnnotatedAnswer, Citations } from './Citations.tsx';
 import { resolveCitation } from './citation.ts';
 import { claimLinks } from './claimLinks.ts';
 import { GapActions } from './GapActions.tsx';
+import { ResponseAction } from './AnswerDraft.tsx';
+import { ConditionalCheck } from '../conditional/Check.tsx';
 import {
   Btn,
   IconBtn,
@@ -106,37 +109,58 @@ export function QuestionReturn({
 }) {
   const [closed, setClosed] = useState(false);
   const owner = useData().lessons.find((l) => l.id === origin.lesson);
-  const turn = owner?.history.find((h) => h.id === origin.turn);
+  const turn = origin.turn && owner?.history.find((h) => h.id === origin.turn);
+  const note = origin.response && owner?.notes.find((n) => n.response && n.id === origin.response);
+  const target =
+    owner && note && note.response
+      ? {
+          page: pageOf(owner, note),
+          question: note.response.question,
+          refs: note.refs,
+          open: () => showNote(owner, note.id),
+        }
+      : turn && {
+          page: turn.page,
+          question: turn.question,
+          refs: turn.refs,
+          open: () => openBranch(origin.lesson, turn.id),
+        };
   // Only the reference actually opened from this answer can take the reader
   // back. A different lesson or a replaced workspace may reuse the same IDs.
   const valid =
     !inactive &&
     !closed &&
     lesson.page === origin.source.page &&
-    turn &&
-    turn.refs.includes(origin.source) &&
-    owner?.slides[turn.page] &&
+    target &&
+    owner?.slides[target.page] &&
+    target.refs?.includes(origin.source) &&
     resolveCitation(lesson, origin.source).state !== 'unavailable';
   useEffect(() => {
     if (!valid) setClosed(true);
   }, [valid]);
   if (!valid) return null;
+  const label = note ? '回到作答' : '回到提问';
   return (
     <div className="question-return">
       <button
         type="button"
         aria-haspopup="dialog"
-        aria-label="回到提问"
+        aria-label={label}
         aria-describedby="return-question"
-        onClick={() => openBranch(origin.lesson, turn.id)}
+        onClick={target.open}
       >
         <CornerUpLeft size={17} />
-        <b>回到提问</b>
+        <b>{label}</b>
         <span className="cut" id="return-question">
-          {owner.id !== lesson.id && owner.title + ' · '}P{turn.page + 1} · {turn.question}
+          {owner.id !== lesson.id && owner.title + ' · '}P{target.page + 1} · {target.question}
         </span>
       </button>
-      <IconBtn icon={X} label="收起提问入口" size={16} onClick={() => setClosed(true)} />
+      <IconBtn
+        icon={X}
+        label={note ? '收起作答入口' : '收起提问入口'}
+        size={16}
+        onClick={() => setClosed(true)}
+      />
     </div>
   );
 }
@@ -698,7 +722,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
   }
   return (
     <div className={'stack thread' + (example ? ' checked-thread' : '')}>
-      <div className="between">
+      <div className="between thread-tools">
         {restart ? (
           <Btn small tone="quiet" icon={ChevronLeft} onClick={restart}>
             新提问
@@ -708,6 +732,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
             P{h.page + 1} · {clock(h.time)}
           </Badge>
         )}
+        <ResponseAction lesson={l} turn={h} />
         <Btn tone="quiet" small icon={Waypoints} onClick={() => openMap(lesson, id)}>
           对话地图
         </Btn>
@@ -745,6 +770,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
           换条件验证
         </Btn>
       )}
+      <ConditionalCheck lesson={l} turn={h} />
       <Citations refs={h.refs} lesson={lesson} turn={h.id} folded={links?.complete} />
       {gap ? (
         <GapActions lesson={l} turn={h} />
@@ -788,6 +814,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
                 makeCard(l, h.page, {
                   question: h.question,
                   answer: h.answer,
+                  basis: { kind: 'turn', refs: h.refs },
                   time: h.time,
                   note: l.notes.find((n) => n.id === h.note),
                 })
