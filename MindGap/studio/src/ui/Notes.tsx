@@ -5,6 +5,7 @@ import {
   BookOpen,
   CheckCircle2,
   CircleHelp,
+  Crop,
   Download,
   Expand,
   Image as ImageIcon,
@@ -26,7 +27,7 @@ import {
 import { uid, noteLabels, newAttachment, type Lesson, type Note, type Source } from '../core/model.ts';
 import { clock, today, excerpt, parseTime } from '../core/time.ts';
 import { useData, getLesson, change, flush, readFile } from '../core/vault.ts';
-import { pageAt, pageOf, cuesAt } from '../core/timeline.ts';
+import { pageAt, pageOf, cuesAt, intervalFor } from '../core/timeline.ts';
 import { currentPlace, player, pause, isBusy, playPause, seek, persistPlayhead } from '../core/media.ts';
 import { sheet, toast, work, dismiss, pick } from '../core/navigation.ts';
 import { openLesson } from '../core/open.ts';
@@ -34,8 +35,6 @@ import { exportText, saveAs } from '../core/native.ts';
 import { recognizePhoto } from '../perception/index.ts';
 import { PhotoCrop } from '../photo/index.ts';
 import { openHandout } from '../handout/index.ts';
-import { Crop } from 'lucide-react';
-import { intervalFor } from '../core/timeline.ts';
 import { suggestPhoto } from '../alignment/index.ts';
 import { stopIndex } from '../intelligence/retrieval.ts';
 import {
@@ -133,17 +132,21 @@ export function noteEditor(l: Lesson, init: NoteInit = {}) {
   if (!isBusy()) pause();
   const place = n ? { time: n.time, page: pageOf(l, n) } : init.place || currentPlace(l);
   const kind = n?.type || init.type || 'note';
+  const photo = kind === 'photo' && !!(n?.file || init.image);
   sheet(
-    n
-      ? '编辑课堂记录'
-      : kind === 'photo'
-        ? '照片与课堂对齐'
+    photo
+      ? n
+        ? '整理照片与识字'
+        : '照片与课堂对齐'
+      : n
+        ? '编辑课堂记录'
         : kind === 'ink'
           ? '保存手写笔记'
           : kind === 'question'
             ? '记下疑问'
             : '记一笔',
     <NoteForm id={l.id} init={init} old={n} kind={kind} place={place} />,
+    photo ? 'xl' : 'm',
   );
 }
 function BoardDemo() {
@@ -167,29 +170,44 @@ function BoardDemo() {
     </div>
   );
 }
+function usePhotoFile(id?: string, file?: Blob) {
+  const [stored, setStored] = useState<Blob | null>();
+  useEffect(() => {
+    if (file || !id) return;
+    let live = true;
+    setStored(undefined);
+    readFile(id).then(
+      (blob) => {
+        if (live) setStored(blob);
+      },
+      () => {
+        if (live) setStored(null);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [id, file]);
+  return file ?? (id ? stored : undefined);
+}
 export function Photo({ id, file, alt }: { id?: string; file?: Blob; alt: string }) {
+  const source = usePhotoFile(id, file);
+  return <PhotoPreview file={source} alt={alt} />;
+}
+function PhotoPreview({ file, alt }: { file?: Blob | null; alt: string }) {
   const [url, set] = useState(''),
     [err, setError] = useState(false);
   useEffect(() => {
-    let live = true,
-      src = '';
+    const src = file ? URL.createObjectURL(file) : '';
     setError(false);
-    set('');
-    const p = file ? Promise.resolve(file) : id ? readFile(id) : null;
-    p?.then((blob) => {
-      if (live) {
-        src = URL.createObjectURL(blob);
-        set(src);
-      }
-    }).catch(() => {
-      if (live) setError(true);
-    });
+    set(src);
     return () => {
-      live = false;
       if (src) URL.revokeObjectURL(src);
     };
-  }, [id, file]);
-  return err ? (
+  }, [file]);
+  return file === null ? (
+    <Callout tone="peach">未找到本机图片，请检查原件或从学习包恢复。</Callout>
+  ) : err ? (
     <Callout tone="peach">无法预览这张图片，可在课堂文件中导出原件。</Callout>
   ) : url ? (
     <img src={url} className="note-image" onError={() => setError(true)} alt={alt} loading="lazy" />
@@ -214,29 +232,53 @@ function NoteForm({
 }) {
   const l = getLesson(id);
   const [type, setType] = useState(kind);
-  const [text, setText] = useState(n?.text || init.text || '');
-  const defaultTime = Math.round(place.time * 1000) / 1000;
-  const [stamp, setStamp] = useState(String(defaultTime));
-  const [ocr, setOcr] = useState(n?.ocr || '');
-  const auto =
-    !!(l.audio || l.cues.length || (isBusy() && l.projection)) &&
-    n?.pinnedPage == null &&
-    (!!n || isBusy() || pageAt(l, place.time) === place.page);
-  const [pin, setPin] = useState(auto ? -1 : place.page);
+  const incoming = n ? undefined : init.image;
+  const original = usePhotoFile(n?.file, incoming);
+  const [originalOcr, setOriginalOcr] = useState(n?.ocr || '');
+  const [framed, frame] = useState<{ file: File; ocr: string }>();
+  const chosen = framed?.file ?? incoming;
+  const picture = chosen || n?.file;
+  const photo = kind === 'photo' && !!picture;
+  const copy = !!n && !!framed;
+  const image = framed?.file ?? original;
+  const ocr = framed?.ocr ?? originalOcr;
+  function setOcr(value: string) {
+    if (framed) frame({ ...framed, ocr: value });
+    else setOriginalOcr(value);
+  }
+  const [caption, setText] = useState<string>();
+  const title = n?.text || init.text || '';
+  const text = caption ?? (copy && title === noteLabels.photo ? title + ' · 校正版' : title);
+  const defaultStamp = String(Math.round(place.time * 1000) / 1000);
+  const [stamp, setStamp] = useState(defaultStamp);
+  // The receiver may stamp sub-millisecond audio positions. Rounding is for display only.
+  const noteTime = () => (n && stamp === defaultStamp ? n.time : parseTime(stamp));
+  const [initialPin] = useState(() => {
+    if (n) return n.pinnedPage ?? -1;
+    const auto =
+      !!(l.audio || l.cues.length || (isBusy() && l.projection)) &&
+      (isBusy() || pageAt(l, place.time) === place.page);
+    return auto ? -1 : place.page;
+  });
+  const [pin, setPin] = useState(initialPin);
   const match = useMemo(() => (ocr.trim().length > 1 ? suggestPhoto(l.slides, ocr) : null), [ocr, l.slides]);
   const [progress, setProgress] = useState(''),
     [err, error] = useState('');
   const [favorite, star] = useState(n?.star || false);
   const ctl = useRef<AbortController | null>(null);
   useEffect(() => () => ctl.current?.abort(), []);
-  const [framed, frame] = useState<File>();
-  const [checkText, check] = useState(false);
-  const chosen = framed || init.image;
-  const picture = chosen || n?.file;
-  function useImage(next?: File) {
-    frame(next);
-    error('');
-    check(!!ocr.trim());
+  function chooseImage(next?: File) {
+    const choose = () => {
+      frame(next ? { file: next, ocr: '' } : undefined);
+      error('');
+    };
+    if (!framed?.ocr.trim()) return choose();
+    confirmAction(
+      next ? '使用新的选区？' : '恢复原图？',
+      '将放弃当前选区及其文字。原图和原图文字不变。',
+      choose,
+      next ? '使用新选区' : '恢复原图',
+    );
   }
   function scanOrConfirm() {
     if (progress || !ocr.trim()) return scan();
@@ -250,31 +292,31 @@ function NoteForm({
       false,
     );
   }
-  let mapped = place.page;
+  let mapped = place.page,
+    at = place.time;
   try {
-    mapped = pageAt(l, parseTime(stamp));
+    at = noteTime();
+    mapped = pageAt(l, at);
   } catch {}
   async function scan() {
     if (progress) {
       ctl.current?.abort();
       return;
     }
+    if (!image) return;
     error('');
     setProgress('准备识别…');
     const next = new AbortController();
     ctl.current = next;
     try {
       stopIndex();
-      const image = chosen || (await readFile(n!.file!));
       const text = await recognizePhoto(image, {
         signal: next.signal,
         onProgress: (v, message) => setProgress((message || '识别图片') + ' ' + Math.round(v * 100) + '%'),
       });
-      if (!text) error('没有识别到清晰文字。试着换个角度拍摄，或手动填写。');
-      else {
-        setOcr(text);
-        check(false);
-      }
+      if (next.signal.aborted) return;
+      if (!text.trim()) error('没有识别到清晰文字。试着换个角度拍摄，或手动填写。');
+      else setOcr(text);
     } catch (e) {
       if (!next.signal.aborted) error(e instanceof Error ? e.message : '照片识别失败。');
     } finally {
@@ -283,16 +325,19 @@ function NoteForm({
   }
   return (
     <Form
+      className={photo ? 'photo-editor' : ''}
       protect
-      dirty={!!init.image || favorite !== !!n?.star || ocr !== (n?.ocr || '')}
+      dirty={!!chosen || pin !== initialPin || favorite !== !!n?.star || ocr !== (n?.ocr || '')}
       disabled={!!progress}
-      label={n ? '保存更改' : '保存笔记'}
+      label={copy ? '保存为校正版' : n ? '保存更改' : '保存笔记'}
       onSubmit={async () => {
         const value = text.trim() || (picture ? noteLabels[kind] : '');
         if (!value) throw Error('写下你的内容再保存。');
-        const time = parseTime(stamp);
+        const time = noteTime();
         const live = player().recording !== 'off';
         const actual = getLesson(id);
+        if (n && !actual.notes.includes(n)) throw Error('这条记录已更新或移除，请重新打开。');
+        if (pin !== -1 && !actual.slides[pin]) throw Error('课件页已变化，请重新选择。');
         if (!Number.isFinite(time) || time < 0 || time > Math.max(actual.duration, live ? player().time : 0))
           throw Error('时间超出课堂范围，请调整到 ' + clock(actual.duration) + ' 之内。');
         const attachment = chosen
@@ -300,11 +345,11 @@ function NoteForm({
           : null;
         const entry: Note = {
           ...n,
-          id: n?.id || uid(),
+          id: n && !copy ? n.id : uid(),
           text: value,
           time,
           updated: Date.now(),
-          created: n?.created || today(),
+          created: n && !copy ? n.created : today(),
           type,
           star: favorite,
           sample: false,
@@ -318,16 +363,27 @@ function NoteForm({
           (x) => {
             if (attachment) x.files.push(attachment);
             if (live) x.duration = Math.max(time + 1, x.duration);
-            if (n) x.notes = x.notes.map((old) => (old.id === n.id ? entry : old));
+            if (n && !copy) x.notes = x.notes.map((old) => (old.id === n.id ? entry : old));
             else x.notes.push(entry);
           },
           attachment && chosen ? new Map([[attachment.id, chosen]]) : undefined,
         );
         await flush();
-        toast('已关联 P' + (pageOf(getLesson(id), entry) + 1) + ' · ' + clock(time), 'ok', {
-          label: '查看',
-          fn: () => showNote(getLesson(id), entry.id),
-        });
+        if (copy) {
+          showNote(getLesson(id), entry.id);
+          toast('已另存校正版，原笔记已保留。', 'ok');
+          return;
+        }
+        toast(
+          '已关联 P' + (pageOf(getLesson(id), entry) + 1) + ' · ' + clock(time),
+          'ok',
+          n
+            ? undefined
+            : {
+                label: '查看',
+                fn: () => showNote(getLesson(id), entry.id),
+              },
+        );
       }}
       extra={
         <button
@@ -354,88 +410,112 @@ function NoteForm({
       )}
       {picture && (
         <div className="note-form-img">
-          <Photo file={chosen} id={n?.file} alt="预览" />
+          {photo && (
+            <div className="between photo-position">
+              <Badge icon={framed ? Crop : ImageIcon} tone={framed ? 'jade' : 'gray'}>
+                {framed ? '校正版' : n ? '已存照片' : '原图'}
+              </Badge>
+              {framed ? (
+                <Btn small icon={Undo2} disabled={!!progress} tone="quiet" onClick={() => chooseImage()}>
+                  恢复原图
+                </Btn>
+              ) : (
+                <small className="sub">
+                  P{(pin === -1 ? mapped : pin) + 1} · {clock(at)}
+                </small>
+              )}
+            </div>
+          )}
+          <PhotoPreview file={image} alt="预览" />
           <div className="actions">
-            {init.image && kind === 'photo' && (
+            {photo && (
               <Btn
                 icon={Crop}
                 small
-                disabled={!!progress}
-                onClick={() => sheet('框选黑板', <PhotoCrop file={init.image!} onUse={useImage} />, 'l')}
+                disabled={!!progress || !original}
+                onClick={() =>
+                  original && sheet('框选黑板', <PhotoCrop file={original} onUse={chooseImage} />, 'l')
+                }
               >
                 {framed ? '重新框选' : '框选矫正'}
               </Btn>
             )}
-            <Btn icon={progress ? X : ScanText} small type="button" onClick={scanOrConfirm} tone="soft">
-              {progress ? progress + ' · 取消' : ocr ? '重新提取文字' : '识别图中文字'}
+            <Btn icon={progress ? X : ScanText} disabled={!image} small onClick={scanOrConfirm} tone="soft">
+              {progress ? '取消识别' : ocr.trim() ? '重新提取文字' : '识别图中文字'}
             </Btn>
-            {framed && (
-              <Btn small icon={Undo2} disabled={!!progress} tone="quiet" onClick={() => useImage()}>
-                恢复原图
-              </Btn>
-            )}
           </div>
-          {framed && <small className="sub">这条笔记将只保存矫正后的照片。</small>}
-          {checkText && ocr.trim() && (
-            <Callout tone="peach">图片已经更换，原先的文字仍保留。请核对或重新提取。</Callout>
+          {progress && (
+            <small className="brand-ink" role="status">
+              {progress}
+            </small>
+          )}
+          {err && <ErrorLine message={err} />}
+          {framed && (
+            <small className="sub" role="status">
+              {copy ? '校正版将另存为新笔记，原笔记不变。' : '这条笔记将只保存矫正后的照片。'}
+              {originalOcr.trim() && !ocr.trim() && '未沿用原图文字，请重新识别或手动填写。'}
+            </small>
           )}
         </div>
       )}
-      {err && <ErrorLine message={err} />}
-      {match && (
-        <Callout icon={Link} tone={match.confidence < 0.55 ? 'peach' : 'jade'}>
-          <b>
-            照片可能对应 P{match.page + 1} · {match.confidence < 0.55 ? '弱匹配，请核对' : '文字匹配'}
-          </b>
-          <p>{match.reason}</p>
-          <button type="button" className="link" onClick={() => setPin(match.page)}>
-            {pin === match.page ? '已选中此页' : '固定到这一页，保留原时间'}
-          </button>
-        </Callout>
-      )}
-      {(picture || ocr) && (
-        <Field label="图片文字（可校正）">
+      <div className="note-fields">
+        {(picture || ocr) && (
+          <Field label="图片文字（可校正）">
+            <textarea
+              rows={photo ? 5 : ocr ? 4 : 2}
+              disabled={!!progress}
+              maxLength={15000}
+              value={ocr}
+              onChange={(e) => setOcr(e.target.value)}
+              placeholder="识别后检查术语、数字和公式；也可以手动填写。"
+            />
+          </Field>
+        )}
+        {match && (
+          <Callout icon={Link} tone={match.confidence < 0.55 ? 'peach' : 'jade'}>
+            <b>
+              照片可能对应 P{match.page + 1} · {excerpt(l.slides[match.page].title, 32)}
+            </b>
+            <p>{match.reason}</p>
+            <button
+              type="button"
+              className="link"
+              disabled={pin === match.page}
+              onClick={() => setPin(match.page)}
+            >
+              {pin === match.page ? '已选中此页' : '固定到这一页，保留原时间'}
+            </button>
+          </Callout>
+        )}
+        <Field label={picture ? '标题或说明' : type === 'question' ? '哪里还不明白？' : '笔记内容'}>
           <textarea
-            rows={ocr ? 4 : 2}
-            disabled={!!progress}
-            maxLength={15000}
-            value={ocr}
-            onChange={(e) => {
-              setOcr(e.target.value);
-              check(false);
+            data-focus={photo ? undefined : true}
+            rows={picture ? 2 : 5}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={32000}
+            required={!picture}
+            placeholder="写下重点，Ctrl + Enter 保存…"
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') e.currentTarget.form?.requestSubmit();
             }}
-            placeholder="识别后检查术语、数字和公式；也可以手动填写。"
           />
         </Field>
-      )}
-      <Field label={picture ? '标题或说明' : type === 'question' ? '哪里还不明白？' : '笔记内容'}>
-        <textarea
-          data-focus
-          rows={picture ? 2 : 5}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          maxLength={32000}
-          required={!picture}
-          placeholder="写下重点，Ctrl + Enter 保存…"
-          onKeyDown={(e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') e.currentTarget.form?.requestSubmit();
-          }}
-        />
-      </Field>
-      <div className="split">
-        <Field label={'课堂秒数 · ' + clock(defaultTime)}>
-          <input required inputMode="decimal" value={stamp} onChange={(e) => setStamp(e.target.value)} />
-        </Field>
-        <Field label="关联课件页">
-          <select value={pin} onChange={(e) => setPin(+e.currentTarget.value)}>
-            <option value={-1}>随时间轴 · P{mapped + 1}</option>
-            {l.slides.map((s, i) => (
-              <option key={i} value={i}>
-                固定 P{i + 1} · {excerpt(s.title, 20)}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <div className="split">
+          <Field label={'课堂秒数 · ' + clock(at)}>
+            <input required inputMode="decimal" value={stamp} onChange={(e) => setStamp(e.target.value)} />
+          </Field>
+          <Field label="关联课件页">
+            <select value={pin} onChange={(e) => setPin(+e.currentTarget.value)}>
+              <option value={-1}>随时间轴 · P{mapped + 1}</option>
+              {l.slides.map((s, i) => (
+                <option key={i} value={i}>
+                  固定 P{i + 1} · {excerpt(s.title, 20)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
       </div>
     </Form>
   );
@@ -455,9 +535,10 @@ function Details({ id, note }: { id: string; note: string }) {
     cues = cuesAt(l, i);
   const nearest = cues.slice().sort((a, b) => Math.abs(a.start - n.time) - Math.abs(b.start - n.time))[0];
   const isQuestion = n.type === 'question';
+  const isPhoto = n.type === 'photo' && !!n.file;
   return (
     <div className="stack">
-      <div className="between">
+      <div className={isPhoto ? 'between photo-meta' : 'between'}>
         <div className="row">
           <Badge tone={l.tone} icon={noteTypes[n.type]}>
             {noteLabels[n.type]}
@@ -473,7 +554,13 @@ function Details({ id, note }: { id: string; note: string }) {
             className={n.star ? 'starred' : ''}
             onClick={() => toggleStar(id, n.id)}
           />
-          <IconBtn icon={Pencil} label="编辑内容与时间" onClick={() => noteEditor(l, { id: n.id })} />
+          {isPhoto ? (
+            <Btn small icon={ScanText} tone="soft" onClick={() => noteEditor(l, { id: n.id })}>
+              整理照片与识字
+            </Btn>
+          ) : (
+            <IconBtn icon={Pencil} label="编辑内容与时间" onClick={() => noteEditor(l, { id: n.id })} />
+          )}
         </div>
       </div>
       {n.file && (
