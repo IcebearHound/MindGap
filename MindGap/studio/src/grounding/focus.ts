@@ -15,7 +15,7 @@ const normalize = (s: string) => s.normalize('NFKC').toLowerCase();
 
 // Spend the on-device budget on full statements. Don't let a long page
 // crowd out all of the shorter sources just because it appeared first.
-function shortlist(input: GuideInput, q: Request, passages: Passage[]) {
+function shortlist(input: GuideInput, q: Request, passages: Passage[], activity?: string) {
   const rows: Candidate[] = [];
   const match = cues(input.question, q);
   for (const p of passages) {
@@ -23,11 +23,25 @@ function shortlist(input: GuideInput, q: Request, passages: Passage[]) {
     if (p.body.length < 5 || (key(p.heading) === key(p.body) && !/[。！？.!?]$/.test(p.ref.quote))) continue;
     if (!q.counter && /^反例[：:，,\s]/.test(p.body)) continue;
     const hit = q.lookup.compare(normalize(p.body));
+    // An example containing the person's name can resemble both halves
+    // more closely than the instructions. Require the object *and* an
+    // operation, using the heading for scope, never as an answer.
+    let task = 0;
+    if (activity) {
+      const subject = activity.slice(1);
+      const named = p.body.replaceAll('的', '').includes(subject);
+      const section = p.heading.replaceAll('的', '').includes(subject);
+      const action = p.body.includes(activity[0]);
+      if ((!named && !section) || (!action && !/应|须|需要|不能|不得|不许|要先|请先|改为/.test(p.body)))
+        continue;
+      task = (named ? 0.09 : 0.04) + (action ? 0.12 : 0);
+    }
     // In a multi-clause situation the last 的 often belongs to the example,
     // not to a missing attribute like “实验的参考书目”.
     if (/[,，;；？?]/.test(q.name)) hit.incomplete = false;
     const prior =
       p.boost * 0.008 +
+      task +
       (p.ref.page === input.page ? 0.002 : 0) +
       match(p) +
       (q.mode === 'example' && example.test(p.body) ? 0.03 : 0);
@@ -213,8 +227,9 @@ export async function focus(
   passages: Passage[],
   accept?: (s: string) => boolean,
   semantic?: Similarity,
+  activity?: string,
 ) {
-  const rows = shortlist(input, q, passages);
+  const rows = shortlist(input, q, passages, activity);
   // A choice rule or a number from an adjacent topic is not a candidate
   // when the student explicitly names one section of the handout.
   const requested = key(input.question);

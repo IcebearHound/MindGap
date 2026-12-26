@@ -5,8 +5,11 @@ import type { Passage } from './collect.ts';
 import { interpret, render, citations, place } from './index.ts';
 import { requirement } from './requirement.ts';
 import { type Focus, focus, type Similarity } from './focus.ts';
-import { questions } from './goals.ts';
+import { activities, questions, timedSpeech } from './goals.ts';
 import { decide } from './decision.ts';
+import { dependent, timing } from './continuation.ts';
+import { wording } from './wording.ts';
+import { rubric } from './rubric.ts';
 
 type Reply = Guide & { mode: '原文精讲' | '原句答疑' | '出处对照' | '资料不足' };
 
@@ -86,18 +89,53 @@ function format(p: Focus, q: Request) {
   return lines.join('\n\n');
 }
 
-async function single(input: GuideInput, similarity?: Similarity): Promise<Reply | undefined> {
+async function single(
+  input: GuideInput,
+  similarity?: Similarity,
+  activity?: string,
+): Promise<Reply | undefined> {
   const { q, passages, rows, plan } = interpret(input);
   const need = q.hint ? undefined : requirement(input.question, q);
+  const timingRequest = !q.hint && !input.material && !activity && timedSpeech.test(input.question);
+  function contrast(sources: Passage[], intro: string): Reply {
+    const marked = highlight(sources.map((p) => p.body));
+    const lines = sources.map((p, i) => '**' + place(p.ref) + '**\n' + line(marked[i]));
+    return { mode: '出处对照', answer: [intro, ...lines].join('\n\n'), refs: citations(sources) };
+  }
   function parallel(main: Passage): Reply | undefined {
     const sources = variants(main, need ? passages.filter((p) => need.supports(p.body)) : passages, rows, q);
     if (!sources) return;
-    const marked = highlight(sources.map((p) => p.body));
-    const lines = sources.map((p, i) => '**' + place(p.ref) + '**\n' + line(marked[i]));
     const intro = (sources.length === 2 && plan?.check) || '几处记录不一致。请核对是否说的是同一件事。';
-    return { mode: '出处对照', answer: [intro, ...lines].join('\n\n'), refs: citations(sources) };
+    return contrast(sources, intro);
   }
-  if (plan && (!need || need.supports(plan.main.text) || plan.check)) {
+  function supported(used: Passage[], answer?: string, gap = false): Reply {
+    for (const p of used) {
+      const check = parallel(p);
+      if (check) return check;
+    }
+    return {
+      mode: gap ? '资料不足' : '原句答疑',
+      answer: answer ?? format({ main: used[0], used, compare: false }, q),
+      refs: citations(used),
+    };
+  }
+  if (!q.hint && !input.material && !activity && !need && !q.counter && !q.step) {
+    const judgement = rubric(input, q, passages);
+    if (judgement) {
+      if (judgement.compare)
+        return contrast(judgement.used, '同一项有不同写法。先核对哪条规则适用于这次记录。');
+      const show = q.depth !== '简短' || judgement.gap;
+      const answer = [
+        judgement.answer,
+        ...(show ? judgement.used.slice(0, 2).map((p) => line(p.body)) : []),
+      ].join('\n\n');
+      return supported(judgement.used, answer, judgement.gap);
+    }
+    const policy = wording(input.question, q, passages);
+    if (policy?.compare) return contrast(policy.used, '找到几条相关的编辑规定。请先核对各自适用的范围。');
+    if (policy) return policy.used.length ? supported(policy.used) : missing('是否可以改动这段文字的规定');
+  }
+  if (plan && !activity && !timingRequest && (!need || need.supports(plan.main.text) || plan.check)) {
     if (!plan.pair && (!plan.other || plan.check) && plan.main.passages.length === 1) {
       const check = parallel(plan.main.passages[0]);
       if (check) return check;
@@ -108,11 +146,20 @@ async function single(input: GuideInput, similarity?: Similarity): Promise<Reply
   if (q.hint || (!q.name && !need)) return;
   if (q.step) return missing('对应的第' + q.step + '步');
   if (q.counter) return missing('能证实这一点的反例');
-  const target = await focus(input, q, passages, need?.supports, similarity);
+  const target = await focus(input, q, passages, need?.supports, similarity, activity);
   if (!target)
     return missing(
       need?.label ?? (q.mode === 'compare' ? '可同时说明两者的依据' : '能直接回答这个问题的原句'),
     );
+  if (timingRequest) {
+    const { used, gap } = timing(target.main, passages, input.question);
+    if (!gap) return supported(used);
+    const answer = [
+      ...used.map((p) => line(p.body)),
+      missing('同时说明开口时机和具体说法的原句').answer,
+    ].join('\n\n');
+    return supported(used, answer, true);
+  }
   if (target.used.length === 1) {
     const check = parallel(target.main);
     if (check) return check;
@@ -136,11 +183,35 @@ async function single(input: GuideInput, similarity?: Similarity): Promise<Reply
 }
 
 export async function reply(input: GuideInput, similarity?: Similarity): Promise<Reply | undefined> {
-  const parts = questions(input.question);
-  if (!parts || input.material || ask(input).hint) return single(input, similarity);
+  const tasks = activities(input.question);
+  const parts = questions(input.question, tasks);
+  if (input.material || ask(input).hint || (!parts && !input.previous)) return single(input, similarity);
   const results: Reply[] = [];
-  for (const question of parts) {
-    const r = await single({ ...input, question }, similarity);
+  for (const [i, question] of (parts ?? [input.question]).entries()) {
+    const first = results.at(-1);
+    const previous = !first
+      ? input.previous
+      : first.refs.length === 1 && /^(?:原文精讲|原句答疑)$/.test(first.mode)
+        ? first.refs[0]
+        : undefined;
+    const context = { ...input, question, previous };
+    const more = dependent(context);
+    if (more) {
+      if (more.covered && first) continue;
+      const used = more.covered ?? (more.extra ? [more.extra] : []);
+      results.push(
+        used.length
+          ? {
+              mode: '原句答疑',
+              refs: citations(used),
+              answer: format({ main: used[0], used, compare: false }, ask(context)),
+            }
+          : missing(more.label),
+      );
+      continue;
+    }
+    const r = await single(context, similarity, tasks?.[i].label);
+    if (!parts) return r;
     results.push(r ?? missing('能直接回答这个问题的原句'));
   }
   if (results.every((r) => r.answer === results[0].answer)) return results[0];
@@ -165,6 +236,12 @@ export async function reply(input: GuideInput, similarity?: Similarity): Promise
         ? '出处对照'
         : '原句答疑',
     refs,
-    answer: results.map((r, i) => '**' + ['第一问', '第二问', '第三问'][i] + '**\n' + r.answer).join('\n\n'),
+    answer: results
+      .map(
+        (r, i) =>
+          (tasks ? '**' + tasks[i].label + '**\n\n' : '**' + ['第一问', '第二问', '第三问'][i] + '**\n') +
+          r.answer,
+      )
+      .join('\n\n'),
   };
 }

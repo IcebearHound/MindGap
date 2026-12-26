@@ -147,6 +147,20 @@ export function requirement(question: string, q: Request): Need | undefined {
     };
   const value = amount(question);
   if (value) return value;
+  // Asking for an origin is different from asking which fields to record.
+  // A date elsewhere on the page, or a list of timestamps, won't suffice.
+  if (
+    /(?:从|由)(?:哪[儿里]|哪一?[处刻点]|何处|何时|什么时候)(?:起|开始)?(?:算起?|计时|计数|计算)(?!到)|(?:零点|起算点)(?:是|取|在哪)/.test(
+      text,
+    )
+  )
+    return {
+      label: '开始计量的起点',
+      supports: (s) =>
+        /(?:从|由)[^，,。；;]{1,34}(?:起算|算起|起计|计起|开始(?:算|计算|计时|计数)|(?:起点|开头|起始|开始|时刻|头)算)|以.{1,26}为(?:起点|零点|起算点)|(?:零点|起算点)(?:是|在|为)/.test(
+          s,
+        ),
+    };
   // The ordinary rule does not settle ties or prescribe a selection order.
   // An explicit request for a policy needs the qualifying rule, not a
   // worked example that happened to choose one of the possible orders.

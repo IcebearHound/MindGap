@@ -12,6 +12,7 @@ export type GuideInput = {
   // The chat has already applied feedback, the one-turn controls and hint policy.
   resolved?: boolean;
   context?: string;
+  previous?: Source;
   material?: string;
 };
 export type Guide = { answer: string; refs: Source[] };

@@ -23,7 +23,22 @@ const disputed =
 const closed = /[。!！?？]$/;
 const cut = /[。！？?]|!(?!=)|(?<![.\d])\.(?=\s|$)|[\r\n]+|$/g;
 
-function* split(raw: string, start: number, end: number, candidate?: RegExp) {
+// In a written instruction a doubtful word can itself be the object of
+// study. “把「好像」圈出来” is not a hesitant assertion. Never apply this
+// exception to notes, transcripts, term definitions or an example utterance.
+function instruction(quote: string) {
+  if (!/听不清|好像|不确定/.test(quote)) return quote;
+  const text = quote.replace(
+    /((?:保留|删去|删除|标出|区分|写成|标为|记作|换成|圈出|写作)(?:[“「][^“”「」\n]{1,10}[”」][、和或]?){0,4}[“「]〔?)(?:好像|听不清|不确定)(?=〕?[”」])/g,
+    '$1',
+  );
+  return text.replace(
+    /^((?:若|如果|当|遇到)?)听不清(?=的.{1,18}(?:先|请|要|应|需|写成|记作|标为|[，,].{0,12}(?:就|则|改|不)))/,
+    '$1',
+  );
+}
+
+function* split(raw: string, start: number, end: number, candidate?: RegExp, written = false) {
   // A search window must not manufacture a complete sentence at either edge.
   const text = raw.slice(start, end);
   let i = 0;
@@ -42,7 +57,7 @@ function* split(raw: string, start: number, end: number, candidate?: RegExp) {
       body.length < 3 ||
       /^#{1,6}\s/.test(body) ||
       quote.length > 260 ||
-      broken.test(quote) ||
+      broken.test(written ? instruction(quote) : quote) ||
       (body.includes('是否') &&
         !/(?:检查|核对|判断|确认|验证|观察|查看|记录|检测|调查|判断出|检验|在于|比较|取决于|测试)[^？?]{0,48}是否/.test(
           body,
@@ -107,7 +122,7 @@ export function collect(input: GuideInput, q: Request) {
       const raw = text.slice(start, end);
       if (disputed.test(raw)) continue;
       let previous: Passage | undefined;
-      for (const line of split(text, start, end)) {
+      for (const line of split(text, start, end, undefined, 'page' in owner)) {
         if (!line) {
           previous = undefined;
           continue;

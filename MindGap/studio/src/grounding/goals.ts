@@ -40,8 +40,27 @@ function splitPair(chunk: string) {
     repeated && premise?.slice(0, -repeated.length).replace(/^(?:还有|以及|另有)(?:一[份个条])?/, '');
   return [context + a + '？', (condition || (shared ? context : '')) + b];
 }
-export function questions(raw: string) {
+// A shared case may ask for two *actions*, each governed by a different
+// section. Don't split noun comparisons or infer a second unstated action.
+export function activities(raw: string) {
+  const m =
+    /^([^?？]{0,220}[。，,；;])?([\p{Script=Han}]{3,12})[和与、]([\p{Script=Han}]{3,12})(?:各自?|分别)([应该要]*?(?:怎么(?:办|处理|做|操作)|如何(?:处理|做|操作)?)[?？]?)$/u.exec(
+      subject(raw),
+    );
+  if (!m) return;
+  const actions = [m[2], m[3]];
+  if (actions[0] === actions[1] || actions.some((a) => !/^[写选画填做记拍抄算改读标交发排印编存]/.test(a)))
+    return;
+  return actions.map((label) => ({ label, question: (m[1] ?? '') + label + m[4] }));
+}
+
+export const timedSpeech =
+  /(?:何时|什么时候|什么情况下|等多久|多久后).{0,24}(?:(?:说|问|念|读|回答|提示|提醒)(?:些|点)?什么|怎么(?:说|问|回答|提示|提醒)|哪一句话)[？?]?$/;
+
+export function questions(raw: string, tasks = activities(raw)) {
+  if (tasks) return tasks.map((t) => t.question);
   const text = subject(raw);
+  if (timedSpeech.test(text)) return;
   const chunks = text
     .split(/(?<=[?？])/)
     .map((s) => s.trim())

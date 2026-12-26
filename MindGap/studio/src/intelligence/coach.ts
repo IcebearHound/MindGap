@@ -160,7 +160,12 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
   const slide = l.slides[page];
   const supplement = params.purpose === 'supplement';
   const path = parents(l, parentId);
-  const context = path.at(-1)?.question ?? '';
+  const parent = path.at(-1);
+  const context = parent?.question ?? '';
+  const previous =
+    !prior && parent && parent.refs.length === 1 && /^(?:原文精讲|原句答疑)(?: · |$)/.test(parent.mode)
+      ? parent.refs[0]
+      : undefined;
   const q = question.trim();
   const task = !supplement && parseExample(q);
   if (task) {
@@ -187,7 +192,17 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
   }
   const pageRequest = /这页|这一页|上面|刚才|上一句|再举|继续|讲一遍|这个/.test(q);
   const material = params.material;
-  const request = { lesson: l, page, question: q, profile, hint, context, material, resolved: true };
+  const request = {
+    lesson: l,
+    page,
+    question: q,
+    profile,
+    hint,
+    context,
+    previous,
+    material,
+    resolved: true,
+  };
   const compact = !supplement && engineName(profile) === '语义导学' && shortHandout({ ...request, refs: [] });
   onStage?.('在本机查找课件和原声…');
   const query = excerpt((supplement || pageRequest ? slide.title + ' ' + context + ' ' : '') + q, 175);
