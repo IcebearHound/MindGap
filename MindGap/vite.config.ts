@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readerAssets } from './tools/reader/assets.ts';
 import { bridgeFor, serviceOrigin } from './studio/src/network/site.ts';
+const version: string = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 const origin: string = process.env.VITE_MINDGAP_API || serviceOrigin;
 const bridge = bridgeFor(origin);
 if (
@@ -12,6 +14,7 @@ if (
   throw Error('不接受此同步地址。请使用专用 Worker 域名。');
 export default defineConfig({
   root: 'studio',
+  define: { __MINDGAP_VERSION__: JSON.stringify(version) },
   plugins: [
     react(),
     readerAssets(),

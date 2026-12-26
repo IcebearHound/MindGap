@@ -4,6 +4,7 @@ Run in MindGap with --live. --full also downloads the opt-in offline models.
 Does not log in, open local data or install an app on the host.
 """
 import argparse
+import json
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
@@ -68,6 +69,16 @@ def exercise(context, options):
     assert manifest["url"] == URL + "manifest.webmanifest" and not manifest.get("errors")
     print("PASS", release, "· active service worker, manifest, no model prefetch", flush=True)
     click("学习画像")
+    if options.match_build:
+        package = Path(__file__).resolve().parents[1] / "package.json"
+        version = json.loads(package.read_text(encoding="utf-8"))["version"]
+        about = page.get_by_role("button", name=re.compile("关于知隙")).first
+        expect(about).to_contain_text("MindGap " + version)
+        about.click()
+        expect(page.locator("dialog[open]").last).to_contain_text("浏览器 · " + version)
+        snap("page-version")
+        click("关闭")
+        print("PASS visible version", version, flush=True)
     page.get_by_role("button", name=re.compile("安装与离线使用")).first.click()
     panel = page.locator("dialog[open]").last
     expect(panel).to_contain_text("已存")

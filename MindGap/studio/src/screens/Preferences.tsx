@@ -51,6 +51,8 @@ import { AccountRow } from '../network/AccountUI.tsx';
 import { WebOffline } from '../pwa/index.tsx';
 import '../styles/settings.css';
 
+declare const __MINDGAP_VERSION__: string;
+
 function apply(p: Partial<Prefs>) {
   update((w) => {
     Object.assign(w.prefs, p);
@@ -254,7 +256,7 @@ function StorageCard() {
       ) : (
         <Row icon={ListRestart} title="恢复示例课堂" sub="数据库系统、高等数学、数据结构" onClick={add} />
       )}
-      <Row icon={Info} title={'关于知隙 · ' + label} sub="MindGap 0.9.0" onClick={about} />
+      <Row icon={Info} title={'关于知隙 · ' + label} sub={'MindGap ' + __MINDGAP_VERSION__} onClick={about} />
     </div>
   );
 }
@@ -285,7 +287,9 @@ function about() {
         <img src="./logo.svg" alt="" width={48} />
         <div>
           <h3>知隙 · MindGap</h3>
-          <small className="sub">{label} · 0.9.0</small>
+          <small className="sub">
+            {label} · {__MINDGAP_VERSION__}
+          </small>
         </div>
       </div>
       <p>

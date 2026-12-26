@@ -1,6 +1,6 @@
 # 知隙 Android 客户端
 
-在 Android 9（API 28）及以上的手机上安装 `MindGap-Android-0.9.0.apk`，打开「知隙」即可使用。需要系统 WebView 110 或更新版本；如果看到版本提示，请先更新 Android 系统 WebView 或 Chrome。上课前可在飞行模式下试录十秒，拍一张照片，再停止并回听，确认麦克风和录音环境合适。
+在 Android 9（API 28）及以上的手机上安装 `MindGap-Android-0.9.1.apk`，打开「知隙」即可使用。需要系统 WebView 110 或更新版本；如果看到版本提示，请先更新 Android 系统 WebView 或 Chrome。上课前可在飞行模式下试录十秒，拍一张照片，再停止并回听，确认麦克风和录音环境合适。
 
 ## 录音、资料和提醒
 
@@ -19,7 +19,7 @@ npm run build
 npm run android
 ```
 
-已有完整 `dist` 时，直接执行 `./tools/android.ps1` 即可。脚本调用 SDK 内的 aapt2、D8、zipalign、apksigner 和 JDK 编译工具，检查版本号、资源条目及长度，再校验 APK 签名和对齐。此步骤无需联网、Gradle、ADB 或运行中的模拟器。默认产物为 `../release/MindGap-Android-0.9.0.apk`。包名 `cn.mindgap.study`，当前版本码 900，目标 API 36。
+已有完整 `dist` 时，直接执行 `./tools/android.ps1` 即可。脚本调用 SDK 内的 aapt2、D8、zipalign、apksigner 和 JDK 编译工具，检查版本号、资源条目及长度，再校验 APK 签名和对齐。此步骤无需联网、Gradle、ADB 或运行中的模拟器。默认产物为 `../release/MindGap-Android-0.9.0.apk`。包名 `cn.mindgap.study`，当前版本码 901，目标 API 36。
 
 首个本地构建会在 `../.work/android` 创建独立的开发证书库和由当前 Windows 用户保护的口令文件。后续开发构建复用该身份，以便覆盖安装。请勿随 APK 分发构建工作目录或密钥。即使是开发签名，应用也不开放 WebView 调试。
 

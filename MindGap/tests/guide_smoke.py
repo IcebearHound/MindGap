@@ -31,6 +31,10 @@ def check(browser, width, height, args):
     p.get_by_role("link", name="90 秒体验").click()
     p.locator(".math summary").click()
     expect(p.locator(".math details p")).to_be_visible()
+    p.locator("#link summary").click()
+    expect(p.locator("#link details p")).to_contain_text("随堂按键")
+    p.locator("#link summary").click()
+    p.locator(".math").evaluate("e => e.scrollIntoView({block:'center'})")
     if width == 1366:
         pic("count")
         for target in ["materials", "link", "account"]:

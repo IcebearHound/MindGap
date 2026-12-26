@@ -171,8 +171,8 @@ figcaption {text-align:center;margin-top:15px}
 <div class="devices"><img src="{{image:test-home}}" width="1400" height="940" alt="今日学习：回到上次的课件位置、查看日程和待复习问题"><img src="{{image:test-mobile-class}}" width="390" height="844" alt="手机课堂：第 3 页课件、录音波形和没跟上按钮"></div>
 </div></section>
 <section class="setup"><div class="shell">
-<div><h3>{{icon:Monitor}} Windows 电脑</h3><p>在发布目录运行 <b>Setup.exe</b> 结尾的安装包，或完整解压 ZIP 后运行 MindGap.exe。需要 x64、Windows 10 1809 以上和 WebView2。安装包尚未做发行签名。</p></div>
-<div><h3>{{icon:Smartphone}} Android 手机</h3><p>把目录里的 <b>APK</b> 复制到手机安装。需要 Android 9+ 和 WebView 110+。体验版使用项目开发签名。换签或卸载前，请导出备份。</p></div>
+<div><h3>{{icon:Monitor}} Windows 电脑</h3><p>运行 <b>{{version}}-Setup.exe</b> 结尾的安装包，或完整解压同版 Windows ZIP 后运行 MindGap.exe。需要 x64、Windows 10 1809 以上和 WebView2。安装包尚未做发行签名。</p></div>
+<div><h3>{{icon:Smartphone}} Android 手机</h3><p>把 <b>{{version}}.apk</b> 结尾的文件复制到手机安装，更新时无需先卸载。需要 Android 9+ 和 WebView 110+。体验版使用项目开发签名。换签或卸载前，请导出备份。</p></div>
 <div><h3>{{icon:Globe}} 浏览器</h3><p>首次联网打开。到「学习画像 → 安装与离线使用」下载完整离线包，再断网试用。安装图标不会自动下载模型。<a href="#scan">扫码打开网页</a></p></div>
 </div></section>
 <section id="try" class="tint"><div class="shell grid">
@@ -202,9 +202,9 @@ figcaption {text-align:center;margin-top:15px}
 <div>
 <div class="label"><span>02</span> 用自己的材料</div>
 <h2>两段定义，能不能换个讲法？</h2>
-<p>下载下方短讲义，从「今日学习 → 导入课件」打开，保留默认课程名，点「进入课堂」。使用默认的语义导学提问：</p>
+<p>下载下方短讲义，从「今日学习 → 导入课件」打开，保留默认课程名，点「进入课堂」。点正文里的「平均速率」，先看定义和出处。关掉释义，在「AI 讲解」输入：</p>
 <p><b>平均速率和平均速度怎么区分？</b></p>
-<p>点两条 P1 引用，分别核对「路程」与「位移」。点「没看懂 → 换个讲法」，选择「推导」和「详细」，确认生成后点「对照原讲解」。这次调整不会改写你的长期偏好。</p>
+<p>使用默认的语义导学。发送前点输入框下的讲解偏好，选「只改本次 → 类比 → 应用到本次」。收到回答后，点两条 P1 引用，分别核对「路程」与「位移」。再点「没看懂 → 换个讲法」，选「推导」和「详细」，生成后点「对照原讲解」。</p>
 <a class="file" href="{{data:physics}}" download="{{file:physics}}">{{icon:FileText}} {{file:physics}} {{icon:Download}}</a>
 </div>
 <figure><img class="preview" src="{{image:desktop-comparison}}" loading="lazy" alt="同一问题的两版讲解：左边比较定义，右边分式推导"><figcaption>遮住讲解，只看两个分子，再说一次区别。</figcaption></figure>
@@ -218,6 +218,7 @@ figcaption {text-align:center;margin-top:15px}
 <div>
 <h3>把课、实验和考试排进一周</h3>
 <p>到「学习日程 → 日程互通 → 导入 iCalendar」。示例日期是 {{dates}}（北京时间）。先预览三项，确定需要再导入。保留两份课件的默认课程名，方便关联。</p>
+<p>没有日历文件？在「添加日程」里点「按教学周排课」，填校历第一周的周一和上下课时间，选单双周，核对日期后跳过放假周。</p>
 <div class="actions"><a href="{{data:schedule}}" download="{{file:schedule}}">{{icon:Download}} 示例课表 ICS</a></div>
 </div>
 </div>
