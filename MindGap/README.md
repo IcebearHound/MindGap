@@ -40,7 +40,7 @@ npm run preview
 ./tools/android.ps1
 ```
 
-不要将签名密钥、个人备份、真实二维码或发布包提交到源代码仓库。Android 正式签名说明见 [ANDROID.md](docs/ANDROID.md)。私有仓库主分支按[发布工作流](../.github/workflows/pages.yml)仅上传通过白名单检查的 `dist`，不部署 Worker；后端独立使用 [D1 迁移与 Worker 发布](docs/CLOUD-SERVER.md)。
+不要将签名密钥、个人备份、真实二维码或安装包提交到源代码仓库。Android 正式签名说明见 [ANDROID.md](docs/ANDROID.md)。网页端按[静态分支发布流程](docs/WEB.md#发布到-github-pages)从本地构建，只向同一私有仓库的 `gh-pages` 分支上传检查后的网页资源。提交到 `main` 不会自动部署网页或 Worker；后端独立使用 [D1 迁移与 Worker 发布](docs/CLOUD-SERVER.md)。
 
 ### 回归验证
 

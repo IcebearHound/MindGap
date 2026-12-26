@@ -8,6 +8,7 @@
     "check": "tsc --noEmit",
     "build": "node tools/assets.mjs && node tools/icons.mjs && npm run check && vite build && node tools/notices.mjs && node tools/pwa.mjs",
     "verify:publish": "node tools/publish-check.mjs",
+    "pages": "node tools/pages.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "unit": "node --test tests/*.cjs tests/*.test.mts cloud/tests/policy.test.mjs",
     "test": "npm run unit && npm run check",

@@ -15,6 +15,22 @@
 2. 直接发布构建目录的原始字节。不要在最后一步之后替换 HTML、重写换行、二次压缩脚本或用 Jekyll 转换文档。GitHub Pages 宜上传静态构件；若走独立静态文件分支，避免 Git 自动转换文本行尾，并在发布根目录添加空的 `.nojekyll`。参见 [GitHub Pages 静态站点构建说明](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)。HTTP 传输压缩可以保留。`mindgap-sw.js` 使用固定 URL，须以 JavaScript 类型返回；不要将它设置为长期不可变。
 3. 入口、模型和运行库按构建时的长度与内容摘要核对。发布途中若某个同名文件已变化，旧页不会把新字节当作旧版缓存。新服务先缓存自身入口，旧页退出后再启用，并只清理当前作用域的过期条目，不强制刷新编辑中的页面。[Service Worker 生命周期](https://web.dev/articles/service-worker-lifecycle)
 
+### 发布到 GitHub Pages
+
+仓库保留私有，Pages 来源是 `gh-pages` 分支根目录。源码分支与站点独立，**不把来源改成 main**。本机使用 Node 24、Git 和已授权的 GitHub CLI。先提交并推送通过验证的客户端源码，在 `MindGap` 下执行：
+
+```powershell
+npm ci
+npm run unit
+npm run build
+npm run pages
+# 确认站点版本、目标及公开资源检查无误后
+npm run pages -- --publish
+gh run list --branch gh-pages --limit 1
+```
+
+[发布脚本](../tools/pages.mjs)只从生产构建目录生成临时快照。它检查同步地址、内容安全策略、许可与资源白名单，在独立 Git 索引中原样保存文件和空的 `.nojekyll`。不切换工作目录、不合并源码历史、不强推。若发布分支在此期间更新，请核对新变化，不要覆盖他人的发布。GitHub 托管的 Pages 任务完成后，检查[公开站点](https://icebearhound.github.io/MindGap/)响应的 `meta[name="mindgap-release"]` 与脚本打印的版本相同，再用新浏览器配置实测。需要回退时，在独立工作区将上一个已验证的静态树作为新的顺序提交，不改写历史。
+
 ## 边界与验收
 
 缓存名为 `mindgap-offline:1:` 加本应用完整作用域。仅处理与本次打包白名单精确匹配的 GET 请求，跳过带查询串、身份头和禁止缓存的请求。只读取公开静态文件，不发送凭据，不缓存账号接口、配对码、用户上传、外站资源或相邻 Pages 项目。离线服务不访问 IndexedDB。新增静态模型或运行库时，先核对 `tools/pwa.mjs` 白名单并验证离线功能。
