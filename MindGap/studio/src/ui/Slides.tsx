@@ -11,6 +11,8 @@ import {
   ScanText,
   Search,
   SlidersHorizontal,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { type Lesson } from '../core/model.ts';
 import { getLesson, change, originalFile } from '../core/vault.ts';
@@ -19,7 +21,14 @@ import { timeline } from '../core/timeline.ts';
 import { clock } from '../core/time.ts';
 import { isBusy, pause, goPage } from '../core/media.ts';
 import { PageView } from '../reader/index.ts';
-import { type ScanResult, mergeScans, SCAN_BATCH_SIZE, scanPdf } from '../scans/index.ts';
+import {
+  type ScanResult,
+  mergeScans,
+  needsScan,
+  SCAN_BATCH_SIZE,
+  scanPdf,
+  scanPptx,
+} from '../scans/index.ts';
 import { stopIndex } from '../intelligence/retrieval.ts';
 import { Btn, Badge, IconBtn, Callout, Empty, Row, Field, Form, task } from './common.tsx';
 import { Rich, explore, wordAt } from './Rich.tsx';
@@ -29,6 +38,7 @@ import { termAt } from '../grounding/definitions.ts';
 import { offerDeck } from './Resources.tsx';
 import { canAddDeck } from '../core/late-deck.ts';
 import '../styles/slides.css';
+import '../scans/review.css';
 
 type Display = { l: Lesson; i: number };
 function SqlExercise({ l, i }: Display) {
@@ -319,13 +329,15 @@ export function editSlide(l: Lesson, page: number) {
     'l',
   );
 }
-export function scanPages(l: Lesson, file: File, pages: number[], after: () => void) {
+export function scanPages(l: Lesson, file: File, pages: number[], after: (pages: number[]) => void) {
   pause();
   stopIndex();
   const batch = pages.slice(0, SCAN_BATCH_SIZE);
+  const pptx = /\.pptx$/i.test(file.name);
+  const scan = pptx ? scanPptx : scanPdf;
   task(
-    '识别扫描件',
-    (onProgress, signal) => scanPdf(file, batch, { signal, onProgress, slides: l.slides }),
+    pptx ? '本机识别幻灯片' : '识别扫描件',
+    (onProgress, signal) => scan(file, batch, { signal, onProgress, slides: l.slides }),
     (rows) => {
       sheet(
         '校对扫描文字',
@@ -335,6 +347,65 @@ export function scanPages(l: Lesson, file: File, pages: number[], after: () => v
     },
   );
 }
+
+type Draft = ScanResult & { skip: boolean };
+function ReviewPage({
+  row,
+  update,
+}: {
+  row: Draft;
+  update: (page: number, fields: Partial<Pick<Draft, 'text' | 'skip'>>) => void;
+}) {
+  const { page, preview, skip } = row;
+  const [src, setSrc] = useState('');
+  const [zoom, setZoom] = useState(false);
+  useEffect(() => {
+    if (!preview) return;
+    const url = URL.createObjectURL(preview);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [preview]);
+  return (
+    <section className="scan-review">
+      <div className="between">
+        <strong>
+          P{page + 1}
+          {row.hasNotes ? ' · 保留演讲者备注' : ''}
+        </strong>
+        <div className="end">
+          {!skip && src && (
+            <IconBtn
+              icon={zoom ? ZoomOut : ZoomIn}
+              label={zoom ? '还原图片' : '放大图片'}
+              onClick={() => setZoom(!zoom)}
+            />
+          )}
+          <Btn small tone="quiet" onClick={() => update(page, { skip: !skip })}>
+            {skip ? '撤销跳过' : '跳过本页'}
+          </Btn>
+        </div>
+      </div>
+      {!skip && (
+        <>
+          {src && (
+            <div className={'scan-preview' + (zoom ? ' enlarged' : '')}>
+              <img src={src} alt={'第 ' + (page + 1) + ' 页识别范围'} loading="lazy" />
+            </div>
+          )}
+          <textarea
+            aria-label={'P' + (page + 1) + ' 识别文字'}
+            name={'page' + page}
+            rows={5}
+            maxLength={500000}
+            value={row.text}
+            onChange={(e) => update(page, { text: e.target.value })}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
 function AcceptScan({
   l,
   file,
@@ -346,40 +417,66 @@ function AcceptScan({
   file: File;
   rows: ScanResult[];
   remaining: number[];
-  after: () => void;
+  after: (pages: number[]) => void;
 }) {
-  const good = rows.filter((r) => r.text && !r.warning);
+  const warnings = rows.filter((r) => r.warning);
+  const [drafts, edit] = useState(() =>
+    rows.filter((r) => !r.warning).map((row) => ({ ...row, skip: false })),
+  );
+  const good = drafts.filter((r) => !r.skip && r.text.trim());
   const [next, toggle] = useState(false);
+  const pptx = /\.pptx$/i.test(file.name);
+  const label = good.length ? '采纳 ' + good.length + ' 页' : remaining.length ? '继续下一批' : '返回课堂';
+  function update(page: number, fields: Partial<Pick<Draft, 'text' | 'skip'>>) {
+    edit((rows) => rows.map((row) => (row.page === page ? { ...row, ...fields } : row)));
+  }
   return (
     <Form
       protect
-      disabled={!good.length && !remaining.length}
-      label={good.length ? '采纳 ' + good.length + ' 页' : '继续下一批'}
-      onSubmit={(fd) => {
-        const accepted = good.map((r) => ({ ...r, text: String(fd.get('page' + r.page)).trim() }));
-        if (accepted.length) {
-          const slides = mergeScans(getLesson(l.id).slides, accepted);
-          change(l.id, (x) => {
-            x.slides = slides;
-          });
-          after();
-          toast('已保存识别文字，原 PDF 保持不变。');
+      label={label}
+      onSubmit={() => {
+        const latest = getLesson(l.id);
+        if (
+          !l.deck ||
+          latest.deck !== l.deck ||
+          latest.slides.length !== l.slides.length ||
+          latest.slides.some((s, i) => s.source !== l.slides[i].source)
+        ) {
+          throw Error('原课件或页序已改变，请重新识别。');
+        }
+        if (good.length) {
+          const slides = mergeScans(latest.slides, good);
+          const saved = good.filter((r) => slides[r.page] !== latest.slides[r.page]);
+          if (saved.length) {
+            change(l.id, (x) => {
+              x.slides = slides;
+            });
+            after(saved.map((r) => r.page));
+            toast('已补入 ' + saved.length + ' 页文字，原件保留。');
+          } else toast('这些页面已有正文，未覆盖。', 'info');
         }
         if (remaining.length && (next || !good.length)) scanPages(getLesson(l.id), file, remaining, after);
       }}
     >
-      <Callout icon={ScanText}>仅补入文字层缺失的页面。先核对公式和专有名词，留空可跳过该页。</Callout>
-      {rows.map((r) =>
-        r.warning ? (
-          <p key={r.page} className="sub">
-            P{r.page + 1} · {r.warning}
-          </p>
-        ) : (
-          <Field label={'P' + (r.page + 1)} key={r.page}>
-            <textarea name={'page' + r.page} rows={5} defaultValue={r.text} />
-          </Field>
-        ),
+      {drafts.length > 0 && (
+        <Callout icon={ScanText}>
+          {pptx ? '对照图片核对文字、数字和公式。' : '请核对公式和专有名词。'}
+          留空或跳过的页面不会写入。
+        </Callout>
       )}
+      {warnings.length > 0 && (
+        <details className="scan-skipped" open={!drafts.length}>
+          <summary>已跳过 {warnings.length} 页 · 查看原因</summary>
+          {warnings.map((r) => (
+            <p key={r.page} className="sub">
+              P{r.page + 1} · {r.warning}
+            </p>
+          ))}
+        </details>
+      )}
+      {drafts.map((r) => (
+        <ReviewPage key={r.page} row={r} update={update} />
+      ))}
       {remaining.length > 0 && good.length > 0 && (
         <label className="choice-row">
           <input type="checkbox" checked={next} onChange={(e) => toggle(e.target.checked)} />
@@ -424,14 +521,18 @@ export function Slide({
     };
   }, [l.id, l.deck]);
   const useVisual = source && /\.(pdf|pptx|lens)$/i.test(source.name);
-  const pdf = source && /\.pdf$/i.test(source.name);
+  const scannable = !!source && /\.(pdf|pptx)$/i.test(source.name);
+  const pptx = !!source && /\.pptx$/i.test(source.name);
   const noText = useMemo(
-    () => (pdf ? l.slides.flatMap((s, k) => (s.text.trim() ? [] : [k])) : []),
-    [l.slides, pdf],
+    () => (scannable ? l.slides.flatMap((s, k) => (needsScan(s.text, pptx) ? [k] : [])) : []),
+    [l.slides, scannable, pptx],
   );
+  function showScanned(pages: number[]) {
+    if (pages.includes(i)) onPlain();
+  }
   if (l.sample && !plain) return <ExampleSlide l={l} i={i} />;
   return (
-    <div className="slide-document">
+    <div className="slide-document" data-lesson={l.id} data-slide={i}>
       {useVisual && !plain ? (
         raw ? (
           <PageView
@@ -470,10 +571,10 @@ export function Slide({
             </div>
           ) : (
             <Empty
-              title={pdf ? '这一页还没有文字层' : '先记下这节课的要点'}
+              title={scannable ? '这一页还没有文字层' : '先记下这节课的要点'}
               icon={NotebookPen}
               detail={
-                pdf
+                scannable
                   ? '也可以直接查看原页，或识别这页的印刷文字。'
                   : '可以在此补入课件内容，或使用下方工具添加笔记。'
               }
@@ -492,16 +593,17 @@ export function Slide({
           )}
         </div>
       )}
-      {raw && pdf && !s.text.trim() && (
+      {raw && scannable && needsScan(s.text, pptx) && (
         <div className="scan-foot">
-          <Btn icon={ScanText} tone="soft" small onClick={() => scanPages(l, raw, [i], onPlain)}>
+          <Btn icon={ScanText} tone="soft" small onClick={() => scanPages(l, raw, [i], showScanned)}>
             识别本页文字
           </Btn>
           {noText.length > 1 && (
-            <Btn small tone="quiet" onClick={() => scanPages(l, raw, noText, onPlain)}>
+            <Btn small tone="quiet" onClick={() => scanPages(l, raw, noText, showScanned)}>
               批量识别 · {noText.length} 页
             </Btn>
           )}
+          {pptx && <small className="scan-scope">本机识别单张图片页，跳过复杂版式</small>}
         </div>
       )}
     </div>

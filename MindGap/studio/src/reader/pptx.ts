@@ -96,6 +96,9 @@ function paragraphs(scope: Document | Element) {
     )
     .filter(Boolean);
 }
+export function slideParagraphs(xml: string) {
+  return paragraphs(parse(xml)).join('\n');
+}
 function notes(doc: Document) {
   return nodes(doc, 'sp')
     .filter((sp) => {

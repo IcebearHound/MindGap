@@ -6,7 +6,8 @@ import {
   type SlideRendererOptions,
 } from '@aiden0z/pptx-renderer';
 import { check, clean, MiB, ReaderError, sharedSource, type Page } from './common';
-import { openPptx, safePart } from './pptx';
+import { openPptx, safePart, slideParagraphs } from './pptx';
+import { slideBody } from './evidence';
 import type { Archive } from './archive';
 
 function parts() {
@@ -92,7 +93,7 @@ async function load(file: File, signal: AbortSignal) {
     model.slides.length === paths.length && model.slides.every((s, i) => s.slidePath === paths[i]),
     '演示文稿的放映顺序与页面目录不一致，请重新导出。',
   );
-  return { model, zip };
+  return { model, zip, slides: files.slides };
 }
 const lease = sharedSource<Awaited<ReturnType<typeof load>>>();
 
@@ -131,7 +132,7 @@ export async function pptxPage(
   signal: AbortSignal,
   onText: (snippet: string) => void,
 ): Promise<Page> {
-  const { model, zip } = await lease(file, '', (lifetime) => load(file, lifetime), signal);
+  const { model, zip, slides } = await lease(file, '', (lifetime) => load(file, lifetime), signal);
   signal.throwIfAborted();
   const slide = model.slides[index];
   check(slide, '演示文稿中没有这一页。');
@@ -169,6 +170,8 @@ export async function pptxPage(
   try {
     const element = handle.element;
     element.classList.add('mg-reader-pptx');
+    const xml = slides.get(slide.slidePath);
+    if (xml) slideBody.set(element, () => slideParagraphs(xml));
     measure.append(element);
     document.body.append(measure);
     await handle.ready;

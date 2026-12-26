@@ -1,0 +1,40 @@
+.scan-foot .scan-scope {
+  width: 100%;
+  text-align: center;
+  color: var(--sub);
+}
+.scan-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.scan-review + .scan-review {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.scan-preview {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  overflow: auto;
+  max-height: 44vh;
+}
+.scan-preview img {
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  max-height: 34vh;
+}
+.scan-preview.enlarged img {
+  max-width: none;
+  max-height: none;
+}
+.scan-skipped summary {
+  cursor: pointer;
+  color: var(--brand-text);
+  padding: 5px 0;
+  font-weight: 580;
+}
+.scan-skipped p {
+  margin-top: 8px;
+  line-height: 1.6;
+}

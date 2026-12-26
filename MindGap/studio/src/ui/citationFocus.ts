@@ -1,6 +1,7 @@
 import type { Lesson, Source } from '../core/model.ts';
 import { toast, ui, type QuestionOrigin } from '../core/navigation.ts';
 import { openLesson, openSource } from '../core/open.ts';
+import { pageRanges } from '../reader/evidence.ts';
 import { citationTime, type Citation } from './citation.ts';
 import { slideTarget, type Fragment, type SlideTarget } from './slideText.ts';
 
@@ -67,14 +68,19 @@ function flashQuote(host: Element, target: SlideTarget) {
     if (!parts?.length) return false;
     marks.push(...parts);
   }
+  return flashMarks(host, marks);
+}
+
+function flashMarks(host: Element, marks: Mark[]) {
   const rects = marks.flatMap((m) => Array.from(m.getClientRects())).filter((r) => r.width && r.height);
   if (!rects.length) return false;
   const desk = host.closest('.desk');
   const viewport = desk && desk.scrollHeight > desk.clientHeight ? desk : host.closest('.lesson-body');
   if (viewport) {
     const bounds = viewport.getBoundingClientRect();
-    const first = rects[0].top;
-    const last = rects.at(-1)!.bottom;
+    // Shape order in a presentation need not be top-to-bottom.
+    const first = Math.min(...rects.map((r) => r.top));
+    const last = Math.max(...rects.map((r) => r.bottom));
     if (first < bounds.top || last > bounds.bottom) {
       const margin = Math.max(12, (bounds.height - (last - first)) / 3);
       viewport.scrollBy(0, first - bounds.top - margin);
@@ -93,6 +99,33 @@ function flashQuote(host: Element, target: SlideTarget) {
     for (const element of equations) element.classList.remove('citing');
   };
   return true;
+}
+
+function focusOriginal(host: HTMLElement, l: Lesson, s: Source, quote: string) {
+  const route = ui().route;
+  // File recovery, rendering and the reader's first fit are asynchronous.
+  // Observe only this slide; changing pages or view cancels the wait just
+  // like it clears an existing highlight.
+  const observer = new MutationObserver(ready);
+  cleanup = () => observer.disconnect();
+  observer.observe(host, { childList: true, subtree: true, attributeFilter: ['aria-busy', 'style'] });
+  ready();
+
+  function ready() {
+    if (
+      ui().route !== route ||
+      !host.isConnected ||
+      host.dataset.lesson !== l.id ||
+      host.dataset.slide !== String(s.page)
+    )
+      return clearCitation();
+    if (host.querySelector(':scope > .empty, .mg-reader[aria-busy="true"]')) return;
+    const paper = host.querySelector('.mg-reader-window > :is(.mg-reader-pdf, .mg-reader-pptx)');
+    if (paper && !paper.getBoundingClientRect().width) return;
+    clearCitation();
+    const ranges = paper && pageRanges(paper, quote, l.slides[s.page].text);
+    if (!ranges || !flashMarks(host, ranges)) toast('原页无法准确标出这句，可点「文字」核对。', 'info');
+  }
 }
 
 export function returnToCitation(l: Lesson, s: Source, result: Citation, origin?: QuestionOrigin) {
@@ -122,7 +155,8 @@ export function returnToCitation(l: Lesson, s: Source, result: Citation, origin?
     if (result.state !== 'found' || s.kind !== '课件') return;
     const host = document.querySelector<HTMLElement>('.lesson-room .desk :is(.paper-slide, .example-slide)');
     if (!host) {
-      toast('已回到第 ' + (s.page + 1) + ' 页，原文件视图不显示引文高亮。', 'info');
+      const original = document.querySelector<HTMLElement>('.lesson-room .desk .slide-document');
+      if (original) focusOriginal(original, l, s, result.match.quote);
       return;
     }
     if (host.dataset.lesson !== l.id || host.dataset.slide !== String(s.page)) return;

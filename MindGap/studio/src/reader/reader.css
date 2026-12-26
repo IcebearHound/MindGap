@@ -182,6 +182,18 @@
 .mg-reader-layer ::selection {
   color: transparent;
 }
+/* Keep the PDF ink on the canvas. A live range follows each run through
+   rotation, zoom and resize without intercepting selection or lookup. */
+.mg-reader-layer span::highlight(citation) {
+  color: transparent;
+  background-color: rgb(255 192 0 / 25%);
+  text-decoration: underline #ce8512;
+}
+.mg-reader-pptx span::highlight(citation) {
+  color: #312348;
+  background-color: #ffe495;
+  text-decoration: underline #b97609;
+}
 .mg-reader-layer[data-main-rotation='90'] {
   transform: rotate(90deg) translateY(-100%);
 }

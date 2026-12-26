@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeScans, scanPdf, SCAN_BATCH_SIZE } from '../studio/src/scans/index.ts';
+import { mergeScans, needsScan, scanPdf, scanPptx, SCAN_BATCH_SIZE } from '../studio/src/scans/index.ts';
 import type { Slide } from '../studio/src/core/model.ts';
 
 // No DOM/PDF decoder is needed for preflight and non-overwrite contracts.
@@ -73,4 +73,38 @@ test('cancellation is an AbortError, never a successful partial merge', async ()
     { name: 'AbortError' },
   );
   await assert.rejects(scanPdf(file, [0], { signal: stop.signal }), { name: 'AbortError' });
+});
+
+test('PPTX: add only the reviewed body ahead of notes; do not replace other text or keep a preview', () => {
+  const notes = '演讲者备注：\n课前准备\n不可误入识别草稿';
+  assert.equal(needsScan(notes, true), true);
+  assert.equal(needsScan(notes, false), false);
+  assert.equal(needsScan('已有正文\n' + notes, true), false);
+  const input = [{ ...slides[1], text: notes }];
+  const row = { page: 0, text: '  样本均值  ', hasNotes: true, preview: new Blob(['local only']) };
+  const next = mergeScans(input, [row]);
+  assert.deepEqual(next, [{ title: '手动标题', text: '样本均值\n' + notes }]);
+  assert.equal(mergeScans(next, [row])[0], next[0]);
+  assert.equal(mergeScans(input, [{ ...row, hasNotes: false }])[0], input[0]);
+  assert.equal(mergeScans(input, [{ ...row, text: '  ' }])[0], input[0]);
+  assert.throws(() => mergeScans(input, [{ ...row, text: '字'.repeat(500000) }]), /P1/);
+});
+
+test('PPTX: validate selection and cancel before opening the archive', async () => {
+  const deck = new File(['PK'], '课件.pptx');
+  assert.deepEqual(await scanPptx(deck, []), []);
+  await assert.rejects(scanPptx(new File([], '空.pptx'), [0]), /非空/);
+  await assert.rejects(scanPptx(deck, [-1]), /页码/);
+  await assert.rejects(
+    scanPptx(
+      deck,
+      Array.from({ length: 13 }, (_, i) => i),
+    ),
+    /分批/,
+  );
+  const controller = new AbortController();
+  await assert.rejects(
+    scanPptx(deck, [0], { signal: controller.signal, onProgress: () => controller.abort() }),
+    { name: 'AbortError' },
+  );
 });
