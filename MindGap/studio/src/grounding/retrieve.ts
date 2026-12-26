@@ -1,6 +1,6 @@
 import type { Lesson, Source } from '../core/model.ts';
 import { excerpt } from '../core/time.ts';
-import { findEvidence } from '../intelligence/retrieval.ts';
+import { findEvidence, searchSession } from '../intelligence/retrieval.ts';
 import type { SelectText } from '../intelligence/search/rank.ts';
 import { askedSource } from './ask.ts';
 import { originalNote } from './collect.ts';
@@ -57,10 +57,10 @@ export async function locate(
   search: string,
   split: boolean,
   signal?: AbortSignal,
+  session = searchSession(signal),
 ) {
   const parts = split && questions(question);
   const groups: Source[][] = [];
-  let warning: string | undefined;
   for (const part of parts || [search]) {
     signal?.throwIfAborted();
     const wanted = askedSource(parts ? part : question);
@@ -76,10 +76,10 @@ export async function locate(
       { lesson: l.id, page },
       6,
       studyText(wanted),
+      session,
     );
     groups.push(r.choices);
-    warning ||= r.warning;
   }
   const choices = combine(groups);
-  return { choices, warning, matched: choices.length > 0 };
+  return { choices, warning: session.warning, matched: choices.length > 0 };
 }

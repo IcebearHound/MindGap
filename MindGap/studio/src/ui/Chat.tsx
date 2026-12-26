@@ -15,6 +15,7 @@ import {
   NotebookPen,
   Plus,
   RefreshCw,
+  Search,
   SlidersHorizontal,
   Sparkles,
   Square,
@@ -176,6 +177,7 @@ function CountCheck() {
 }
 
 type Pending = { start: number; guide?: AbortController; engine: string; check: boolean };
+type Stage = { message: string; useKeywords?: () => void };
 function Waiting({
   task,
   stage,
@@ -184,9 +186,9 @@ function Waiting({
   stop,
 }: {
   task: Pending;
-  stage: string;
+  stage: Stage;
   text: string;
-  switchToGuide: () => void;
+  switchToGuide: (method: 'semantic' | 'keywords') => void;
   stop: () => void;
 }) {
   const [elapsed, setElapsed] = useState(0);
@@ -202,12 +204,30 @@ function Waiting({
       </div>
       <div className="ai-wait" role="status">
         <Sparkles size={18} />
-        <b>{stage}</b>
+        <b>{stage.message}</b>
       </div>
-      {task.guide && <p className="sub">生成可能需要几分钟。改用课堂材料更快，仅影响本次。</p>}
+      {stage.useKeywords ? (
+        <p className="sub">
+          {task.guide
+            ? '不等生成模型？用关键词可直接查原文，课堂导学会继续按语义查找。'
+            : '关键词查找更快，可能漏掉近义说法。'}
+        </p>
+      ) : (
+        task.guide && <p className="sub">生成可能需要几分钟。改用课堂材料更快，仅影响本次。</p>
+      )}
       <div className="actions">
+        {stage.useKeywords && (
+          <Btn
+            icon={Search}
+            tone={task.guide ? 'outline' : 'soft'}
+            className={task.guide ? 'keyword-alternative' : ''}
+            onClick={() => switchToGuide('keywords')}
+          >
+            本次改用关键词
+          </Btn>
+        )}
         {task.guide && (
-          <Btn icon={BookOpen} tone="soft" onClick={switchToGuide}>
+          <Btn icon={BookOpen} tone="soft" onClick={() => switchToGuide('semantic')}>
             改用课堂导学
           </Btn>
         )}
@@ -253,7 +273,7 @@ export function Composer({
   const draft = inline ? drafts.get(slide) : undefined;
   const [q, setQ] = useState(draft?.text ?? start),
     [busy, setBusy] = useState<Pending>(),
-    [stage, setStage] = useState('');
+    [stage, setStage] = useState<Stage>({ message: '' });
   const [text, preview] = useState(''),
     [error, setError] = useState(''),
     [done, setDone] = useState<string>();
@@ -315,7 +335,7 @@ export function Composer({
       guide,
       check: !!guide && !options.supplement && checksCount(l, page, question),
     });
-    setStage('');
+    setStage({ message: '' });
     setError('');
     preview('');
     const ctl = new AbortController();
@@ -340,8 +360,8 @@ export function Composer({
         onText: (text) => {
           if (active()) preview(text);
         },
-        onStage: (stage) => {
-          if (active()) setStage(stage);
+        onStage: (message, useKeywords) => {
+          if (active()) setStage({ message, useKeywords });
         },
       });
       if (!active()) return;
@@ -395,7 +415,9 @@ export function Composer({
           toast('补记单独保存，原笔记未改变。');
         }}
       >
-        <Badge icon={Sparkles}>{suggestion.mode}</Badge>
+        <Badge icon={Sparkles} className="suggestion-mode">
+          {suggestion.mode}
+        </Badge>
         <Field label="核对后再采纳">
           <textarea rows={6} name="suggestion" required defaultValue={suggestion.text} />
         </Field>
@@ -413,10 +435,17 @@ export function Composer({
         task={busy}
         stage={stage}
         text={text}
-        switchToGuide={() => {
-          busy.guide?.abort();
+        switchToGuide={(method) => {
+          if (method === 'keywords') {
+            stage.useKeywords?.();
+            setStage({ message: '正在按关键词查找原文…' });
+          } else busy.guide?.abort();
           preview('');
-          setBusy({ start: busy.start, engine: '课堂导学', check: false });
+          setBusy({
+            start: busy.start,
+            engine: method === 'keywords' ? '原文导学' : '课堂导学',
+            check: false,
+          });
         }}
         stop={() => {
           controller.current?.abort();
@@ -687,7 +716,12 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
       {generated && !wasHint(h) && checksCount(l, h.page, h.question) && <CountCheck />}
       <div className="answer-head">
         <Sparkles size={18} />
-        {gap && !h.mode.includes('仅本次') && !isReteach(h) ? h.mode.split(' · ')[0] : h.mode}
+        {gap && !h.mode.includes('仅本次') && !isReteach(h)
+          ? h.mode
+              .split(' · ')
+              .filter((part, i) => !i || part === '关键词检索')
+              .join(' · ')
+          : h.mode}
       </div>
       {generated && <div className="model-caution">生成内容未经核验，请对照课堂原文。</div>}
       {links ? (

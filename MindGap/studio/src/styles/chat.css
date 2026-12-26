@@ -80,6 +80,14 @@
 .lesson-wait .btn-soft {
   flex: 1 0 auto;
 }
+.lesson-wait .keyword-alternative {
+  width: 100%;
+  color: var(--brand-text);
+}
+.badge.suggestion-mode {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .wait-time {
   flex: none;
   font-variant-numeric: tabular-nums;

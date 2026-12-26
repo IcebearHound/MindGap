@@ -1,7 +1,7 @@
 import { type Lesson, type Source, type Prefs, type Turn, uid } from '../core/model.ts';
 import { today, excerpt, clock } from '../core/time.ts';
 import { cuesAt, notesAt } from '../core/timeline.ts';
-import { findEvidence, pageSource, semantic } from './retrieval.ts';
+import { findEvidence, pageSource, searchSession } from './retrieval.ts';
 import { call, platform } from '../core/native.ts';
 import { tutor } from '../core/engines.ts';
 import { parseExample, explainExample, relatedExample } from './checked.ts';
@@ -44,7 +44,7 @@ export type Prompt = {
   signal?: AbortSignal;
   guide?: AbortSignal;
   onText?: (answer: string) => void;
-  onStage?: (message: string) => void;
+  onStage?: (message: string, useKeywords?: () => void) => void;
 };
 const modes: Record<Prefs['style'], string> = {
   类比: '用具体的生活类比解释，说明类比的边界。',
@@ -204,16 +204,18 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
     resolved: true,
   };
   const compact = !supplement && engineName(profile) === '语义导学' && shortHandout({ ...request, refs: [] });
-  onStage?.('在本机查找课件和原声…');
+  const keywords = new AbortController();
+  const useKeywords = () => keywords.abort();
+  const session = searchSession(signal, keywords.signal);
+  onStage?.('在本机查找课件和原声…', useKeywords);
   const query = excerpt((supplement || pageRequest ? slide.title + ' ' + context + ' ' : '') + q, 175);
   const study = !supplement && !l.sample && !hint;
   const found = compact
-    ? { choices: compact, matched: true, warning: undefined }
+    ? { choices: compact, matched: true }
     : study
-      ? await locate(l, page, q, query, !material, signal)
-      : await findEvidence([l], query, { lesson: l.id, page }, 6);
+      ? await locate(l, page, q, query, !material, signal, session)
+      : await findEvidence([l], query, { lesson: l.id, page }, 6, undefined, session);
   const { choices, matched } = found;
-  let warning = found.warning;
   signal?.throwIfAborted();
   const primary = pageSource(l, page);
   let refs = (
@@ -235,7 +237,7 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
     question: (hint ? '只给提示。' : '') + q,
   };
   let answer = '',
-    mode = !supplement && hint ? '语义导学' : engineName(profile);
+    mode = keywords.signal.aborted || (!supplement && hint) ? '语义导学' : engineName(profile);
   if (mode !== '语义导学') {
     const small = profile.model === '@qwen';
     const count = profile.depth === '简短' ? 65 : profile.depth === '详细' ? 265 : 150;
@@ -332,21 +334,10 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
           question: base.question + (pageRequest || parentId || hint ? ' 本页：' + slide.title : ''),
         });
       } else {
-        const plan = await reply(
-          { ...request, refs: study || compact ? choices : refs },
-          warning
-            ? undefined
-            : async (query, texts) => {
-                signal?.throwIfAborted();
-                onStage?.('正在核对课内原句…');
-                try {
-                  return await semantic(query, texts);
-                } catch {
-                  warning = '本机语义模型暂不可用，已按原文关键词检索。';
-                  return [];
-                }
-              },
-        );
+        const plan = await reply({ ...request, refs: study || compact ? choices : refs }, (query, texts) => {
+          if (!session.warning) onStage?.('正在核对课内原句…', useKeywords);
+          return session.score(query, texts);
+        });
         const evidence = refs.filter((s) => s.kind !== '课件' || l.slides[s.page]?.text.trim());
         if (plan) {
           answer = plan.answer;
@@ -360,10 +351,12 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
         else answer = extractive(profile, evidence, hint);
       }
     }
-    if (warning && mode === '语义导学') mode = '原文导学';
-    if (params.guide?.aborted) mode += ' · 仅本次';
   }
   signal?.throwIfAborted();
+  const { warning } = session;
+  if (warning && mode === '语义导学') mode = '原文导学';
+  if (warning) mode += ' · 关键词检索';
+  if (params.guide?.aborted) mode += ' · 仅本次';
   if (!supplement && hint)
     refs = refs.map((s) => ({ ...s, label: s.kind + ' · P' + (s.page + 1), quote: '' }));
   return {

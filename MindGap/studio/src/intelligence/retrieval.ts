@@ -72,12 +72,52 @@ function next() {
   }
 }
 
-export function semantic(query: string, texts: string[]): Promise<number[]> {
+export function semantic(query: string, texts: string[], interrupts: AbortSignal[] = []): Promise<number[]> {
   if (!texts.length) return Promise.resolve([]);
-  return new Promise((resolve, reject) => {
-    jobs.push({ id: ++seq, query, texts, resolve, reject });
+  let job: Task;
+  function cancel() {
+    // Unsent work can be removed. Let an in-flight batch finish and warm the
+    // shared cache; its promise is already settled when the reply arrives.
+    const at = jobs.indexOf(job);
+    if (at > 0) jobs.splice(at, 1);
+    job.reject(new DOMException('已停止等待语义检索。', 'AbortError'));
+  }
+  return new Promise<number[]>((resolve, reject) => {
+    job = { id: ++seq, query, texts, resolve, reject };
+    for (const signal of interrupts) {
+      signal.throwIfAborted();
+      signal.addEventListener('abort', cancel);
+    }
+    jobs.push(job);
     if (jobs.length === 1) next();
+  }).finally(() => {
+    for (const signal of interrupts) signal.removeEventListener('abort', cancel);
   });
+}
+
+// One question can have several passage searches and several sentence checks.
+// Share their fallback decision, never a failure flag on the worker itself.
+export function searchSession(stop?: AbortSignal, keywords?: AbortSignal) {
+  const interrupts = [stop, keywords].filter((signal) => signal !== undefined);
+  let failed = false;
+  return {
+    get warning() {
+      if (keywords?.aborted) return '本次已改用原文关键词检索。';
+      if (failed) return '本机语义模型暂不可用，已按原文关键词检索。';
+    },
+    async score(query: string, texts: string[], start = generation) {
+      stop?.throwIfAborted();
+      if (failed || keywords?.aborted) return [];
+      try {
+        if (start !== generation) throw Error('语义引擎已释放。');
+        return await semantic(query, texts, interrupts);
+      } catch {
+        stop?.throwIfAborted();
+        failed = true;
+        return [];
+      }
+    },
+  };
 }
 
 export type Ranked = Source & { score: number; semantic?: number };
@@ -87,6 +127,7 @@ export async function findEvidence(
   focus?: Focus,
   limit = 5,
   select?: SelectText,
+  session = searchSession(),
 ) {
   const q = queryOf(question);
   const empty = { choices: [] as Source[], warning: undefined as string | undefined, matched: false };
@@ -94,16 +135,11 @@ export async function findEvidence(
   const start = generation;
   const rows = await candidates(ls, q, focus, select);
   if (!rows.length) return empty;
-  let sims: number[] | undefined, warning: string | undefined;
-  try {
-    if (start !== generation) throw Error('语义引擎已释放。');
-    sims = await semantic(
-      q.query,
-      rows.map((r) => r.doc),
-    );
-  } catch {
-    warning = '本机语义模型暂不可用，已按原文关键词检索。';
-  }
-  const choices = best(rows, sims, Math.floor(limit));
-  return { choices, warning, matched: choices.length > 0 };
+  const sims = await session.score(
+    q.query,
+    rows.map((r) => r.doc),
+    start,
+  );
+  const choices = best(rows, sims.length ? sims : undefined, Math.floor(limit));
+  return { choices, warning: session.warning, matched: choices.length > 0 };
 }
