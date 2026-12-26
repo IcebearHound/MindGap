@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="{{logo}}" />
+    <title>问答实测 · 知隙 MindGap</title>
+    <style>{{style}}</style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img width="39" height="39" alt="" src="{{logo}}" />
+        知隙<span>问答实测</span>
+      </div>
+      <div class="metric">
+        <span>原页高亮全部依据</span>
+        <div>0.9.1 <b id="before"></b>{{ArrowRight}}新版 <b id="after"></b></div>
+        <small>非答题正确率</small>
+      </div>
+      <div class="about">
+        <span>开发回归</span>
+        <button id="guide">{{CircleHelp}}复验说明</button>
+      </div>
+    </header>
+    <div id="layout">
+      <div id="rail">
+        <aside aria-label="筛选题目">
+          <div class="selectors">
+            <div class="field">
+              {{Search}}
+              <input id="search" type="search" aria-label="搜索题目" placeholder="搜问题、课程或题号" />
+            </div>
+            <div class="field">
+              {{LibraryBig}}
+              <select id="subject" aria-label="按讲义筛选"></select>
+              {{ChevronDown}}
+            </div>
+            <div class="filters" role="group" aria-label="按记录筛选">
+              <button data-scope="all" aria-pressed="true">全部</button>
+              <button data-scope="gap" aria-pressed="false">新版回查不全</button>
+              <button data-scope="missing" aria-pressed="false">资料不足题</button>
+            </div>
+          </div>
+          <div id="questions"></div>
+        </aside>
+      </div>
+      <main>
+        <div class="workspace">
+          <nav aria-label="切换题目">
+            <button id="open-list">{{List}}目录</button>
+            <div class="trail"><span id="group"></span>{{ChevronRight}}<strong id="course"></strong></div>
+            <div class="pager">
+              <button id="previous" aria-label="上一题" title="上一题">{{ChevronLeft}}</button>
+              <span id="position"></span>
+              <button id="next" aria-label="下一题" title="下一题">{{ChevronRight}}</button>
+            </div>
+          </nav>
+          <section id="empty" hidden>
+            {{SearchX}}
+            <h1>当前筛选下没有题目</h1>
+            <button class="primary reset">清空筛选</button>
+          </section>
+          <article>
+            <div class="topic">
+              <span id="badge"></span><span id="kind"></span>
+              <div id="mobile-trail"></div>
+            </div>
+            <h1 id="prompt" aria-live="polite"></h1>
+            <div class="actions">
+              <button id="copy" class="primary">{{Copy}}复制问题</button>
+              <button id="read">{{BookOpen}}阅读讲义</button>
+              <button class="download">{{Download}}下载讲义</button>
+            </div>
+            <div class="pair"></div>
+            <section class="evidence">
+              <div class="heading">
+                <h2>{{TextSearch}}<span id="evidence-title"></span></h2>
+                <span id="legend">原句须在指定页完整高亮</span>
+              </div>
+              <div id="rows"></div>
+              <details id="rubric">
+                <summary>{{NotebookPen}}预设答题要点{{ChevronDown}}</summary>
+                <p id="must"></p><p id="avoid"></p>
+              </details>
+            </section>
+            <div class="note">开发回归 · 合成讲义，非真人课堂。原答来自默认本机导学，未对讲解自动打分。</div>
+          </article>
+        </div>
+      </main>
+    </div>
+    <dialog id="catalog" aria-label="题目目录">
+      <div class="bar"><h2>题目目录</h2><button class="close" aria-label="关闭目录">{{X}}</button></div>
+    </dialog>
+    <dialog id="modal" aria-labelledby="modal-title">
+      <div class="bar"><h2 id="modal-title"></h2><button class="close" aria-label="关闭">{{X}}</button></div>
+      <div id="content"></div>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <template id="answer">
+      <section class="answer">
+        <div class="version"><h2></h2><span></span></div>
+        <code></code>
+        <div class="text"></div>
+        <div class="foot"><span></span><button>回查记录{{ChevronRight}}</button></div>
+      </section>
+    </template>
+    <template id="manual">
+      <p class="notice">本页展示开发回归，开发者已见题。使用的是合成短讲义，不是独立新题、真人课堂或学习效果数据。</p>
+      <h3>在知隙里重做一道题</h3>
+      <ol>
+        <li>下载当前讲义，复制原问题。导入的是与采集时相同的三页 Markdown 文件。</li>
+        <li>使用空白的本地学习环境，导入这一份讲义。从第 1 页打开「AI 讲解」，保留默认本机语义导学，不添加提示。</li>
+        <li>发送一次，阅读答复。点开各条出处，再点「回到课件」，核对落页和高亮。换题时重新使用独立环境。</li>
+      </ol>
+      <h3>这里只统计回查</h3>
+      <p>页首统计本文件中所有可答题，不随筛选改变。只有返回课件后，在对应页高亮了预设的每一条完整支持原句，才计为覆盖。仅忽略空白；引用预览、弹窗标记和到达页码都不能代替正文高亮。</p>
+      <p>覆盖不代表答对。可以先读两版原答，再核对答题要点。资料不足题单列，不参与回查统计；即使系统提供了出处，也不意味着材料能回答问题。</p>
+      <h3>记录来自哪里</h3>
+      <p>两版使用同一批讲义、问题和预设依据。采集工具逐一点击出处并记录结果，本页离线重现这些文字，不会重新运行模型。两栏的编号是实际构建标识。</p>
+      <p>早期人工判读及保留题首次盲评见仓库中的题组说明，版本可能与这里不同：</p>
+      <div id="paths"></div>
+    </template>
+    <noscript>请在允许本地 JavaScript 的浏览器中打开此离线文件。</noscript>
+    <script id="records" type="application/json">{{data}}</script>
+    <script>{{script}}</script>
+  </body>
+</html>
