@@ -266,6 +266,41 @@ def direct(a,b,folder,manual):
     expect(a.dlg).to_contain_text('生成接力码' if a.opt.case=='bridge' else '发起配对',timeout=50000)
     print('PASS single-lesson merge, photo persisted, orderly disconnect',flush=True)
 
+question = '平均速度和平均速率怎么区分？'
+my_answer = '平均速度用位移，平均速率用路程，分母都是时间。'
+
+def attach_response(a):
+    a.p.get_by_role('tab',name='AI 讲解',exact=True).click()
+    a.l('.chat-input textarea').fill(question)
+    a.click('发送问题')
+    a.l('.thread .answer-head').wait_for(timeout=95000)
+    a.click('我来答',a.l('.thread'))
+    a.dlg.locator('textarea[name=answer]').fill(my_answer)
+    a.click('添加原文',a.dlg)
+    a.click('按页找',a.dlg)
+    for term in ('位移','路程'):
+        a.dlg.locator('.pick-quote').filter(has_text=term).click()
+    a.click('选好了 · 2',a.dlg)
+    a.click('保存作答',a.dlg)
+    expect(a.dlg).to_contain_text('我选的原文')
+    a.close()
+
+def check_response(b):
+    b.l('.cover-title').click()
+    b.click('笔记详情',b.l('.note-item').filter(has_text=my_answer))
+    expect(b.dlg).to_contain_text(my_answer)
+    expect(b.dlg.locator('.prompt-box')).to_have_text(question)
+    refs=b.dlg.locator('.cite')
+    expect(refs).to_have_count(2)
+    b.pic('net-cloud-response')
+    refs.filter(has_text='路程').tap()
+    expect(b.dlg.locator('.citation-context mark')).to_have_text('平均速率是路程与时间的比值。')
+    b.close()
+    b.click('对照原讲解',b.dlg)
+    expect(b.dlg.locator('.prompt-box')).to_have_text(question)
+    b.close();b.close()
+    b.click('返回')
+
 def cloud(a,b,folder):
     course=folder/'速度讲义.md'
     course.write_text('# 速度\n平均速度是位移与时间的比值。平均速率是路程与时间的比值。','utf-8')
@@ -274,6 +309,7 @@ def cloud(a,b,folder):
     fc.value.set_files(course)
     a.click('进入课堂',a.dlg)
     a.l('.lesson-head').wait_for()
+    attach_response(a)
     a.click('返回')
     a.transfer();b.transfer()
     a.click('创建账号',a.l('.cloud-card'))
@@ -288,6 +324,7 @@ def cloud(a,b,folder):
     try:
         a.click('立即同步')
         a.l('.sync-preview').wait_for(timeout=60000)
+        expect(a.l('.sync-preview')).to_contain_text('0.9.6 或更高版本')
         a.pic('net-first')
         a.click('确认同步',a.dlg)
         expect(a.l('.cloud-card .good')).to_contain_text('版本 1',timeout=90000)
@@ -299,6 +336,8 @@ def cloud(a,b,folder):
         b.sync()
         b.p.reload(timeout=90000)
         expect(b.l('.cover-title')).to_contain_text('速度')
+        check_response(b)
+        print('PASS restored personal answer, both citations and linked question',flush=True)
         b.transfer()
         expect(b.l('.cloud-card:not(.direct-card)')).to_contain_text('@'+name)
         b.pic('net-cloud-phone')

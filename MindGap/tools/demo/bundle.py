@@ -1,4 +1,4 @@
-"""Collect only the two installers, the offline guide and its verified eleven examples."""
+"""Collect only the two installers, the offline guide and its verified twelve examples."""
 import argparse
 from base64 import b64decode
 import json
@@ -22,8 +22,8 @@ def main():
         raise ValueError("请先为当前版本制作离线指南。")
     # Never recurse into the release folder or include a non-demo file from disk.
     examples = re.findall(r'<a [^>]*href="data:[^"]+;base64,([A-Za-z0-9+/=]+)" download="([^"]+)"', guide)
-    if len(examples) != 11 or len({name for _, name in examples}) != 11:
-        raise ValueError("指南中需要十一份独立的演示材料。")
+    if len(examples) != 12 or len({name for _, name in examples}) != 12:
+        raise ValueError("指南中需要十二份独立的演示材料。")
     files = [Path("使用指南.html")]
     for payload, name in examples:
         if not re.fullmatch(r"[\w·、-]+\.(md|srt|wav|ics)", name):

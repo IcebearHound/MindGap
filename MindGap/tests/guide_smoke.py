@@ -33,7 +33,20 @@ def check(browser, width, height, args):
     expect(p.locator(".math details p")).to_be_visible()
     expect(p.locator("#materials")).to_contain_text("带上录音和字幕")
     expect(p.locator("#materials")).to_contain_text("回到提问")
+    experiment = p.locator(".chance")
+    expect(experiment.locator("strong:visible")).to_have_text("18 ÷ (18 + 12) = 60%")
+    experiment.get_by_text("已知下雨", exact=True).click()
+    expect(experiment.locator("strong:visible")).to_have_text("18 ÷ (18 + 2) = 90%")
+    expect(experiment.locator("td.rain")).to_have_css("color", "rgb(86, 65, 217)")
+    experiment.evaluate("e => e.scrollIntoView({block:'center'})")
+    if width in (1366, 390):
+        pic("rain")
+    p.keyboard.press("ArrowLeft")
+    expect(experiment.locator("strong:visible")).to_contain_text("60%")
+    expect(experiment.locator("td.umbrella")).to_have_css("color", "rgb(86, 65, 217)")
     for title, term in [
+        ("把卡背写成了 90%，怎么办？", "翻开卡背"),
+        ("我能自己答，自己选依据吗？", "回到作答"),
         ("声音和字幕越到后面越不齐，怎么办？", "错开"),
         ("课件里只有图片，能用来提问吗？", "识别本页文字"),
         ("需要另装大模型吗？", "本次改用关键词"),
@@ -67,9 +80,9 @@ def check(browser, width, height, args):
         p.locator(".shell > .more").last.evaluate("e => e.scrollIntoView({block:'center'})")
         pic("sources")
         with tempfile.TemporaryDirectory() as folder:
-            expect(p.locator("a[download]")).to_have_count(11)
+            expect(p.locator("a[download]")).to_have_count(12)
             files = set()
-            for i in range(11):
+            for i in range(12):
                 with p.expect_download(timeout=12000) as d:
                     p.locator("a[download]").nth(i).click()
                 file = d.value
@@ -78,7 +91,7 @@ def check(browser, width, height, args):
                 file.save_as(dest)
                 files.add(file.suggested_filename)
                 assert dest.read_bytes() == (args.release / "演示材料" / file.suggested_filename).read_bytes()
-            assert len(files) == 11
+            assert len(files) == 12 and "概率论课堂.md" in files
             assert {"剪辑入门.md", "看展须知.md", "行前说明.srt", "导视走查.md", "口述展签.md", "校时练习·越往后越慢.srt"} <= files
         # Decode the pixels of the static public QR, not its neighbouring link.
         jsqr = Path(__file__).resolve().parents[1] / "node_modules/jsqr/dist/jsQR.js"
@@ -92,7 +105,7 @@ def check(browser, width, height, args):
             return module.exports(ctx.getImageData(0,0,c.width,c.height).data, c.width, c.height).data;
         }""")
         assert decoded == "https://icebearhound.github.io/MindGap/"
-        print("PASS all 11 downloads byte-for-byte and QR target")
+        print("PASS all 12 downloads byte-for-byte and QR target")
     p.locator('footer a[href="#top"]').click()
     assert p.evaluate("scrollY") < 1
     assert not errors, errors

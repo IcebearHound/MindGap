@@ -84,6 +84,20 @@ figcaption {text-align:center;margin-top:15px}
 .alt .actions {margin:17px 0 0}
 .more {display:grid;grid-template-columns:1.1fr .9fr;gap:5%;margin-top:54px;border-top:1px solid var(--line);padding-top:36px}
 .more p {font-size:15px}
+.chance {min-width:0;border:1px solid var(--line);border-radius:18px;background:white;margin:0;padding:19px clamp(13px,2vw,26px);align-self:start;break-inside:avoid}
+.chance legend {font-weight:650;color:var(--ink);padding:0 6px}
+.chance input {position:absolute;width:1px;height:1px;opacity:0}
+.chance label {display:inline-block;padding:8px 13px;color:var(--body);border-radius:10px;font-size:15px;cursor:pointer;font-weight:600}
+.chance input:focus-visible+label {outline:3px solid var(--purple);outline-offset:3px}
+.chance input:checked+label {color:white;background:var(--purple)}
+.chance table {width:100%;font-variant-numeric:tabular-nums;margin:12px 0;border-spacing:4px;table-layout:fixed;text-align:center}
+.chance th {color:var(--body);font-size:14px;font-weight:500}
+.chance td {border-radius:10px;background:var(--paper);padding:7px 0;font-size:18px;font-weight:600}
+.chance td.both {background:#e3f9f1;color:#096a58}
+#given-umbrella:checked~table .umbrella,#given-rain:checked~table .rain {background:var(--light);color:var(--purple);box-shadow:inset 0 0 0 1px currentColor}
+.chance p {margin:0;text-align:center}
+.chance strong {font-size:21px;display:block;font-variant-numeric:tabular-nums;color:var(--jade)}
+#given-umbrella:checked~.if-rain,#given-rain:checked~.if-umbrella {display:none}
 .more .actions a {font-size:14px;background:var(--paper);padding:6px 14px;border-radius:9px}
 .clock {margin-top:18px}
 .clock .file {margin:0 0 14px}
@@ -219,6 +233,28 @@ figcaption {text-align:center;margin-top:15px}
 </div>
 <figure><img class="preview" src="{{image:desktop-comparison}}" loading="lazy" alt="同一问题的两版讲解：左边比较定义，右边分式推导"><figcaption>遮住讲解，只看两个分子，再说一次区别。</figcaption></figure>
 </div>
+<div class="more" id="probability">
+<div>
+<h3>同样是 18 天，为什么一个是 60%，一个是 90%？</h3>
+<p>100 天里有 20 个雨天、80 个晴天。小林在 18 个雨天带伞，晴天也有 12 次。试着切换表格上方的条件：绿色格子始终算在内，另一个该加哪格？</p>
+<p>导入这份讲义，翻到第 2 页，在「AI 讲解」点「分母为什么变」。点「换条件验证」，自己选出分母包含的格子。再到「复习 → 从课件出题」，换一个情境试试。</p>
+<div class="actions"><a href="{{data:probability}}" download="{{file:probability}}">{{icon:Download}} 概率论课堂 MD</a></div>
+<details><summary>把卡背写成了 90%，怎么办？</summary>
+<p>闭卷回答后点「翻开卡背」。如果问的是「看到小林带伞，下雨的概率是多少」，点 P2 的引用核对：30 个带伞日里有 18 天下雨。点「修改」改好卡背，按翻开前的表现自评。加练答对不会推迟明天的复习。</p></details>
+</div>
+<fieldset class="chance">
+<legend>切换已知条件</legend>
+<input type="radio" name="given" id="given-umbrella" checked><label for="given-umbrella">已知带伞</label>
+<input type="radio" name="given" id="given-rain"><label for="given-rain">已知下雨</label>
+<table aria-label="小林上学 100 天的记录">
+<thead><tr><th scope="col">单位：天</th><th scope="col">带伞</th><th scope="col">没带伞</th></tr></thead>
+<tbody><tr><th scope="row">雨天</th><td class="both">18</td><td class="rain">2</td></tr>
+<tr><th scope="row">晴天</th><td class="umbrella">12</td><td>68</td></tr></tbody>
+</table>
+<p class="if-umbrella">只看带伞的 30 天，多少天下雨？<strong>18 ÷ (18 + 12) = 60%</strong></p>
+<p class="if-rain">只看下雨的 20 天，多少天带伞？<strong>18 ÷ (18 + 2) = 90%</strong></p>
+</fieldset>
+</div>
 <div class="more">
 <div>
 <h3>把课件、原声和字幕对齐</h3>
@@ -253,6 +289,8 @@ figcaption {text-align:center;margin-top:15px}
 <p><b>班长那段对话，反打时右边的同学该往哪看？后面插的夕阳下的教学楼又是在暗示什么？</b></p>
 <p>点 P2 查看视线方向，点「回到课件」核对高亮。再点顶部「回到提问」，从同一回答点 P3 核对时间变化。试问「拍夕阳下教学楼的空镜头，老师建议用什么焦段的镜头？」讲义里没有焦段。点「记为疑问」，等问过老师后再补充依据。</p>
 <div class="actions"><a href="{{data:cinema}}" download="{{file:cinema}}">{{icon:Download}} 剪辑入门 MD</a></div>
+<details><summary>我能自己答，自己选依据吗？</summary>
+<p>回到原问题，点「我来答」。写下判断，在「添加原文」里选 P2 和 P3 的原句。想补充空镜时长的依据？点「搜整节课」，查「全片」。保存后，点笔记里的引文回查，再点顶部「回到作答」。作答是自己的笔记，不自动判分。</p></details>
 </div>
 <div>
 <h3>课件、字幕和笔记不一致，听谁的？</h3>
@@ -309,6 +347,7 @@ figcaption {text-align:center;margin-top:15px}
 <div class="label"><span>04</span> 账号与备份</div>
 <h2>换一台设备，接着学。</h2>
 <p>一时不方便同时打开两台设备？在「资料接力 → 云同步」创建账号，保存好密钥。先做本地备份，再点「立即同步」核对变更。另一端用同一密钥登录，确认后就能同步。</p>
+<p>要带走个人作答和卡背来源，两端都请升级到 0.9.6 或更高版本。旧版遇到含新字段的学习包会提示版本不兼容。</p>
 <details open><summary>密钥和配对码有什么区别？</summary><p>以 MG1. 开头的账号密钥能读取和删除云端资料，只在创建时展示，没有找回服务。请用密码管理器保存，不要投屏或分享。设备配对码只用来临时连接两端。</p></details>
 <details><summary>同步会带走什么？</summary><p>课件、笔记、照片、录音、问答、练习、画像、日程和归档日报都可同步。默认手动，首次成功后可在「管理账号」打开自动同步。每份云端快照最多 128 MiB，试用池总容量有限。大文件优先同网直传。同步不保留历史版本；定期在「资料接力」备份全部。</p></details>
 <details><summary>录音太大，能先同步其他课吗？</summary><p>在「立即同步 → 选择课堂」取消勾选这节课，点「保存选择」。它的课堂资料、关联日程和引用该课的归档日报会暂停同步。先核对其余变更，再点「确认同步」。本机原件不动，已有云端副本仍占空间。</p><p>选择只对这台设备上的当前账号有效。恢复时重新勾选，保留「合并两端」，核对各自新增的内容。更改选择后先手动同步一次，再按需开启自动同步。</p></details>

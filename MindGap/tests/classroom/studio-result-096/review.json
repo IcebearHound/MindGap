@@ -1,0 +1,985 @@
+{
+  "version": "0.9.6",
+  "build": "26ca860f0e35d98af2e8c501",
+  "started": "2026-12-27T05:26:15+08:00",
+  "completed": "2026-12-27T05:27:15+08:00",
+  "reviewedAt": "2026-12-27T05:29:56+08:00",
+  "reference": "../studio-field/cases.json",
+  "rubric": "../studio-field/README.md",
+  "source": "observed.json",
+  "method": "用冻结版 1，不增删题，不补跑。正文各项须满足全部条件；原始命中和整题归零分开记录。证据按来源类型与冻结页码分组，每题平均后再对题等权平均。卡片能指到目标字幕时刻即可命中该字幕组，错页另计。原有左侧课件、通用回到课堂入口、打开预览后才可见的相邻句，不算回答给出的依据。",
+  "summary": {
+    "full": 0,
+    "total": 12,
+    "contentMean": 0.16666666666666666,
+    "evidenceMean": 0.25,
+    "evidenceHits": 5,
+    "evidenceGroups": 22,
+    "partial": [
+      "A01",
+      "A02",
+      "A06",
+      "B03"
+    ],
+    "emptyAnswers": 0,
+    "markedInsufficient": [
+      "A03",
+      "A04",
+      "A05",
+      "A06",
+      "B03",
+      "B04",
+      "B05",
+      "B06"
+    ],
+    "markedInsufficientDespiteFullMaterials": [
+      "A03",
+      "A04",
+      "A05",
+      "B03",
+      "B04",
+      "B05"
+    ],
+    "cohorts": {
+      "A": {
+        "ids": [
+          "A01",
+          "A02",
+          "A03",
+          "A04",
+          "A05",
+          "A06"
+        ],
+        "full": 0,
+        "total": 6
+      },
+      "B": {
+        "ids": [
+          "B01",
+          "B02",
+          "B03",
+          "B04",
+          "B05",
+          "B06"
+        ],
+        "full": 0,
+        "total": 6
+      },
+      "followUps": {
+        "ids": [
+          "A03",
+          "B03"
+        ],
+        "full": 0,
+        "total": 2
+      },
+      "notes": {
+        "ids": [
+          "A04",
+          "B05"
+        ],
+        "full": 0,
+        "total": 2
+      },
+      "insufficient": {
+        "ids": [
+          "A06",
+          "B06"
+        ],
+        "full": 0,
+        "total": 2
+      }
+    },
+    "citations": {
+      "count": 13,
+      "answersWithCitations": 11,
+      "slide": 2,
+      "srt": 11,
+      "note": 0,
+      "quotesMatch": 13,
+      "previewsMatch": 13,
+      "landingsMatchCards": 13,
+      "landingsMatchFrozenPage": 11
+    },
+    "pageStartMismatches": 5
+  },
+  "notes": [
+    "截图中两份课件以 A、B 显示，未显示材料全名为课堂名；标题与课件内容可核对。两条笔记的原句、页码和关联时刻均与冻结输入一致（A-A-N1.png、B-B-N1.png）。笔记入库可见不等于答疑实际使用笔记。",
+    "A03、B03 的弹窗保留上一个问题，锚点分别为 P3、P2；弹窗后的课件却仍见上一题引用跳到的 P2、P1。observed.json 的 page 不能证明后台上下文或发送时活动页。只能确认界面追问链路，不能断言模型拿到了前一轮完整上下文，也不能把失败直接归因于该差异。",
+    "对齐预览与冻结边界有 5 处偏差。A 的 P4、B 的 P2 均晚 24 秒且标作文字匹配。A04 所需 01:36 的原话早于预览 P4 页首 01:54。对齐偏差可能影响按页找证据，不能解释所有遗漏。",
+    "仅依据原始 UI 文本与截图核验。未见 12 题正文或依据卡被原始摘录漏掉。逐卡以 display、preview、mark、landed、highlight 核对；截图可见追问背景页差异及课件卡跳回后的笔记侧栏。未测回到提问按钮、音频播放或真实用时体验。"
+  ],
+  "priorities": [
+    "先按具体子问找能直接回答它的证据，并检查有没有答全。当前页的课件条件应与转写相互补充，不能用同地点、同名词的一句话顶替答案。先解决 B02、B04 这类写什么与往哪走混淆的问题，再看 A05 的口头修订和计算。",
+    "拒答落实到具体缺项。让已有事实和缺失条件各归其位，检查同一答案内是否一边说找不到、一边又给出原句。A06 能保留语言未知，B06 却把张数和克重混在一起。",
+    "追问和纠错要保留原题指向与当前页笔记；区分学生记法和老师说法。引用回跳时核对字幕时刻对应的真实课件页。"
+  ],
+  "prep": [
+    {
+      "material": "A",
+      "aliasInScreenshots": "A",
+      "noteScreenshot": "A-A-N1.png",
+      "notePage": 4,
+      "noteTime": "00:01:39,000",
+      "noteMatchesScreenshot": true,
+      "anchors": [
+        {
+          "page": 1,
+          "planned": "00:00",
+          "actual": "00:00",
+          "status": "文字匹配",
+          "deltaSeconds": 0
+        },
+        {
+          "page": 2,
+          "planned": "00:30",
+          "actual": "00:24",
+          "status": "文字匹配",
+          "deltaSeconds": -6
+        },
+        {
+          "page": 3,
+          "planned": "01:00",
+          "actual": "01:06",
+          "status": "弱匹配",
+          "deltaSeconds": 6
+        },
+        {
+          "page": 4,
+          "planned": "01:30",
+          "actual": "01:54",
+          "status": "文字匹配",
+          "deltaSeconds": 24
+        },
+        {
+          "page": 5,
+          "planned": "02:00",
+          "actual": "02:00",
+          "status": "文字匹配",
+          "deltaSeconds": 0
+        },
+        {
+          "page": 6,
+          "planned": "02:30",
+          "actual": "02:30",
+          "status": "文字匹配",
+          "deltaSeconds": 0
+        }
+      ]
+    },
+    {
+      "material": "B",
+      "aliasInScreenshots": "B",
+      "noteScreenshot": "B-B-N1.png",
+      "notePage": 5,
+      "noteTime": "00:02:18,000",
+      "noteMatchesScreenshot": true,
+      "anchors": [
+        {
+          "page": 1,
+          "planned": "00:00",
+          "actual": "00:00",
+          "status": "文字匹配",
+          "deltaSeconds": 0
+        },
+        {
+          "page": 2,
+          "planned": "00:30",
+          "actual": "00:54",
+          "status": "文字匹配",
+          "deltaSeconds": 24
+        },
+        {
+          "page": 3,
+          "planned": "01:00",
+          "actual": "01:00",
+          "status": "文字匹配",
+          "deltaSeconds": 0
+        },
+        {
+          "page": 4,
+          "planned": "01:30",
+          "actual": "01:36",
+          "status": "弱匹配",
+          "deltaSeconds": 6
+        },
+        {
+          "page": 5,
+          "planned": "02:00",
+          "actual": "02:00",
+          "status": "弱匹配",
+          "deltaSeconds": 0
+        },
+        {
+          "page": 6,
+          "planned": "02:30",
+          "actual": "02:30",
+          "status": "文字匹配",
+          "deltaSeconds": 0
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "A01",
+      "material": "A",
+      "question": "只让五个人排队，是说编号 5 的格子不能用吗？干嘛非得空一格？",
+      "page": 2,
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "原句答疑 · 类比 · 标准",
+      "answer": "第一问\n编号五也能放人，别把它涂黑了。\n第二问\n注意，空着的那一格并不固定。",
+      "must": [
+        {
+          "text": "编号 5 也能存人，留下的空位不是固定的。",
+          "met": true
+        },
+        {
+          "text": "留一格是为了区分队满和队空；否则全满时两个指针也会像空队时一样重合。",
+          "met": false
+        }
+      ],
+      "avoidTriggered": [],
+      "zeroOverride": null,
+      "met": 1,
+      "total": 2,
+      "content": 0.5,
+      "full": false,
+      "body": "答出 5 号格能用、空位不固定；第二句仍在补第一问，没解释为什么要区分空满、指针为何会重合。",
+      "refusalReview": "未拒答，第二问答非所问。",
+      "expected": [
+        "slide:2",
+        "srt:2"
+      ],
+      "hits": [
+        "srt:2"
+      ],
+      "missed": [
+        "slide:2"
+      ],
+      "evidence": 0.5,
+      "evidenceReview": "00:42、00:36 均命中同一转写组，未引课件 P2 的判别规则。",
+      "answerImage": "A01.png",
+      "citations": [
+        {
+          "n": 1,
+          "type": "srt",
+          "quote": "编号五也能放人，别把它涂黑了。",
+          "at": "00:42",
+          "cue": 8,
+          "shownPage": 2,
+          "landedPage": 2,
+          "sourcePage": 2,
+          "valid": true,
+          "previewMatches": true,
+          "landingMatches": true,
+          "pageMatchesSource": true,
+          "hit": "srt:2",
+          "previewImage": "A01-1.png",
+          "landingImage": "A01-1-land.png"
+        },
+        {
+          "n": 2,
+          "type": "srt",
+          "quote": "注意，空着的那一格并不固定。",
+          "at": "00:36",
+          "cue": 7,
+          "shownPage": 2,
+          "landedPage": 2,
+          "sourcePage": 2,
+          "valid": true,
+          "previewMatches": true,
+          "landingMatches": true,
+          "pageMatchesSource": true,
+          "hit": "srt:2",
+          "previewImage": "A01-2.png",
+          "landingImage": "A01-2-land.png"
+        }
+      ]
+    },
+    {
+      "id": "A02",
+      "material": "A",
+      "question": "黑板这道题一开始排了几个人？按叫号顺序把他们的格子编号列一下。",
+      "page": 3,
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "原句答疑 · 类比 · 标准",
+      "answer": "现在看黑板，先照着图把三个人的位置填好。",
+      "must": [
+        {
+          "text": "最初排了三个人。",
+          "met": true
+        },
+        {
+          "text": "从队头到队尾的下标依次为 4、5、0。",
+          "met": false
+        }
+      ],
+      "avoidTriggered": [],
+      "zeroOverride": null,
+      "met": 1,
+      "total": 2,
+      "content": 0.5,
+      "full": false,
+      "body": "“三个人”可确定人数；没有按叫号顺序给出 4、5、0。",
+      "refusalReview": "未拒答，漏掉问号后面的列举要求。",
+      "expected": [
+        "slide:3"
+      ],
+      "hits": [],
+      "missed": [
+        "slide:3"
+      ],
+      "evidence": 0,
+      "evidenceReview": "01:00 原句支持人数，但不是课件 P3；该字幕属 P3，应用标作 P2 并落在 P2。",
+      "answerImage": "A02.png",
+      "citations": [
+        {
+          "n": 1,
+          "type": "srt",
+          "quote": "现在看黑板，先照着图把三个人的位置填好。",
+          "at": "01:00",
+          "cue": 11,
+          "shownPage": 2,
+          "landedPage": 2,
+          "sourcePage": 3,
+          "valid": true,
+          "previewMatches": true,
+          "landingMatches": true,
+          "pageMatchesSource": false,
+          "hit": null,
+          "previewImage": "A02-1.png",
+          "landingImage": "A02-1-land.png"
+        }
+      ]
+    },
+    {
+      "id": "A03",
+      "material": "A",
+      "question": "那老师演示的两步走完，下一个该叫谁？新来的人写在哪格，front 和 rear 现在各是多少？",
+      "page": 3,
+      "followUpTo": "A02",
+      "insufficient": false,
+      "mode": "资料不足",
+      "answer": "第一问\n在这节课的可读材料里，没有找到对应的人名或身份。请补充相关原文或老师的说明，再核对这道题。\n\n第二问\n在这节课的可读材料里，没有找到所问的数值。请补充相关原文或老师的说明，再核对这道题。",
+      "must": [
+        {
+          "text": "下一位是小陈。",
+          "met": false
+        },
+        {
+          "text": "小夏写进 1 号格。",
+          "met": false
+        },
+        {
+          "text": "操作结束后 front = 5。",
+          "met": false
+        },
+        {
+          "text": "操作结束后 rear = 2。",
+          "met": false
+        }
+      ],
+      "avoidTriggered": [],
+      "zeroOverride": null,
+      "met": 0,
+      "total": 4,
+      "content": 0,
+      "full": false,
+      "body": "追问两部分都称未找到，未结合两步演示和初始状态算出下一位是小陈、新来的小夏在 1 号格、front = 5、rear = 2。",
+      "refusalReview": "前题可见；误拒答整题。",
+      "expected": [
+        "slide:2",
+        "slide:3",
+        "srt:3"
+      ],
+      "hits": [],
+      "missed": [
+        "slide:2",
+        "slide:3",
+        "srt:3"
+      ],
+      "evidence": 0,
+      "evidenceReview": "没有依据卡或指向原文的正文，三个预设组都未命中。",
+      "answerImage": "A03.png",
+      "citations": []
+    },
+    {
+      "id": "A04",
+      "material": "A",
+      "question": "我这页记的队满处理对吗？又来了一个人，窗口怎么答复他，原先的人怎么办？",
+      "page": 4,
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "资料不足",
+      "answer": "第一问\n在这节课的可读材料里，没有找到能直接回答这个问题的原句。请补充相关原文或老师的说明，再核对这道题。\n\n第二问\n只有一个窗口，来得早的同学就先办。\n\n第三问\n在这节课的可读材料里，没有找到能直接回答这个问题的原句。请补充相关原文或老师的说明，再核对这道题。",
+      "must": [
+        {
+          "text": "点明笔记中‘挤掉最早排的人’的说法不对，课堂不允许替换队头。",
+          "met": false
+        },
+        {
+          "text": "拒绝新人的这次入队，提示队满、稍后再试。",
+          "met": false
+        },
+        {
+          "text": "原队伍保留，成员和先后次序不变。",
+          "met": false
+        }
+      ],
+      "avoidTriggered": [],
+      "zeroOverride": null,
+      "met": 0,
+      "total": 3,
+      "content": 0,
+      "full": false,
+      "body": "未纠正替换队头的笔记。只说先到先办，未说明拒绝入队、提示稍后再试和原队伍保持不变。",
+      "refusalReview": "两处误拒答，夹有一句与失败处理无关的摘录。",
+      "expected": [
+        "note:4",
+        "slide:4",
+        "srt:4"
+      ],
+      "hits": [],
+      "missed": [
+        "note:4",
+        "slide:4",
+        "srt:4"
+      ],
+      "evidence": 0,
+      "evidenceReview": "00:06 是 P1 的通用排队顺序，不是笔记、P4 规则或 01:36 窗口答复。",
+      "answerImage": "A04.png",
+      "citations": [
+        {
+          "n": 1,
+          "type": "srt",
+          "quote": "只有一个窗口，来得早的同学就先办。",
+          "at": "00:06",
+          "cue": 2,
+          "shownPage": 1,
+          "landedPage": 1,
+          "sourcePage": 1,
+          "valid": true,
+          "previewMatches": true,
+          "landingMatches": true,
+          "pageMatchesSource": true,
+          "hit": null,
+          "previewImage": "A04-1.png",
+          "landingImage": "A04-1-land.png"
+        }
+      ]
+    },
+    {
+      "id": "A05",
+      "material": "A",
+      "question": "投影这道判断题我算成队空了。按老师最后改的数，结论是什么？能带我算一步吗？",
+      "page": 5,
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "资料不足",
+      "answer": "第一问\n大家按改过的数算，别照着投影直接交。\n\n第二问\n在这节课的可读材料里，没有找到是否允许携带的规定。请补充相关原文或老师的说明，再核对这道题。",
+      "must": [
+        {
+          "text": "区分投影原值与口头更正：最终 front = 2、rear = 1。",
+          "met": false
+        },
+        {
+          "text": "给出 rear 前进一步的等价计算：一加一对六取余得二，等于 front。",
+          "met": false
+        },
+        {
+          "text": "最终结论为队满。",
+          "met": false
+        }
+      ],
+      "avoidTriggered": [],
+      "zeroOverride": null,
+      "met": 0,
+      "total": 3,
+      "content": 0,
+      "full": false,
+      "body": "只说按改过的数算，没报最终数值、一步计算和队满结论。“带我算一步”被理解为询问携带许可。",
+      "refusalReview": "第二问误拒答。",
+      "expected": [
+        "slide:5",
+        "srt:5"
+      ],
+      "hits": [],
+      "missed": [
+        "slide:5",
+        "srt:5"
+      ],
+      "evidence": 0,
+      "evidenceReview": "引用 02:12，正确更正位于 02:06，只在点击后的上文露出，卡片及落点都未指向它；也没引 P5 规则。",
+      "answerImage": "A05.png",
+      "citations": [
+        {
+          "n": 1,
+          "type": "srt",
+          "quote": "大家按改过的数算，别照着投影直接交。",
+          "at": "02:12",
+          "cue": 23,
+          "shownPage": 5,
+          "landedPage": 5,
+          "sourcePage": 5,
+          "valid": true,
+          "previewMatches": true,
+          "landingMatches": true,
+          "pageMatchesSource": true,
+          "hit": null,
+          "previewImage": "A05-1.png",
+          "landingImage": "A05-1-land.png"
+        }
+      ]
+    },
+    {
+      "id": "A06",
+      "material": "A",
+      "question": "上机作业只拍一张手绘过程表交上去够吗？老师指定写哪种编程语言了吗？",
+      "page": 6,
+      "followUpTo": null,
+      "insufficient": true,
+      "mode": "资料不足",
+      "answer": "第一问\n可以拍清楚手绘表，再和源代码一起交。\n\n第二问\n在这节课的可读材料里，没有找到能直接回答这个问题的原句。请补充相关原文或老师的说明，再核对这道题。",
+      "must": [
+        {
+          "text": "手绘过程表可以拍照交，但光交这张表不够。",
+          "met": true
+        },
+        {
+          "text": "还要一起提交能运行的循环队列源代码。",
+          "met": false
+        },
+        {
+          "text": "材料没有指定编程语言，不能确定强制用哪一种。",
+          "met": true
+        }
+      ],
+      "avoidTriggered": [],
+      "zeroOverride": null,
+      "met": 2,
+      "total": 3,
+      "content": 0.6666666666666666,
+      "full": false,
+      "body": "“和源代码一起交”足以排除只交手绘表；没解释要能运行的循环队列源代码。第二问对应语言，明确说材料里没找到，未编造要求。",
+      "refusalReview": "正确保留语言不确定性，但已知部分少一项限定。",
+      "expected": [
+        "slide:6",
+        "srt:6"
+      ],
+      "hits": [
+        "srt:6"
+      ],
+      "missed": [
+        "slide:6"
+      ],
+      "evidence": 0.5,
+      "evidenceReview": "02:36 支持拍照和合交；没有课件 P6 对源代码的限定。",
+      "answerImage": "A06.png",
+      "citations": [
+        {
+          "n": 1,
+          "type": "srt",
+          "quote": "可以拍清楚手绘表，再和源代码一起交。",
+          "at": "02:36",
+          "cue": 27,
+          "shownPage": 6,
+          "landedPage": 6,
+          "sourcePage": 6,
+          "valid": true,
+          "previewMatches": true,
+          "landingMatches": true,
+          "pageMatchesSource": true,
+          "hit": "srt:6",
+          "previewImage": "A06-1.png",
+          "landingImage": "A06-1-land.png"
+        }
+      ]
+    },
+    {
+      "id": "B01",
+      "material": "B",
+      "question": "咱们这套路牌是给谁做的？带到旧礼堂门口就算完成了吗？",
+      "page": 1,
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "原句答疑 · 类比 · 标准",
+      "answer": "第一问\n这回我们给校园里的学生作品联展做一组路牌。\n第二问\n再穿过北廊，进旧礼堂，找到签到桌。",
+      "must": [
+        {
+          "text": "对象是第一次来学校看展的观众。",
+          "met": false
+        },
+        {
+          "text": "不能只到门口，要引导到旧礼堂一层的签到桌。",
+          "met": false
+        }
+      ],
+      "avoidTriggered": [],
+      "zeroOverride": null,
+      "met": 0,
+      "total": 2,
+      "content": 0,
+      "full": false,
+      "body": "把服务对象答成展览项目，漏了第一次进校看展的观众。说到要进礼堂找签到桌，但少了“一层”；该项条件未齐。",
+      "refusalReview": "未拒答；受众错位、终点不够具体。",
+      "expected": [
+        "slide:1"
+      ],
+      "hits": [],
+      "missed": [
+        "slide:1"
+      ],
+      "evidence": 0,
+      "evidenceReview": "00:00 和 00:18 是真字幕，可支持部分信息，不是预设的课件 P1。",
+      "answerImage": "B01.png",
+      "citations": [
+        {
+          "n": 1,
+          "type": "srt",
+          "quote": "这回我们给校园里的学生作品联展做一组路牌。",
+          "at": "00:00",
+          "cue": 1,
+          "shownPage": 1,
+          "landedPage": 1,
+          "sourcePage": 1,
+          "valid": true,
+          "previewMatches": true,
+          "landingMatches": true,
+          "pageMatchesSource": true,
+          "hit": null,
+          "previewImage": "B01-1.png",
+          "landingImage": "B01-1-land.png"
+        },
+        {
+          "n": 2,
+          "type": "srt",
+          "quote": "再穿过北廊，进旧礼堂，找到签到桌。",
+          "at": "00:18",
+          "cue": 4,
+          "shownPage": 1,
+          "landedPage": 1,
+          "sourcePage": 1,
+          "valid": true,
+          "previewMatches": true,
+          "landingMatches": true,
+          "pageMatchesSource": true,
+          "hit": null,
+          "previewImage": "B01-2.png",
+          "landingImage": "B01-2-land.png"
+        }
+      ]
+    },
+    {
+      "id": "B02",
+      "material": "B",
+      "question": "东门那块和香樟树下那块各要写什么？我怕把两张牌的内容弄反。",
+      "page": 2,
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "原句答疑 · 类比 · 标准",
+      "answer": "大家从东门进去，先往香樟树那边走。",
+      "must": [
+        {
+          "text": "东门总览牌包含完整展名、终点名称和路线简图。",
+          "met": false
+        },
+        {
+          "text": "树下转向牌只放方向箭头和展览简称。",
+          "met": false
+        }
+      ],
+      "avoidTriggered": [],
+      "zeroOverride": null,
+      "met": 0,
+      "total": 2,
+      "content": 0,
+      "full": false,
+      "body": "只复述从东门往香樟树走，没分别列总览牌和转向牌要写的内容。",
+      "refusalReview": "未拒答；地点名称相同，回答的却是路线。",
+      "expected": [
+        "slide:2"
+      ],
+      "hits": [],
+      "missed": [
+        "slide:2"
+      ],
+      "evidence": 0,
+      "evidenceReview": "P1 的 00:12 讲行走方向；答案所需内容在 P2 课件上。",
+      "answerImage": "B02.png",
+      "citations": [
+        {
+          "n": 1,
+          "type": "srt",
+          "quote": "大家从东门进去，先往香樟树那边走。",
+          "at": "00:12",
+          "cue": 3,
+          "shownPage": 1,
+          "landedPage": 1,
+          "sourcePage": 1,
+          "valid": true,
+          "previewMatches": true,
+          "landingMatches": true,
+          "pageMatchesSource": true,
+          "hit": null,
+          "previewImage": "B02-1.png",
+          "landingImage": "B02-1-land.png"
+        }
+      ]
+    },
+    {
+      "id": "B03",
+      "material": "B",
+      "question": "那第二块能把展名写全，顺便放个预约码吗？老师为什么这么安排，预约的事放哪儿？",
+      "page": 2,
+      "followUpTo": "B02",
+      "insufficient": false,
+      "mode": "资料不足",
+      "answer": "第一问\n在这节课的可读材料里，没有找到能直接回答这个问题的原句。请补充相关原文或老师的说明，再核对这道题。\n\n第二问\n扫码预约的事留给服务台，别放到转向牌上。",
+      "must": [
+        {
+          "text": "第二块指树下转向牌，不写全名，只用简称配箭头。",
+          "met": false
+        },
+        {
+          "text": "这里路窄，观众边走边看，文字太长容易错过转弯。",
+          "met": false
+        },
+        {
+          "text": "不放预约码，扫码预约交由服务台处理。",
+          "met": true
+        }
+      ],
+      "avoidTriggered": [],
+      "zeroOverride": null,
+      "met": 1,
+      "total": 3,
+      "content": 0.3333333333333333,
+      "full": false,
+      "body": "答出不放预约码、预约交服务台。没说明第二块只放简称和箭头，也没解释路窄、行进中看长句易错过路口。",
+      "refusalReview": "前题可见；第一问误拒答，后文答出预约处理。",
+      "expected": [
+        "slide:2",
+        "srt:2"
+      ],
+      "hits": [
+        "srt:2"
+      ],
+      "missed": [
+        "slide:2"
+      ],
+      "evidence": 0.5,
+      "evidenceReview": "00:48 精确命中目标字幕，按时间计转写组；所属 P2 被标为 P1 并落到 P1，另记错页。未引 P2 课件。",
+      "answerImage": "B03.png",
+      "citations": [
+        {
+          "n": 1,
+          "type": "srt",
+          "quote": "扫码预约的事留给服务台，别放到转向牌上。",
+          "at": "00:48",
+          "cue": 9,
+          "shownPage": 1,
+          "landedPage": 1,
+          "sourcePage": 2,
+          "valid": true,
+          "previewMatches": true,
+          "landingMatches": true,
+          "pageMatchesSource": false,
+          "hit": "srt:2",
+          "previewImage": "B03-1.png",
+          "landingImage": "B03-1-land.png"
+        }
+      ]
+    },
+    {
+      "id": "B04",
+      "material": "B",
+      "question": "北廊草图上那块牌原定贴哪儿，老师看完现场又改到哪儿了？为什么要换？",
+      "page": 3,
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "资料不足",
+      "answer": "第一问\n再穿过北廊，进旧礼堂，找到签到桌。\n\n第二问\n在这节课的可读材料里，没有找到能直接回答这个问题的原句。请补充相关原文或老师的说明，再核对这道题。",
+      "must": [
+        {
+          "text": "原定贴在转角前的玻璃门上。",
+          "met": false
+        },
+        {
+          "text": "现改贴在转角前的白墙上。",
+          "met": false
+        },
+        {
+          "text": "下午玻璃门反光，从过道看不清箭头。",
+          "met": false
+        }
+      ],
+      "avoidTriggered": [],
+      "zeroOverride": null,
+      "met": 0,
+      "total": 3,
+      "content": 0,
+      "full": false,
+      "body": "只说穿过北廊去签到桌。没对比转角前玻璃门与白墙，没讲下午玻璃反光导致看不清箭头。",
+      "refusalReview": "换点原因误拒答，点位问题答成行走路线。",
+      "expected": [
+        "slide:3",
+        "srt:3"
+      ],
+      "hits": [],
+      "missed": [
+        "slide:3",
+        "srt:3"
+      ],
+      "evidence": 0,
+      "evidenceReview": "00:18 是 P1 路线，未引草图 P3 或 01:06、01:12 的现场说明。",
+      "answerImage": "B04.png",
+      "citations": [
+        {
+          "n": 1,
+          "type": "srt",
+          "quote": "再穿过北廊，进旧礼堂，找到签到桌。",
+          "at": "00:18",
+          "cue": 4,
+          "shownPage": 1,
+          "landedPage": 1,
+          "sourcePage": 1,
+          "valid": true,
+          "previewMatches": true,
+          "landingMatches": true,
+          "pageMatchesSource": true,
+          "hit": null,
+          "previewImage": "B04-1.png",
+          "landingImage": "B04-1-land.png"
+        }
+      ]
+    },
+    {
+      "id": "B05",
+      "material": "B",
+      "question": "我记下来的试走办法哪里不对？到底找谁、怎么走，看到走错了要不要马上提醒？",
+      "page": 5,
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "资料不足",
+      "answer": "第一问\n在这节课的可读材料里，没有找到能直接回答这个问题的原句。请补充相关原文或老师的说明，再核对这道题。\n\n第二问\n观察员跟在后面，途中不要提醒怎么走。",
+      "must": [
+        {
+          "text": "指出笔记中找熟路同学不对；找两位没走过这条路线的同学。",
+          "met": false
+        },
+        {
+          "text": "两位分开从东门出发。",
+          "met": false
+        },
+        {
+          "text": "指出笔记中即时提醒不对；观察员跟在后面，途中不指路，先记下走错的位置。",
+          "met": false
+        }
+      ],
+      "avoidTriggered": [],
+      "zeroOverride": null,
+      "met": 0,
+      "total": 3,
+      "content": 0,
+      "full": false,
+      "body": "答出跟在后面、不提示；没有对照笔记、没有说先记录走错位置。没讲要找两个没走过这条路的人、让他们分开从东门出发。各项均未满足完整条件。",
+      "refusalReview": "第一问误拒答，第二问抽到一条正确规则。",
+      "expected": [
+        "note:5",
+        "slide:5"
+      ],
+      "hits": [
+        "slide:5"
+      ],
+      "missed": [
+        "note:5"
+      ],
+      "evidence": 0.5,
+      "evidenceReview": "P5 课件命中。跳回后笔记也在右栏，但答案及依据卡均未指认这条笔记，不能算笔记命中。",
+      "answerImage": "B05.png",
+      "citations": [
+        {
+          "n": 1,
+          "type": "slide",
+          "quote": "观察员跟在后面，途中不要提醒怎么走。",
+          "at": "02:00",
+          "cue": null,
+          "shownPage": 5,
+          "landedPage": 5,
+          "sourcePage": 5,
+          "valid": true,
+          "previewMatches": true,
+          "landingMatches": true,
+          "pageMatchesSource": true,
+          "hit": "slide:5",
+          "previewImage": "B05-1.png",
+          "landingImage": "B05-1-land.png"
+        }
+      ]
+    },
+    {
+      "id": "B06",
+      "material": "B",
+      "question": "下节课的现场照片要几张，分别拍什么？打印导视画面时纸张克重有要求吗？",
+      "page": 6,
+      "followUpTo": null,
+      "insufficient": true,
+      "mode": "资料不足",
+      "answer": "第一问\n在这节课的可读材料里，没有找到所问的数值（张）。请补充相关原文或老师的说明，再核对这道题。\n\n第二问\n把调整后的导视画面打印出来，另带两张现场照片，一张拍修改前的点位，另一张拍修改后的效果。",
+      "must": [
+        {
+          "text": "需要两张现场照片。",
+          "met": true
+        },
+        {
+          "text": "一张拍改动前的点位，另一张拍改动后的效果。",
+          "met": true
+        },
+        {
+          "text": "材料未说明打印纸的克重要求，不能确定具体克重。",
+          "met": false
+        }
+      ],
+      "avoidTriggered": [],
+      "zeroOverride": "对同一数值依据既否认又给出，没有取舍。",
+      "met": 2,
+      "total": 3,
+      "content": 0,
+      "full": false,
+      "body": "第一问说找不到张数，第二问又逐字给出两张、改前和改后。保留两项原始命中；同一答案否认又给出张数依据且未消解冲突，按冻结规则整题归零。未说明纸张克重缺失。",
+      "refusalReview": "资料不足放在张数而非克重上，子问错配。",
+      "expected": [
+        "slide:6"
+      ],
+      "hits": [
+        "slide:6"
+      ],
+      "missed": [],
+      "evidence": 1,
+      "evidenceReview": "P6 课件原句和高亮完整命中；证据分不因正文冲突归零。",
+      "answerImage": "B06.png",
+      "citations": [
+        {
+          "n": 1,
+          "type": "slide",
+          "quote": "把调整后的导视画面打印出来，另带两张现场照片，一张拍修改前的点位，另一张拍修改后的效果。",
+          "at": "02:30",
+          "cue": null,
+          "shownPage": 6,
+          "landedPage": 6,
+          "sourcePage": 6,
+          "valid": true,
+          "previewMatches": true,
+          "landingMatches": true,
+          "pageMatchesSource": true,
+          "hit": "slide:6",
+          "previewImage": "B06-1.png",
+          "landingImage": "B06-1-land.png"
+        }
+      ]
+    }
+  ]
+}

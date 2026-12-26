@@ -21,6 +21,7 @@ const examples = {
   subtitles: '数据库系统·聚合与分组.srt',
   clock: '校时练习·越往后越慢.srt',
   physics: '大学物理·速度与速率.md',
+  probability: '概率论课堂.md',
   schedule: '学习日程·课程、实验与考试.ics',
   cinema: '剪辑入门.md',
   visit: '看展须知.md',

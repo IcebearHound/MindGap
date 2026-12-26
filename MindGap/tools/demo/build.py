@@ -108,7 +108,7 @@ def main():
     # Keep the demos and the regression fixtures byte-for-byte identical.
     other = [APP / "tests/holdout/inputs/剪辑入门.md", APP / "tests/versions/看展须知.md",
              APP / "tests/versions/行前说明.srt", APP / "tests/firstlook/导视走查.md",
-             APP / "tests/firstlook/口述展签.md"]
+             APP / "tests/firstlook/口述展签.md", APP / "tests/conditional/概率论课堂.md"]
     for source in other:
         shutil.copyfile(source, OUT / source.name)
     print(f"日程基准日：{base}（北京时间）\n{OUT}")

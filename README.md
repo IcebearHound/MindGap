@@ -21,7 +21,13 @@
 
 如果课件、字幕和笔记给出的说法不一致，用[看展案例](MindGap/tests/versions/README.md)检查它能否分别指出三处原文。[72 题复测记录与复验方法](MindGap/docs/VALIDATION.md)把答全、回查和缺项提示分开记录。
 
-对照[两份陌生讲义的首测](MindGap/tests/firstlook/README.md)，看看有出处的答案漏掉了什么。想在课堂里比较，可用[离线试用包](MindGap/tools/field/README.md)记录学生找到课件和原声的用时，再收起资料，让他们独立做一道新题。
+对照[两份陌生讲义](MindGap/tests/firstlook/README.md)和[两节带字幕与笔记的模拟课](MindGap/tests/classroom/README.md)，看看有出处的答案漏掉了什么。想在课堂里比较，可用[离线试用包](MindGap/tools/field/README.md)记录学生找到课件和原声的用时，再收起资料，让他们独立做一道新题。
+
+## 离开原题，还会算吗？
+
+导入[概率论课堂](MindGap/tests/conditional/概率论课堂.md)，在 P2 点「AI 讲解 → 分母为什么变」。下雨时带伞有 18 天，晴天带伞有 12 天。已知带伞和已知下雨，分别该把哪些天算进分母？打开[换条件验证](MindGap/docs/CONDITIONAL.md)，点选计数格，再把条件反过来。
+
+用[我来答](MindGap/docs/ANSWERS.md)写下自己的判断，挑选能验证它的 P2 计数和 P3 方法。做成[复习卡](MindGap/docs/PRACTICE.md)后，个人卡背与原文分开核对。想知道自己能不能独立做出来，在「复习 → 从课件出题」换一组场景和数据。
 
 ## 三个入口，一份可带走的资料
 
@@ -40,4 +46,4 @@
 - **复习**：[闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
 - **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [照片隐私](MindGap/docs/PHOTO-PRIVACY.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [加密接力](MindGap/cloud/bridge/README.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
 
-当前是 0.9.5 参赛体验版。网页公开的是构建产物；源代码、测试、云端部署文件和客户端工程保存在本私有仓库。
+当前是 0.9.6 参赛体验版。网页公开的是构建产物；源代码、测试、云端部署文件和客户端工程保存在本私有仓库。

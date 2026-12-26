@@ -41,6 +41,8 @@ const slide = course.slides[page];
 
 入口按文件类型延迟加载。`.lens` 在独立 Worker 解压并解析课程索引，主界面只保留页码、术语、文字和命中位置。PPTX 读取 ZIP 目录和必要的排版部件，按页展开媒体、构造形状和释放图表。PDF.js 在 Worker 内解析，界面为当前页绘制约 400 万像素以内的画布。快速翻页短暂复用同一文档，切换后取消旧绘制并释放资源。
 
+PPTX 和课程包由[同一读取器](../studio/src/reader/archive.ts)按需打开。相邻的文件头和小段 XML 往往落在同一个区域；按 128 KiB 分块复用读取，每份已打开的压缩包最多保留 8 块。大媒体仍走流式读取。这样能减少反复向系统文件选择器索取小片段的开销，不必预先把整份课件复制进内存。[Android 模拟器计时](VALIDATION.md)记录了从选文件到可进入课堂的实际等待。
+
 [构建插件](../tools/reader/assets.ts) 供 Vite 开发服务器和客户端构建共同使用。必须保留 `reader/pdf/` 下的 `worker.js`、CMap、标准字体、ICC 与图像解码器，以及发布目录内的 `reader/pptx/` 授权文件、PDF.js 和字体等资产的许可文件。`@aiden0z/pptx-renderer` 的第三方声明包含 MTX 解码器源码地址及 MPL 许可。其余依赖随 Vite 的 `third-party.md` 分发。
 
 - 用同源 HTTPS 或本机开发服务器加载，使用 ES Worker。脚本及 Worker 以 JavaScript 返回，WASM 使用 `application/wasm`。允许同源 Worker 和本地资源请求、内联样式、图片和字体的 `blob:`/`data:` 来源、WASM 执行；不需要 JavaScript `unsafe-eval` 或外网访问。
