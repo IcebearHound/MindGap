@@ -33,6 +33,7 @@ import {
   type Transport as Mode,
 } from './files.ts';
 import { preparePhoto } from './photoPrivacy.ts';
+import { labels, partnerKind } from '../partner/message.ts';
 import type { Wire } from './wire.ts';
 
 export type Inbox = {
@@ -110,7 +111,8 @@ export function disconnect(message = '') {
   endPair = undefined;
   confirmCode = undefined;
   acceptManual = undefined;
-  const { inbox, mode } = state();
+  const { inbox: received, mode } = state();
+  const inbox = received.filter((item) => !partnerKind(item.offer));
   set(
     { ...empty, mode: message ? mode : 'wifi', stage: message ? 'error' : 'idle', status: message, inbox },
     true,
@@ -142,6 +144,15 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
         change(lane, info) {
           if (currentOp !== op) return;
           if (lane === 'from') {
+            const partner = partnerKind(info.file);
+            if (
+              info.state === 'waiting' &&
+              (partner === 'invalid' || state().inbox.some((i) => i.offer.id === info.file.id))
+            ) {
+              void client?.stop('from', 'failed').catch(() => {});
+              notify(partner === 'invalid' ? '看题文件信息不符或过大，已拒收。' : '收件箱已有这一项。', true);
+              return;
+            }
             set({ from: info });
             if (info.file.mark) {
               if (info.state !== 'waiting') {
@@ -178,7 +189,7 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
                 notify('收件箱空间不足，请先处理收到的内容。', true);
                 return;
               }
-              spot = locationNow();
+              spot = partner ? undefined : locationNow();
               auto = undefined;
               if (spot && state().cameraTarget === spot.lesson && eligible(info.file, admitted)) {
                 admitted += info.file.size;
@@ -186,7 +197,12 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
                 void client?.accept(auto).catch(() => {
                   if (currentOp === op) disconnect('未能接收照片，请重新连接。');
                 });
-              } else notify('收到传送请求 · ' + info.file.name);
+              } else
+                notify(
+                  partner
+                    ? '收到' + labels[partner] + '，请确认是否接收。'
+                    : '收到传送请求 · ' + info.file.name,
+                );
             }
           } else if (info.file.mark && info.state === 'waiting') {
             set((s) => ({ to: info, pressCount: s.pressCount + 1 }));
@@ -197,7 +213,13 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
             window.setTimeout(() => {
               if (currentOp === op) set({ resting: false });
             }, pressGap + 50);
-          } else set({ to: info });
+          } else {
+            set({ to: info });
+            const partner = partnerKind(info.file);
+            if (partner && info.state === 'declined') notify('对方已拒绝接收' + labels[partner] + '。');
+            if (partner && info.state === 'failed')
+              notify(labels[partner] + '未送达，请检查连接和收件箱空间。');
+          }
         },
         async mark(offer, kind) {
           const { pendingMark, from } = state();
@@ -239,7 +261,10 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
               .catch(() => {
                 if (state().inbox.includes(entry)) notify('照片仍在收件箱。请检查后手动加入课堂。', true);
               });
-          } else notify('已收到 · ' + file.name);
+          } else {
+            const partner = partnerKind(offer);
+            notify('已收到 · ' + (partner ? labels[partner] : file.name));
+          }
         },
         askPhoto() {
           set({ asked: true });
@@ -260,7 +285,7 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
       if (op !== currentOp) return;
       const online = state().stage === 'ready';
       disconnect(reason);
-      if (online) notify((reason || '连接已结束。') + '已接收的内容仍在收件箱。');
+      if (online) notify((reason || '连接已结束。') + '临时看题已结束，普通收件仍保留。');
     },
   });
   if (currentOp === op) endPair = stop;

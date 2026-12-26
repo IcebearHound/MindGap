@@ -16,10 +16,10 @@ export function ArithmeticCheck({ answer }: { answer: string }) {
         <b>复核算式</b>
         <span className={warnings ? css.warning : undefined}>
           {warnings
-            ? warnings + ' 式有疑点'
+            ? warnings + ' 处需核对'
             : precision
-              ? precision + ' 式需看精度'
-              : items.length + ' 式数值相符'}
+              ? precision + ' 处需检查精度'
+              : items.length + ' 处数值相符'}
         </span>
         <ChevronDown size={16} aria-hidden="true" />
       </summary>

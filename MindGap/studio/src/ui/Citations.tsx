@@ -10,7 +10,8 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
-import type { Cue, Lesson, Source } from '../core/model.ts';
+import { citationLinks } from '../study/marks.ts';
+import type { Cue, Lesson, Source, Turn } from '../core/model.ts';
 import type { Claim } from './claimLinks.ts';
 import { pause, usePlayer } from '../core/media.ts';
 import { sheet, useUI, type QuestionOrigin } from '../core/navigation.ts';
@@ -40,6 +41,35 @@ function inspect(s: Source, lesson: string, turn?: string, response?: string) {
   pause();
   const origin = response ? { lesson, response } : turn ? { lesson, turn } : undefined;
   sheet('核对原文', <CitationDetails source={s} origin={origin} />);
+}
+
+export function StudyAnswer({ lesson: l, turn: h }: { lesson: Lesson; turn: Turn }) {
+  const parts = citationLinks(h.answer, h.refs);
+  const author = h.mode.startsWith('同伴答复') ? '同伴' : '模型';
+  return (
+    <div className="rich linked-answer study-answer">
+      {parts.map((part, i) => {
+        if (typeof part === 'string') return <Rich key={i} lesson={l} page={h.page} as="span" text={part} />;
+        const { ref: s, index } = part;
+        const Icon = sourceIcon(s, l);
+        const tag = s.kind === '转写' ? precise(s.time) : (s.note ? '笔记 ' : '') + 'P' + (s.page + 1);
+        return (
+          <button
+            key={i}
+            type="button"
+            className="claim-source"
+            aria-haspopup="dialog"
+            aria-label={'核对' + author + '标注的第' + (index + 1) + '条原文，' + s.kind + '，' + tag}
+            title={'核对' + author + '标注 · ' + s.quote}
+            onClick={() => inspect(s, l.id, h.id)}
+          >
+            <Icon size={14} aria-hidden="true" />
+            {tag} · {index + 1}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 export function AnnotatedAnswer({

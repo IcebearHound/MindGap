@@ -244,7 +244,11 @@ internal sealed class StudyWindow : Form
                     using (var generation=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token))
                     {
                         if(!chats.TryAdd(request,generation))return;
-                        try {response=await LocalTutor.Generate(value,generation.Token);}
+                        var progress=new Progress<string>(stage=>{
+                            if(chats.TryGetValue(request,out var current) && current==generation && !current.IsCancellationRequested)
+                                Send(new{id,stage});
+                        });
+                        try {response=await LocalTutor.Generate(value,generation.Token,progress);}
                         catch(OperationCanceledException) when(generation.IsCancellationRequested) {return;}
                         finally {chats.Remove(request);}
                     }

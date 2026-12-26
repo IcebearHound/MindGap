@@ -94,6 +94,31 @@
 }
 .wait-time,
 .model-draft span,
+.read-options {
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 6px 14px;
+}
+.read-options .toggle + .toggle {
+  border-top: 1px solid var(--line);
+}
+.study-numbers {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border-left: 3px solid var(--accent);
+}
+.study-numbers span {
+  color: var(--sub);
+}
+.study-answer .claim-source {
+  margin: 2px 3px;
+  vertical-align: middle;
+}
 .model-caution {
   color: var(--sub);
   font-size: 0.86rem;

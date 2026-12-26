@@ -88,6 +88,8 @@ import { pressLabel, type FileState, type Lane, type Offer } from './files.ts';
 import { Pad, markStatus } from './Pad.tsx';
 import { MemoEditor, ReceivedPosition } from './Memo.tsx';
 import { readMemo } from './position.ts';
+import { labels, partnerKind } from '../partner/message.ts';
+import { Received } from '../partner/Received.tsx';
 
 const known: Record<Offer['kind'], string> = {
   photo: '课堂照片',
@@ -149,7 +151,7 @@ export function DirectCard() {
       </div>
       <p className="sub">
         {ready
-          ? '在手机上拍照，直接放进电脑正在记录的课堂。也可以互传文件、文字和整节课。'
+          ? '在课堂讲解中点「请对方看题」，也可以互传照片、文件和整节课。'
           : '手机拍板书，电脑接着记。同网或蓝牙可直传。' +
             (bridgeURL ? '两端不在同一网络时，可选加密接力。' : '')}
       </p>
@@ -493,7 +495,7 @@ function Connected() {
     if (transferPending())
       return confirmAction(
         '中止传送并断开？',
-        '正在传的文件不会保留。之前已收完的内容仍在收件箱。',
+        '正在传的文件和临时看题内容不会保留。已收完的普通文件仍在收件箱。',
         () => disconnect(),
         '断开',
       );
@@ -598,7 +600,7 @@ function Connected() {
         </div>
       )}
       <small className="sub">
-        请保持两端在前台。
+        在课堂讲解中可「请对方看题」。未保存的看题内容断开即清除。请保持两端在前台。
         {bridge
           ? 'Cloudflare 只转发加密内容，每份最多 16 MB，双向合计 48 MB（含开销）。'
           : s.mode === 'bluetooth'
@@ -620,9 +622,12 @@ export async function askPhoto() {
 function Status({ item, lane }: { item: FileState; lane: Lane }) {
   const from = lane === 'from';
   const mark = item.file.mark;
+  const partner = partnerKind(item.file);
   const pendingMark = useLink((s) => (from && mark ? s.pendingMark : undefined));
   const shot = useLink((s) => (from && s.saved?.delivery === item.file.id ? s.saved : undefined));
-  const delivery = useLink((s) => (from ? s.inbox.find((i) => i.offer.id === item.file.id) : undefined));
+  const delivery = useLink((s) =>
+    from && item.state === 'delivered' ? s.inbox.find((i) => i.offer.id === item.file.id) : undefined,
+  );
   const exchange = delivery && (delivery.offer.kind === 'sync' || delivery.offer.kind === 'reply');
   const names = {
     waiting: from ? (mark ? '请核对要标记的课堂' : '对方想发给你') : '等待对方接收',
@@ -637,7 +642,9 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
       <div className="row">
         <span className="row-icon">{from ? <ArrowDownToLine size={18} /> : <Send size={17} />}</span>
         <div className="item-text">
-          <b className="cut">{mark ? '随堂按键 · ' + pressLabel[mark] : item.file.name}</b>
+          <b className="cut">
+            {mark ? '随堂按键 · ' + pressLabel[mark] : partner ? labels[partner] : item.file.name}
+          </b>
           <small>
             {shot
               ? '已存入课堂 · P' + (shot.page + 1) + ' · ' + clock(shot.time)
@@ -686,13 +693,18 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
           ，向对方回传页码和秒数。
         </small>
       )}
+      {from && partner && item.state === 'waiting' && (
+        <small className="sub">
+          仅接收文字。查看后再决定是否{partner === 'question' ? '答复' : '保存到问答'}。
+        </small>
+      )}
       {from && item.state === 'waiting' && (
         <Btn
           icon={mark ? Flag : Download}
           tone="accent"
           onClick={() => work(() => link().accept(item.file.id))}
         >
-          {mark ? '确认标记' : '接收' + known[item.file.kind]}
+          {mark ? '确认标记' : '接收' + (partner ? labels[partner] : known[item.file.kind])}
         </Btn>
       )}
     </div>
@@ -752,29 +764,38 @@ function Deliveries({ items }: { items: Delivery[] }) {
   return (
     <div>
       <Section title="收件箱" count={items.length} icon={Inbox} />
-      <small className="sub">仅在本次打开期间保留。请及时放入课堂或另存文件。</small>
-      {items.map((item) => (
-        <Row
-          key={item.offer.id}
-          title={<span className="cut">{item.file.name}</span>}
-          sub={
-            known[item.offer.kind] +
-            ' · ' +
-            sizeOf(item.file.size) +
-            ' · ' +
-            new Date(item.received).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
-          }
-          icon={
-            item.offer.kind === 'photo' ? Image : item.offer.kind === 'note' ? MessageSquare : FileArchive
-          }
-          onClick={() => showItem(item)}
-        />
-      ))}
+      <small className="sub">看题内容仅在本次连接中保留。其他收件请在关闭应用前保存。</small>
+      {items.map((item) => {
+        const partner = partnerKind(item.offer);
+        return (
+          <Row
+            key={item.offer.id}
+            title={<span className="cut">{partner ? labels[partner] : item.file.name}</span>}
+            sub={
+              (partner ? '临时文字' : known[item.offer.kind]) +
+              ' · ' +
+              sizeOf(item.file.size) +
+              ' · ' +
+              new Date(item.received).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+            }
+            icon={
+              item.offer.kind === 'photo'
+                ? Image
+                : item.offer.kind === 'note' || partner
+                  ? MessageSquare
+                  : FileArchive
+            }
+            onClick={() => showItem(item)}
+          />
+        );
+      })}
     </div>
   );
 }
 function showItem(item: Delivery) {
   seenInbox(item.offer.id);
+  const partner = partnerKind(item.offer);
+  if (partner) return sheet(labels[partner], <Received item={item} />);
   sheet('收到的' + known[item.offer.kind], <OpenItem item={item} />);
 }
 function OpenItem({ item }: { item: Delivery }) {

@@ -45,7 +45,12 @@ import { sheet, toast, dismiss, work, requestClose, type Route } from '../core/n
 import { openLesson, openMap } from '../core/open.ts';
 import { exportText } from '../core/native.ts';
 import { Rich, SourceRow } from './Rich.tsx';
-import { AnnotatedAnswer, Citations } from './Citations.tsx';
+import { PartnerAsk } from '../partner/Ask.tsx';
+import { studyMode } from '../study/marks.ts';
+import { untracedNumbers, withoutMarks } from '../study/facts.ts';
+import type { Scope } from '../study/packet.ts';
+import { ArithmeticCheck } from '../arithmetic/ArithmeticCheck.tsx';
+import { AnnotatedAnswer, Citations, StudyAnswer } from './Citations.tsx';
 import { resolveCitation } from './citation.ts';
 import { claimLinks } from './claimLinks.ts';
 import { GapActions } from './GapActions.tsx';
@@ -315,6 +320,7 @@ export function Composer({
   const [text, preview] = useState(''),
     [error, setError] = useState(''),
     [done, setDone] = useState<string>();
+  const [studyScope, readScope] = useState<Scope>();
   const [hint, setHint] = useState(draft?.hint ?? !!options.hint);
   const [once, setOnce] = useState(draft?.once);
   const [retry, setRetry] = useState(options.reteach);
@@ -357,6 +363,15 @@ export function Composer({
     : onlyHint
       ? '本机提示'
       : engineName(plan?.profile ?? profile);
+  const allowReading =
+    !options.supplement &&
+    !options.checkNote &&
+    !retry &&
+    !task &&
+    !onlyHint &&
+    engine !== '语义导学' &&
+    !!profile.model &&
+    profile.model !== '@qwen';
   async function runTask() {
     if (busy || controller.current) return;
     const p = currentPlace(l);
@@ -386,6 +401,7 @@ export function Composer({
         parentId: options.parentId,
         note: options.note,
         checkNote: options.checkNote,
+        read: allowReading ? studyScope : undefined,
         hint,
         reteach: retry,
         material: options.material,
@@ -409,6 +425,7 @@ export function Composer({
           throw Error('上一个问题已删除，请重新提问。');
         x.history.push(turn);
       });
+      readScope(undefined);
       setDone(turn.id);
       setQ('');
       setHint(false);
@@ -577,7 +594,10 @@ export function Composer({
               placeholder="这一步为什么成立？也可以留空，直接讲解本页…"
               value={q}
               onFocus={pause}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setError('');
+                setQ(e.target.value);
+              }}
               maxLength={1800}
               onKeyDown={(e) => {
                 if (!e.nativeEvent.isComposing && (e.ctrlKey || e.metaKey) && e.key === 'Enter')
@@ -599,6 +619,38 @@ export function Composer({
               </button>
             </div>
           </div>
+          {!onlyHint && !options.checkNote && !options.parentId && !options.material && !retry && (
+            <PartnerAsk lesson={l} page={page} question={q.trim()} profile={profile} />
+          )}
+          {allowReading && (
+            <div className="read-options">
+              <Toggle
+                checked={!!studyScope}
+                title="这次跨页研读"
+                sub={
+                  studyScope
+                    ? '本机 Ollama 会读课件、校订或导入的转写、选中内容、上一问和学习目标。长课只读选段，可能需要几分钟。'
+                    : '对照课件和转写，让模型在回答里标出可点击的出处。'
+                }
+                onChange={(on) => {
+                  setError('');
+                  readScope(on ? 'lesson' : undefined);
+                }}
+              />
+              {studyScope &&
+                l.notes.some((n) => n.type === 'note' && !n.sample && !revisions(l).current.has(n.id)) && (
+                  <Toggle
+                    checked={studyScope === 'notes'}
+                    title="带上我的文字笔记"
+                    sub="仅本次。已另写订正的旧记不会加入。"
+                    onChange={(on) => {
+                      setError('');
+                      readScope(on ? 'notes' : 'lesson');
+                    }}
+                  />
+                )}
+            </div>
+          )}
           {!q && (
             <div className="actions prompts">
               {preset && (
@@ -724,6 +776,8 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
   const retry = !gap && h.help === '没看懂' ? reteachPlan(l, h, w.prefs) : undefined;
   const original = isReteach(h) && l.history.find((t) => t.id === h.parentId);
   const generated = generatedMode(h.mode);
+  const study = studyMode(h.mode);
+  const opaque = study && generated ? untracedNumbers(h.answer, h.question, h.refs) : [];
   const links = claimLinks(h);
   const startRetry = (onlyHint: boolean) => {
     if (!retry) return;
@@ -764,7 +818,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
       <h3 className="prompt-box">{h.question}</h3>
       {generated && !wasHint(h) && checksCount(l, h.page, h.question) && <CountCheck />}
       <div className="answer-head">
-        <Sparkles size={18} />
+        {study && !generated ? <MessageCircle size={18} /> : <Sparkles size={18} />}
         {gap && !h.mode.includes('仅本次') && !isReteach(h)
           ? h.mode
               .split(' · ')
@@ -772,11 +826,28 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
               .join(' · ')
           : h.mode}
       </div>
-      {generated && <div className="model-caution">生成内容未经核验，请对照课堂原文。</div>}
-      {links ? (
+      {generated && (
+        <div className="model-caution">
+          {study
+            ? h.refs.length
+              ? '点出处标记，对照原文核实结论。'
+              : '这次回答没有可核对的出处。请回到课堂原文确认。'
+            : '生成内容未经核验，请对照课堂原文。'}
+        </div>
+      )}
+      {study ? (
+        <StudyAnswer lesson={l} turn={h} />
+      ) : links ? (
         <AnnotatedAnswer lesson={l} page={h.page} turn={h.id} claims={links.claims} />
       ) : (
         <Rich lesson={l} page={h.page} text={h.answer} />
+      )}
+      {generated && !wasHint(h) && <ArithmeticCheck answer={study ? withoutMarks(h.answer) : h.answer} />}
+      {opaque.length > 0 && (
+        <div className="study-numbers">
+          <b>再核对一下：{opaque.join('、')}</b>
+          <span>题目和所引课件、转写里没直接找到这些数。它们可能是推算值，请检查计算过程和单位。</span>
+        </div>
       )}
       {original && !gap && !wasHint(h) && (
         <Btn
@@ -796,7 +867,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
       )}
       <ConditionalCheck lesson={l} turn={h} />
       <RingCheck lesson={l} turn={h} />
-      <Citations refs={h.refs} lesson={lesson} turn={h.id} folded={links?.complete} />
+      <Citations refs={h.refs} lesson={lesson} turn={h.id} folded={study || links?.complete} />
       {gap ? (
         <GapActions lesson={l} turn={h} />
       ) : (

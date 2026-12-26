@@ -4,8 +4,10 @@ import { eventStart, sortEvents } from './time.ts';
 
 export type ImportData =
   { name: string; type: string; size: number; url: string } | { text: string } | { error: string };
+type Stage = 'reading' | 'writing';
 type Packet = {
   id: string;
+  stage?: Stage;
   ok: boolean;
   data: unknown;
   error?: string;
@@ -23,7 +25,12 @@ export const label = android ? 'Android' : desktop ? 'Windows' : '浏览器';
 export const isAndroid = !!android;
 const waiting = new Map<
   string,
-  { resolve: (data: unknown) => void; reject: (e: Error) => void; timer: number }
+  {
+    resolve: (data: unknown) => void;
+    reject: (e: Error) => void;
+    timer: number;
+    stage?: (value: Stage) => void;
+  }
 >();
 function receive(result: Packet) {
   if (result.event) {
@@ -32,6 +39,10 @@ function receive(result: Packet) {
   }
   const req = waiting.get(result.id);
   if (!req) return;
+  if (result.stage === 'reading' || result.stage === 'writing') {
+    req.stage?.(result.stage);
+    return;
+  }
   waiting.delete(result.id);
   window.clearTimeout(req.timer);
   if (result.ok) req.resolve(result.data);
@@ -44,6 +55,7 @@ export function call<T = unknown>(
   data: unknown = {},
   timeout = 20000,
   signal?: AbortSignal,
+  stage?: (value: Stage) => void,
 ): Promise<T> {
   if (!android && !desktop) return Promise.reject(Error('请在知隙客户端中使用此功能。'));
   if (signal?.aborted) return Promise.reject(signal.reason);
@@ -65,7 +77,7 @@ export function call<T = unknown>(
   const abort = () => cancel(new DOMException('已取消。', 'AbortError'));
   const request = new Promise<T>((resolve, reject) => {
     const timer = window.setTimeout(() => cancel(Error('等待客户端响应超时。')), timeout);
-    waiting.set(id, { resolve: (v) => resolve(v as T), reject, timer });
+    waiting.set(id, { resolve: (v) => resolve(v as T), reject, timer, stage });
     signal?.addEventListener('abort', abort, { once: true });
     try {
       if (android) android.postMessage(JSON.stringify({ id, op, data }));

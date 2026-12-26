@@ -5,6 +5,10 @@ import { findEvidence, pageSource, searchSession } from './retrieval.ts';
 import { call, platform } from '../core/native.ts';
 import { tutor } from '../core/engines.ts';
 import { parseExample, explainExample, relatedExample } from './checked.ts';
+import { packet, type Scope } from '../study/packet.ts';
+import { readAnswer } from '../study/marks.ts';
+import { readLocal } from '../study/desk.ts';
+import { checkRequired, verifyRequirements } from '../study/facts.ts';
 import { turnVoice, type OneTurn } from './voice.ts';
 import { finishReteach, isReteach, reteachPlan, retryMaterial, type Reteach } from './reteach.ts';
 import { reply, shortHandout } from '../grounding/reply.ts';
@@ -40,6 +44,7 @@ export type Prompt = {
   once?: OneTurn;
   note?: string;
   checkNote?: boolean;
+  read?: Scope;
   hint?: boolean;
   reteach?: Reteach;
   material?: string;
@@ -252,6 +257,13 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
       params.checkNote || keywords.signal.aborted || (!supplement && hint) ? '语义导学' : engineName(profile);
   if (mode !== '语义导学') {
     const small = profile.model === '@qwen';
+    // The wider packet is opt-in for a single question. Never let a hint,
+    // supplementary note or keyword fallback inherit classroom-wide access.
+    const book =
+      !small && params.read && !supplement && !hint && !params.checkNote && !prior
+        ? packet(l, page, params.read, [...choices, ...(parent?.refs ?? [])])
+        : undefined;
+    if (book && !book.evidence.length) throw Error('没有可供研读的课堂文字。请先导入课件或校订自动转写。');
     const count = profile.depth === '简短' ? 65 : profile.depth === '详细' ? 265 : 150;
     const instruction = supplement
       ? '仅列出笔记未记下、但课件或转写有直接依据的 1 至 3 条要点，保留来源的时间。不要补充猜测。'
@@ -302,6 +314,7 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
           if (!running.aborted) onStage?.(s);
         };
         if (small) {
+          const holdDraft = !supplement && checkRequired(q);
           stage('正在准备本机生成引擎');
           const { generate } = await import('./local.ts');
           running.throwIfAborted();
@@ -310,10 +323,31 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
             text,
             Math.floor(count * 1.7) + 64,
             (chunk) => {
-              if (!running.aborted) onText?.(chunk);
+              if (!holdDraft && !running.aborted) onText?.(chunk);
             },
             running,
             stage,
+          );
+        }
+        if (book) {
+          stage('正在加载本机模型 · ' + book.evidence.length + ' 段课堂原文');
+          return readLocal(
+            profile.model,
+            {
+              page,
+              title: slide.title,
+              question: q,
+              previous: context,
+              selection: material,
+              level: profile.level,
+              depth: profile.depth,
+              style: profile.style,
+              goal: prefs.goal,
+            },
+            book,
+            running,
+            (name) =>
+              stage(name === 'reading' ? '本机模型正在对照课堂材料' : '正在撰写讲解，完成后核对出处编号'),
           );
         }
         stage('正在等待本机 Ollama 回复');
@@ -323,9 +357,21 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
       params.guide,
     );
     if (generated === null) mode = '语义导学';
-    else {
+    else if (book) {
+      const linked = readAnswer(generated, book.evidence);
+      answer = linked.answer;
+      refs = linked.refs;
+      mode = ['模型生成', '研读', book.partial && '选段', linked.unknown && '部分编号无效', mode]
+        .filter(Boolean)
+        .join(' · ');
+    } else {
       mode = '模型生成 · ' + mode;
-      answer = generated;
+      answer = supplement
+        ? generated
+        : verifyRequirements(generated, q, [
+            slide.text,
+            ...refs.filter((r) => !r.note && (r.kind === '课件' || r.kind === '转写')).map((r) => r.quote),
+          ]);
     }
   }
   if (mode === '语义导学') {
