@@ -17,8 +17,11 @@ def lesson(a, phone):
     expect(a.top).to_contain_text("8 段文字")
     a.tap("采用这版对齐", a.top)
     expect(a.l(".cue-list .cue").first).to_contain_text("八个格子")
+    if phone:
+        a.tap("下一页")
+        expect(a.l(".page-rocker b")).to_have_text("2")
     a.tab("AI 讲解")
-    question = "看投影判断题，改过以后队空还是队满？" if phone else "演示的三步做完，front 和 rear 各是多少？"
+    question = "按老师更正后的数据，这道题是队空还是队满？" if phone else "演示的三步做完，front 和 rear 各是多少？"
     a.l(".chat-input textarea").fill(question)
     a.tap("发送问题")
     expect(a.l(".answer-head")).to_contain_text("队列推演", timeout=95000)

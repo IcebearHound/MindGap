@@ -6,7 +6,7 @@ import { readExample } from './read.ts';
 export function restore(lesson: Lesson, turn: Turn) {
   if (!/^队列推演(?: · |$)/.test(turn.mode) || turn.mode.includes('启发') || !turn.refs.length) return;
   const parent = lesson.history.find((t) => t.id === turn.parentId);
-  const x = readExample(lesson, turn.question, parent?.question);
+  const x = readExample(lesson, turn.question, parent?.question, turn.page);
   if (!x || x.refs.length !== turn.refs.length) return;
   if (
     !turn.refs.every(

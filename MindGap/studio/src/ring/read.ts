@@ -31,7 +31,11 @@ const location = /黑板|板书/;
 const position =
   /front|rear|指针|队头|队首|队尾|下标|几[个人位]|多少|顺序|次序|排序|谁|哪[一几]?[格个人位]|编号|长度|空满|状态|队满|队空|位置/i;
 
-function target(question: string, context: string) {
+// A deictic question is about the displayed exercise, not a similarly
+// named one on another slide or in the parent branch.
+const here = /这(?:一|个)?(?:道|个|小)?题|本题|本页|这(?:一)?页|这张(?:幻灯片|投影片)|(?:当前|本)页的?例题/;
+
+function target(question: string, context: string, slide?: Lesson['slides'][number]) {
   const q = compact(question);
   if (
     q.length > 500 ||
@@ -40,7 +44,16 @@ function target(question: string, context: string) {
     )
   )
     return;
-  const test = judgement.test(q) || /投影|判[满空]/.test(q) || (change.test(q) && judgement.test(context));
+  const local = here.test(q);
+  const corrected = change.test(q) || /改正|改完|订正|修订|改口/.test(q);
+  const test =
+    judgement.test(q) ||
+    /投影|判[满空]/.test(q) ||
+    (local
+      ? !!slide &&
+        judgement.test(compact(slide.title + '。' + slide.text)) &&
+        /队空|队满|空还是满|队列|指针|front|rear/i.test(q)
+      : corrected && judgement.test(context));
   const start = beginning.test(q);
   const nth = demoStep.exec(q) ?? countSteps.exec(q) ?? done.exec(q);
   const run = !/演示前/.test(q) && (nth || /演示|操作后|操作完|执行后|走完|做完|这几步/.test(q));
@@ -52,7 +65,7 @@ function target(question: string, context: string) {
       !/队空|队满|空还是满|判[空满]|怎么判|算|状态|结果|结论|答案|指针|front|rear/i.test(q)
     )
       return;
-    return { kind: 'judge' as const, needChange: change.test(q) };
+    return { kind: 'judge' as const, needChange: corrected };
   }
   if (!position.test(q) || (start && run) || !/队|front|rear|叫号|下标|格|指针|排了|排着/i.test(q + context))
     return;
@@ -275,8 +288,15 @@ function sameVisit(lesson: Lesson, cues: Cue[], named = false) {
   return segmentAt(lesson, cues.at(-1)!.start).index === first.index;
 }
 
-export function readExample(lesson: Lesson, question: string, context = ''): Example | undefined {
-  const task = target(question, context);
+export function readExample(
+  lesson: Lesson,
+  question: string,
+  context = '',
+  page?: number,
+): Example | undefined {
+  const slide = page === undefined ? undefined : lesson.slides[page];
+  if (slide && slide.text.length > 12000) return;
+  const task = target(question, context, slide);
   if (
     !task ||
     lesson.slides.length > 80 ||
@@ -292,7 +312,7 @@ export function readExample(lesson: Lesson, question: string, context = ''): Exa
   const rules = convention(sheets);
   if (!rules) return;
   const found = stem(sheets, rules.size, task.kind === 'judge');
-  if (!found) return;
+  if (!found || (here.test(compact(question)) && found.sheet.page !== page)) return;
   const { sheet, original } = found;
   const sources = [...new Set([sheet, rules.rule])];
   if (sources.some(({ quote, page }) => quote.length > 1200 || lesson.slides[page].title.includes(quote)))

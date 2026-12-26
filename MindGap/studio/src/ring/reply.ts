@@ -152,7 +152,7 @@ function explain(x: Example & { kind: 'board' }, q: Request, question: string) {
 
 export function ringReply(input: GuideInput): (Guide & { mode: '队列推演' }) | undefined {
   if (input.material || !input.lesson.slides[input.page]) return;
-  const x = readExample(input.lesson, input.question, input.context);
+  const x = readExample(input.lesson, input.question, input.context, input.page);
   if (!x) return;
   const q = ask(input);
   if (q.wanted || q.counter) return;

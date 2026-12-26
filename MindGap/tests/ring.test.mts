@@ -233,6 +233,44 @@ test('重开讲解必须还能回到原证据，字幕已更正、引用缺失�
   assert.equal(restore(l, t), undefined);
 });
 
+test('指「这题」就核本页，不偷换成上文或另一页题面；练习也按原提问页重新核对', () => {
+  const lesson = fixture();
+  const base = {
+    lesson,
+    profile: defaults,
+    refs: [],
+    hint: false,
+    context: '演示的三步做完，front 和 rear 各是多少？',
+  };
+  const question = '按老师更正后的数据，这道题是队空还是队满？';
+  for (const wording of [
+    question,
+    '本页改完，指针现在是队满吗？',
+    '这题是空还是满？',
+    '老师订正后，这一页是队空还是队满？',
+  ]) {
+    const result = ringReply({ ...base, question: wording, page: 1 })!;
+    assert.ok(result, wording);
+    assert.match(result.answer, /front = 1，rear = 0.*队满/);
+    assert.equal(result.refs[0].page, 1);
+    const turn = {
+      ...result,
+      page: 1,
+      question: wording,
+      mode: '队列推演 · 类比 · 标准',
+      parentId: null,
+    } as Turn;
+    assert.equal(restore(lesson, turn)?.front, 1);
+    assert.equal(restore(lesson, { ...turn, page: 2 }), undefined);
+    assert.equal(ringReply({ ...base, question: wording, page: 2, context: judge }), undefined);
+  }
+  for (const q of ['如果这道题的 front 为 4，队满吗？', '本页演示后是队空吗？', '这道题的标准答案是？'])
+    assert.equal(ringReply({ ...base, question: q, page: 1 }), undefined);
+  lesson.cues = [];
+  assert.equal(ringReply({ ...base, question, page: 1 }), undefined);
+  assert.equal(ringReply({ ...base, question: '本页改完，队空还是队满？', page: 1 }), undefined);
+});
+
 test('小容量穷举：空不能出、满不能入；换条件每个目标只有一解', () => {
   for (let size = 2; size <= 16; size++)
     for (let front = 0; front < size; front++)
