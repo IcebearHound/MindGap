@@ -9,7 +9,7 @@
 1. 打开《聚合与分组》第 3 页。小林重修一次，选课表里有两行，应该算几门课？把第二行课程号改成空值，观察三种计数的变化。
 2. 点「没跟上」，再打开笔记的时间戳。换到「AI 讲解」，输入 `course_id=[DB01, DB01, NULL, OS02]，三种 COUNT 各是多少？`。点「换条件验证」，追加一行空值，先猜哪一个数会变。
 3. 到第 4 页，进入「闭卷复习」。先写出没选课时为什么会出现 1 和 0，再对照原话；点证据能听到相应片段。另可在「对话地图」对照重修和左连接两条追问。
-4. 有两台设备时，在同一 Wi-Fi 下打开「设备互联」。电脑打开「照片直入本课」，手机拍一张测试纸。电脑按收到邀请时的页码和秒数保存，不用离开课堂。
+4. 有两台设备时，在同一 Wi-Fi 下打开「设备互联」。电脑打开「照片直入本课」，手机拍一张测试纸。电脑按收到传送请求时的页码和秒数保存。还可以从手机打开「随堂按键 → 没跟上」，电脑确认后，手机会显示记录的位置。
 
 内置三节可移除示例课，数据库课含约 75 秒合成语音。示例记录不计入个人学习表现。也可以直接从课件、空白课堂或录音开始。
 
@@ -28,7 +28,7 @@
 ## 设计与实现
 
 - **课堂**：[原页阅读](MindGap/docs/READER.md) · [时间与内容对齐](MindGap/docs/ALIGNMENT.md) · [转写与 OCR](MindGap/docs/PERCEPTION.md) · [转写校订](MindGap/docs/PROOFING.md) · [板书矫正](MindGap/docs/PHOTO.md) · [手写批注](MindGap/docs/INK.md)
-- **问答**：[语义检索](MindGap/docs/RETRIEVAL.md) · [原文精讲](MindGap/docs/GROUNDING.md) · [条件复算](MindGap/docs/CHECKED.md) · [引用核对](MindGap/docs/CITATIONS.md) · [同题重讲](MindGap/docs/RETEACH.md) · [对话地图](MindGap/docs/MAP.md)
+- **问答**：[语义检索](MindGap/docs/RETRIEVAL.md) · [原文精讲](MindGap/docs/GROUNDING.md) · [条件复算](MindGap/docs/CHECKED.md) · [引用核对](MindGap/docs/CITATIONS.md) · [同题重讲](MindGap/docs/RETEACH.md) · [模型切换与复算](MindGap/docs/GENERATION.md) · [对话地图](MindGap/docs/MAP.md)
 - **复习**：[闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
 - **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [照片隐私](MindGap/docs/PHOTO-PRIVACY.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [加密接力](MindGap/cloud/bridge/README.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
 

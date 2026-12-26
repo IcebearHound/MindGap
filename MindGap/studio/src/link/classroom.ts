@@ -2,10 +2,11 @@ import { change, data, flush, getLesson, useSpace } from '../core/vault.ts';
 import { current, newAttachment, uid } from '../core/model.ts';
 import { currentPlace, isBusy, player } from '../core/media.ts';
 import { today } from '../core/time.ts';
+import { makeMarker, type MarkerKind } from '../core/markers.ts';
 import type { Offer } from './files.ts';
 
 export type Spot = { lesson: string; page: number; time: number; deck?: string };
-export type KeptPhoto = { delivery: string; lesson: string; note: string; page: number; time: number };
+export type KeptNote = { delivery: string; lesson: string; note: string; page: number; time: number };
 export const currentClass = () => {
   const w = data();
   return w.pending ? w.lessons.find((v) => v.id === w.pending?.lesson) : current(w);
@@ -18,6 +19,45 @@ export function watchClass(id: string, end: () => void) {
   return useSpace.subscribe(() => {
     if (currentClass()?.id !== id) end();
   });
+}
+export function prepareMarker(kind: MarkerKind) {
+  const lesson = currentClass();
+  if (!lesson) return;
+  const at = currentPlace(lesson);
+  const taking = isBusy() && player().id === lesson.id;
+  const note = makeMarker(lesson, at, taking, kind);
+  // Class titles, recording identifiers and note contents stay on this device.
+  return {
+    lesson: lesson.id,
+    title: lesson.title,
+    deck: lesson.deck,
+    audio: lesson.audio,
+    session: data().pending?.id,
+    pageTitle: lesson.slides[at.page].title,
+    at,
+    note,
+  };
+}
+export type PreparedMark = NonNullable<ReturnType<typeof prepareMarker>>;
+export async function placeMarker(mark: PreparedMark, delivery: string): Promise<KeptNote> {
+  const l = currentClass();
+  const { note, at } = mark;
+  if (
+    !l ||
+    l.id !== mark.lesson ||
+    l.deck !== mark.deck ||
+    l.audio !== mark.audio ||
+    data().pending?.id !== mark.session ||
+    l.slides[at.page]?.title !== mark.pageTitle
+  ) {
+    throw Error('课堂或录音已切换，请重新标记。');
+  }
+  change(l.id, (x) => {
+    if (!x.audio || mark.session) x.duration = Math.max(x.duration, at.time + 1);
+    x.notes.push(note);
+  });
+  await flush();
+  return { delivery, lesson: l.id, note: note.id, page: at.page, time: note.time };
 }
 export function eligible(o: Offer, spent: number) {
   return (
@@ -54,7 +94,7 @@ export async function placePhoto(
   delivery: string,
   spot: Spot,
   stillAllowed: () => boolean,
-): Promise<KeptPhoto> {
+): Promise<KeptNote> {
   await checkImage(file);
   const l = getLesson(spot.lesson);
   if (!stillAllowed() || currentClass()?.id !== l.id || l.deck !== spot.deck || !l.slides[spot.page])

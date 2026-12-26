@@ -2,6 +2,25 @@ import { z } from 'zod';
 import { type Bytes, utf8, stringOf, join } from '../network/codec.ts';
 import { maxClear } from './private.ts';
 const key = z.uuid();
+const press = z.enum(['question', 'keypoint']);
+export type Press = z.infer<typeof press>;
+export const pressLabel = { question: '没跟上', keypoint: '记重点' } as const;
+const position = z.object({
+  page: z.number().int().min(0).max(20000),
+  time: z
+    .number()
+    .int()
+    .min(0)
+    .max(7 * 86400),
+});
+export type Receipt = z.infer<typeof position>;
+
+// A button press is a fixed short memo on older clients. Only a new client
+// can deliberately accept it as a mark and acknowledge a durable position.
+function pressMemo(kind: Press) {
+  const label = pressLabel[kind];
+  return new File(['随堂标记：' + label], label + '.txt', { type: 'text/plain' });
+}
 const desc = z
   .object({
     id: key,
@@ -17,15 +36,22 @@ const desc = z
     size: z.number().int().positive(),
     kind: z.enum(['photo', 'note', 'file', 'lesson', 'library', 'sync', 'reply']),
     replyTo: key.optional(),
+    mark: press.optional(),
+  })
+  .refine((v) => {
+    if (!v.mark) return true;
+    const fixed = pressMemo(v.mark);
+    return v.kind === 'note' && v.name === fixed.name && v.type === fixed.type && v.size === fixed.size;
   })
   .refine((v) => (v.kind === 'reply') === !!v.replyTo);
 export type Offer = z.infer<typeof desc>;
 export type Status = 'waiting' | 'progress' | 'delivered' | 'declined' | 'cancelled' | 'failed';
-export type FileState = { file: Offer; state: Status; bytes: number; reason?: string };
+export type FileState = { file: Offer; state: Status; bytes: number; reason?: string; receipt?: Receipt };
 export type Lane = 'from' | 'to';
 type Events = {
   change: (lane: Lane, info: FileState) => void;
   arrived: (meta: Offer, file: File) => void;
+  mark?: (meta: Offer, kind: Press) => Promise<Receipt>;
   askPhoto: (id: string) => void;
 };
 type Incoming = FileState & { blobs: Blob[]; pieces: Bytes[]; notified: number };
@@ -36,7 +62,7 @@ const control = z.discriminatedUnion('op', [
   z.object({ op: z.literal('photo'), id: key }),
   z.object({ op: z.literal('stop'), id: key, reason: z.enum(['declined', 'cancelled', 'failed']) }),
   z.object({ op: z.literal('ack'), id: key, bytes: z.number().int().positive() }),
-  z.object({ op: z.literal('done'), id: key }),
+  z.object({ op: z.literal('done'), id: key, receipt: position.optional() }),
 ]);
 const malformed = () => Error('接收的数据不是完整的传输消息。');
 const group = 32;
@@ -47,7 +73,7 @@ export const maxSize = (mode: Transport) =>
 export const limitOf = (kind: Offer['kind'], mode: Transport) =>
   Math.min(maxSize(mode), kind === 'photo' ? 50 * 1024 * 1024 : kind === 'note' ? 64000 : Infinity);
 function publicState(x: FileState): FileState {
-  return { file: x.file, state: x.state, bytes: x.bytes, reason: x.reason };
+  return { file: x.file, state: x.state, bytes: x.bytes, reason: x.reason, receipt: x.receipt };
 }
 
 /** One file in each direction; the recipient grants space before the first byte.
@@ -85,7 +111,7 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
     end(lane, state);
     await send({ op: 'stop', id: item.file.id, reason: state });
   }
-  async function offer(source: File, kind: Offer['kind'], replyTo?: string) {
+  async function offer(source: File, kind: Offer['kind'], replyTo?: string, mark?: Press) {
     if (closed) throw Error('连接已断开，请重新配对。');
     if (tx) throw Error('请等待上一项传送完成。');
     const size = source.size;
@@ -107,6 +133,7 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
       size,
       kind,
       replyTo,
+      mark,
       type: source.type.slice(0, 150),
     });
     tx = { file, source, state: 'waiting', bytes: 0, ack: 0 };
@@ -174,6 +201,24 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
         sealBatch(item);
         const file = new File(item.blobs, item.file.name, { type: item.file.type });
         if (file.size !== item.file.size) throw malformed();
+        if (item.file.mark && events.mark) {
+          const expected = utf8('随堂标记：' + pressLabel[item.file.mark]);
+          const body = data.subarray(37);
+          if (body.length !== expected.length || expected.some((b, i) => b !== body[i])) {
+            await stop('from', 'failed');
+            return;
+          }
+          try {
+            item.receipt = position.parse(await events.mark(item.file, item.file.mark));
+          } catch {
+            if (rx === item) await stop('from', 'failed');
+            return;
+          }
+          if (rx !== item) return;
+          end('from', 'delivered');
+          await send({ op: 'done', id, receipt: item.receipt });
+          return;
+        }
         end('from', 'delivered');
         events.arrived(item.file, file);
         await send({ op: 'done', id });
@@ -227,13 +272,15 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
       tx.ack = p.bytes;
       tx.run?.();
     } else if (p.op === 'done') {
-      if (tx.bytes !== tx.file.size) throw malformed();
+      if (tx.bytes !== tx.file.size || (p.receipt && !tx.file.mark)) throw malformed();
+      tx.receipt = p.receipt;
       end('to', 'delivered');
     }
   }
   return {
     handle,
-    offer,
+    offer: (source: File, kind: Offer['kind'], replyTo?: string) => offer(source, kind, replyTo),
+    mark: (kind: Press) => offer(pressMemo(kind), 'note', undefined, kind),
     accept,
     stop,
     askCamera: () => send({ op: 'photo', id: crypto.randomUUID() }),

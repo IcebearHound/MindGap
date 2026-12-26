@@ -27,7 +27,8 @@ import {
 import { uid, noteLabels, newAttachment, type Lesson, type Note, type Source } from '../core/model.ts';
 import { clock, today, excerpt, parseTime } from '../core/time.ts';
 import { useData, getLesson, change, flush, readFile } from '../core/vault.ts';
-import { pageAt, pageOf, cuesAt, intervalFor } from '../core/timeline.ts';
+import { makeMarker } from '../core/markers.ts';
+import { pageAt, pageOf, cuesAt } from '../core/timeline.ts';
 import { currentPlace, player, pause, isBusy, playPause, seek, persistPlayhead } from '../core/media.ts';
 import { sheet, toast, work, dismiss, pick } from '../core/navigation.ts';
 import { openLesson } from '../core/open.ts';
@@ -70,28 +71,14 @@ const noteTypes = {
 };
 export function stampDoubt(l: Lesson) {
   const p = currentPlace(l);
-  const id = uid();
-  const here = intervalFor(l, p.page, p.time);
-  const pageStart = isBusy()
-    ? (l.projection?.at(-1)?.start ?? l.anchors[p.page] ?? 0)
-    : (here?.start ?? p.time);
-  const time = l.audio || isBusy() ? Math.min(p.time, Math.max(pageStart, p.time - 4)) : p.time;
+  const marker = makeMarker(l, p, isBusy(), 'question');
   change(l.id, (x) => {
     if (!l.audio) x.duration = Math.max(x.duration, p.time + 1);
-    x.notes.push({
-      id,
-      type: 'question',
-      text: '没跟上：' + l.slides[p.page].title,
-      time,
-      star: false,
-      created: today(),
-      updated: Date.now(),
-      pinnedPage: p.page,
-    });
+    x.notes.push(marker);
   });
   toast('已标记 · P' + (p.page + 1) + '，留到课后回看', 'ok', {
     label: '补充问题',
-    fn: () => noteEditor(getLesson(l.id), { id }),
+    fn: () => noteEditor(getLesson(l.id), { id: marker.id }),
   });
 }
 export function jumpTime(l: Lesson, time: number, page?: number) {

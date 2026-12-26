@@ -234,6 +234,7 @@ figcaption {text-align:center;margin-top:15px}
 <h3 class="mode">{{icon:Bluetooth}} 用蓝牙传小图或便笺</h3>
 <p>Android 客户端点「等待连接」，Windows 客户端或支持 Web Bluetooth 的电脑浏览器选「选择蓝牙手机」。需 BLE 广播和附近设备权限，每份最多 6 MiB。两个普通网页不能互相广播。</p>
 <p class="prompt"><b>六位核对码一致，才在两端确认。</b> 电脑核对课名，开启「照片直入本课」。手机取得拍摄许可后点「拍照传送」，电脑会按收到请求时的页码和时间保存。点「查看笔记 → 整理照片与识字」还能另存校正版。</p>
+<details><summary>手机能帮电脑记疑问吗？</summary><p>配对后点「随堂按键 → 没跟上」。在电脑上核对课名和页码，点「确认标记」。即使确认前已翻页，也会标在收到请求的位置；有录音时最多向前留 4 秒，不越过本次翻页。开启「标记直入本课」后，本节课内不用逐条确认。</p></details>
 </div>
 <figure><img class="preview" src="{{image:test-mobile-bridge}}" loading="lazy" alt="手机设备互联，手动选择跨网接力"><figcaption>直连失败时不会自动改走跨网接力。</figcaption></figure>
 </div></section>
@@ -245,7 +246,7 @@ figcaption {text-align:center;margin-top:15px}
 <details open><summary>密钥和配对码有什么区别？</summary><p>以 MG1. 开头的账号密钥能读取和删除云端资料，只在创建时展示，没有找回服务。请用密码管理器保存，不要投屏或分享。设备配对码只用来临时连接两端。</p></details>
 <details><summary>同步会带走什么？</summary><p>课件、笔记、照片、录音、问答、练习、画像、日程和归档日报都可同步。默认手动，首次成功后可在「管理账号」打开自动同步。每份云端快照最多 128 MiB，试用池总容量有限。大文件优先同网直传。同步不保留历史版本；定期在「资料接力」备份全部。</p></details>
 <details><summary>哪些资料可能被别人看到？</summary><p>拍照传送会移除支持格式的拍摄信息，但仍保留画面与文件名。「发送文件」保留原件及其元数据。退出账号不会清除本机学习库，网页的同域站点也共享存储边界。敏感材料优先用个人设备上的独立客户端。录音和拍照前要取得许可。</p></details>
-<details><summary>需要另装大模型吗？</summary><p>不用。内置语义导学检索课堂证据，并能按支持的题型复算。想尝试本机生成，可在「学习画像 → 讲解引擎」导入可选模型目录里的 Qwen3-0.6B-Q4_K_M.gguf（约 378 MiB）。低配置设备可能等几分钟。模型可能答错，请先看引文及实际计算。模型文件本身不同步。</p></details>
+<details><summary>需要另装大模型吗？</summary><p>不用。内置语义导学检索课堂证据，并能按支持的题型复算。想尝试本机生成，可在「学习画像 → 讲解引擎」导入可选模型目录里的 Qwen3-0.6B-Q4_K_M.gguf（约 378 MiB）。低配置设备可能等几分钟。等不及时点「改用课堂导学」，只影响这次提问。模型可能答错，请对照引文和独立复算结果。模型文件本身不同步。</p></details>
 </div>
 <figure class="scan" id="scan"><img src="{{qr}}" loading="lazy" alt="知隙网页版入口二维码"><h3>扫码打开网页版</h3><p>这是公开入口，不是个人配对码。</p><a href="{{url}}" target="_blank" rel="noopener noreferrer">icebearhound.github.io/MindGap/ ↗</a></figure>
 </div></section>

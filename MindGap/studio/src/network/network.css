@@ -311,17 +311,64 @@
 .peer-actions .btn:last-child:nth-child(odd) {
   grid-column: 1/-1;
 }
-.peer-direct {
+.peer-receiving {
   border-block: 1px solid var(--line);
   padding-block: 5px;
   overflow-wrap: anywhere;
+}
+.peer-stamp {
+  border-top: 1px solid var(--line);
 }
 .peer-direct .sub {
   display: block;
   margin: 0 0 9px;
 }
-.peer-direct .toggle {
+.peer-receiving .toggle {
   padding-block: 10px;
+}
+.press-pad {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.press-pad button {
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 5px;
+  border-radius: 18px;
+  background: var(--tint);
+}
+.press-pad button:not(:disabled):hover {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.press-pad svg {
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+.press-pad b {
+  font-size: 1.14rem;
+}
+.press-pad small {
+  margin-top: 3px;
+  color: var(--fore);
+}
+.press-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  text-align: center;
+  color: var(--sub);
+  min-height: 2.6em;
+  font-variant-numeric: tabular-nums;
+}
+.press-feedback.sent {
+  color: var(--success);
+  font-weight: 600;
 }
 .link-status progress {
   width: 100%;

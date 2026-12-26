@@ -11,6 +11,7 @@ import {
   Download,
   FileArchive,
   FileUp,
+  Flag,
   Image,
   Inbox,
   Laptop,
@@ -64,6 +65,7 @@ import { currentClass } from './classroom.ts';
 import {
   seenInbox,
   setCameraTarget,
+  setMarkTarget,
   disconnect,
   useLink,
   startPair,
@@ -83,7 +85,8 @@ import { webBleSupported, androidBleSupported } from './bluetooth/index.ts';
 import { windowsBleSupported } from './windows/index.ts';
 import { beginExchange, inspectExchange } from './Exchange.tsx';
 import { wifiSupported } from './wifi/index.ts';
-import { type FileState, type Lane, type Offer } from './files.ts';
+import { pressLabel, type FileState, type Lane, type Offer } from './files.ts';
+import { Pad, markStatus } from './Pad.tsx';
 
 const known: Record<Offer['kind'], string> = {
   photo: '课堂照片',
@@ -409,7 +412,9 @@ function PairPanel() {
                     ? '离线配对'
                     : 'Wi-Fi'}
             </Badge>
-            {s.expires && <CountDown until={s.expires} />}
+            {s.mode === 'bluetooth' && s.stage !== 'confirm'
+              ? isAndroid && <small className="sub">广播最多 2 分钟</small>
+              : s.expires && <CountDown until={s.expires} />}
           </div>
           {s.stage === 'confirm' ? (
             <>
@@ -543,6 +548,11 @@ function Connected() {
         <Btn icon={MessageSquare} disabled={held} onClick={sendMemo}>
           发送便笺
         </Btn>
+        {s.pairId && (
+          <Btn icon={Flag} tone="soft" onClick={() => sheet('随堂按键', <Pad pairId={s.pairId!} />, 's')}>
+            随堂按键
+          </Btn>
+        )}
         <Btn icon={BookOpen} disabled={held} onClick={sendLibrary}>
           传课堂与进度
         </Btn>
@@ -552,24 +562,38 @@ function Connected() {
       </div>
       {s.to && <Status lane="to" item={s.to} />}
       {target && (
-        <div className="peer-direct">
-          <Toggle
-            title="照片直入本课"
-            checked={s.cameraTarget === target.id}
-            onChange={(yes) => setCameraTarget(yes ? target.id : undefined)}
-            sub={<>收到的照片自动保存到「{target.title}」并标记当时的页码和秒数。切换课堂或断开即关闭。</>}
-          />
-          {s.cameraTarget && (
-            <small className="sub">
-              只自动接收 JPG、PNG、WebP。
-              {s.mode === 'bluetooth'
-                ? '每张最多 6 MB。'
-                : bridge
-                  ? '每张最多 16 MB，计入接力流量。'
-                  : '每张最多 16 MB，本次连接合计最多 64 MB。'}
-              其他内容仍需确认。
-            </small>
-          )}
+        <div className="peer-receiving">
+          <div className="peer-direct">
+            <Toggle
+              title="照片直入本课"
+              checked={s.cameraTarget === target.id}
+              onChange={(yes) => setCameraTarget(yes ? target.id : undefined)}
+              sub={<>收到的照片自动保存到「{target.title}」并标记当时的页码和秒数。切换课堂或断开即关闭。</>}
+            />
+            {s.cameraTarget && (
+              <small className="sub">
+                只自动接收 JPG、PNG、WebP。
+                {s.mode === 'bluetooth'
+                  ? '每张最多 6 MB。'
+                  : bridge
+                    ? '每张最多 16 MB，计入接力流量。'
+                    : '每张最多 16 MB，本次连接合计最多 64 MB。'}
+                只影响照片通道。
+              </small>
+            )}
+          </div>
+          <div className="peer-stamp">
+            <Toggle
+              title="标记直入本课"
+              checked={s.markTarget === target.id}
+              onChange={(yes) => setMarkTarget(yes ? target.id : undefined)}
+              sub={
+                <>
+                  让对方用「随堂按键」在「{target.title}」记疑问或重点。仅回传页码和秒数，切课或断开即关闭。
+                </>
+              }
+            />
+          </div>
         </div>
       )}
       <small className="sub">
@@ -594,11 +618,13 @@ export async function askPhoto() {
 }
 function Status({ item, lane }: { item: FileState; lane: Lane }) {
   const from = lane === 'from';
+  const mark = item.file.mark;
+  const pendingMark = useLink((s) => (from && mark ? s.pendingMark : undefined));
   const shot = useLink((s) => (from && s.saved?.delivery === item.file.id ? s.saved : undefined));
   const delivery = useLink((s) => (from ? s.inbox.find((i) => i.offer.id === item.file.id) : undefined));
   const exchange = delivery && (delivery.offer.kind === 'sync' || delivery.offer.kind === 'reply');
   const names = {
-    waiting: from ? '对方想发给你' : '等待对方接收',
+    waiting: from ? (mark ? '请核对要标记的课堂' : '对方想发给你') : '等待对方接收',
     progress: from ? '正在接收' : '正在发送',
     delivered: from ? '已放入收件箱' : '已送达对方收件箱',
     declined: '已拒绝',
@@ -610,11 +636,17 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
       <div className="row">
         <span className="row-icon">{from ? <ArrowDownToLine size={18} /> : <Send size={17} />}</span>
         <div className="item-text">
-          <b className="cut">{item.file.name}</b>
+          <b className="cut">{mark ? '随堂按键 · ' + pressLabel[mark] : item.file.name}</b>
           <small>
             {shot
               ? '已存入课堂 · P' + (shot.page + 1) + ' · ' + clock(shot.time)
-              : names[item.state] + ' · ' + sizeOf(item.file.size)}
+              : mark
+                ? !from
+                  ? markStatus(item)
+                  : item.state === 'failed'
+                    ? '标记未确认，请核对课堂与连接'
+                    : names[item.state]
+                : names[item.state] + ' · ' + sizeOf(item.file.size)}
           </small>
         </div>
         {shot ? (
@@ -636,7 +668,7 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
             </Btn>
           )
         )}
-        {inFlight(item) && (
+        {inFlight(item) && !(mark && item.state === 'progress') && (
           <IconBtn
             icon={X}
             label={from && item.state === 'waiting' ? '拒绝接收' : '取消传送'}
@@ -646,10 +678,20 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
           />
         )}
       </div>
-      {item.state === 'progress' && <progress value={item.bytes} max={item.file.size} />}
+      {!mark && item.state === 'progress' && <progress value={item.bytes} max={item.file.size} />}
+      {pendingMark && item.state === 'waiting' && (
+        <small className="sub">
+          放到「{pendingMark.title}」P{pendingMark.at.page + 1} · {clock(pendingMark.note.time)}
+          ，向对方回传页码和秒数。
+        </small>
+      )}
       {from && item.state === 'waiting' && (
-        <Btn icon={Download} tone="accent" onClick={() => work(() => link().accept(item.file.id))}>
-          接收{known[item.file.kind]}
+        <Btn
+          icon={mark ? Flag : Download}
+          tone="accent"
+          onClick={() => work(() => link().accept(item.file.id))}
+        >
+          {mark ? '确认标记' : '接收' + known[item.file.kind]}
         </Btn>
       )}
     </div>

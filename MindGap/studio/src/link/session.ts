@@ -1,6 +1,16 @@
 import { create } from 'zustand';
 import { data, readFile } from '../core/vault.ts';
-import { eligible, locationNow, watchClass, placePhoto, type Spot, type KeptPhoto } from './classroom.ts';
+import {
+  eligible,
+  locationNow,
+  watchClass,
+  placePhoto,
+  prepareMarker,
+  placeMarker,
+  type Spot,
+  type KeptNote,
+  type PreparedMark,
+} from './classroom.ts';
 import { isBusy, pause } from '../core/media.ts';
 import { pack, snapshot } from '../core/handoff.ts';
 import { platform } from '../core/native.ts';
@@ -16,6 +26,7 @@ import { secureLink } from './private.ts';
 import {
   mailbox,
   maxSize,
+  pressLabel,
   type Mailbox,
   type FileState,
   type Offer,
@@ -45,10 +56,16 @@ type Link = {
   asked?: boolean;
   inbox: Inbox[];
   cameraTarget?: string;
-  saved?: KeptPhoto;
+  markTarget?: string;
+  pressCount: number;
+  resting?: boolean;
+  pendingMark?: PreparedMark;
+  saved?: KeptNote;
   pairId?: string;
 };
-const empty: Link = { stage: 'idle', mode: 'wifi', status: '', inbox: [] };
+const empty: Link = { stage: 'idle', mode: 'wifi', status: '', inbox: [], pressCount: 0 };
+export const pressLimit = 60;
+const pressGap = 800;
 export const useLink = create<Link>(() => empty);
 const set = useLink.setState;
 const state = useLink.getState;
@@ -69,12 +86,20 @@ export function setCameraTarget(id?: string) {
   if (id && state().stage === 'ready') release = watchClass(id, () => setCameraTarget());
   set({ cameraTarget: release ? id : undefined });
 }
+let releaseMarks: (() => void) | undefined;
+export function setMarkTarget(id?: string) {
+  releaseMarks?.();
+  releaseMarks = undefined;
+  if (id && state().stage === 'ready') releaseMarks = watchClass(id, () => setMarkTarget());
+  set({ markTarget: releaseMarks ? id : undefined });
+}
 function notify(text: string, important = false) {
   if (!important && ui().layers.at(-1)?.title === '设备互联') return;
   toast(text, 'info', { label: '查看', fn: () => showPanel() });
 }
 export function disconnect(message = '') {
   setCameraTarget();
+  setMarkTarget();
   const prev = currentOp;
   currentOp = undefined;
   clearTimeout(deadline);
@@ -102,6 +127,9 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
   let spot: Spot | undefined;
   let admitted = 0,
     auto: string | undefined;
+  let markGrant: typeof releaseMarks;
+  const presses = new Set<string>();
+  let lastPress = -Infinity;
   const stop = secureLink(wire, host, {
     verify(code, tap) {
       if (currentOp !== op) return;
@@ -115,6 +143,34 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
           if (currentOp !== op) return;
           if (lane === 'from') {
             set({ from: info });
+            if (info.file.mark) {
+              if (info.state !== 'waiting') {
+                if (info.state !== 'progress') set({ pendingMark: undefined });
+                return;
+              }
+              const prepared = prepareMarker(info.file.mark);
+              const now = performance.now();
+              if (
+                !prepared ||
+                presses.has(info.file.id) ||
+                presses.size >= pressLimit ||
+                now - lastPress < pressGap
+              ) {
+                void client?.stop('from', 'failed').catch(() => {});
+                if (!prepared) notify('请先打开一节课，再让对方发送随堂标记。');
+                return;
+              }
+              presses.add(info.file.id);
+              lastPress = now;
+              set({ pendingMark: prepared });
+              markGrant = state().markTarget === prepared.lesson ? releaseMarks : undefined;
+              if (markGrant) {
+                void client?.accept(info.file.id).catch(() => {
+                  if (currentOp === op) disconnect('未能接收标记，请重新连接。');
+                });
+              } else notify('对方想标记「' + pressLabel[info.file.mark] + '」，请核对课堂。');
+              return;
+            }
             if (info.state === 'waiting') {
               const bytes = state().inbox.reduce((v, f) => v + f.file.size, 0);
               if (state().inbox.length >= 12 || info.file.size + bytes > 512 * 1024 * 1024) {
@@ -132,7 +188,34 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
                 });
               } else notify('收到传送请求 · ' + info.file.name);
             }
+          } else if (info.file.mark && info.state === 'waiting') {
+            set((s) => ({ to: info, pressCount: s.pressCount + 1 }));
+          } else if (info.file.mark && !inFlight(info)) {
+            // Wait after the receipt, not just after sending: on a slow radio
+            // two taps otherwise reach the other device almost simultaneously.
+            set({ to: info, resting: true });
+            window.setTimeout(() => {
+              if (currentOp === op) set({ resting: false });
+            }, pressGap + 50);
           } else set({ to: info });
+        },
+        async mark(offer, kind) {
+          const { pendingMark, from } = state();
+          if (
+            currentOp !== op ||
+            !pendingMark ||
+            from?.file.id !== offer.id ||
+            from.state !== 'progress' ||
+            (markGrant && markGrant !== releaseMarks)
+          ) {
+            throw Error('本次标记授权已结束。');
+          }
+          const saved = await placeMarker(pendingMark, offer.id);
+          if (currentOp === op) {
+            set({ saved });
+            toast('已标记「' + pressLabel[kind] + '」· P' + (saved.page + 1) + ' · ' + clock(saved.time));
+          }
+          return { page: saved.page, time: Math.floor(saved.time) };
         },
         arrived(offer, file) {
           if (currentOp !== op) return;
@@ -149,7 +232,7 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
               .then((saved) => {
                 set((s) => ({
                   inbox: s.inbox.filter((f) => f.offer.id !== offer.id),
-                  saved: currentOp === op ? saved : s.saved,
+                  saved: currentOp === op && s.from?.file.id === offer.id ? saved : s.saved,
                 }));
                 toast('照片已存入课堂 · P' + (saved.page + 1) + ' · ' + clock(saved.time));
               })
