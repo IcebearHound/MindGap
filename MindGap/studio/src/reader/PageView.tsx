@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { check, format, messageFor, ReaderError, type Page } from './common';
-import { mountPaper, selectionIn, textAt } from './interact';
+import { mountPaper, selectionIn, textAt, type TermLookup } from './interact';
 import './reader.css';
 
 export type PageViewProps = {
@@ -8,6 +8,7 @@ export type PageViewProps = {
   /** Zero based, including across all the documents in a .lens file. */
   page: number;
   onText: (snippet: string) => void;
+  lookupTerm?: TermLookup;
   onError?: (error: Error) => void;
   className?: string;
 };
@@ -39,7 +40,7 @@ async function renderPage(
   }
 }
 
-export function PageView({ file, page, onText, onError, className }: PageViewProps) {
+export function PageView({ file, page, onText, onError, className, lookupTerm }: PageViewProps) {
   const view = useRef<HTMLDivElement>(null);
   const reset = useRef<HTMLButtonElement>(null);
   const errors = useRef(onError);
@@ -121,7 +122,8 @@ export function PageView({ file, page, onText, onError, className }: PageViewPro
           clearTimeout(touchSelection.current);
           if ((event.target as Element).closest('audio,video,.mg-reader-pptx canvas')) return;
           if ((event.target as Element).closest('a')) event.preventDefault();
-          const snippet = selectionIn(event.currentTarget) || textAt(event.currentTarget, event.nativeEvent);
+          const snippet =
+            selectionIn(event.currentTarget) || textAt(event.currentTarget, event.nativeEvent, lookupTerm);
           if (snippet) {
             event.stopPropagation();
             onText(snippet);

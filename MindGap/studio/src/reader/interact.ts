@@ -1,6 +1,7 @@
 import { clean, type Page } from './common';
 
 let segmenter: Intl.Segmenter | undefined;
+export type TermLookup = (text: string, offset: number) => string;
 function wordIn(text: string, offset: number) {
   const start = text.lastIndexOf('\n', offset - 1) + 1;
   const end = text.indexOf('\n', offset);
@@ -16,7 +17,7 @@ function wordIn(text: string, offset: number) {
 
 // PDF glyphs and PowerPoint runs may split one concept at a font change.
 // Join only adjacent short runs on the same baseline, never separate columns.
-function wordAt(node: Node, offset: number) {
+function wordAt(node: Node, offset: number, lookup?: TermLookup) {
   let text = node.textContent ?? '';
   const run = node.parentElement;
   if (run?.tagName === 'SPAN' && run.childNodes.length === 1 && text.length <= 5) {
@@ -38,7 +39,7 @@ function wordAt(node: Node, offset: number) {
       }
     }
   }
-  return wordIn(text, offset);
+  return lookup?.(text, offset) || wordIn(text, offset);
 }
 
 export function selectionIn(root: HTMLElement) {
@@ -48,7 +49,7 @@ export function selectionIn(root: HTMLElement) {
     : '';
 }
 
-export function textAt(root: HTMLElement, event: MouseEvent) {
+export function textAt(root: HTMLElement, event: MouseEvent, lookup?: TermLookup) {
   if (!(event.target instanceof Element)) return '';
   const mark = event.target.closest<HTMLElement>('.mg-reader-hit');
   if (mark) return clean(mark.dataset.term);
@@ -60,7 +61,7 @@ export function textAt(root: HTMLElement, event: MouseEvent) {
     check.selectNodeContents(node);
     for (const box of check.getClientRects()) {
       if (x >= box.left - 1 && x <= box.right + 1 && y >= box.top - 1 && y <= box.bottom + 1) {
-        return wordAt(node, caret.startOffset);
+        return wordAt(node, caret.startOffset, lookup);
       }
     }
   }

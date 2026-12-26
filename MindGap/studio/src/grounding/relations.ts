@@ -11,7 +11,7 @@ type Relation =
   | { kind: 'example' | 'counter' | 'analogy' | 'point' };
 export type Reading = { passages: Passage[]; text: string; relation: Relation };
 
-function definition(s: string): Definition | undefined {
+export function definition(s: string): Definition | undefined {
   const rev = /^(?:把|将)?([^，,；;]{4,95}?)(?:称为|叫作|叫做)([^，,；;]{1,26})$/.exec(s);
   if (rev && !/[不非未]$/.test(rev[1])) return { name: rev[2], verb: '指', description: rev[1] };
   const match =

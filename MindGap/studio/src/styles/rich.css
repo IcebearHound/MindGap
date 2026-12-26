@@ -170,6 +170,10 @@
   font-weight: 500;
   line-height: 1.67;
 }
+.source-row .rich {
+  font: inherit;
+  white-space: normal;
+}
 .concept {
   border-radius: 14px;
   padding: 17px 19px;
@@ -185,4 +189,28 @@
 }
 .concept p {
   white-space: pre-line;
+}
+.term-owner {
+  font-size: 0.84rem;
+  font-weight: 530;
+  color: var(--sub);
+  margin-bottom: 4px;
+}
+.term-source {
+  margin-top: 12px;
+  width: 100%;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 7px;
+  padding-top: 8px;
+  color: var(--brand-text);
+  font-size: 0.89rem;
+  font-weight: 560;
+}
+.term-source span:last-child {
+  margin-left: auto;
+}
+.term-source:hover span:last-child {
+  text-decoration: underline;
 }

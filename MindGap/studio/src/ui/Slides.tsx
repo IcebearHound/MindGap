@@ -22,7 +22,8 @@ import { PageView } from '../reader/index.ts';
 import { type ScanResult, mergeScans, SCAN_BATCH_SIZE, scanPdf } from '../scans/index.ts';
 import { stopIndex } from '../intelligence/retrieval.ts';
 import { Btn, Badge, IconBtn, Callout, Empty, Row, Field, Form, task } from './common.tsx';
-import { Rich, explore } from './Rich.tsx';
+import { Rich, explore, wordAt } from './Rich.tsx';
+import { termAt } from '../grounding/definitions.ts';
 import { offerDeck } from './Resources.tsx';
 import { canAddDeck } from '../core/late-deck.ts';
 import '../styles/slides.css';
@@ -438,6 +439,7 @@ export function Slide({
           <PageView
             file={raw}
             page={i}
+            lookupTerm={(text, offset) => termAt(l, text, offset)}
             onText={(v) => explore(l, i, v)}
             onError={(e) => setError(e.message)}
           />
@@ -457,11 +459,11 @@ export function Slide({
             </span>
             <IconBtn label="校订本页文字" icon={Edit3} onClick={() => editSlide(l, i)} />
           </div>
-          <button className="slide-h" onClick={() => explore(l, i, s.title)}>
+          <button className="slide-h" onClick={(e) => explore(l, i, wordAt(e, l, s.title))}>
             <h2>{s.title}</h2>
           </button>
           {s.text ? (
-            <Rich lesson={l} page={i} text={body} />
+            <Rich lesson={l} page={i} text={body} slideText />
           ) : isBusy() ? (
             <div className="record-placeholder">
               <MicDot />

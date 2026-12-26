@@ -23,7 +23,7 @@ const disputed =
 const closed = /[。!！?？]$/;
 const cut = /[。！？?]|!(?!=)|(?<![.\d])\.(?=\s|$)|[\r\n]+|$/g;
 
-function* split(raw: string, start: number, end: number) {
+function* split(raw: string, start: number, end: number, candidate?: RegExp) {
   // A search window must not manufacture a complete sentence at either edge.
   const text = raw.slice(start, end);
   let i = 0;
@@ -32,7 +32,7 @@ function* split(raw: string, start: number, end: number) {
     i = m.index + m[0].length;
     if ((!from && start) || (!m[0] && end < raw.length)) continue;
     const quote = text.slice(from, i).trim();
-    if (!quote) continue;
+    if (!quote || (candidate && !candidate.test(quote))) continue;
     const body = quote
       .replace(/^[•●▪◆■➤]\s*|[。.！!]$/g, '')
       .replace(/\s+/gu, ' ')
@@ -56,6 +56,16 @@ function* split(raw: string, start: number, end: number) {
       body.includes('“') !== body.includes('”');
     yield invalid ? undefined : { body, quote, at: start + text.indexOf(quote, from) };
   }
+}
+
+// A glossary is built from whole, attributable sentences, never by joining
+// search hits. Skip unrelated prose before running the full passage checks.
+export function* definitionLines(title: string, text: string) {
+  const candidate = /[是指为叫称非]| (?:is|refers to) /i;
+  const correction =
+    /(?:以上|这句|此句|前句|前述|上面|前面|这种|该说法).{0,12}(?:错误|不正确|不对|错的|有误|不成立)|错例|反例[:：]|正误|判断对错|对不对|正确吗/;
+  if (!candidate.test(text) || disputed.test(title) || disputed.test(text) || correction.test(text)) return;
+  for (const line of split(text, 0, text.length, candidate)) if (line) yield line;
 }
 
 export function collect(input: GuideInput, q: Request) {

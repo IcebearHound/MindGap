@@ -28,7 +28,7 @@
 ## 设计与实现
 
 - **课堂**：[原页阅读](MindGap/docs/READER.md) · [时间与内容对齐](MindGap/docs/ALIGNMENT.md) · [转写与 OCR](MindGap/docs/PERCEPTION.md) · [转写校订](MindGap/docs/PROOFING.md) · [板书矫正](MindGap/docs/PHOTO.md) · [手写批注](MindGap/docs/INK.md)
-- **问答**：[语义检索](MindGap/docs/RETRIEVAL.md) · [原文精讲](MindGap/docs/GROUNDING.md) · [条件复算](MindGap/docs/CHECKED.md) · [引用核对](MindGap/docs/CITATIONS.md) · [同题重讲](MindGap/docs/RETEACH.md) · [模型切换与复算](MindGap/docs/GENERATION.md) · [对话地图](MindGap/docs/MAP.md)
+- **问答**：[语义检索](MindGap/docs/RETRIEVAL.md) · [点击查义](MindGap/docs/DEFINITIONS.md) · [原文精讲](MindGap/docs/GROUNDING.md) · [条件复算](MindGap/docs/CHECKED.md) · [引用核对](MindGap/docs/CITATIONS.md) · [同题重讲](MindGap/docs/RETEACH.md) · [模型切换与复算](MindGap/docs/GENERATION.md) · [对话地图](MindGap/docs/MAP.md)
 - **复习**：[闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
 - **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [照片隐私](MindGap/docs/PHOTO-PRIVACY.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [加密接力](MindGap/cloud/bridge/README.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
 
