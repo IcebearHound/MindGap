@@ -156,10 +156,10 @@ def check(a: App, mobile):
         else:
             target = a.l(".highlight-note")
             expect(target).to_have_id(note_id)
+            expect(target.locator("mark")).to_have_text(quote)
         expect(target).to_contain_text(quote)
         expect(target).to_be_in_viewport(ratio=0.95)
         if kind == "笔记" and a.output:
-            # Capture the animated focus ring before App.shot disables animations.
             a.page.screenshot(path=a.output / (prefix + "note-focus.png"))
         a.shot(prefix + name + "-origin")
         print("PASS", prefix + name, "→", kind, quote, flush=True)

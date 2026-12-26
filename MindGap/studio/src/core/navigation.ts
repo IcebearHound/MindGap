@@ -14,6 +14,7 @@ export type Route = {
   time?: number;
   tab?: Tab;
   node?: string;
+  noteSource?: Source;
   day?: string;
   study?: boolean;
   fromQuestion?: QuestionOrigin & { source: Source };

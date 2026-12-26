@@ -137,12 +137,10 @@ export function returnToCitation(l: Lesson, s: Source, result: Citation, origin?
   const route = ui().route;
   if (route === previous) return;
   clearCitation();
+  // The notebook owns both the excerpt and the scroll, after the page switch.
+  if (s.note) return;
   requestAnimationFrame(() => {
     if (ui().route !== route) return;
-    if (s.note) {
-      document.getElementById('note-' + s.note)?.scrollIntoView({ block: 'center' });
-      return;
-    }
     if (s.kind === '转写') {
       const cues = Array.from(document.querySelectorAll('.lesson-room .cue.speaking'));
       const matches =

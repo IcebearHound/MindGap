@@ -58,6 +58,7 @@ import { makeCard } from '../screens/Practice.tsx';
 import { checkedSource, revisions } from '../core/corrections.ts';
 import { ask, showTurn } from './Chat.tsx';
 import { Citations } from './Citations.tsx';
+import type { Citation } from './citation.ts';
 import { QuestionTrace } from './Questions.tsx';
 import { SourceRow, Rich } from './Rich.tsx';
 import { Sketch } from '../ink/Sketch.tsx';
@@ -783,13 +784,47 @@ function toggleStar(id: string, note: string) {
     n.updated = Date.now();
   });
 }
-export function NoteItem({ l, n, context = false }: { l: Lesson; n: Note; context?: boolean }) {
+export type NoteLanding = { note: Note; match?: Extract<Citation, { state: 'found' }>['match'] };
+
+export function NoteItem({
+  l,
+  n,
+  context = false,
+  landing,
+}: {
+  l: Lesson;
+  n: Note;
+  context?: boolean;
+  landing?: NoteLanding;
+}) {
   const Icon = noteTypes[n.type],
     i = pageOf(l, n);
   const { responses, current } = revisions(l);
   const audit = responses.has(n.id);
+  // Keep the verified slice, including its line breaks. The normal card folds
+  // whitespace and cuts off the tail, which may be the very sentence we need.
+  const match = landing?.match;
+  const ocr = match && n.ocr?.includes(match.quote);
+  const passage = match && (
+    <div className={ocr ? 'note-passage ocr-note' : 'note-passage'}>
+      {ocr && (
+        <small>
+          <ScanText size={15} /> 图片识别文字
+        </small>
+      )}
+      {match.before && <Rich as="span" text={match.before} lesson={l} page={i} />}
+      <mark>
+        <Rich as="span" text={match.quote} lesson={l} page={i} />
+      </mark>
+      {match.after && <Rich as="span" text={match.after} lesson={l} page={i} />}
+    </div>
+  );
   return (
-    <div className={'note-item type-' + n.type} id={'note-' + n.id}>
+    <div
+      className={'note-item type-' + n.type + (landing ? ' highlight-note' : '')}
+      id={'note-' + n.id}
+      aria-current={landing ? 'location' : undefined}
+    >
       <div className="note-top">
         <button className="stamp" onClick={() => jumpTime(l, n.time, i)}>
           <Play size={11} fill="currentColor" />
@@ -807,6 +842,7 @@ export function NoteItem({ l, n, context = false }: { l: Lesson; n: Note; contex
                   ? '已解决'
                   : noteLabels[n.type]}
         </small>
+        {landing && <small className="note-origin">· {match ? '本次引用' : '来源位置'}</small>}
         {context && <small className="cut">{l.course}</small>}
         <div className="grow" />
         <IconBtn
@@ -831,10 +867,11 @@ export function NoteItem({ l, n, context = false }: { l: Lesson; n: Note; contex
         }}
       >
         {n.response && !audit && <b className="clamp">{excerpt(n.response.question, 84)}</b>}
-        <Rich text={excerpt(n.text, 340)} lesson={l} page={i} />
+        {match && !ocr ? passage : <Rich text={excerpt(n.text, 340)} lesson={l} page={i} />}
+        {ocr && passage}
         {n.file && <Photo id={n.file} alt={n.text} />}
         {n.id === 'demo-n3' && <BoardDemo />}
-        {n.ocr && (
+        {n.ocr && !ocr && (
           <span className="ocr-note clamp">
             <ScanText size={15} /> {n.ocr}
           </span>

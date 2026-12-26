@@ -135,7 +135,7 @@ export function Rich({
         clickable
           ? (e) => {
               if (
-                e.currentTarget.parentElement?.classList.contains('note-copy') &&
+                e.currentTarget.closest('.note-copy') &&
                 !(e.target as Element).closest('.inline-term') &&
                 !window.getSelection()?.toString()
               )

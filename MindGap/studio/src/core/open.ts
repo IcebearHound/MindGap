@@ -52,6 +52,7 @@ export function openSource(ref: Source, origin?: QuestionOrigin) {
     time: ref.time,
     tab: ref.kind === '转写' ? 'audio' : 'notes',
     node: ref.note,
+    noteSource: ref.note ? ref : undefined,
     fromQuestion: origin && { ...origin, source: ref },
   });
 }

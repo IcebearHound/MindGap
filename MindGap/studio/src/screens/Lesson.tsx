@@ -45,7 +45,7 @@ import { today, excerpt, clamp } from '../core/time.ts';
 import { useUI, ui, back, focusMode, go, sheet, toast, work, type Tab } from '../core/navigation.ts';
 import { openMap } from '../core/open.ts';
 import { isBusy, usePlayer, player, loadTrack, playPause, pause, goPage } from '../core/media.ts';
-import { timeline, originLabel, notesAt, cuesAt } from '../core/timeline.ts';
+import { timeline, originLabel, notesAt, pageOf, cuesAt } from '../core/timeline.ts';
 import { findEvidence } from '../intelligence/retrieval.ts';
 import { MonitorSmartphone } from 'lucide-react';
 import { LinkShortcut, openLink } from '../link/Peer.tsx';
@@ -63,7 +63,8 @@ import {
   task,
 } from '../ui/common.tsx';
 import { editTerm, explore, SourceRow } from '../ui/Rich.tsx';
-import { NoteItem, allNotes, noteEditor, photoNote, exportNotes } from '../ui/Notes.tsx';
+import { NoteItem, allNotes, noteEditor, photoNote, exportNotes, type NoteLanding } from '../ui/Notes.tsx';
+import { resolveCitation } from '../ui/citation.ts';
 import { ask, askHint, supplement, showTurn, Composer, QuestionReturn } from '../ui/Chat.tsx';
 import { Slide, editSlide, pagePicker } from '../ui/Slides.tsx';
 import { CaptureBar, Playback, Transcript, setAnchor, proofread } from '../ui/Tape.tsx';
@@ -85,7 +86,7 @@ function notes(l: Course) {
   pause();
   allNotes(l);
 }
-function PageNotes({ l, i }: At) {
+function PageNotes({ l, i, landing }: At & { landing?: NoteLanding }) {
   const list = useMemo(() => notesAt(l, i), [l, i]);
   const all = l.notes;
   const busy = usePlayer((p) => p.recording !== 'off');
@@ -109,7 +110,9 @@ function PageNotes({ l, i }: At) {
           </Btn>
         </Empty>
       ) : (
-        list.map((n) => <NoteItem l={l} n={n} key={n.id} />)
+        list.map((n) => (
+          <NoteItem l={l} n={n} key={n.id} landing={landing?.note === n ? landing : undefined} />
+        ))
       )}
       {!busy && (
         <button className="add-supplement" onClick={() => supplement(l, i)}>
@@ -530,6 +533,7 @@ function LessonRoom({ id }: { id: string }) {
   const tab = r.tab || 'notes',
     study = !!r.study;
   const [plain, reading] = useState(false);
+  const [landing, setLanding] = useState<NoteLanding>();
   const focus = useUI((s) => s.focus);
   const [answers, respond] = useState<Record<number, Recall>>({});
   const i = usePlayer((s) => (s.id === id ? clamp(s.page, 0, l.slides.length - 1) : l.page));
@@ -568,13 +572,13 @@ function LessonRoom({ id }: { id: string }) {
         await loadTrack(entry, r.page ?? entry.page, r.time ?? entry.pos);
         if (live && r.node === 'autoplay' && !r.study && player().ready) await playPause();
       });
-    if (r.node && entry.notes.some((n) => n.id === r.node))
-      requestAnimationFrame(() => {
-        const note = document.getElementById('note-' + r.node);
-        if (!note || !live) return;
-        note.scrollIntoView({ block: 'nearest' });
-        note.classList.add('highlight-note');
-      });
+    const noteId = r.noteSource?.note ?? r.node;
+    if (noteId && tab === 'notes') {
+      const note = entry.notes.find((n) => n.id === noteId);
+      const result = r.noteSource && resolveCitation(entry, r.noteSource);
+      if (note && result?.state !== 'unavailable')
+        setLanding({ note, match: result?.state === 'found' ? result.match : undefined });
+    }
     return () => {
       live = false;
     };
@@ -584,6 +588,32 @@ function LessonRoom({ id }: { id: string }) {
     panel.current?.scrollTo(0, 0);
     if (study) body.current?.scrollTo(0, 0);
   }, [i, study, tab, hidden]);
+  // A landing belongs to one navigation and one revision of the note. Going
+  // back to the same tab or page later must not replay the old selection.
+  const atNote =
+    landing &&
+    !focus &&
+    !study &&
+    tab === 'notes' &&
+    i === r.page &&
+    l.notes.includes(landing.note) &&
+    pageOf(l, landing.note) === i;
+  useLayoutEffect(() => {
+    if (!landing) return;
+    if (!atNote) return setLanding(undefined);
+    const frame = requestAnimationFrame(() => {
+      const note = panel.current?.querySelector<HTMLElement>('.highlight-note');
+      if (!note || !panel.current || !body.current) return;
+      // On phones the outer lesson scrolls, with sticky capture and tab bars.
+      const height = Math.min(panel.current.clientHeight, body.current.clientHeight);
+      const available = height - parseFloat(getComputedStyle(note).scrollMarginTop) - 12;
+      const target = note.offsetHeight > available ? note.querySelector('mark') || note : note;
+      target.scrollIntoView({
+        block: target.getBoundingClientRect().height > available ? 'start' : 'center',
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [landing, atNote]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (
@@ -750,7 +780,7 @@ function LessonRoom({ id }: { id: string }) {
                 <CaptureBar l={l} />
                 <div className="notebook-content" ref={panel} role="tabpanel">
                   {tab === 'notes' ? (
-                    <PageNotes l={l} i={i} />
+                    <PageNotes l={l} i={i} landing={landing} />
                   ) : tab === 'audio' ? (
                     busy ? (
                       <Empty

@@ -180,11 +180,10 @@ def run(a, folder, phone):
     expect(a.top.locator(".citation-context mark")).to_have_text(NOTE)
     a.shot(prefix + "source")
     a.tap("回到笔记", a.top)
-    expect(a.l(".highlight-note")).to_contain_text(NOTE)
+    expect(a.l(".highlight-note mark")).to_have_text(NOTE)
     expect(a.l(".highlight-note")).to_have_id("note-" + note["id"])
     expect(a.l(".highlight-note")).to_be_in_viewport()
     if a.output:
-        # Capture the existing two-second focus ring before disabling animations.
         a.page.screenshot(path=a.output / (prefix + "focus.png"))
     a.shot(prefix + "return")
     print("PASS", prefix, original["mode"], "→", branch["mode"], "P" + str(ref["page"] + 1),

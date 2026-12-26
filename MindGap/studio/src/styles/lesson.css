@@ -378,14 +378,42 @@
 .recall-after .section-title {
   margin: 5px 0 0;
 }
-.highlight-note {
-  animation: noteBlink 2s ease;
+.page-notes .highlight-note {
+  margin-inline: -5px;
+  padding-inline: 14px 9px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--brand) 7%, var(--paper));
+  box-shadow: inset 3px 0 var(--brand);
+  border-top-color: transparent;
 }
-@keyframes noteBlink {
-  0%,
-  35% {
-    box-shadow: 0 0 0 2px var(--brand);
-  }
+.page-notes .highlight-note + .note-item {
+  border-top-color: transparent;
+}
+.highlight-note,
+.highlight-note mark {
+  scroll-margin-block: 12px;
+}
+.highlight-note .note-origin {
+  font-weight: 650;
+  color: var(--brand-text);
+}
+.note-passage {
+  text-wrap: balance;
+}
+.note-passage > small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.83rem;
+}
+.note-passage mark {
+  background: color-mix(in srgb, var(--brand) 24%, var(--paper));
+  color: var(--ink);
+  border-bottom: 2px solid var(--brand-text);
+}
+.highlight-note .note-passage mark .rich {
+  color: inherit;
+  font-weight: 615;
 }
 @media (hover: hover) {
   .open-index:hover,
@@ -586,6 +614,10 @@
     position: sticky;
     top: 54px;
     z-index: 4;
+  }
+  .highlight-note,
+  .highlight-note mark {
+    scroll-margin-top: calc(54px + 47px + 12px);
   }
   .lesson-room.studying .study-aside {
     padding: 15px 20px;
