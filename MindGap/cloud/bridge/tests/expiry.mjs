@@ -30,7 +30,34 @@ function transfer(peers, start, expected) {
   };
 }
 
-async function check(mode) {
+// Stay idle at the application layer. Automatic replies must not defer either
+// the invitation deadline or the paired session deadline.
+function heartbeat(peers, start, expected) {
+  let sent = 0;
+  const received = peers.map(() => 0);
+  peers.forEach((ws, i) => {
+    ws.onmessage = ({ data }) => {
+      assert.equal(data, 'mg:pong');
+      assert.ok(++received[i] <= sent, 'extra pong');
+    };
+  });
+  const timer = setInterval(() => {
+    if (Date.now() - start >= expected - 10000) return;
+    sent++;
+    for (const ws of peers) ws.send('mg:ping');
+  }, 20000);
+  return () => {
+    clearInterval(timer);
+    assert.ok(sent >= 3);
+    assert.deepEqual(
+      received,
+      peers.map(() => sent),
+    );
+    log('heartbeat: verified pongs per socket:', sent);
+  };
+}
+
+async function check(mode, exercise) {
   const room = randomBytes(32).toString('base64url');
   const connect = (role) =>
     new WebSocket('ws://127.0.0.1:8797/v1/link', {
@@ -40,7 +67,7 @@ async function check(mode) {
   const host = connect('host');
   assert.equal((await once(host, 'message'))[0].data, 'waiting');
   const peers = [host];
-  const paired = mode !== 'waiting';
+  const paired = !mode.startsWith('waiting');
   if (paired) {
     peers.push(connect('guest'));
     for (const [event] of await Promise.all(peers.map((ws) => once(ws, 'message'))))
@@ -50,7 +77,7 @@ async function check(mode) {
   const expected = (paired ? 12 : 3) * 60000;
   const signal = AbortSignal.timeout(expected + 30000);
   log(mode, 'started, expected timeout in ms:', expected);
-  const verify = mode === 'active' ? transfer(peers, start, expected) : null;
+  const verify = exercise?.(peers, start, expected);
   await Promise.all(
     peers.map(async (ws, i) => {
       const [event] = await once(ws, 'close', { signal });
@@ -70,5 +97,6 @@ async function check(mode) {
   log('OK:', mode, 'expired; new guest refused');
 }
 
-if (process.argv.includes('--paired')) await Promise.all([check('idle'), check('active')]);
-else await check('waiting');
+if (process.argv.includes('--paired'))
+  await Promise.all([check('idle'), check('active', transfer), check('paired-heartbeat', heartbeat)]);
+else await Promise.all([check('waiting'), check('waiting-heartbeat', heartbeat)]);

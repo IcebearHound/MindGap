@@ -52,6 +52,11 @@ async function pair(delay = 0) {
   return [host, guest];
 }
 
+async function ping(peer) {
+  peer.ws.send('mg:ping');
+  assert.equal(await peer.next(), 'mg:pong');
+}
+
 function upgrade(path, Origin, protocols) {
   return new Promise((resolve, reject) => {
     const req = get(base + path, {
@@ -141,6 +146,39 @@ test('Room isolation and ordered binary forwarding in both directions', async ()
   await d.ended(4007);
 });
 
+test('Only exact text heartbeats stay on their own socket; matching bytes are data', async () => {
+  const room = id();
+  const host = connect('host', room);
+  assert.equal(await host.next(), 'waiting');
+  await ping(host);
+  const guest = connect('guest', room);
+  assert.equal(await host.next(), 'ready');
+  assert.equal(await guest.next(), 'ready');
+
+  // Only one side pings; a leaked control message would precede the bytes
+  // received by the other (legacy) client. Swap roles after the idle period.
+  await ping(host);
+  if (process.argv.includes('--idle')) {
+    for (let i = 0; i < 3; i++) {
+      await pause(20000);
+      await ping(host);
+    }
+  }
+  for (const [sender, receiver] of [
+    [host, guest],
+    [guest, host],
+  ]) {
+    await ping(sender);
+    for (const text of ['mg:ping', 'mg:pong']) {
+      const bytes = Buffer.from(text);
+      sender.ws.send(bytes);
+      assert.deepEqual(await receiver.next(), bytes);
+    }
+  }
+  guest.ws.send('mg:pong'); // only the runtime may send pong
+  await Promise.all([host.ended(4006), guest.ended(4006)]);
+});
+
 test('An abrupt TCP disconnect also evicts the peer', async () => {
   const room = id();
   const host = connect('host', room);
@@ -160,7 +198,7 @@ test('An abrupt TCP disconnect also evicts the peer', async () => {
 test('Reject pre-pair, text, empty and oversize data without forwarding', async () => {
   const early = connect('host', id());
   assert.equal(await early.next(), 'waiting');
-  early.ws.send(randomBytes(1));
+  early.ws.send(Buffer.from('mg:ping'));
   await early.ended(4006);
   for (const bad of ['ready', Buffer.alloc(0), randomBytes(16385)]) {
     const [a, b] = await pair();
@@ -212,6 +250,7 @@ if (process.argv.includes('--limits')) {
   ]) {
     test('Both directions count towards ' + frames + ' × ' + size + '; last frame arrives', async () => {
       const peers = await pair();
+      for (const peer of peers) await ping(peer);
       await transfer(peers, frames, size);
       await Promise.all(peers.map((peer) => peer.ended(4005)));
     });

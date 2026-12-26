@@ -79,6 +79,13 @@ function close(socket, code) {
 }
 
 export class PairDesk extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    // Answer only this exact text on its own socket, without waking the desk
+    // or touching the room's deadline, peer, or binary transfer counters.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('mg:ping', 'mg:pong'));
+  }
+
   async fetch(request) {
     const now = Date.now();
     const key = request.headers.get('X-Seat');
