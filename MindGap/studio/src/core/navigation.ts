@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { create } from 'zustand';
-import { uid } from './model.ts';
+import { uid, type Source } from './model.ts';
 export type Screen =
   'today' | 'library' | 'lesson' | 'review' | 'schedule' | 'digest' | 'map' | 'prefs' | 'transfer';
 export type Tab = 'notes' | 'audio' | 'chat' | 'links';
+export type QuestionOrigin = { lesson: string; turn: string };
 export type Route = {
   screen: Screen;
   id?: string;
@@ -13,6 +14,7 @@ export type Route = {
   node?: string;
   day?: string;
   study?: boolean;
+  fromQuestion?: QuestionOrigin & { source: Source };
   key?: string;
 };
 type Layer = {

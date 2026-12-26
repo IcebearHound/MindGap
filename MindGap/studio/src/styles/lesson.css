@@ -44,6 +44,37 @@
 .lesson-head .ico-btn {
   flex: none;
 }
+.question-return {
+  display: flex;
+  flex: none;
+  align-items: center;
+  background: var(--brand-soft);
+  padding-inline: clamp(6px, 1.35vw, 24px);
+}
+.question-return > button:first-child {
+  min-height: 40px;
+  color: var(--brand-text);
+  font-size: 0.91rem;
+  padding: 6px 10px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+.question-return b,
+.question-return svg {
+  flex: none;
+}
+.question-return .cut {
+  color: var(--fore);
+  margin-left: 3px;
+}
+.question-return .ico-btn {
+  margin-left: auto;
+}
+@media (hover: hover) {
+  .question-return > button:first-child:hover {
+    background: color-mix(in srgb, var(--brand) 9%, transparent);
+  }
+}
 .lesson-body {
   display: flex;
   flex: 1;

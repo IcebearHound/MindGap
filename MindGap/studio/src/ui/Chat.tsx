@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   Columns2,
   CornerDownRight,
+  CornerUpLeft,
   Download,
   GitFork,
   Lightbulb,
@@ -21,6 +22,7 @@ import {
   ThumbsUp,
   Trash2,
   Waypoints,
+  X,
 } from 'lucide-react';
 import { uid, styles, depths, levels, type Lesson, type Prefs, type Source } from '../core/model.ts';
 import { change, update, data, getLesson, useData } from '../core/vault.ts';
@@ -37,11 +39,12 @@ import { FlaskConical } from 'lucide-react';
 import { tutor } from '../core/engines.ts';
 import { timeline, pageAt } from '../core/timeline.ts';
 import { pause, currentPlace } from '../core/media.ts';
-import { sheet, toast, dismiss, work, requestClose } from '../core/navigation.ts';
+import { sheet, toast, dismiss, work, requestClose, type Route } from '../core/navigation.ts';
 import { openLesson, openMap } from '../core/open.ts';
 import { exportText } from '../core/native.ts';
 import { Rich, SourceRow } from './Rich.tsx';
 import { AnnotatedAnswer, Citations } from './Citations.tsx';
+import { resolveCitation } from './citation.ts';
 import { claimLinks } from './claimLinks.ts';
 import { GapActions } from './GapActions.tsx';
 import {
@@ -85,7 +88,56 @@ export function ask(l: Lesson, page: number, initial = '', opts: AskOptions = {}
 }
 export function showTurn(l: Lesson, id: string) {
   pause();
-  sheet('讲解分支', <Thread lesson={l.id} id={id} />, 'm');
+  openBranch(l.id, id);
+}
+function openBranch(lesson: string, id: string) {
+  sheet('讲解分支', <Thread lesson={lesson} id={id} />, 'm');
+}
+
+export function QuestionReturn({
+  origin,
+  lesson,
+  inactive,
+}: {
+  origin: NonNullable<Route['fromQuestion']>;
+  lesson: Lesson;
+  inactive: boolean;
+}) {
+  const [closed, setClosed] = useState(false);
+  const owner = useData().lessons.find((l) => l.id === origin.lesson);
+  const turn = owner?.history.find((h) => h.id === origin.turn);
+  // Only the reference actually opened from this answer can take the reader
+  // back. A different lesson or a replaced workspace may reuse the same IDs.
+  const valid =
+    !inactive &&
+    !closed &&
+    lesson.page === origin.source.page &&
+    turn &&
+    turn.refs.includes(origin.source) &&
+    owner?.slides[turn.page] &&
+    resolveCitation(lesson, origin.source).state !== 'unavailable';
+  useEffect(() => {
+    if (!valid) setClosed(true);
+  }, [valid]);
+  if (!valid) return null;
+  return (
+    <div className="question-return">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label="回到提问"
+        aria-describedby="return-question"
+        onClick={() => openBranch(origin.lesson, turn.id)}
+      >
+        <CornerUpLeft size={17} />
+        <b>回到提问</b>
+        <span className="cut" id="return-question">
+          {owner.id !== lesson.id && owner.title + ' · '}P{turn.page + 1} · {turn.question}
+        </span>
+      </button>
+      <IconBtn icon={X} label="收起提问入口" size={16} onClick={() => setClosed(true)} />
+    </div>
+  );
 }
 export function askHint(l: Lesson, page: number) {
   ask(l, page, '只给提示，暂时不要给出答案。', { hint: true });

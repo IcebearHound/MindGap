@@ -64,7 +64,7 @@ import {
 } from '../ui/common.tsx';
 import { editTerm, explore, SourceRow } from '../ui/Rich.tsx';
 import { NoteItem, allNotes, noteEditor, photoNote, exportNotes } from '../ui/Notes.tsx';
-import { ask, askHint, supplement, showTurn, Composer } from '../ui/Chat.tsx';
+import { ask, askHint, supplement, showTurn, Composer, QuestionReturn } from '../ui/Chat.tsx';
 import { Slide, editSlide, pagePicker } from '../ui/Slides.tsx';
 import { CaptureBar, Playback, Transcript, setAnchor, proofread } from '../ui/Tape.tsx';
 import { manageLesson, attach, confirmRecord, filesFor, startASR } from '../ui/Resources.tsx';
@@ -681,6 +681,7 @@ function LessonRoom({ id }: { id: string }) {
         <LinkShortcut />
         <IconBtn icon={MoreHorizontal} label="课堂工具" onClick={() => lessonMenu(l, i)} />
       </header>
+      {r.fromQuestion && <QuestionReturn origin={r.fromQuestion} lesson={l} inactive={study || busy} />}
       <div className="lesson-body" ref={body}>
         <div className="stage-column">
           <div className="desk" ref={stage}>

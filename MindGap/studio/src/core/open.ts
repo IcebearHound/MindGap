@@ -1,6 +1,6 @@
 import { player, isBusy, pause } from './media.ts';
 import { getLesson, data, update } from './vault.ts';
-import { go, toast, type Route } from './navigation.ts';
+import { go, toast, type QuestionOrigin, type Route } from './navigation.ts';
 import { pageAt, timeline } from './timeline.ts';
 import type { Lesson, Source } from './model.ts';
 import { clamp } from './time.ts';
@@ -46,12 +46,13 @@ export function openLesson(lesson: string | Lesson, options: Partial<Route> = {}
     node: row.unseen && options.node === 'autoplay' ? undefined : options.node,
   });
 }
-export function openSource(ref: Source) {
+export function openSource(ref: Source, origin?: QuestionOrigin) {
   openLesson(ref.lesson, {
     page: ref.page,
     time: ref.time,
     tab: ref.kind === '转写' ? 'audio' : 'notes',
     node: ref.note,
+    fromQuestion: origin && { ...origin, source: ref },
   });
 }
 export function openMap(id?: string, node?: string) {

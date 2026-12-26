@@ -1,5 +1,5 @@
 import type { Lesson, Source } from '../core/model.ts';
-import { toast, ui } from '../core/navigation.ts';
+import { toast, ui, type QuestionOrigin } from '../core/navigation.ts';
 import { openLesson, openSource } from '../core/open.ts';
 import { citationTime, type Citation } from './citation.ts';
 import { slideTarget, type Fragment, type SlideTarget } from './slideText.ts';
@@ -95,11 +95,12 @@ function flashQuote(host: Element, target: SlideTarget) {
   return true;
 }
 
-export function returnToCitation(l: Lesson, s: Source, result: Citation) {
+export function returnToCitation(l: Lesson, s: Source, result: Citation, origin?: QuestionOrigin) {
   if (result.state === 'unavailable') return;
   const previous = ui().route;
-  if ((s.kind === '课件' || s.kind === '词条') && !citationTime(l, s)) openLesson(l, { page: s.page });
-  else openSource(s);
+  if ((s.kind === '课件' || s.kind === '词条') && !citationTime(l, s)) {
+    openLesson(l, { page: s.page, fromQuestion: origin && { ...origin, source: s } });
+  } else openSource(s, origin);
   const route = ui().route;
   if (route === previous) return;
   clearCitation();

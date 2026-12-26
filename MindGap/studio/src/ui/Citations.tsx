@@ -13,7 +13,7 @@ import {
 import type { Cue, Lesson, Source } from '../core/model.ts';
 import type { Claim } from './claimLinks.ts';
 import { pause, usePlayer } from '../core/media.ts';
-import { sheet, useUI } from '../core/navigation.ts';
+import { sheet, useUI, type QuestionOrigin } from '../core/navigation.ts';
 import { originLabel, timeline } from '../core/timeline.ts';
 import { excerpt, precise } from '../core/time.ts';
 import { useData } from '../core/vault.ts';
@@ -38,7 +38,7 @@ function sourceIcon(s: Source, l?: Lesson) {
 }
 function inspect(s: Source, lesson: string, turn: string) {
   pause();
-  sheet('核对原文', <CitationDetails source={s} parentId={s.lesson === lesson ? turn : undefined} />);
+  sheet('核对原文', <CitationDetails source={s} origin={{ lesson, turn }} />);
 }
 
 export function AnnotatedAnswer({
@@ -142,7 +142,7 @@ export function Citations({
   );
 }
 
-function CitationDetails({ source: s, parentId }: { source: Source; parentId?: string }) {
+function CitationDetails({ source: s, origin }: { source: Source; origin: QuestionOrigin }) {
   const l = useData().lessons.find((x) => x.id === s.lesson);
   const result = useMemo(() => resolveCitation(l, s), [l, s]);
   const recording = usePlayer((p) => p.recording !== 'off');
@@ -210,7 +210,7 @@ function CitationDetails({ source: s, parentId }: { source: Source; parentId?: s
         <Callout>保存本次录音后，就能回到来源位置。</Callout>
       ) : (
         <div className="actions">
-          <Btn tone="accent" icon={Icon} onClick={() => returnToCitation(l, s, result)}>
+          <Btn tone="accent" icon={Icon} onClick={() => returnToCitation(l, s, result, origin)}>
             {pageRef ? '回到课件' : s.kind === '转写' ? '回到转写' : '回到笔记'}
           </Btn>
           {found && (
@@ -218,7 +218,7 @@ function CitationDetails({ source: s, parentId }: { source: Source; parentId?: s
               icon={Sparkles}
               onClick={() =>
                 ask(l, s.page, '这里的“' + excerpt(found.quote, 120) + '”怎么理解？', {
-                  parentId,
+                  parentId: s.lesson === origin.lesson ? origin.turn : undefined,
                   material: found.quote,
                   time: s.time,
                   note: s.note,
