@@ -46,7 +46,6 @@ import {
   CourseIcon,
   ErrorLine,
   Field,
-  Form,
   IconBtn,
   Row,
   Section,
@@ -87,6 +86,8 @@ import { beginExchange, inspectExchange } from './Exchange.tsx';
 import { wifiSupported } from './wifi/index.ts';
 import { pressLabel, type FileState, type Lane, type Offer } from './files.ts';
 import { Pad, markStatus } from './Pad.tsx';
+import { MemoEditor, ReceivedPosition } from './Memo.tsx';
+import { readMemo } from './position.ts';
 
 const known: Record<Offer['kind'], string> = {
   photo: '课堂照片',
@@ -699,23 +700,7 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
 }
 function sendMemo() {
   const { pairId } = useLink.getState();
-  sheet(
-    '发送便笺',
-    <Form
-      icon={Send}
-      label="发给对方"
-      protect
-      onSubmit={async (fd) => {
-        const text = String(fd.get('text')).trim();
-        if (!text) throw Error('请先输入便笺。');
-        await recipient(pairId).offer(new File([text], '课堂便笺.txt', { type: 'text/plain' }), 'note');
-      }}
-    >
-      <Field label="文字内容">
-        <textarea name="text" required data-focus rows={5} maxLength={10000} />
-      </Field>
-    </Form>,
-  );
+  sheet('发送便笺', <MemoEditor send={(file) => recipient(pairId).offer(file, 'note')} />);
 }
 function sendLibrary() {
   if (isBusy()) return toast('请先停止并保存录音。', 'info');
@@ -778,7 +763,9 @@ function Deliveries({ items }: { items: Delivery[] }) {
             ' · ' +
             new Date(item.received).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
           }
-          icon={item.offer.kind === 'photo' ? Image : FileArchive}
+          icon={
+            item.offer.kind === 'photo' ? Image : item.offer.kind === 'note' ? MessageSquare : FileArchive
+          }
           onClick={() => showItem(item)}
         />
       ))}
@@ -802,20 +789,24 @@ function OpenItem({ item }: { item: Delivery }) {
         }
       : undefined;
   const place = position ? ' · P' + (position.page + 1) + ' · ' + clock(position.time) : '';
+  const isMemo = offer.kind === 'note';
   const isPicture =
-    offer.kind === 'photo' ||
-    file.type.startsWith('image/') ||
-    /\.(jpe?g|png|gif|heic|avif|webp)$/i.test(file.name);
-  const [memo, setMemo] = useState('');
+    !isMemo &&
+    (offer.kind === 'photo' ||
+      file.type.startsWith('image/') ||
+      /\.(jpe?g|png|gif|heic|avif|webp)$/i.test(file.name));
+  const [memo, setMemo] = useState<Awaited<ReturnType<typeof readMemo>>>();
+  const [problem, setProblem] = useState('');
   useEffect(() => {
-    if (offer.kind === 'note') void file.text().then(setMemo);
-  }, [file, offer.kind]);
+    if (isMemo) void readMemo(file).then(setMemo, (error) => setProblem(error.message));
+  }, [file, isMemo]);
   function keep(target: Lesson) {
     if (isBusy() && player().id !== target.id) throw Error('正在录音，请先使用正在进行的课堂。');
     const place = target.id === l?.id ? position : undefined;
     if (isPicture) photoNote(target, file, false, place);
-    else if (offer.kind === 'note') noteEditor(target, { text: memo, place });
-    else {
+    else if (isMemo) {
+      if (memo && !memo.position) noteEditor(target, { text: memo.text, place });
+    } else {
       addReference(target.id, file);
       close(layer);
     }
@@ -824,7 +815,7 @@ function OpenItem({ item }: { item: Delivery }) {
     /\.(mgpack|mglegacy|events|ics|json|mp3|wav|m4a|aac|webm|ogg|flac|srt|vtt|pptx|pdf|md|markdown|lens|txt)$/i.test(
       file.name,
     );
-  const store = isPicture || offer.kind === 'note';
+  const store = isPicture || isMemo;
   return (
     <div className="stack">
       <div>
@@ -844,7 +835,9 @@ function OpenItem({ item }: { item: Delivery }) {
           <Photo file={file} alt="收到的课堂照片" />
         </div>
       )}
-      {memo && <p className="box pre">{memo}</p>}
+      {problem && <ErrorLine message={problem} />}
+      {memo && <p className="box pre memo-body">{memo.text}</p>}
+      {memo?.position && <ReceivedPosition at={memo.position} />}
       {!store && usable && (
         <Btn
           tone={offer.kind === 'reply' || offer.kind === 'sync' ? 'soft' : 'accent'}
@@ -854,7 +847,7 @@ function OpenItem({ item }: { item: Delivery }) {
           {/\.mgpack$/i.test(file.name) ? '查看学习包并合并' : '导入知隙'}
         </Btn>
       )}
-      {l && (
+      {l && (!isMemo || (memo && !memo.position)) && (
         <div>
           <Row
             icon={store ? NotebookPen : Paperclip}

@@ -1,0 +1,44 @@
+.memo-position {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--brand-soft);
+}
+.memo-position span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--brand-text);
+}
+.memo-position div {
+  display: grid;
+  flex: 1 1 9em;
+  gap: 3px;
+}
+.memo-body,
+.memo-target,
+.memo-position div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.memo-target {
+  display: grid;
+  gap: 12px;
+}
+.memo-body:has(+ .memo-target) {
+  max-height: 35dvh;
+  overflow-y: auto;
+}
+.memo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.memo-actions .btn {
+  flex: 1 0 auto;
+}
