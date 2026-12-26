@@ -1,0 +1,15 @@
+# 离线使用指南
+
+`release/使用指南.html` 内含公开网页入口、四张示例截图和全部五份演示材料，单独复制即可打开。只在选择打开网站时需要联网。客户端安装包和可选模型在同一发布目录另放，不嵌入指南。
+
+在 `MindGap` 目录安装依赖并完成正式构建。准备一套与产品版本一致、只含内置示例和测试材料的截图，不要使用个人账号或真实课堂。保持 `npm run preview` 运行，在另一个终端执行：
+
+```powershell
+py -B -X utf8 tests/client_smoke.py --case room --case phone --output ../.work/evidence
+py -B -X utf8 tests/reteach_smoke.py --port 4177 --output ../.work/evidence
+py -B -X utf8 tools/demo/build.py
+node tools/guide/build.mjs
+py -B -X utf8 tests/guide_smoke.py --output ../.work/evidence
+```
+
+`build.mjs` 可选第一个参数覆盖截图目录。脚本仅嵌入 `test-home`、`test-mobile-class`、`test-mobile-bridge` 和 `desktop-comparison` 四张 PNG，不读取任意目录中的其他文件。日期取自[日程示例](../demo/README.md)，重新生成材料后要再生成指南。验收脚本在独立 Chrome 中解码实际二维码、逐字节核对下载文件、检查章节跳转和不同屏宽的排版，不登录账号。

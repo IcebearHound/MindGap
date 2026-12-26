@@ -326,7 +326,15 @@ def picture_case(a, folder):
 
 def phone_case(a, folder):
     a.shot("test-mobile-home")
-    a.l(".cover-title").click()
+    a.tap("更多功能")
+    a.tap("使用指南", a.top)
+    a.top.get_by_role("button", name=re.compile("^手机拍照，电脑收板书")).click()
+    a.tap("跨网", a.top)
+    expect(a.top).to_contain_text("生成接力码")
+    a.shot("test-mobile-bridge")
+    a.close()
+    a.top.get_by_role("button", name=re.compile("^体验示例课堂")).click()
+    a.l(".sql-demo").wait_for()
     a.shot("test-mobile-class")
     a.tap("下一页")
     a.tap("闭卷复习")

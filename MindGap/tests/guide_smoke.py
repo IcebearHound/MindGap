@@ -1,0 +1,83 @@
+"""Open the actual offline guide in isolated Chrome and verify its lesson kit."""
+from pathlib import Path
+import argparse
+import tempfile
+
+from playwright.sync_api import sync_playwright, expect
+
+
+def check(browser, width, height, args):
+    phone = width < 500
+    p = browser.new_page(viewport={"width": width, "height": height}, is_mobile=phone,
+                         has_touch=phone, locale="zh-CN", accept_downloads=True)
+    errors = []
+    p.on("pageerror", lambda err: errors.append(str(err)))
+    p.on("request", lambda r: errors.append(r.url[:64]) if r.url.startswith(("http:", "https:")) else None)
+    p.on("console", lambda m: errors.append(m.text[:144]) if m.type == "error" else None)
+    p.goto((args.release / "使用指南.html").resolve().as_uri())
+    p.evaluate("""async () => {
+        await document.fonts.ready;
+        await Promise.all([...document.images].map(i => { i.loading="eager"; return i.decode() }));
+    }""")
+    assert not errors, errors
+    assert p.evaluate("""[...document.querySelectorAll('a[href^="#"]')].every(a=>document.getElementById(a.hash.slice(1)))""")
+    assert p.evaluate("document.body.scrollWidth<=innerWidth"), width
+
+    def pic(name):
+        if args.output:
+            p.screenshot(path=args.output / f"manual-{width}-{name}.png")
+
+    pic("top")
+    p.get_by_role("link", name="90 秒体验").click()
+    p.locator(".math summary").click()
+    expect(p.locator(".math details p")).to_be_visible()
+    if width == 1366:
+        pic("count")
+        for target in ["materials", "link", "account"]:
+            p.locator("#" + target).evaluate("e => e.scrollIntoView()")
+            pic(target)
+        with tempfile.TemporaryDirectory() as folder:
+            expect(p.locator("a[download]")).to_have_count(5)
+            files = set()
+            for i in range(5):
+                with p.expect_download(timeout=12000) as d:
+                    p.locator("a[download]").nth(i).click()
+                file = d.value
+                assert Path(file.suggested_filename).name == file.suggested_filename
+                dest = Path(folder) / str(i)
+                file.save_as(dest)
+                files.add(file.suggested_filename)
+                assert dest.read_bytes() == (args.release / "演示材料" / file.suggested_filename).read_bytes()
+            assert len(files) == 5
+        # Decode the pixels of the static public QR, not its neighbouring link.
+        jsqr = Path(__file__).resolve().parents[1] / "node_modules/jsqr/dist/jsQR.js"
+        decoder = jsqr.read_text(encoding="utf8")
+        decoded = p.locator("#scan img").evaluate("""i => {
+            const c = document.createElement('canvas');
+            c.width = i.naturalWidth; c.height = i.naturalHeight;
+            const ctx = c.getContext('2d'); ctx.drawImage(i,0,0);
+            const module = { exports: {} }; const exports = module.exports;
+            """ + decoder + """
+            return module.exports(ctx.getImageData(0,0,c.width,c.height).data, c.width, c.height).data;
+        }""")
+        assert decoded == "https://icebearhound.github.io/MindGap/"
+        print("PASS all 5 downloads byte-for-byte and QR target")
+    p.locator('footer a[href="#top"]').click()
+    assert p.evaluate("scrollY") < 1
+    assert not errors, errors
+    print("PASS offline guide", width, height, flush=True)
+    p.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--release", type=Path, default=Path(__file__).resolve().parents[2] / "release")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    if args.output:
+        args.output.mkdir(exist_ok=True, parents=True)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        for viewport in [(1366, 865), (390, 844), (320, 710), (768, 950), (1024, 800)]:
+            check(browser, *viewport, args)
+        browser.close()
