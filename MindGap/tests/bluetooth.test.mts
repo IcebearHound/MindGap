@@ -155,6 +155,7 @@ test('非法帧、重复握手、跳号、偏移与总长变化、过早 ACK 均
     [Uint8Array.of(2, 20, 0)],
     [ack(0)],
     [Uint8Array.of(0xff)],
+    [Uint8Array.of(4, 0)],
     [frame(0, 0, 0)],
     [frame(0, 0, 1, 5, 6)],
     [frame(0, 0, 16385, 5)],
@@ -174,6 +175,20 @@ test('非法帧、重复握手、跳号、偏移与总长变化、过早 ACK 均
   const sending = wire.send(bytes(47));
   port.receive(ack(0));
   await assert.rejects(sending, /顺序/);
+});
+
+test('手机主动挂断后，中心端不等底层断连、不会回 ACK 或交付半包', async () => {
+  const { wire, port, sent, received, reason } = await central();
+  const pending = wire.send(bytes(1));
+  port.receive(frame(0, 0, 2, 7));
+  port.receive(Uint8Array.of(4));
+  port.receive(frame(0, 1, 2, 8));
+  port.receive(ack(0));
+  await assert.rejects(pending, /手机已关闭/);
+  assert.match((await reason)!, /手机已关闭/);
+  assert.equal(port.active(), false);
+  assert.deepEqual(received, []);
+  assert.equal(sent.length, 2); // HELLO and the single outgoing DATA frame.
 });
 
 test('关闭时取消等待和挂起写入；不接受未发出 ACK 就发来的下一包', async () => {

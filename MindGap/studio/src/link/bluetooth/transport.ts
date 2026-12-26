@@ -6,6 +6,7 @@ export const indicateId = '8dd5a102-93ed-4d50-b475-18095f2e4d47';
 const HELLO = 0x01,
   READY = 0x02,
   ACK = 0x03,
+  GOODBYE = 0x04,
   DATA = 0x10;
 const HEADER = 7,
   MAX = 16384;
@@ -212,6 +213,11 @@ export function openTransport(
           gotHello = true;
           enqueue(control(READY, frameSize), helloSent);
         }
+        return;
+      }
+      if (v[0] === GOODBYE) {
+        if (role !== 'central' || v.length !== 1) bad();
+        fail(Error('手机已关闭蓝牙连接，请重新配对。'));
         return;
       }
       if (v[0] === ACK) {

@@ -40,6 +40,7 @@ final class BlePeripheral {
     private static final UUID RX = UUID.fromString("8dd5a101-93ed-4d50-b475-18095f2e4d47");
     private static final UUID TX = UUID.fromString("8dd5a102-93ed-4d50-b475-18095f2e4d47");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
+    private static final byte GOODBYE = 0x04;
     private static final String[] NEARBY = {
         Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE
     };
@@ -89,7 +90,7 @@ final class BlePeripheral {
         if (picking && session.peer != null) {
             session.pickerUntil = SystemClock.elapsedRealtime() + 180000;
         } else {
-            close("知隙已进入后台，蓝牙连接已关闭。");
+            leave("知隙已进入后台，蓝牙连接已关闭。");
         }
     }
 
@@ -131,7 +132,7 @@ final class BlePeripheral {
 
         Session s = session;
         if ("ble.stop".equals(op)) {
-            if (s != null && token.equals(s.token)) close("蓝牙连接已关闭。");
+            if (s != null && token.equals(s.token)) leave("蓝牙连接已关闭。");
             host.reply(id, json());
             return;
         }
@@ -163,6 +164,17 @@ final class BlePeripheral {
             s.pendingWrite = id;
             s.runChecked(() -> s.indicate(Base64.decode(text, Base64.NO_WRAP)));
         }
+    }
+
+    // Unregistering a GATT server need not tear down the underlying BLE link.
+    // Tell the subscribed central first, without delaying local teardown or
+    // replacing an in-flight indication. Never put the reason on the wire.
+    private void leave(String reason) {
+        Session s = session;
+        if (s != null && s.peer != null && s.pendingWrite == null) {
+            try { s.notifyPeer(new byte[]{GOODBYE}); } catch (RuntimeException ignored) {}
+        }
+        close(reason);
     }
 
     void close(String reason) {
@@ -215,7 +227,7 @@ final class BlePeripheral {
                 runChecked(() -> {
                     long now = SystemClock.elapsedRealtime();
                     if (!adapter.isEnabled()) close(OFF);
-                    else if (pickerUntil > 0 && now >= pickerUntil) close("离开知隙时间过长，请重新配对。");
+                    else if (pickerUntil > 0 && now >= pickerUntil) leave("离开知隙时间过长，请重新配对。");
                     else if (peer == null && now >= broadcastUntil) close("蓝牙等待超时，已停止广播。");
                     else if ((pendingRead != null && now >= readUntil) ||
                              (pendingWrite != null && now >= writeUntil)) close("蓝牙传输超时，请重新连接。");
@@ -383,19 +395,17 @@ final class BlePeripheral {
             });
         }
 
-        @SuppressWarnings("deprecation")
         void indicate(byte[] value) {
             if (value.length == 0 || value.length > maxFrame) { close("蓝牙分片过长或为空。"); return; }
             writeUntil = SystemClock.elapsedRealtime() + 14000;
-            boolean sent;
-            if (Build.VERSION.SDK_INT >= 33) {
-                sent = server.notifyCharacteristicChanged(peer,tx,true,value) == 0;
-            } else {
-                // The legacy API borrows this value. Do not replace it until
-                // onNotificationSent completes the currently pending write.
-                sent = tx.setValue(value) && server.notifyCharacteristicChanged(peer,tx,true);
-            }
-            if (!sent) close("手机无法发送蓝牙分片，请重新配对。");
+            if (!notifyPeer(value)) close("手机无法发送蓝牙分片，请重新配对。");
+        }
+
+        @SuppressWarnings("deprecation")
+        boolean notifyPeer(byte[] value) {
+            if (Build.VERSION.SDK_INT >= 33) return server.notifyCharacteristicChanged(peer,tx,true,value) == 0;
+            // The legacy API borrows this value until onNotificationSent.
+            return tx.setValue(value) && server.notifyCharacteristicChanged(peer,tx,true);
         }
 
         @Override public void onNotificationSent(BluetoothDevice device, int status) {
