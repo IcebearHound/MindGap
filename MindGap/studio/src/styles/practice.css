@@ -64,6 +64,9 @@
 .review-page section > .segments {
   margin-bottom: 20px;
 }
+.review-decks {
+  margin-bottom: 12px;
+}
 .review-hero {
   display: grid;
   grid-template-columns: 1.2fr 1fr 1fr 1fr;
@@ -251,6 +254,9 @@
   }
 }
 @media (max-width: 740px) {
+  .review-decks {
+    display: flex;
+  }
   .review-hero {
     grid-template-columns: 1fr 1fr 1fr;
     padding: 18px;

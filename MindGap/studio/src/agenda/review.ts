@@ -82,7 +82,7 @@ function topics(l: Lesson, exam: Activity, day: string) {
     // Do not turn a distant unrelated card into a retest for a question
     // just because the two happen to be on the same slide.
     if (card && !wrong && !hinted && !due && !notes.some((n) => n.id === card.note)) return;
-    const why: string[] = [];
+    const why: string[] = card?.sample ? ['示例卡'] : [];
     if (wrong) why.push(last.self ? '上次自评有遗漏' : '上次未答对');
     else if (hinted) why.push('上次借助了提示');
     if (open) why.push(notes.length + ' 条未解疑问');

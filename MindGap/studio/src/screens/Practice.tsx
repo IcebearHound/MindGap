@@ -20,12 +20,18 @@ import {
   allCards,
   assess,
   challenge,
+  deckOf,
+  defaultDeck,
   dueCards,
   fromSource,
   isObjective,
   nextVariant,
+  pageCard,
   proofLabel,
+  sampleCardIds,
+  type ReviewDeck,
 } from '../core/practice.ts';
+import { passed, support } from '../journal/evidence.ts';
 import {
   backCorrection,
   draftCard,
@@ -226,7 +232,7 @@ function editCard(l: Lesson, c: Card, fresh = false) {
     c = getLesson(l.id).cards.find((card) => card.id === c.id)!;
   }
   sheet(
-    fresh ? '新建复习卡' : '编辑复习卡',
+    fresh ? '新建复习卡' : c.sample ? '编辑示例卡' : '编辑复习卡',
     <Form
       protect
       label={fresh ? '加入复习' : '保存更改'}
@@ -273,9 +279,7 @@ function editCard(l: Lesson, c: Card, fresh = false) {
 export function practice(lesson: Lesson, card?: Card) {
   pause();
   const l = getLesson(lesson.id);
-  const c = card
-    ? l.cards.find((x) => x.id === card.id)
-    : l.cards.find((x) => !x.archived && x.page === l.page);
+  const c = card ? l.cards.find((x) => x.id === card.id) : pageCard(l, l.page);
   if (!c) {
     const text = l.slides[l.page].text;
     if (!text) return makeCard(l, l.page);
@@ -288,7 +292,8 @@ export function practice(lesson: Lesson, card?: Card) {
     });
     return practice(l, tmp);
   }
-  sheet(isObjective(c) ? '客观题练习' : '闭卷回忆 · 自评', <Challenge id={l.id} card={c.id} />, 'm');
+  const title = isObjective(c) ? '客观题练习' : '闭卷回忆 · 自评';
+  sheet((c.sample ? '示例卡 · ' : '') + title, <Challenge id={l.id} card={c.id} />, 'm');
 }
 function Challenge({ id, card }: { id: string; card: string }) {
   const key = useLayer(),
@@ -335,7 +340,7 @@ function Challenge({ id, card }: { id: string; card: string }) {
     });
     setResult(record);
   }
-  const next = dueCards(w.lessons).find((x) => x.c.id !== card);
+  const next = result && dueCards(w.lessons, today(), deckOf(c)).find((x) => x.c.id !== card);
   const ok = result?.passed;
   const linked = c.note ? l.notes.find((n) => n.id === c.note && n.type === 'question') : undefined;
   const different = !!result && nextVariant(l, c, task);
@@ -397,7 +402,11 @@ function Challenge({ id, card }: { id: string; card: string }) {
         <Row
           icon={BookOpen}
           title={l.slides[c.page].title}
-          sub={'回到课堂 · P' + (c.page + 1) + (l.audio ? ' · ' + clock(c.time) : '')}
+          sub={
+            (l.sample ? '回到示例课 · P' : '回到课堂 · P') +
+            (c.page + 1) +
+            (l.audio ? ' · ' + clock(c.time) : '')
+          }
           onClick={origin}
         />
         {linked && (
@@ -546,7 +555,7 @@ function Challenge({ id, card }: { id: string; card: string }) {
 }
 
 export function cardInfo(l: Lesson, c: Card) {
-  sheet('复习卡详情', <CardInfo id={l.id} card={c.id} />);
+  sheet(c.sample ? '示例卡详情' : '复习卡详情', <CardInfo id={l.id} card={c.id} />);
 }
 function CardInfo({ id, card }: { id: string; card: string }) {
   const w = useData(),
@@ -617,18 +626,19 @@ function CardInfo({ id, card }: { id: string; card: string }) {
         <div>
           <Section title="练习记录" count={log.length} />
           {log.map((a) => (
-            <AttemptRow key={a.id} l={l} a={a} />
+            <AttemptRow key={a.id} l={l} a={a} sample={c.sample} />
           ))}
         </div>
       )}
     </div>
   );
 }
-function AttemptRow({ l, a }: { l: Lesson; a: Attempt }) {
+function AttemptRow({ l, a, sample }: { l: Lesson; a: Attempt; sample?: boolean }) {
   return (
     <Row
       title={<span className="clamp">{a.question}</span>}
       sub={
+        (sample ? '示例卡 · ' : '') +
         relativeDay(a.day) +
         ' · ' +
         (a.self ? '自评' : '客观题') +
@@ -649,7 +659,7 @@ function AttemptRow({ l, a }: { l: Lesson; a: Attempt }) {
       }
       onClick={() =>
         sheet(
-          '练习记录',
+          sample ? '示例卡 · 练习记录' : '练习记录',
           <div className="stack">
             <Badge tone={a.correct && !a.hint ? 'jade' : 'peach'}>{proofLabel(l.attempts, a)}</Badge>
             <h3>{a.question}</h3>
@@ -668,28 +678,41 @@ function AttemptRow({ l, a }: { l: Lesson; a: Attempt }) {
 export function ReviewList({
   limit,
   day = today(),
+  deck: selected,
   all = false,
   archived = false,
 }: {
   limit?: number;
   day?: string;
+  deck?: ReviewDeck;
   all?: boolean;
   archived?: boolean;
 }) {
   const w = useData();
+  const deck = selected ?? defaultDeck(w.lessons);
   const list = archived
-    ? w.lessons.flatMap((l) => l.cards.filter((c) => c.archived).map((c) => ({ c, l })))
+    ? w.lessons.flatMap((l) => l.cards.filter((c) => c.archived && deckOf(c) === deck).map((c) => ({ c, l })))
     : all
-      ? allCards(w.lessons)
-      : dueCards(w.lessons, day);
-  if (!list.length)
+      ? allCards(w.lessons).filter(({ c }) => deckOf(c) === deck)
+      : dueCards(w.lessons, day, deck);
+  if (!list.length) {
+    const later = !all && w.lessons.some((l) => l.cards.some((c) => !c.archived && deckOf(c) === deck));
     return (
       <Empty
         icon={BookCheck}
-        title={archived ? '还没有移出的复习卡' : '当前队列已清空'}
-        detail={archived ? '移出后可以在这里恢复。' : '从课件页、笔记或一条答疑中创建复习卡。'}
+        title={archived ? '还没有移出的复习卡' : later ? '今天没有到期的卡片' : '当前队列是空的'}
+        detail={
+          archived
+            ? '移出后可以在这里恢复。'
+            : later
+              ? '想提前练习？可以在「全部」里选卡。'
+              : deck === '示例卡'
+                ? '可在「已移出」里恢复示例卡。'
+                : '点「从课件出题」，或从笔记、答疑里创建复习卡。'
+        }
       />
     );
+  }
   return (
     <div className="review-list">
       {list.slice(0, limit).map(({ c, l }) => (
@@ -699,8 +722,8 @@ export function ReviewList({
             <div className="item-text">
               <b className="cut">{c.question}</b>
               <small className="cut">
-                {l.course} · P{c.page + 1} ·{' '}
-                {c.sample && !l.attempts.some((a) => a.card === c.id) ? '示例' : reviewEvidence(l, c)}
+                {c.sample ? '示例卡 · ' : l.sample ? '示例课 · ' : ''}
+                {l.course} · P{c.page + 1} · {reviewEvidence(l, c)}
               </small>
             </div>
           </button>
@@ -723,12 +746,19 @@ export function ReviewList({
   );
 }
 export default function Review() {
-  const w = useData(),
-    cards = dueCards(w.lessons);
+  const w = useData();
+  const [selected, choose] = useState<ReviewDeck>('我的卡');
+  const samples = sampleCardIds(w.lessons);
+  const initial = defaultDeck(w.lessons);
+  const mixed = initial === '我的卡' && samples.size > 0;
+  const deck = mixed ? selected : initial;
+  const cards = dueCards(w.lessons, today(), deck);
   const attempts = w.lessons
-    .flatMap((l) => l.attempts.map((a) => ({ l, a })))
+    .flatMap((l) =>
+      l.attempts.filter((a) => samples.has(a.card) === (deck === '示例卡')).map((a) => ({ l, a })),
+    )
     .sort((x, y) => y.a.answerAt - x.a.answerAt);
-  const independent = attempts.filter(({ a }) => a.correct && !a.hint && !a.self);
+  const independent = attempts.filter(({ a }) => passed(a));
   const [mode, setMode] = useState<'待复习' | '全部' | '记录' | '已移出'>('待复习');
   const first = cards[0];
   return (
@@ -747,8 +777,11 @@ export default function Review() {
                       key={l.id}
                       lead={<CourseIcon lesson={l} />}
                       title={l.title}
-                      sub={l.course}
-                      onClick={() => proposals(l)}
+                      sub={l.course + (l.sample ? ' · 示例课' : '')}
+                      onClick={() => {
+                        choose('我的卡');
+                        proposals(l);
+                      }}
                     />
                   ))}
                 </>,
@@ -770,7 +803,7 @@ export default function Review() {
                     lead={<CourseIcon lesson={l} />}
                     key={l.id}
                     title={l.title}
-                    sub={l.course}
+                    sub={l.course + (l.sample ? ' · 示例课' : '')}
                     onClick={() =>
                       sheet(
                         '选择课件页',
@@ -781,6 +814,7 @@ export default function Review() {
                               lead={<Badge>P{i + 1}</Badge>}
                               title={s.title}
                               onClick={() => {
+                                choose('我的卡');
                                 dismiss();
                                 makeCard(l, i);
                               }}
@@ -798,6 +832,15 @@ export default function Review() {
           复习卡
         </Btn>
       </PageHeader>
+      {mixed && (
+        <Segments
+          className="review-decks"
+          label="复习卡来源"
+          options={['我的卡', '示例卡']}
+          value={deck}
+          onChange={choose}
+        />
+      )}
       <section className="surface review-hero">
         <div>
           <div className="row sub">
@@ -806,7 +849,7 @@ export default function Review() {
           </div>
           <div className="review-big">
             {cards.length}
-            <span> 张复习卡</span>
+            <span> 张{deck === '示例卡' ? '示例卡' : '复习卡'}</span>
           </div>
           {first ? (
             <Btn tone="accent" onClick={() => practice(first.l, first.c)}>
@@ -826,7 +869,7 @@ export default function Review() {
         </div>
         <div className="stat-block">
           <span>辅助作答</span>
-          <b>{attempts.filter((x) => x.a.hint).length}</b>
+          <b>{attempts.filter((x) => support(x.a)).length}</b>
           <small>提示或答案</small>
         </div>
         <div className="stat-block">
@@ -846,17 +889,17 @@ export default function Review() {
           {mode === '记录' ? (
             <div className="attempts">
               {attempts.length ? (
-                attempts.map(({ a, l }) => <AttemptRow a={a} l={l} key={a.id} />)
+                attempts.map(({ a, l }) => <AttemptRow a={a} l={l} sample={deck === '示例卡'} key={a.id} />)
               ) : (
                 <Empty title="尚未练习" icon={Target} />
               )}
             </div>
           ) : (
-            <ReviewList all={mode === '全部'} archived={mode === '已移出'} />
+            <ReviewList deck={deck} all={mode === '全部'} archived={mode === '已移出'} />
           )}
         </section>
         <div className="stack">
-          <QuestionPanel />
+          <QuestionPanel deck={mixed ? deck : undefined} />
           <section className="surface pad">
             <Section title="课件回忆" icon={BookOpen} />
             {w.lessons.length ? (
@@ -864,7 +907,7 @@ export default function Review() {
                 <Row
                   key={l.id}
                   title={l.title}
-                  sub={l.course + ' · ' + l.slides.length + ' 页'}
+                  sub={l.course + ' · ' + l.slides.length + ' 页' + (l.sample ? ' · 示例课' : '')}
                   lead={<CourseIcon lesson={l} />}
                   onClick={() => openLesson(l, { study: true })}
                 />

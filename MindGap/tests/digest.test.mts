@@ -119,8 +119,62 @@ test('只有示例素材时不显示分数或安排；用户在示例课的自�
   const j = digest(w, today);
   assert.equal(j.items.length, 1);
   assert.match(j.items[0].label, /示例课/);
+  assert.match(j.title, /示例卡/);
   assert.equal(dailyFacts(w, today, now).independent.length, 1);
   assert.equal(nextStep(w, records(w, today, 7), now)?.kind, 'page');
+});
+
+test('示例课里的个人卡不算示例卡；周报、日报、归档标清示例卡作答，个人推荐不转向示例卡', () => {
+  const { w, l } = sample();
+  l.sample = 'sql';
+  const mine = { ...l.cards[0], id: 'mine', sample: false };
+  l.cards[0].sample = true;
+  l.cards.push(mine);
+  answer(l, -1, '昨天的示例卡');
+  answer(l, 0, '自建卡', { card: mine.id });
+  answer(l, 0, '示例变式');
+  answer(l, 0, '示例提示', { hint: true });
+  const before = structuredClone(w);
+  const days = records(w, today, 7);
+  const d = days.at(-1)!;
+  assert.deepEqual(
+    d.attempts.map((x) => x.sample),
+    [true, true, false],
+  );
+  assert.match(
+    evidenceText(
+      totals(days),
+      days.flatMap((x) => x.attempts),
+    ),
+    /练习 4 次，含示例卡 3 次（独立答对 2 次）/,
+  );
+  const archive = snapshotOf(d, undefined, +now);
+  assert.equal(archive.snapshot?.attempts, 3);
+  assert.equal(successes(d.counts), 2);
+  assert.match(archive.text, /练习 3 次，含示例卡 2 次（独立答对 1 次）/);
+  assert.equal(archive.title, '回看这次练习');
+  assert.match(archive.text, /「自建卡」/);
+  assert.match(archive.items[0].label, /示例卡/);
+  assert.doesNotMatch(archive.items[2].label, /示例卡/);
+  assert.match(archive.items[2].label, /示例课/);
+  assert.equal(nextStep(w, days, now)?.title, '自建卡');
+  assert.deepEqual(w, before);
+  l.cards[0].archived = true;
+  assert.equal(digest(w, today).text, archive.text);
+  assert.match(reportMarkdown(archive), /含示例卡 2 次/);
+});
+
+test('有了自己的课堂，未做完的示例卡不再挤进日报推荐，已安排的提醒仍可查看', () => {
+  const { w, l } = sample();
+  l.sample = 'sql';
+  l.cards[0].sample = true;
+  answer(l, 0, '上次的错题', { correct: false });
+  const step = () => nextStep(w, records(w, today, 7), now);
+  assert.equal(step()?.kind, 'practice');
+  w.lessons.push(newLesson('我的课', '第一讲', [], 'iris', today));
+  assert.equal(step(), undefined);
+  w.events.push(exam({ kind: '复习', date: today, lesson: l.id, card: 'a', time: '15:00', end: '15:30' }));
+  assert.equal(step()?.kind, 'event');
 });
 
 test('提示、查看答案、无辅助自评和独立作答互斥统计，旧记录无 support 仍按提示处理', () => {

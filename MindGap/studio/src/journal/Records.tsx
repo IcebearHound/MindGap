@@ -53,7 +53,7 @@ function showAnswer(item: Answer) {
         <div className="digest-contrast">
           <small>
             {form === 'repeat' ? '上次遇到这道题' : '此前同一张卡'} · {dateLabel(prior.day)} ·{' '}
-            {resultLabel({ l, a: prior })}
+            {resultLabel({ l, a: prior, sample: item.sample })}
           </small>
           <p>{prior.question}</p>
         </div>
@@ -269,7 +269,14 @@ export function WeekReview({
       <small>
         实时 · 笔记 {c.notes} · 提问 {c.questions} · 练习 {c.attempts}
       </small>
-      {c.attempts > 0 && <p>{evidenceText(c)}</p>}
+      {c.attempts > 0 && (
+        <p>
+          {evidenceText(
+            c,
+            days.flatMap((d) => d.attempts),
+          )}
+        </p>
+      )}
     </section>
   );
 }
@@ -302,6 +309,7 @@ export function TodayStep({ days }: { days: DayRecord[] }) {
         <small>实时</small>
       </Section>
       <small className="cut">
+        {step.kind === 'practice' && step.c.sample && '示例卡 · '}
         {step.kind === 'event' ? when(step.event, dayOf(now)) : courseLabel(step.l)}
       </small>
       <h3 className="clamp">{excerpt(step.title, 160)}</h3>

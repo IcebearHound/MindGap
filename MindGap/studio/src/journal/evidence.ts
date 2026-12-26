@@ -1,9 +1,10 @@
 import type { Attempt, Journal, Lesson, Note, Turn, Workspace } from '../core/model.ts';
+import { sampleCardIds } from '../core/practice.ts';
 import { shift } from '../core/time.ts';
 
 export type Counts = NonNullable<Journal['snapshot']>;
 type Form = 'first' | 'repeat' | 'variant' | 'cross';
-export type Answer = { l: Lesson; a: Attempt; form?: Form; prior?: Attempt };
+export type Answer = { l: Lesson; a: Attempt; sample?: boolean; form?: Form; prior?: Attempt };
 export type DayRecord = {
   day: string;
   notes: { l: Lesson; n: Note }[];
@@ -25,11 +26,11 @@ export const successes = (s: Counts) => s.first + s.repeat + s.variant + s.cross
 export const activity = (s: Counts) => s.notes + s.questions + s.attempts;
 export const courseLabel = (l: Lesson) => (l.sample ? '示例课 · ' : '') + (l.course || l.title);
 
-export function resultLabel({ a, form }: Answer) {
+export function resultLabel({ a, form, sample }: Answer) {
   const help = support(a);
   const how = help === 'solution' ? '对照答案' : help ? '看提示' : a.self ? '自评' : '无提示';
   const outcome = a.self ? (a.correct ? '通过' : '有遗漏') : a.correct ? '答对' : '答错';
-  return [form && forms[form], how + (help ? (a.self ? '后自评' : '后') : '') + outcome]
+  return [sample && '示例卡', form && forms[form], how + (help ? (a.self ? '后自评' : '后') : '') + outcome]
     .filter(Boolean)
     .join(' · ');
 }
@@ -63,6 +64,7 @@ function empty(day: string): DayRecord {
 export function records(w: Workspace, end: string, length: 1 | 7) {
   const days = Array.from({ length }, (_, i) => empty(shift(end, i + 1 - length)));
   const dates = new Map(days.map((d) => [d.day, d]));
+  const samples = sampleCardIds(w.lessons);
   for (const l of w.lessons) {
     for (const n of l.notes) if (!n.sample) dates.get(n.created)?.notes.push({ l, n });
     for (const h of l.history) if (!h.sample) dates.get(h.day)?.questions.push({ l, h });
@@ -73,7 +75,7 @@ export function records(w: Workspace, end: string, length: 1 | 7) {
       .sort((a, b) => a.day.localeCompare(b.day) || a.answerAt - b.answerAt);
     for (const a of ordered) {
       const d = dates.get(a.day);
-      const item: Answer = { l, a };
+      const item: Answer = { l, a, sample: samples.has(a.card) };
       if (!a.self) {
         const q = a.question.trim();
         const log = history.get(a.card);
@@ -124,9 +126,13 @@ export function totals(days: DayRecord[]) {
   return counts;
 }
 
-export function evidenceText(c: Counts) {
+export function evidenceText(c: Counts, answers: Answer[] = []) {
+  const samples = answers.filter((x) => x.sample);
   const proof = (Object.keys(forms) as Form[]).filter((k) => c[k]).map((k) => forms[k] + ' ' + c[k] + ' 次');
   const parts = [
+    samples.length
+      ? `练习 ${c.attempts} 次，含示例卡 ${samples.length} 次（独立答对 ${samples.filter((x) => passed(x.a)).length} 次）。`
+      : '',
     c.objective
       ? '无提示客观题 ' +
         c.objective +

@@ -1,4 +1,12 @@
-# 复习卡：卡背写错了怎么办？
+# 复习卡：选题、练习与订正
+
+## 今天只练自己的卡
+
+第一次打开知隙，可以直接体验预置的**示例卡**。有了自己的课堂或复习卡后，首页「待复习」、侧栏角标和「复习」默认显示**我的卡**。刚导入第一节课、还没制卡时，可在首页点 **从课件出题**，选中想练的题再加入复习。自己在示例课里制作的卡也属于「我的卡」。
+
+**练下一张**只在同一组内继续。如果今天只有一张自己的卡到期，独立答对后直接点 **完成**，不用接着做示例题。想再体验示例时，进入 **复习 → 示例卡**。两组分别显示今日可练的卡片、累计练习统计和记录；**全部**与**已移出**也只列当前组的卡。
+
+## 卡背写错了怎么办？
 
 假设你在 P2 问「看到小林带伞，推断下雨的概率是多少？」。课件说，雨天带伞有 18 天，晴天带伞有 12 天。你把助教的讲解做成卡片，却误把卡背改成了 90%。
 
@@ -32,13 +40,16 @@
 在 MindGap 目录使用 Node.js 24、Python、Playwright 和本机 Chrome。浏览器用例仅用本地 Vite、临时浏览器上下文和合成课件。
 
 ```powershell
-node --test tests/practice.test.mts tests/card-correction.test.mts tests/workspace.test.mts tests/learning-path.test.mts
+node --test tests/practice.test.mts tests/digest.test.mts tests/agenda-review.test.mts tests/card-correction.test.mts tests/workspace.test.mts tests/learning-path.test.mts
 npm run dev -- --port 4191 --strictPort
 # 另开终端
 py -B -X utf8 tests/practice_smoke.py --port 4191 --output ../.work/practice
+py -B -X utf8 tests/practice_decks_smoke.py --port 4191 --output ../.work/practice-decks
 py -B -X utf8 tests/card-correction_smoke.py --port 4191 --output ../.work/card-correction
 ```
 
 [浏览器用例](../tests/practice_smoke.py)在桌面和深色大字触屏视口中核对错卡、更正、刷新、重复自评、未来日程和关联客观题；桌面另检查无来源旧卡和校订后失效的引文。跨天、过期、重复引用和题型变化见[单元用例](../tests/practice.test.mts)。
+
+[示例与个人卡分组](../tests/practice_decks_smoke.py)用与示例同名的自备课堂检查单卡练习、切换来源和日报归档；另在示例课里制作个人卡，检查自测优先级、侧栏角标、刷新和移出后的队列。
 
 [订正回归](../tests/card-correction_smoke.py)从同一条笔记制作两张卡，先自评，再另写订正，核对保留自写卡背、更新旧卡、写入失败与重试。多条订正、旧编辑器、删除和历史成绩见[订正用例](../tests/card-correction.test.mts)。

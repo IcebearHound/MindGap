@@ -42,6 +42,7 @@ import {
 import { useData, getLesson, data, change } from '../core/vault.ts';
 import { type Lesson as Course, uid } from '../core/model.ts';
 import { today, excerpt, clamp } from '../core/time.ts';
+import { pageCard } from '../core/practice.ts';
 import { useUI, ui, back, focusMode, go, sheet, toast, work, type Tab } from '../core/navigation.ts';
 import { openMap } from '../core/open.ts';
 import { isBusy, usePlayer, player, loadTrack, playPause, pause, goPage } from '../core/media.ts';
@@ -197,7 +198,7 @@ function Connections({ l, i }: At) {
             icon={BookCheck}
             key={c.id}
             title={<span className="clamp">{c.question}</span>}
-            sub={c.due + ' 复习'}
+            sub={(c.sample ? '示例卡 · ' : '') + c.due + ' 复习'}
             onClick={() => cardInfo(l, c)}
           />
         ))}
@@ -512,7 +513,7 @@ function RecallReview({
           key={c.id}
           icon={BrainCircuit}
           title={c.question}
-          sub={c.topic ? '变式练习' : c.derived?.kind || '闭卷回忆'}
+          sub={(c.sample ? '示例卡 · ' : '') + (c.topic ? '变式练习' : c.derived?.kind || '闭卷回忆')}
           onClick={() => practice(l, c)}
         />
       ))}
@@ -549,6 +550,7 @@ function LessonRoom({ id }: { id: string }) {
     respond((v) => ({ ...v, [i]: a }));
   };
   const hidden = study && !answer.visible;
+  const direct = hidden && pageCard(l, i);
   const stage = useRef<HTMLDivElement>(null),
     panel = useRef<HTMLDivElement>(null),
     body = useRef<HTMLDivElement>(null);
@@ -741,18 +743,9 @@ function LessonRoom({ id }: { id: string }) {
                       原页挖空复习
                     </Btn>
                   )}
-                  {l.cards.some((c) => !c.archived && c.page === i) && (
-                    <Btn
-                      tone="soft"
-                      icon={BrainCircuit}
-                      onClick={() =>
-                        practice(
-                          l,
-                          l.cards.find((c) => !c.archived && c.page === i),
-                        )
-                      }
-                    >
-                      直接自测
+                  {direct && (
+                    <Btn tone="soft" icon={BrainCircuit} onClick={() => practice(l, direct)}>
+                      {direct.sample ? '用示例卡自测' : '直接自测'}
                     </Btn>
                   )}
                 </div>

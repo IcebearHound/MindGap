@@ -13,7 +13,7 @@ import { type Note, type Lesson } from '../core/model.ts';
 import { change, useData } from '../core/vault.ts';
 import { clock } from '../core/time.ts';
 import { gapFor, gaps, type Gap } from '../core/gaps.ts';
-import { isObjective } from '../core/practice.ts';
+import { deckOf, isObjective, type ReviewDeck } from '../core/practice.ts';
 import { sheet, toast, close, ui } from '../core/navigation.ts';
 import { showNote } from './Notes.tsx';
 import { showTurn, ask } from './Chat.tsx';
@@ -32,15 +32,22 @@ import {
 import { cardInfo, practice, proposals, makeCard } from '../screens/Practice.tsx';
 import '../styles/questions.css';
 
-export function gapList() {
-  sheet('疑问追踪', <QuestionList />, 'l');
+function useQuestions(deck?: ReviewDeck) {
+  const w = useData();
+  return useMemo(() => {
+    const all = gaps(w);
+    if (!deck) return all;
+    return all.filter((g) => !!g.n.sample === (deck === '示例卡') || g.cards.some((c) => deckOf(c) === deck));
+  }, [w, deck]);
 }
-function QuestionList() {
-  const w = useData(),
-    [filter, setFilter] = useState<'待解决' | '已解决' | '全部'>('待解决');
+export function gapList(deck?: ReviewDeck) {
+  sheet('疑问追踪', <QuestionList deck={deck} />, 'l');
+}
+function QuestionList({ deck }: { deck?: ReviewDeck }) {
+  const [filter, setFilter] = useState<'待解决' | '已解决' | '全部'>('待解决');
   const [query, search] = useState(''),
     [limit, more] = useState(40);
-  const all = useMemo(() => gaps(w), [w]);
+  const all = useQuestions(deck);
   const visible = all.filter(
     ({ n, l }) =>
       (filter === '全部' || !!n.solved === (filter === '已解决')) &&
@@ -94,15 +101,19 @@ function QuestionList() {
   );
 }
 
-export function QuestionPanel() {
-  const w = useData();
-  const all = useMemo(() => gaps(w), [w]);
+function actionLabel(g: Gap) {
+  if (!g.best?.sample) return g.action;
+  return g.objective ? '用示例卡验证' : '用示例卡回忆';
+}
+
+export function QuestionPanel({ deck }: { deck?: ReviewDeck }) {
+  const all = useQuestions(deck);
   const pending = all.filter((g) => !g.n.solved);
   const toShow = pending[0] ?? all[0];
   return (
     <section className="surface pad question-panel">
       <Section title="疑问追踪" icon={Flag} count={pending.length}>
-        <More onClick={gapList}>全部</More>
+        <More onClick={() => gapList(deck)}>全部</More>
       </Section>
       {toShow ? (
         <>
@@ -126,7 +137,7 @@ export function QuestionPanel() {
             )}
             {toShow.best ? (
               <Btn small tone="soft" onClick={() => practice(toShow.l, toShow.best)}>
-                {toShow.action}
+                {actionLabel(toShow)}
                 <ArrowRight size={14} />
               </Btn>
             ) : (
@@ -161,6 +172,7 @@ function link({ l, n, page }: Gap, objectiveOnly = false) {
               title={c.question}
               icon={Link2}
               sub={
+                (c.sample ? '示例卡 · ' : '') +
                 (isObjective(c) ? '客观题' : '自评卡') +
                 (l.attempts.some((a) => a.card === c.id) ? ' · 含之前的练习记录' : '')
               }
@@ -197,7 +209,7 @@ export function ObjectiveStep({ l, n }: { l: Lesson; n: Note }) {
   const path = gapFor(l, n);
   return (
     <Btn small tone="soft" onClick={() => (path.objective ? practice(l, path.objective) : link(path, true))}>
-      {path.objective ? '做关联客观题' : '关联客观题'}
+      {path.objective ? (path.objective.sample ? '做关联示例卡' : '做关联客观题') : '关联客观题'}
       <ArrowRight size={14} />
     </Btn>
   );
@@ -273,7 +285,7 @@ export function QuestionTrace({ l, n }: { l: Lesson; n: Note }) {
           icon={best ? BrainCircuit : Link2}
           onClick={() => (best ? practice(l, best) : link(path))}
         >
-          {path.action}
+          {actionLabel(path)}
         </Btn>
       </div>
     </div>
@@ -288,7 +300,11 @@ function related(path: Gap) {
         <div key={c.id} className="between">
           <Row
             title={c.question}
-            sub={(isObjective(c) ? '客观题' : '自评卡') + (c.archived ? ' · 已移出队列' : ' · 查看练习记录')}
+            sub={
+              (c.sample ? '示例卡 · ' : '') +
+              (isObjective(c) ? '客观题' : '自评卡') +
+              (c.archived ? ' · 已移出队列' : ' · 查看练习记录')
+            }
             onClick={() => cardInfo(l, c)}
           />
           <Btn

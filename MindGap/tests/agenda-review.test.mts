@@ -125,6 +125,17 @@ test('只按明确关联或同名课程选择范围，不猜相近课程；不�
   assert.equal(canPrepare({ ...exam, date: day, time: '09:00' }, +now), false);
 });
 
+test('手选示例课备考时只标明预置示例卡，个人卡不混标', () => {
+  const l = lecture('demo');
+  l.sample = 'sql';
+  addCard(l, 0);
+  addCard(l, 1);
+  l.cards[0].sample = true;
+  const { drafts } = reviewPlan({ lessons: [l], events: [exam] }, exam, [l.id], now);
+  assert.match(drafts[0].reason, /示例卡/);
+  assert.doesNotMatch(drafts[1].reason, /示例卡/);
+});
+
 test('按最后一次表现排序；错题、提示、疑问、到期、近期独立通过可解释，已归档和已解决的不混入', () => {
   const { first, w, ids } = fixture();
   // Physical order is not the chronology after receiving another device's data.

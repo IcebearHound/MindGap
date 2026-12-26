@@ -16,11 +16,11 @@ import { useData } from '../core/vault.ts';
 import { current, type Lesson } from '../core/model.ts';
 import { go } from '../core/navigation.ts';
 import { openLesson, openMap } from '../core/open.ts';
-import { clock, dateLabel, relativeDay, today, onDay } from '../core/time.ts';
-import { dueCards } from '../core/practice.ts';
+import { clock, dateLabel, excerpt, relativeDay, today, onDay } from '../core/time.ts';
+import { defaultDeck, dueCards } from '../core/practice.ts';
 import { dailyFacts, digest } from '../core/digest.ts';
 import { usePlayer } from '../core/media.ts';
-import { ReviewList } from './Practice.tsx';
+import { proposals, ReviewList } from './Practice.tsx';
 import { LectureRow } from './Library.tsx';
 import { WeekStrip, EventList, editEvent } from './Planner.tsx';
 import { noteEditor, showNote } from '../ui/Notes.tsx';
@@ -131,9 +131,11 @@ function DayStory({ today: date }: { today: string }) {
   const empty = !facts.attempts.length && !facts.questions.length && !facts.notes.length;
   const issue =
     facts.issues[0] ??
-    w.lessons.flatMap((l) =>
-      l.notes.filter((n) => n.type === 'question' && n.sample && !n.solved).map((n) => ({ l, n })),
-    )[0];
+    (defaultDeck(w.lessons) === '示例卡'
+      ? w.lessons.flatMap((l) =>
+          l.notes.filter((n) => n.type === 'question' && n.sample && !n.solved).map((n) => ({ l, n })),
+        )[0]
+      : undefined);
   return (
     <section className="day-story surface pad">
       <Section title="学习日报" icon={Sunrise}>
@@ -192,11 +194,21 @@ export default function Today() {
             </Section>
             {due.length ? (
               <ReviewList limit={3} />
+            ) : l && !l.sample && !w.lessons.some((x) => x.cards.some((c) => !c.sample)) ? (
+              <Empty
+                title="还没有自己的复习卡"
+                icon={BookOpen}
+                detail={'从「' + excerpt(l.title, 30) + '」里挑一道题。'}
+              >
+                <Btn small onClick={() => proposals(l)}>
+                  从课件出题
+                </Btn>
+              </Empty>
             ) : (
               <Empty title="今天的复习已清空" icon={CircleCheck} detail="下次到期的卡片会自动出现在这里。">
                 {l && (
                   <Btn small onClick={() => openLesson(l, { study: true })}>
-                    回忆一页课件
+                    {l.sample ? '回忆一页示例课' : '回忆一页课件'}
                   </Btn>
                 )}
               </Empty>

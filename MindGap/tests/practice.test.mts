@@ -11,7 +11,16 @@ import {
   type Note,
   type Source,
 } from '../studio/src/core/model.ts';
-import { assess, challenge, dueCards, independent, isObjective } from '../studio/src/core/practice.ts';
+import {
+  assess,
+  challenge,
+  defaultDeck,
+  dueCards,
+  independent,
+  isObjective,
+  nextEvent,
+  pageCard,
+} from '../studio/src/core/practice.ts';
 import { shift } from '../studio/src/core/time.ts';
 import { resolveCitation } from '../studio/src/ui/citation.ts';
 
@@ -49,6 +58,42 @@ function setup() {
   l.cards.push(c);
   return { l, n, ref, c };
 }
+
+test('新安装可以直接练示例；有了自己的课，即使未制卡也不自动拿示例补位', () => {
+  const { l, c } = setup();
+  l.sample = 'sql';
+  c.sample = true;
+  const own = setup().l;
+  own.cards = [];
+  assert.equal(defaultDeck([]), '我的卡');
+  assert.deepEqual(dueCards([l], day), [{ l, c }]);
+  const ls = [l, own];
+  assert.deepEqual(dueCards(ls, day), []);
+  assert.deepEqual(dueCards(ls, day, '示例卡'), [{ l, c }]);
+  assert.match(nextEvent(l, c, [], day).title, /示例卡/);
+});
+
+test('同一示例课里自己建的卡优先自测；到期、逾期、提前和移出后的两队仍互不串题', () => {
+  const { l, c } = setup();
+  l.sample = 'sql';
+  c.sample = true;
+  c.due = shift(day, -1);
+  const mine = draftCard(l, c.page);
+  mine.due = shift(day, 1);
+  l.cards.push(mine);
+  assert.equal(defaultDeck([l]), '我的卡');
+  assert.equal(pageCard(l, c.page), mine);
+  assert.deepEqual(dueCards([l], day), []);
+  assert.deepEqual(dueCards([l], mine.due), [{ l, c: mine }]);
+  assert.deepEqual(dueCards([l], mine.due, '示例卡'), [{ l, c }]);
+  assert.doesNotMatch(nextEvent(l, mine, [], day).title, /示例卡/);
+  mine.archived = true;
+  assert.deepEqual(dueCards([l], mine.due), []);
+  assert.equal(pageCard(l, c.page), c);
+  c.archived = true;
+  assert.deepEqual(dueCards([l], mine.due, '示例卡'), []);
+  assert.equal(pageCard(l, c.page), undefined);
+});
 
 test('课件摘录、讲解、个人作答与旧卡区分；日期编辑不改变来源，改背面仅保留独立的定位线索', () => {
   const { l, n, ref, c } = setup();

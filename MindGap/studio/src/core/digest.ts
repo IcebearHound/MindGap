@@ -3,7 +3,16 @@ import type { Workspace, Journal, Source, Lesson, Note } from './model.ts';
 import { dayOf, excerpt, eventEnd, sortEvents, shift } from './time.ts';
 import { allCards } from './practice.ts';
 import { pageOf } from './timeline.ts';
-import { courseLabel, evidenceText, records, resultLabel, type DayRecord } from '../journal/evidence.ts';
+import {
+  courseLabel,
+  evidenceText,
+  passed,
+  records,
+  resultLabel,
+  support,
+  type Answer,
+  type DayRecord,
+} from '../journal/evidence.ts';
 
 // These three queues are mutable. A historical day has no reliable record
 // of when an issue was marked solved or a card was last rescheduled.
@@ -52,28 +61,38 @@ export function insightSources(w: Workspace, items: Source[]) {
   });
 }
 
-function headline(d: DayRecord, hasQuestion: boolean, revised: boolean) {
-  const c = d.counts;
-  if (c.cross) return '隔天换题，独立答对了';
-  if (c.variant) return '换个问法，独立答对了';
-  if (c.solutions) return '把答案放一边，再想一次';
-  if (c.hints) return '下次试试不看提示';
+function headline(
+  d: DayRecord,
+  mine: Answer[],
+  focus: Answer | undefined,
+  hasQuestion: boolean,
+  revised: boolean,
+) {
+  if (focus?.sample) return '回看示例卡练习';
+  if (focus?.form === 'cross' && passed(focus.a)) return '隔天换题，独立答对了';
+  if (focus?.form === 'variant' && passed(focus.a)) return '换个问法，独立答对了';
+  if (mine.some(({ a }) => support(a) === 'solution')) return '把答案放一边，再想一次';
+  if (mine.some(({ a }) => support(a))) return '下次试试不看提示';
   if (hasQuestion) return '从课堂里的一个疑问说起';
   if (revised) return '把订正过的地方再讲一遍';
-  if (c.questions) return '把提问变成自己的解释';
-  if (c.notes) return '从课堂记录里找一个重点';
-  return c.attempts ? '回看这次练习' : '留给自己的一句话';
+  if (d.questions.length) return '把提问变成自己的解释';
+  if (d.notes.length) return '从课堂记录里找一个重点';
+  return focus ? '回看这次练习' : '留给自己的一句话';
 }
 
 export function summarizeDay(d: DayRecord): Journal {
   const { day, notes, questions, attempts, counts: c } = d;
+  // Include all actual answers in the totals, but lead with a personal
+  // practice item even if the last thing opened was a sample.
+  const mine = attempts.filter((x) => !x.sample);
   const focus =
-    d.independent.find((x) => x.form === 'cross') ??
-    d.independent.find((x) => x.form === 'variant') ??
+    d.independent.find((x) => !x.sample && x.form === 'cross') ??
+    d.independent.find((x) => !x.sample && x.form === 'variant') ??
+    mine[0] ??
     attempts[0];
   const question = notes.find(({ n }) => n.type === 'question');
   const corrected = notes.find(({ l, n }) => revisions(l).responses.has(n.id));
-  const title = headline(d, !!question, !!corrected);
+  const title = headline(d, mine, focus, !!question, !!corrected);
   const story = [
     notes.length ? '记下 ' + notes.length + ' 条笔记' : '',
     questions.length ? '提出 ' + questions.length + ' 个问题' : '',
@@ -120,7 +139,7 @@ export function summarizeDay(d: DayRecord): Journal {
       quote: excerpt(h.question, 120),
     })),
   ];
-  const text = [evidenceText(c) || (story ? story + '。' : ''), line].filter(Boolean).join('\n');
+  const text = [evidenceText(c, attempts) || (story ? story + '。' : ''), line].filter(Boolean).join('\n');
   return { day, title, text, items, model: '本机整理' };
 }
 export function digest(w: Workspace, day: string): Journal {

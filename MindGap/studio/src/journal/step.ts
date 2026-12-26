@@ -3,6 +3,7 @@ import { dateLabel, dayOf, eventStart } from '../core/time.ts';
 import { revisions } from '../core/corrections.ts';
 import { pageOf } from '../core/timeline.ts';
 import { liveQueues } from '../core/digest.ts';
+import { defaultDeck } from '../core/practice.ts';
 import { support, type DayRecord } from './evidence.ts';
 
 type Step = { title: string; why: string; event?: Activity } & (
@@ -21,6 +22,7 @@ export function nextStep(w: Workspace, week: DayRecord[], now = new Date()): Ste
   const current = dayOf(now);
   if (week.at(-1)?.day !== current) return;
   const { issues, due, near } = liveQueues(w, now);
+  const personal = defaultDeck(w.lessons) === '我的卡';
   const soon = near.find(
     (e) => e.kind !== '复习' && e.date <= current && eventStart(e) < +now + 60 * 60 * 1000,
   );
@@ -31,18 +33,19 @@ export function nextStep(w: Workspace, week: DayRecord[], now = new Date()): Ste
       title: soon.title,
       why: soon.location || '查看时间、地点和准备事项。',
     };
-  const review = near.find((e) => e.kind === '复习' && e.card && e.date === current);
-  if (review) {
+  for (const review of near) {
+    if (review.kind !== '复习' || !review.card || review.date !== current) continue;
     const l = w.lessons.find((l) => l.id === review.lesson);
     const c = l?.cards.find((c) => !c.archived && c.id === review.card);
-    if (l && c)
+    if (l && c && !(personal && c.sample))
       return { kind: 'practice', l, c, event: review, title: c.question, why: '这是你排在今天的复习。' };
   }
   const targets = near.filter((e) => e.kind === '考试' || e.kind === '实验' || e.kind === '复习');
   const records = week.slice().reverse();
   const seen = new Set<string>();
   const retries: Step[] = [];
-  for (const { l, a } of records.flatMap((d) => d.attempts)) {
+  for (const { l, a, sample } of records.flatMap((d) => d.attempts)) {
+    if (personal && sample) continue;
     if (seen.has(a.card)) continue;
     seen.add(a.card);
     const help = support(a);
@@ -117,7 +120,7 @@ export function nextStep(w: Workspace, week: DayRecord[], now = new Date()): Ste
         title: question.h.question,
         why: '先回答曾经问过的问题，再回原页核对。',
       };
-    const item = d.attempts[0];
+    const item = d.attempts.find((x) => !personal || !x.sample);
     if (item)
       return {
         kind: 'page',

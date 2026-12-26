@@ -466,7 +466,7 @@ function EventDetail({ id }: { id: string }) {
       )}
       {c && l && (
         <Btn tone="soft" icon={Repeat2} onClick={() => practice(l, c)}>
-          开始独立复测
+          {c.sample ? '开始示例卡复测' : '开始独立复测'}
         </Btn>
       )}
       <div className="between wrap">

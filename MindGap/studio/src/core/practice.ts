@@ -155,7 +155,21 @@ const intervals = [0, 1, 3, 7, 14, 30, 60];
 export const pendingCards = (l: Lesson) => l.cards.filter((c) => !c.archived);
 export const allCards = (ls: Lesson[]) =>
   ls.flatMap((l) => pendingCards(l).map((c) => ({ c, l }))).sort((a, b) => a.c.due.localeCompare(b.c.due));
-export const dueCards = (ls: Lesson[], date = today()) => allCards(ls).filter(({ c }) => c.due <= date);
+export type ReviewDeck = '我的卡' | '示例卡';
+export const deckOf = (c: Card): ReviewDeck => (c.sample ? '示例卡' : '我的卡');
+// Switching depends on what the student has added, not on what is due.
+// Completing or archiving the last personal card must not revive the demo.
+export function defaultDeck(ls: Lesson[]): ReviewDeck {
+  return ls.length && ls.every((l) => l.sample && l.cards.every((c) => c.sample)) ? '示例卡' : '我的卡';
+}
+export const sampleCardIds = (ls: Lesson[]) =>
+  new Set(ls.flatMap((l) => l.cards.filter((c) => c.sample).map((c) => c.id)));
+export const dueCards = (ls: Lesson[], date = today(), deck = defaultDeck(ls)) =>
+  allCards(ls).filter(({ c }) => c.due <= date && deckOf(c) === deck);
+export function pageCard(l: Lesson, page: number) {
+  const cards = l.cards.filter((c) => c.page === page && !c.archived);
+  return cards.find((c) => !c.sample) ?? cards[0];
+}
 export function fromSource(page: number, time: number, title: string, answer: string, note?: Note): Card {
   return {
     id: uid(),
@@ -207,7 +221,7 @@ export function assess(
 export function nextEvent(l: Lesson, c: Card, events: Activity[], day: string): Activity {
   return {
     id: uid(),
-    title: '复测 · ' + excerpt(c.question, 50),
+    title: (c.sample ? '示例卡复测 · ' : '复测 · ') + excerpt(c.question, 50),
     lesson: l.id,
     course: l.course,
     kind: '复习',
