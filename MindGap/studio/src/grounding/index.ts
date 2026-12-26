@@ -10,7 +10,7 @@ export type { Guide, GuideInput } from './ask.ts';
 
 const say = (s: string) => '「' + s.trim() + '」';
 const end = (s: string) => (/[。！？.!?]$/.test(s) ? s : s + '。');
-const place = (ref: Source) =>
+export const place = (ref: Source) =>
   ref.kind + (ref.kind === '转写' || ref.note ? ' ' + clock(ref.time) : ' P' + (ref.page + 1));
 
 function ratio(d: Definition) {
@@ -43,10 +43,10 @@ function compare([a, b]: [Definition, Definition], q: Request) {
     return (
       core +
       '\n' +
-      (q.level === '入门'
-        ? '先把分母遮住，只用两个分子认出对应的名称。'
-        : q.style === '类比'
-          ? '把分母想成固定的底座。只替换上面那一格，就能看出这两条定义差在哪里。'
+      (q.style === '类比'
+        ? '把分母想成固定的底座。只替换上面那一格，就能看出这两条定义差在哪里。'
+        : q.level === '入门'
+          ? '先把分母遮住，只用两个分子认出对应的名称。'
           : '检查题目给的是' + say(u.numerator) + '还是' + say(v.numerator) + '，不能只看分母。')
     );
   }
@@ -328,7 +328,7 @@ function check(item: Reading) {
   }
 }
 
-function citations(used: Passage[]) {
+export function citations(used: Passage[]) {
   const refs: Source[] = [];
   let start = 0;
   for (const [i, p] of used.entries()) {
@@ -342,7 +342,7 @@ function citations(used: Passage[]) {
   return refs;
 }
 
-function render(plan: Plan, q: Request): Guide | undefined {
+export function render(plan: Plan, q: Request): Guide | undefined {
   if (q.hint) return hint(plan, q);
   const { main, other, extra, pair } = plan;
   const {
@@ -403,9 +403,16 @@ function render(plan: Plan, q: Request): Guide | undefined {
   return { refs, answer: lines.join('\n\n') };
 }
 
+export function interpret(input: GuideInput) {
+  const q = ask(input);
+  const passages = collect(input, q);
+  const rows = readings(passages);
+  const plan = choose(rows, input, q);
+  return { q, passages, rows, plan };
+}
+
 export function guide(input: GuideInput): Guide | undefined {
   if (!input.lesson.slides[input.page]) return;
-  const q = ask(input);
-  const plan = choose(readings(collect(input, q)), input, q);
-  if (plan) return render(plan, q);
+  const { plan, q } = interpret(input);
+  return plan && render(plan, q);
 }

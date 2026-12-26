@@ -148,7 +148,8 @@ function shortlist(size: number) {
 /** Inspect every original field. Keep strong matches globally, plus an
  * independent quota per lesson. A strided sample retains the beginning,
  * middle and end even when a synonym has zero lexical overlap. */
-export async function candidates(ls: Lesson[], q: Query, focus?: Focus) {
+export type SelectText = (owner: Material, quote: string) => string;
+export async function candidates(ls: Lesson[], q: Query, focus?: Focus, select?: SelectText) {
   const strongest = shortlist(96);
   const groups: Candidate[][] = [];
   const quota = Math.max(3, Math.ceil(112 / ls.length));
@@ -168,6 +169,10 @@ export async function candidates(ls: Lesson[], q: Query, focus?: Focus) {
       for (const field of fields(owner)) {
         let exact = false;
         const record = (quote: string, first: boolean) => {
+          if (select) {
+            quote = select(owner, quote);
+            if (!quote) return;
+          }
           let normalized = fold(quote);
           if (!normalized || !/[\p{L}\p{N}]/u.test(normalized)) return;
           let evidence = q.compare(normalized);

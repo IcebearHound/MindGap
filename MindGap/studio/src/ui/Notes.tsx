@@ -3,6 +3,7 @@ import {
   ArrowRight,
   AudioLines,
   BookOpen,
+  Captions,
   CheckCircle2,
   CircleHelp,
   Crop,
@@ -583,7 +584,7 @@ function Details({ id, note }: { id: string; note: string }) {
             ask(l, i, (isQuestion ? '' : '解释这条课堂笔记：') + n.text, {
               note: n.id,
               time: n.time,
-              material: (n.ocr || n.text).slice(0, 600),
+              material: isQuestion ? undefined : (n.ocr || n.text).slice(0, 600),
             })
           }
         >
@@ -619,10 +620,14 @@ function Details({ id, note }: { id: string; note: string }) {
         />
         {nearest && (
           <Row
-            icon={AudioLines}
+            icon={l.audio ? AudioLines : Captions}
             title={nearest.text}
-            sub={'附近的原声 · ' + clock(nearest.start)}
-            onClick={() => jumpTime(l, nearest.start)}
+            sub={(l.audio ? '附近的原声 · ' : '附近的转写 · ') + clock(nearest.start)}
+            onClick={() => {
+              if (l.audio) return jumpTime(l, nearest.start);
+              if (isBusy()) return toast('请先保存录音，再查看转写。', 'info');
+              openLesson(l, { tab: 'audio', time: nearest.start });
+            }}
           />
         )}
         {n.refs?.map((s, i) => (

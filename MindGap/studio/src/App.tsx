@@ -37,6 +37,7 @@ import { openLesson } from './core/open.ts';
 import { dueCards } from './core/practice.ts';
 import {
   usePlayer,
+  currentPlace,
   player,
   isBusy,
   discardTake,
@@ -60,6 +61,7 @@ import {
   explain,
   Empty,
 } from './ui/common.tsx';
+import { ask } from './ui/Chat.tsx';
 import { noteEditor, photoNote } from './ui/Notes.tsx';
 import { importAudio, quickStart, importCourse, importCues, newClass, startASR } from './ui/Resources.tsx';
 import Today from './screens/Today.tsx';
@@ -468,6 +470,19 @@ async function receive(incoming: ImportData) {
       '收到分享的文字',
       <div>
         <p className="box clamp">{incoming.text}</p>
+        {incoming.text.trim() && incoming.text.trim().length <= 1800 && (
+          <Row
+            icon={Sparkles}
+            title="向课堂提问"
+            sub="选择课堂，确认问题后再讲解"
+            onClick={() =>
+              selectLesson('用哪节课的材料？', (l) => {
+                const { page, time } = currentPlace(l);
+                ask(l, page, incoming.text.trim(), { time });
+              })
+            }
+          />
+        )}
         <Row
           icon={CalendarDays}
           title="从通知识别日程"

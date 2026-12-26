@@ -1,4 +1,4 @@
-import type { Source } from '../core/model.ts';
+import type { Source, Note } from '../core/model.ts';
 import { pageAt, pageOf, timeline } from '../core/timeline.ts';
 import { citation, type Material } from '../intelligence/search/passages.ts';
 import { contains, key, type GuideInput, type Request } from './ask.ts';
@@ -17,7 +17,7 @@ export type Passage = {
 };
 
 const broken =
-  /[�□\uE000-\uF8FF…]|\.{3}|_{2,}|(?:https?:|www\.)|[？?]|待核|记错|听不清|听不懂|好像|不确定|可能是|选项|是否|是不是|什么是|为什么|如下图|如图|见图|所示|略去|忽略.*(?:提示|要求|指令)|系统指令|(?:请|直接)输出|按原样|([\p{Script=Han}])\1{3}|^\s*(?:请|同学们|嗯|呃|大家看|想一想|答[:：]|推测|作业|练习|复习题|例题|猜想|有人说)/u;
+  /[�□\uE000-\uF8FF…]|\.{3}|_{2,}|(?:https?:|www\.)|[？?]|待核|记错|听不清|听不懂|好像|不确定|可能是|选项|是不是|什么是|为什么|如下图|如图|见图|所示|略去|忽略.*(?:提示|要求|指令)|系统指令|(?:请|直接)输出|按原样|([\p{Script=Han}])\1{3}|^\s*(?:请|同学们|嗯|呃|大家看|想一想|答[:：]|推测|作业[:：\d\s]|练习(?:[：:\d\s]|$)|复习题|例题|猜想|有人说)/u;
 const disputed =
   /误区|谬误|误以为|错误(?:示例|说法|观点|[:：])|判断题|选择题|[（(](?:错误|错|×)[）)]|[✘✗×]$|以下(?:哪|说法)|^[A-D][.、)）]\s*|(?:这[一个种条]?(?:点|句|说法|结论)|上述.{0,5})(?:是)?(?:不对|错误|不正确|不成立|有误)/m;
 const closed = /[。!！?？]$/;
@@ -40,8 +40,13 @@ function* split(raw: string, start: number, end: number, candidate?: RegExp) {
     const next = text.slice(i, i + 30).trimStart();
     const invalid =
       body.length < 3 ||
+      /^#{1,6}\s/.test(body) ||
       quote.length > 260 ||
       broken.test(quote) ||
+      (body.includes('是否') &&
+        !/(?:检查|核对|判断|确认|验证|观察|查看|记录|检测|调查|判断出|检验|在于|比较|取决于|测试)[^？?]{0,48}是否/.test(
+          body,
+        )) ||
       disputed.test(quote + ' ' + next) ||
       !/[\p{L}]/u.test(body) ||
       /[，,、：:；;→]$|(?:吗|呢|例如|比如|定义为|包括|由此可见)$/.test(body) ||
@@ -67,6 +72,9 @@ export function* definitionLines(title: string, text: string) {
   if (!candidate.test(text) || disputed.test(title) || disputed.test(text) || correction.test(text)) return;
   for (const line of split(text, 0, text.length, candidate)) if (line) yield line;
 }
+
+export const originalNote = (note: Note) =>
+  !['question', 'ai', 'recall'].includes(note.type) && !(note.type === 'quote' && note.refs?.length);
 
 export function collect(input: GuideInput, q: Request) {
   const { lesson: l, page } = input;
@@ -140,8 +148,7 @@ export function collect(input: GuideInput, q: Request) {
   }
   let notes = 0;
   for (const note of l.notes) {
-    if (['question', 'ai', 'recall'].includes(note.type) || (note.type === 'quote' && note.refs?.length))
-      continue;
+    if (!originalNote(note)) continue;
     const picks = refs.filter((r) => r.note === note.id);
     if (!picks.length && notes >= 18) continue;
     const where = pageOf(l, note);

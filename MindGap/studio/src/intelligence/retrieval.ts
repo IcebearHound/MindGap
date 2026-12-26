@@ -1,5 +1,5 @@
 import type { Lesson, Source } from '../core/model.ts';
-import { best, candidates, queryOf, type Focus } from './search/rank.ts';
+import { best, candidates, queryOf, type Focus, type SelectText } from './search/rank.ts';
 export { literalRefs, pageSource, sources } from './search/passages.ts';
 
 type Task = {
@@ -81,12 +81,18 @@ export function semantic(query: string, texts: string[]): Promise<number[]> {
 }
 
 export type Ranked = Source & { score: number; semantic?: number };
-export async function findEvidence(ls: Lesson[], question: string, focus?: Focus, limit = 5) {
+export async function findEvidence(
+  ls: Lesson[],
+  question: string,
+  focus?: Focus,
+  limit = 5,
+  select?: SelectText,
+) {
   const q = queryOf(question);
   const empty = { choices: [] as Source[], warning: undefined as string | undefined, matched: false };
   if (!q.usable || !ls.length || !(limit > 0)) return empty;
   const start = generation;
-  const rows = await candidates(ls, q, focus);
+  const rows = await candidates(ls, q, focus, select);
   if (!rows.length) return empty;
   let sims: number[] | undefined, warning: string | undefined;
   try {

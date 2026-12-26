@@ -1,13 +1,14 @@
 import { type Lesson, type Source, type Prefs, type Turn, uid } from '../core/model.ts';
 import { today, excerpt, clock } from '../core/time.ts';
 import { cuesAt, notesAt } from '../core/timeline.ts';
-import { findEvidence, pageSource } from './retrieval.ts';
+import { findEvidence, pageSource, semantic } from './retrieval.ts';
 import { call, platform } from '../core/native.ts';
 import { tutor } from '../core/engines.ts';
 import { parseExample, explainExample, relatedExample } from './checked.ts';
 import { turnVoice, type OneTurn } from './voice.ts';
 import { finishReteach, isReteach, reteachPlan, retryMaterial, type Reteach } from './reteach.ts';
-import { guide } from '../grounding/index.ts';
+import { reply, shortHandout } from '../grounding/reply.ts';
+import { locate } from '../grounding/retrieve.ts';
 import { checksCount, countRule, modelOrGuide } from './generation.ts';
 
 export function parents(l: Lesson, id?: string | null) {
@@ -185,20 +186,25 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
     };
   }
   const pageRequest = /这页|这一页|上面|刚才|上一句|再举|继续|讲一遍|这个/.test(q);
+  const material = params.material;
+  const request = { lesson: l, page, question: q, profile, hint, context, material, resolved: true };
+  const compact = !supplement && engineName(profile) === '语义导学' && shortHandout({ ...request, refs: [] });
   onStage?.('在本机查找课件和原声…');
-  const { choices, warning, matched } = await findEvidence(
-    [l],
-    excerpt((supplement || pageRequest ? slide.title + ' ' + context + ' ' : '') + q, 175),
-    { lesson: l.id, page },
-    6,
-  );
+  const query = excerpt((supplement || pageRequest ? slide.title + ' ' + context + ' ' : '') + q, 175);
+  const study = !supplement && !l.sample && !hint;
+  const found = compact
+    ? { choices: compact, matched: true, warning: undefined }
+    : study
+      ? await locate(l, page, q, query, !material, signal)
+      : await findEvidence([l], query, { lesson: l.id, page }, 6);
+  const { choices, matched } = found;
+  let warning = found.warning;
   signal?.throwIfAborted();
   const primary = pageSource(l, page);
   let refs = (
     supplement ? [primary, ...choices.filter((x) => x.page === page && x.kind === '转写')] : choices
   ).slice(0, 4);
   if (!refs.some((r) => r.page === page) && primary.quote) refs.push(primary);
-  const material = params.material;
   const notes = notesAt(l, page).map((n) => ({
     time: n.time,
     text: [n.text, n.ocr].filter(Boolean).join(' '),
@@ -311,12 +317,26 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
           question: base.question + (pageRequest || parentId || hint ? ' 本页：' + slide.title : ''),
         });
       } else {
-        const plan = guide({ lesson: l, page, question: q, profile, refs, hint, context, material });
+        const plan = await reply(
+          { ...request, refs: study || compact ? choices : refs },
+          warning
+            ? undefined
+            : async (query, texts) => {
+                signal?.throwIfAborted();
+                onStage?.('正在核对课内原句…');
+                try {
+                  return await semantic(query, texts);
+                } catch {
+                  warning = '本机语义模型暂不可用，已按原文关键词检索。';
+                  return [];
+                }
+              },
+        );
         const evidence = refs.filter((s) => s.kind !== '课件' || l.slides[s.page]?.text.trim());
         if (plan) {
           answer = plan.answer;
           refs = plan.refs;
-          mode = '原文精讲';
+          mode = plan.mode;
         } else if (!matched && !pageRequest && !parentId && !material) {
           answer = '这节课里没有找到足够相关的内容。试试圈选一句课件原文，或补充题目中的条件。';
           refs = [];

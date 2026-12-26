@@ -26,7 +26,11 @@ export function reteachPlan(l: Lesson, t: Turn, prefs: Prefs, choice?: Reteach) 
 
 export function retryMaterial(l: Lesson, t: Turn) {
   const note = l.notes.find((n) => n.id === t.note);
-  if (note && (t.question === note.text || t.question === '解释这条课堂笔记：' + note.text))
+  if (
+    note &&
+    ((note.type !== 'question' && t.question === note.text) ||
+      t.question === '解释这条课堂笔记：' + note.text)
+  )
     return (note.ocr || note.text).slice(0, 600);
   return /^这里的“([^”]+)”怎么理解？$/.exec(t.question)?.[1];
 }

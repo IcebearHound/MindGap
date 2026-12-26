@@ -41,7 +41,9 @@ import { sheet, toast, dismiss, work, requestClose } from '../core/navigation.ts
 import { openLesson, openMap } from '../core/open.ts';
 import { exportText } from '../core/native.ts';
 import { Rich, SourceRow } from './Rich.tsx';
-import { Citations } from './Citations.tsx';
+import { AnnotatedAnswer, Citations } from './Citations.tsx';
+import { claimLinks } from './claimLinks.ts';
+import { GapActions } from './GapActions.tsx';
 import {
   Btn,
   IconBtn,
@@ -589,9 +591,11 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
     return <Empty title="这条分支已移除">{restart && <Btn onClick={restart}>返回提问</Btn>}</Empty>;
   const children = l.history.filter((c) => c.parentId === id);
   const example = h.mode.startsWith('条件复算') ? parseExample(h.question) : undefined;
-  const retry = h.help === '没看懂' ? reteachPlan(l, h, w.prefs) : undefined;
+  const gap = h.mode.startsWith('资料不足') || h.mode.startsWith('出处对照');
+  const retry = !gap && h.help === '没看懂' ? reteachPlan(l, h, w.prefs) : undefined;
   const original = isReteach(h) && l.history.find((t) => t.id === h.parentId);
   const generated = generatedMode(h.mode);
+  const links = claimLinks(h);
   const startRetry = (onlyHint: boolean) => {
     if (!retry) return;
     ask(l, h.page, h.question, {
@@ -631,11 +635,15 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
       {generated && !wasHint(h) && checksCount(l, h.page, h.question) && <CountCheck />}
       <div className="answer-head">
         <Sparkles size={18} />
-        {h.mode}
+        {gap && !h.mode.includes('仅本次') && !isReteach(h) ? h.mode.split(' · ')[0] : h.mode}
       </div>
       {generated && <div className="model-caution">生成内容未经核验，请对照课堂原文。</div>}
-      <Rich lesson={l} page={h.page} text={h.answer} />
-      {original && !wasHint(h) && (
+      {links ? (
+        <AnnotatedAnswer lesson={l} page={h.page} turn={h.id} claims={links.claims} />
+      ) : (
+        <Rich lesson={l} page={h.page} text={h.answer} />
+      )}
+      {original && !gap && !wasHint(h) && (
         <Btn
           icon={Columns2}
           onClick={() => {
@@ -651,76 +659,82 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
           换条件验证
         </Btn>
       )}
-      <Citations refs={h.refs} lesson={lesson} turn={h.id} />
-      <div className="actions">
-        <Btn
-          tone="accent"
-          icon={GitFork}
-          small
-          onClick={() => ask(l, h.page, '', { parentId: id, time: h.time, note: h.note })}
-        >
-          追问
-        </Btn>
-        <Btn
-          icon={NotebookPen}
-          small
-          onClick={() => {
-            change(lesson, (x) =>
-              x.notes.push({
-                id: uid(),
-                created: today(),
-                updated: Date.now(),
-                time: h.time,
-                pinnedPage: l.audio && pageAt(l, h.time) === h.page ? undefined : h.page,
-                type: 'quote',
-                text: h.question + '\n' + h.answer,
-                star: false,
-                refs: h.refs,
-              }),
-            );
-            toast('已记在 P' + (h.page + 1) + ' 的课堂笔记中。');
-          }}
-        >
-          摘录
-        </Btn>
-        <Btn
-          icon={Plus}
-          small
-          onClick={() =>
-            makeCard(l, h.page, {
-              question: h.question,
-              answer: h.answer,
-              time: h.time,
-              note: l.notes.find((n) => n.id === h.note),
-            })
-          }
-        >
-          复习卡
-        </Btn>
-      </div>
-      <div className="between feedback">
-        <span className="sub small-text">这次讲解</span>
-        <div className="actions">
-          <Btn
-            icon={ThumbsUp}
-            aria-pressed={h.help === '有帮助'}
-            tone={h.help === '有帮助' ? 'soft' : 'quiet'}
-            onClick={() => thumb('有帮助')}
-            small
-          >
-            有帮助
-          </Btn>
-          <Btn
-            icon={ThumbsDown}
-            aria-pressed={h.help === '没看懂'}
-            tone={h.help === '没看懂' ? 'soft' : 'quiet'}
-            onClick={() => thumb('没看懂')}
-            small
-          >
-            没看懂
-          </Btn>
-        </div>
-      </div>
+      <Citations refs={h.refs} lesson={lesson} turn={h.id} folded={links?.complete} />
+      {gap ? (
+        <GapActions lesson={l} turn={h} />
+      ) : (
+        <>
+          <div className="actions">
+            <Btn
+              tone="accent"
+              icon={GitFork}
+              small
+              onClick={() => ask(l, h.page, '', { parentId: id, time: h.time, note: h.note })}
+            >
+              追问
+            </Btn>
+            <Btn
+              icon={NotebookPen}
+              small
+              onClick={() => {
+                change(lesson, (x) =>
+                  x.notes.push({
+                    id: uid(),
+                    created: today(),
+                    updated: Date.now(),
+                    time: h.time,
+                    pinnedPage: l.audio && pageAt(l, h.time) === h.page ? undefined : h.page,
+                    type: 'quote',
+                    text: h.question + '\n' + h.answer,
+                    star: false,
+                    refs: h.refs,
+                  }),
+                );
+                toast('已记在 P' + (h.page + 1) + ' 的课堂笔记中。');
+              }}
+            >
+              摘录
+            </Btn>
+            <Btn
+              icon={Plus}
+              small
+              onClick={() =>
+                makeCard(l, h.page, {
+                  question: h.question,
+                  answer: h.answer,
+                  time: h.time,
+                  note: l.notes.find((n) => n.id === h.note),
+                })
+              }
+            >
+              复习卡
+            </Btn>
+          </div>
+          <div className="between feedback">
+            <span className="sub small-text">这次讲解</span>
+            <div className="actions">
+              <Btn
+                icon={ThumbsUp}
+                aria-pressed={h.help === '有帮助'}
+                tone={h.help === '有帮助' ? 'soft' : 'quiet'}
+                onClick={() => thumb('有帮助')}
+                small
+              >
+                有帮助
+              </Btn>
+              <Btn
+                icon={ThumbsDown}
+                aria-pressed={h.help === '没看懂'}
+                tone={h.help === '没看懂' ? 'soft' : 'quiet'}
+                onClick={() => thumb('没看懂')}
+                small
+              >
+                没看懂
+              </Btn>
+            </div>
+          </div>
+        </>
+      )}
       {retry && (
         <div className="reteach-entry" ref={entry}>
           <div className="between">
@@ -762,7 +776,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
               key={c.id}
               icon={GitFork}
               title={c.question}
-              sub={isReteach(c) ? c.mode : '追问'}
+              sub={gap && c.question === h.question ? '再问原题 · ' + c.mode : isReteach(c) ? c.mode : '追问'}
               onClick={() => showTurn(l, c.id)}
             />
           ))}

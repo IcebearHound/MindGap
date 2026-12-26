@@ -42,6 +42,23 @@ function setup(question: string, mode = '条件复算 · 类比 · 标准') {
   return { lesson, parent };
 }
 
+test('疑问笔记和普通笔记分开处理：重讲原题时问题本身不是资料', () => {
+  const { lesson, parent } = setup('怎么计算速率？路程从哪开始量？');
+  const note = {
+    id: 'n',
+    type: 'question' as const,
+    text: parent.question,
+    created: lesson.date,
+    updated: 1,
+    time: 25,
+    star: false,
+  };
+  lesson.notes.push(note);
+  assert.equal(retryMaterial(lesson, parent), undefined);
+  lesson.notes[0] = { ...note, type: 'note' };
+  assert.equal(retryMaterial(lesson, parent), parent.question);
+});
+
 test('本题讲法只改基础、风格与详略，提示保护仍有效', () => {
   const { lesson } = setup(speed);
   const prefs = Object.freeze({ ...defaults, model: '@qwen' });

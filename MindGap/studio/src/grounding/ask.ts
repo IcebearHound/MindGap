@@ -1,5 +1,6 @@
 import type { Lesson, Prefs, Source } from '../core/model.ts';
 import { queryOf } from '../intelligence/search/rank.ts';
+import { asksForHint, subject, voice } from '../intelligence/voice.ts';
 
 export type GuideInput = {
   lesson: Lesson;
@@ -8,6 +9,8 @@ export type GuideInput = {
   profile: Prefs;
   refs: Source[];
   hint: boolean;
+  // The chat has already applied feedback, the one-turn controls and hint policy.
+  resolved?: boolean;
   context?: string;
   material?: string;
 };
@@ -30,7 +33,11 @@ export function contains(text: string, term: string) {
 }
 
 function purpose(q: string) {
-  if (/区别|差别|区分|辨析|比较|对比|异同|有(?:什么|哪些|何)不同|哪里不同|不一样|\bvs\.?/i.test(q))
+  if (
+    /区别|差别|区分|辨析|比较|对比|异同|有(?:什么|哪些|何)不同|哪里不同|(?:哪里|有什么|有何|怎么|哪儿|哪些地方|有啥)不一样|(?:和|与|跟|、).+不一样[？?。]?$|(?:和|与|跟|、).+(?:一样吗|相同吗|有何差异|分别)|\bvs\.?/i.test(
+      q,
+    )
+  )
     return 'compare';
   if (/为什么|为何|原因|导致|因果|怎么会|怎么回事|怎么就/.test(q)) return 'cause';
   if (/步骤|先后|顺序|流程|第.{1,3}步|怎么做|如何进行|怎么操作|先做|然后呢/.test(q)) return 'steps';
@@ -48,11 +55,14 @@ const lead =
 const tail =
   /(?:的|有|吗|呢|啊|吧|呀|是否|怎么理解|如何理解|是什么意思|什么意思|是什么|是指什么|指什么|是为什么|为什么|为何|说的什么|讲的什么|讲了什么|有哪些|什么|哪[些里]|怎么做|怎么操作|怎么办|怎么回事|的?过程|有何|有啥|方法|含义|定义|概念|区别|区分|差别|不同|不一样|异同|原因|前提|关键|适用|成立|条件|结论|要点|重点|步骤|流程|顺序|先后|举(?:一|一?个)?[反]?例(?:子)?|再来个例子|举例说明|例子|案例|简短|详细|说明|讲解|一下|一遍|讲|说|是?怎么|如何|需要满足|需要|反例|[,，：:\s])$/;
 function topic(s: string, title: string) {
-  const raw = s.trim();
-  if (!raw || raw === '请讲解这页：' + title || raw === '请按步骤推导这页，说明每一步的条件。') return '';
+  if (s === '请按步骤推导这页，说明每一步的条件。') return '';
+  const raw = subject(s);
+  if (!raw || raw === '请讲解这页：' + title) return '';
   let value = raw
     .replace(/^(?:只给(?:我)?(?:一点)?提示|不要(?:直接)?(?:给出|说出|告诉我)?答案)[，,。：:\s]*/, '')
     .replace(/[，,](?:再?举|请|用.{1,12}讲|只给提示|不要).{0,35}$/, '')
+    .replace(/的操作(?=步骤|流程|顺序)/, '的')
+    .replace(/(?:是否)?(?:相同|一样)吗[?？。]?$/, '')
     .replace(/[“”「」‘’？?。！!]/g, '')
     .replace(/第[一二三四五六七八九1-9]步/, '');
   for (let i = 0; i < 12; i++) {
@@ -69,6 +79,13 @@ function topic(s: string, title: string) {
   return rest && rest !== '操作' ? value.trim() : '';
 }
 
+export function askedSource(q: string): Source['kind'] | undefined {
+  if (/笔记(?:里|中|上|怎么|是怎么)/.test(q)) return '笔记';
+  if (/转写|(?:老师|教授|讲师|课上|录音|课堂)(?:的|在课上|当时的)?原话|老师(?:怎么|是怎么|说过)/.test(q))
+    return '转写';
+  if (/(?:课件|幻灯片|ppt)(?:里|中|上|原文|怎么|是怎么)/i.test(q)) return '课件';
+}
+
 export function ask(input: GuideInput) {
   const { question, context = '', material = '', profile, hint } = input;
   const title = input.lesson.slides[input.page].title;
@@ -79,7 +96,7 @@ export function ask(input: GuideInput) {
     (q === selected || /^这里的“.+”怎么理解|^解释这条课堂笔记|^依据这一页，核对|^回忆「/.test(q)) &&
     !/[？?]/.test(selected);
   const direct =
-    /^(?:请问)?(?:什么是|什么叫(?:作|做)?)\s*[“「]?([^，,？?。！!」”]{1,32})[」”]?[？?。]?$/.exec(q);
+    /^(?:请问)?(?:什么是|什么叫(?:作|做)?)\s*[“「]?([^，,？?。！!」”]{1,32})[」”]?[？?。]?$/.exec(subject(q));
   const focus = literal ? selected : direct?.[1]?.trim() || topic(q, title);
   const previous =
     !focus && !selected && context && !/这(?:一)?页|本页/.test(q) ? topic(context.slice(0, 500), title) : '';
@@ -99,18 +116,8 @@ export function ask(input: GuideInput) {
     : [];
   const linked = /^(.{1,18}?)(?:与|和|跟)(.{1,18}?)(?:之间)?(?:有什么|有何|的)?关系$/.exec(name);
   const pair = parts.length === 2 && parts.every((s) => s.length <= 32) ? parts : undefined;
-  const style = /类比|打个比方/.test(q)
-    ? '类比'
-    : /推导|按步骤/.test(q)
-      ? '推导'
-      : intent === 'example'
-        ? '案例'
-        : profile.style;
-  const wanted = /笔记(?:里|中的|上|怎么)/.test(q)
-    ? '笔记'
-    : /转写|原话|老师(?:怎么|是怎么|说过)/.test(q)
-      ? '转写'
-      : undefined;
+  const style = input.resolved ? profile.style : voice({ profile, why: '' }, q, hint).profile.style;
+  const wanted = askedSource(q);
   return {
     name,
     mode,
@@ -120,7 +127,7 @@ export function ask(input: GuideInput) {
     style,
     wanted,
     numeric: /(?:是|为)多少[？?。]?$/.test(q),
-    hint: hint || profile.style === '启发' || /只(?:给|要).{0,4}提示|别.{0,5}答案|不要.{0,5}答案/.test(q),
+    hint: asksForHint(q, hint || profile.style === '启发'),
     counter: /反例/.test(q),
     step: /第([一二三四五六七八九1-9])步/.exec(q)?.[1],
     example: /举.{0,3}例|例子|举例|案例/.test(q),

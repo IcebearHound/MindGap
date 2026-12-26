@@ -26,18 +26,13 @@ async function boot() {
 }
 let ready: ReturnType<typeof boot> | undefined;
 const cache = new Map<string, Float32Array>();
-type Encoded = { text: string; tokens: number[] };
-
-async function encode(session: ort.InferenceSession, group: Encoded[]) {
-  const width = group[group.length - 1].tokens.length,
-    shape = [group.length, width];
-  const ids = new BigInt64Array(width * group.length),
-    mask = new BigInt64Array(ids.length);
-  for (const [r, row] of group.entries())
-    for (const [i, id] of row.tokens.entries()) {
-      ids[r * width + i] = BigInt(id);
-      mask[r * width + i] = 1n;
-    }
+// Dynamic quantization and padding can change a score depending on the other
+// rows still missing from the cache. Make each cached vector a function of its
+// own text, so an earlier question cannot change a later answer.
+async function encode(session: ort.InferenceSession, tokens: number[]) {
+  const shape = [1, tokens.length];
+  const ids = BigInt64Array.from(tokens, BigInt);
+  const mask = new BigInt64Array(ids.length).fill(1n);
   const inputs: Record<string, ort.Tensor> = {
     input_ids: new ort.Tensor('int64', ids, shape),
     attention_mask: new ort.Tensor('int64', mask, shape),
@@ -48,16 +43,12 @@ async function encode(session: ort.InferenceSession, group: Encoded[]) {
   try {
     out = await session.run(inputs);
     const hidden = out.last_hidden_state || out[session.outputNames[0]];
-    const stride = hidden.data.length / group.length;
     const size = hidden.dims.at(-1)!;
-    const data = hidden.data as Float32Array;
-    for (const [i, { text }] of group.entries()) {
-      const cls = data.slice(i * stride, i * stride + size);
-      const norm = Math.hypot(...cls);
-      if (!Number.isFinite(norm) || norm <= 0) throw Error('端侧语义向量无效。');
-      for (let j = 0; j < cls.length; j++) cls[j] /= norm;
-      cache.set(text, cls);
-    }
+    const cls = (hidden.data as Float32Array).slice(0, size);
+    const norm = Math.hypot(...cls);
+    if (!Number.isFinite(norm) || norm <= 0) throw Error('端侧语义向量无效。');
+    for (let j = 0; j < cls.length; j++) cls[j] /= norm;
+    return cls;
   } finally {
     for (const t of Object.values(out)) t.dispose();
     for (const t of Object.values(inputs)) t.dispose();
@@ -66,23 +57,10 @@ async function encode(session: ort.InferenceSession, group: Encoded[]) {
 
 async function embeddings(texts: string[]) {
   const { session, token } = await (ready ??= boot());
-  const missing: Encoded[] = [];
   for (const text of new Set(texts)) {
     const found = cache.get(text);
-    if (found) {
-      cache.delete(text);
-      cache.set(text, found);
-    } else missing.push({ text, tokens: token(text, 512) });
-  }
-  // Sort by length to avoid padding every short caption to slide width.
-  // The model sees the whole passage, including title and tail. Long
-  // questions run alone; no batch allocates more than 512 token slots.
-  missing.sort((a, b) => a.tokens.length - b.tokens.length);
-  for (let p = 0; p < missing.length;) {
-    let end = p + 1;
-    while (end < missing.length && end - p < 8 && (end + 1 - p) * missing[end].tokens.length <= 512) end++;
-    await encode(session, missing.slice(p, end));
-    p = end;
+    if (found) cache.delete(text);
+    cache.set(text, found ?? (await encode(session, token(text, 512))));
   }
   const all = texts.map((t) => cache.get(t)!);
   while (cache.size > 750) cache.delete(cache.keys().next().value!);

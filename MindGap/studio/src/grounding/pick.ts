@@ -114,7 +114,7 @@ function comparison(rows: Reading[], q: Request): Plan | undefined {
   return { main, other, pair: [main.relation.def, other.relation.def] };
 }
 
-function difference(a: Reading, b: Reading) {
+export function difference(a: Reading, b: Reading) {
   const left = a.relation,
     right = b.relation;
   if ([left, right].some((r) => r.kind === 'example' || r.kind === 'counter' || r.kind === 'analogy')) return;

@@ -1,0 +1,20 @@
+.gap-actions .btn,
+.gap-note .btn {
+  min-height: 44px;
+  padding-inline: 10px;
+}
+.gap-actions .btn {
+  flex: 1 0 auto;
+  font-size: 0.89rem;
+  gap: 5px;
+  padding-inline: 8px;
+}
+.gap-actions .btn-quiet {
+  padding-inline: 6px;
+}
+.gap-note {
+  overflow-wrap: anywhere;
+}
+.gap-note .actions .btn {
+  flex: 1 0 auto;
+}

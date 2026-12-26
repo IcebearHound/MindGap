@@ -17,6 +17,9 @@ export function citationList(refs: Source[]) {
   const lines = sources.map((s) => Array.from(s.quote.trim().replace(/\s+/gu, ' ')));
   return sources.map((source, i) => {
     const line = lines[i];
+    // Keep short passages intact: two definitions often precede the actual
+    // decision rule. Preserve the compact, distinguishing window for long text.
+    if (line.length <= 120) return { source, preview: line.join('') };
     // Keep the distinguishing word in the first line even for long sentences
     // that differ only in a late condition or number.
     let start = 0;

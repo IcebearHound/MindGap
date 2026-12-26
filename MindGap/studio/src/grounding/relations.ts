@@ -129,7 +129,7 @@ function workflow(p: Passage): Reading | undefined {
       )
     )
       return;
-  } else if (/^(?:先(?!后|进)|首先)/.test(p.body)) {
+  } else if (/^(?:[^，,；;]{1,48}[，,]\s*)?(?:先(?!后|进|前|天|验|导|生|例)|首先)/.test(p.body)) {
     const parts = p.body.split(/[，,；;]\s*(?=然后|再|其次|接着|随后|最后|接下来)/);
     steps.push(...parts);
     let row = p.next;

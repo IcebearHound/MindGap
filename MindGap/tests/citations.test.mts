@@ -46,6 +46,18 @@ test('两句在同一页，按讲解顺序保留；同一句不因展示标签�
   assert.equal(citationTime(l, s), undefined);
 });
 
+test('较短的原句保留末尾的判断条件，过长的引文仍按窗口预览', () => {
+  const { s } = setup();
+  const quote =
+    '本学期报名需要先从个人中心导出选课记录，打印后请老师核对，并在交材料前注明当前学习进度。只有完成所有必修任务才能预约结课。';
+  const [one, long] = citationList([
+    { ...s, quote },
+    { ...s, quote: quote.repeat(20) },
+  ]);
+  assert.equal(one.preview, quote);
+  assert.ok(long.preview.length <= 50 && long.preview.endsWith('…'));
+});
+
 test('相同长开头的引文仍看得见差异；仅位置的提示不从标签里透露答案', () => {
   const { s, l } = setup();
   const prefix = '共同的原文片段🍃'.repeat(14);

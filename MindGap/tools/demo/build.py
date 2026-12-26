@@ -1,4 +1,4 @@
-"""Rebuild the five standalone import files with just the Python standard library."""
+"""Rebuild the eight standalone import files with just the Python standard library."""
 import argparse
 import ast
 from datetime import date, datetime, timedelta, timezone
@@ -98,8 +98,13 @@ def main():
     for name, text in files.items():
         (OUT / name).write_bytes(text.encode("utf-8"))
     shutil.copyfile(AUDIO, OUT / (SQL + ".wav"))
+    # Keep the demos and the regression fixtures byte-for-byte identical.
+    other = [APP / "tests/holdout/inputs/剪辑入门.md", APP / "tests/versions/看展须知.md",
+             APP / "tests/versions/行前说明.srt"]
+    for source in other:
+        shutil.copyfile(source, OUT / source.name)
     print(f"日程基准日：{base}（北京时间）\n{OUT}")
-    for name in [*files, SQL + ".wav"]:
+    for name in [*files, SQL + ".wav", *(source.name for source in other)]:
         print(f"  {name}  {(OUT / name).stat().st_size:,} B")
 
 

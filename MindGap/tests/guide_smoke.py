@@ -40,10 +40,12 @@ def check(browser, width, height, args):
         for target in ["materials", "link", "account"]:
             p.locator("#" + target).evaluate("e => e.scrollIntoView()")
             pic(target)
+        p.locator(".more").last.evaluate("e => e.scrollIntoView({block:'center'})")
+        pic("sources")
         with tempfile.TemporaryDirectory() as folder:
-            expect(p.locator("a[download]")).to_have_count(5)
+            expect(p.locator("a[download]")).to_have_count(8)
             files = set()
-            for i in range(5):
+            for i in range(8):
                 with p.expect_download(timeout=12000) as d:
                     p.locator("a[download]").nth(i).click()
                 file = d.value
@@ -52,7 +54,8 @@ def check(browser, width, height, args):
                 file.save_as(dest)
                 files.add(file.suggested_filename)
                 assert dest.read_bytes() == (args.release / "演示材料" / file.suggested_filename).read_bytes()
-            assert len(files) == 5
+            assert len(files) == 8
+            assert {"剪辑入门.md", "看展须知.md", "行前说明.srt"} <= files
         # Decode the pixels of the static public QR, not its neighbouring link.
         jsqr = Path(__file__).resolve().parents[1] / "node_modules/jsqr/dist/jsQR.js"
         decoder = jsqr.read_text(encoding="utf8")
@@ -65,7 +68,7 @@ def check(browser, width, height, args):
             return module.exports(ctx.getImageData(0,0,c.width,c.height).data, c.width, c.height).data;
         }""")
         assert decoded == "https://icebearhound.github.io/MindGap/"
-        print("PASS all 5 downloads byte-for-byte and QR target")
+        print("PASS all 8 downloads byte-for-byte and QR target")
     p.locator('footer a[href="#top"]').click()
     assert p.evaluate("scrollY") < 1
     assert not errors, errors

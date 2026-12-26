@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import {
   BookOpen,
   Camera,
+  Captions,
   ChevronRight,
   Highlighter,
   Library,
@@ -9,7 +10,8 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
-import type { Cue, Source } from '../core/model.ts';
+import type { Cue, Lesson, Source } from '../core/model.ts';
+import type { Claim } from './claimLinks.ts';
 import { pause, usePlayer } from '../core/media.ts';
 import { sheet, useUI } from '../core/navigation.ts';
 import { originLabel, timeline } from '../core/timeline.ts';
@@ -31,13 +33,80 @@ const icons = {
   词条: Library,
 };
 
-export function Citations({ refs, lesson, turn }: { refs: Source[]; lesson: string; turn: string }) {
+function sourceIcon(s: Source, l?: Lesson) {
+  return s.kind === '转写' && !l?.audio ? Captions : icons[s.kind];
+}
+function inspect(s: Source, lesson: string, turn: string) {
+  pause();
+  sheet('核对原文', <CitationDetails source={s} parentId={s.lesson === lesson ? turn : undefined} />);
+}
+
+export function AnnotatedAnswer({
+  claims,
+  lesson: l,
+  turn,
+  page,
+}: {
+  claims: Claim[];
+  lesson: Lesson;
+  turn: string;
+  page: number;
+}) {
+  return (
+    <div className="rich linked-answer">
+      {claims.map(({ text, after, source: s, index }, i) => {
+        const Icon = s && sourceIcon(s, l);
+        const origin = s?.lesson === l.id && l.slides[s.page] ? s.page : page;
+        const samePage =
+          s && claims.some((c) => c.index !== index && c.source?.page === s.page && c.source.kind === s.kind);
+        const label = s && (s.kind === '课件' ? 'P' + (s.page + 1) : s.kind);
+        return (
+          <div
+            className={
+              'linked-claim' + (s && /^\*\*(课件|笔记|批注|转写|照片) /.test(text) ? ' version-claim' : '')
+            }
+            key={i}
+          >
+            <Rich lesson={l} page={origin} as="span" text={text} />
+            {s && Icon && (
+              <button
+                type="button"
+                className="claim-source"
+                aria-haspopup="dialog"
+                aria-label={'核对第' + (index + 1) + '条依据，' + s.kind + '第' + (s.page + 1) + '页'}
+                title={'核对原文 · ' + s.label}
+                onClick={() => inspect(s, l.id, turn)}
+              >
+                <Icon size={14} aria-hidden="true" />
+                {label}
+                {samePage ? ' · ' + (index + 1) : ''}
+              </button>
+            )}
+            {after && <Rich lesson={l} page={origin} as="span" text={'\n' + after} />}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Citations({
+  refs,
+  lesson,
+  turn,
+  folded,
+}: {
+  refs: Source[];
+  lesson: string;
+  turn: string;
+  folded?: boolean;
+}) {
   const lessons = useData().lessons;
   const list = useMemo(() => citationList(refs), [refs]);
   if (!list.length) return null;
   function row({ source: s, preview }: (typeof list)[number], index: number) {
     const l = lessons.find((x) => x.id === s.lesson);
-    const Icon = icons[s.kind];
+    const Icon = sourceIcon(s, l);
     const timed = citationTime(l, s);
     return (
       <button
@@ -45,10 +114,7 @@ export function Citations({ refs, lesson, turn }: { refs: Source[]; lesson: stri
         className="cite cite-passage"
         key={index}
         aria-haspopup="dialog"
-        onClick={() => {
-          pause();
-          sheet('核对原文', <CitationDetails source={s} parentId={s.lesson === lesson ? turn : undefined} />);
-        }}
+        onClick={() => inspect(s, lesson, turn)}
       >
         <span className="cite-meta">
           <Icon size={15} />
@@ -56,18 +122,20 @@ export function Citations({ refs, lesson, turn }: { refs: Source[]; lesson: stri
           {(timed || s.kind === '转写') && ' · ' + precise(s.time)}
           <span className="cut">{l ? l.course || l.title : '课堂已移除'}</span>
         </span>
-        <span className="cite-quote clamp">{preview || '查看来源位置'}</span>
+        <span className="cite-quote">{preview || '查看来源位置'}</span>
         <ChevronRight className="cite-go" size={17} />
       </button>
     );
   }
   return (
     <section className="citations" aria-label="讲解依据">
-      {list.slice(0, 2).map(row)}
-      {list.length > 2 && (
+      {!folded && list.slice(0, 2).map(row)}
+      {(folded || list.length > 2) && (
         <details>
-          <summary>另有 {list.length - 2} 条依据</summary>
-          {list.slice(2).map(row)}
+          <summary>
+            {folded ? '查看全部 ' + list.length + ' 条依据' : '另有 ' + (list.length - 2) + ' 条依据'}
+          </summary>
+          {list.slice(folded ? 0 : 2).map(row)}
         </details>
       )}
     </section>
@@ -80,7 +148,7 @@ function CitationDetails({ source: s, parentId }: { source: Source; parentId?: s
   const recording = usePlayer((p) => p.recording !== 'off');
   const id = useLayer();
   const active = useUI((u) => u.layers.at(-1)?.id === id);
-  const Icon = icons[s.kind];
+  const Icon = sourceIcon(s, l);
   const time = citationTime(l, s);
   const found = result.state === 'found' && result.match;
   const pageRef = s.kind === '课件' || s.kind === '词条';
