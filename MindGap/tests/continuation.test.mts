@@ -285,3 +285,51 @@ test('更正与限制不能被当作许可的尾注丢弃；动作接续不等�
   assert.equal(r?.mode, '资料不足');
   assert.doesNotMatch(r!.answer, /还书日期/);
 });
+
+test('比较要同时说清两端和所问属性。只靠关键词、语义排错第一句时也能找到同一句依据', async () => {
+  const cases = [
+    [
+      '排多场讲座的海报，场次之间和场次内部哪边留白多？',
+      '如果海报上有好几场讲座，就把每场讲座的时间和地点排在对应的讲座名旁边。',
+      '场次之间的空白要大于同一场次内部的间隔。',
+    ],
+    ['邮寄和自取，哪个费用更高？', '邮寄和自取费用都需要登记，费用高的先登记。', '自取的费用低于邮寄。'],
+    ['快车与慢车哪种用时更短？', '快车与慢车的行程表按用时从短到长排列。', '慢车的耗时比快车更长。'],
+  ];
+  for (const [q, other, expected] of cases) {
+    for (const similarity of [undefined, rank(other)]) {
+      const r = await reply(input(lesson(other, expected), q), similarity);
+      assert.equal(r?.mode, '原句答疑', q);
+      assert.deepEqual(
+        r.refs.map((s) => s.quote),
+        [expected],
+        q,
+      );
+      assert.equal(r.refs[0].page, 1);
+    }
+  }
+});
+
+test('两项各自与第三项比较、只比较了另一属性、别名部分重叠，都不能据此判定高低', async () => {
+  const q = '东区和西区哪个温度高？';
+  for (const s of [
+    '东区和西区的温度都高于北区。',
+    '东区温度较高，西区气温也高。',
+    '东区的湿度高于西区的湿度，温度按小时测量。',
+    '东区比西区海拔高，东区和西区都设有温度计。',
+    '东区的温度高于北区，其他时间记录西区的气温。',
+    '请记录东区和西区的温度。',
+  ]) {
+    const r = await reply(input(lesson(s), q), rank(s));
+    assert.equal(r?.mode, '资料不足', s);
+    assert.equal(r.refs.length, 0);
+  }
+  const s = '老校区的温度高于其他地点。';
+  assert.equal((await reply(input(lesson(s), '老校区和校区哪个温度高？'), rank(s)))?.mode, '资料不足');
+  const a = '夏天，东区温度高于西区。';
+  const b = '冬天，西区气温高于东区。';
+  const r = await reply(input(lesson(a, b), q));
+  assert.equal(r?.mode, '出处对照');
+  assert.deepEqual(r.refs.map((s) => s.quote).sort(), [a, b].sort());
+  assert.doesNotMatch(r.answer, /不一致/);
+});

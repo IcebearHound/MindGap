@@ -3,6 +3,7 @@ import { subject } from '../intelligence/voice.ts';
 import { type GuideInput, type Request, key } from './ask.ts';
 import type { Passage } from './collect.ts';
 import { compared, cues, expands } from './goals.ts';
+import type { Need } from './requirement.ts';
 
 export type Similarity = (query: string, sentences: string[]) => Promise<number[]>;
 type Candidate = { p: Passage; hit: ReturnType<Request['lookup']['compare']>; prior: number };
@@ -225,11 +226,10 @@ export async function focus(
   input: GuideInput,
   q: Request,
   passages: Passage[],
-  accept?: (s: string) => boolean,
+  need?: Need,
   semantic?: Similarity,
   activity?: string,
 ) {
-  const rows = shortlist(input, q, passages, activity);
   // A choice rule or a number from an adjacent topic is not a candidate
   // when the student explicitly names one section of the handout.
   const requested = key(input.question);
@@ -238,9 +238,17 @@ export async function focus(
   );
   const only = headings.size === 1 ? [...headings][0] : undefined;
   const valid = (p: Passage) =>
-    !accept ||
-    (accept(p.body) &&
+    !need ||
+    (need.supports(p.body) &&
       (!only || key(p.body).includes(only) || key(input.lesson.slides[p.ref.page].title) === only));
+  // A named order already binds the two operands, property and predicate.
+  // Find it before truncating the semantic budget to the best topic hits.
+  const rows = shortlist(input, q, need?.namedOrder ? passages.filter(valid) : passages, activity);
+  if (need?.namedOrder) {
+    const direct = rows.map((c) => c.p).filter((p, i, all) => all.findIndex((r) => r.body === p.body) === i);
+    if (!direct.length) return;
+    return { main: direct[0], used: direct.slice(0, 3), compare: true };
+  }
   if (!rows.some((c) => valid(c.p))) return;
   const prompt = subject(input.question).slice(0, 240);
   const values = semantic

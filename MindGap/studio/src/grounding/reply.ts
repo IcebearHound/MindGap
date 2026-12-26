@@ -135,7 +135,13 @@ async function single(
     if (policy?.compare) return contrast(policy.used, '找到几条相关的编辑规定。请先核对各自适用的范围。');
     if (policy) return policy.used.length ? supported(policy.used) : missing('是否可以改动这段文字的规定');
   }
-  if (plan && !activity && !timingRequest && (!need || need.supports(plan.main.text) || plan.check)) {
+  if (
+    plan &&
+    !activity &&
+    !timingRequest &&
+    !need?.namedOrder &&
+    (!need || need.supports(plan.main.text) || plan.check)
+  ) {
     if (!plan.pair && (!plan.other || plan.check) && plan.main.passages.length === 1) {
       const check = parallel(plan.main.passages[0]);
       if (check) return check;
@@ -146,11 +152,13 @@ async function single(
   if (q.hint || (!q.name && !need)) return;
   if (q.step) return missing('对应的第' + q.step + '步');
   if (q.counter) return missing('能证实这一点的反例');
-  const target = await focus(input, q, passages, need?.supports, similarity, activity);
+  const target = await focus(input, q, passages, need, similarity, activity);
   if (!target)
     return missing(
       need?.label ?? (q.mode === 'compare' ? '可同时说明两者的依据' : '能直接回答这个问题的原句'),
     );
+  if (need?.namedOrder && target.used.length > 1)
+    return contrast(target.used, '有几处直接比较了这两项，请先核对各自的条件。');
   if (timingRequest) {
     const { used, gap } = timing(target.main, passages, input.question);
     if (!gap) return supported(used);

@@ -3,7 +3,7 @@ import { key, type Request } from './ask.ts';
 // A matching topic is not an answer to "how much?". Find a value in the
 // requested unit, and bind it to the requested property in the same clause.
 // If there is no such value, show the gap instead of the nearest number.
-type Need = { label: string; supports: (text: string) => boolean };
+export type Need = { label: string; supports: (text: string) => boolean; namedOrder?: true };
 const number = /(?:[+-]?\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万亿]+(?:点[零一二三四五六七八九]+)?)/;
 const unit =
   /^(?:摄氏度|小时|分钟|毫秒|微秒|天|周|个月|月|年|秒|米|厘米|毫米|千米|公里|千克|公斤|克|毫升|升|元|度|次|个人|人|位|名|个|份|台|层|组|张|件|页|项|条|门|字|拍|题|圈|套|段|遍|行|块|步|节|分|[kmgt]?(?:hz|b|w)|°c?|%)/i;
@@ -76,6 +76,46 @@ function amount(question: string): Need | undefined {
   };
 }
 
+// “Which of X and Y has more Z?” needs a comparison *of Z* between those
+// two things. Lexical overlap on a shared setting, or even the two names
+// together in a sentence about a third thing, is not a comparison.
+function namedOrder(question: string): Need | undefined {
+  const match =
+    /(?:^|[,;:。])(?:请问|对比|比较)?([a-z0-9\p{Script=Han}]{2,16}?)(?:和|跟|与|、)([a-z0-9\p{Script=Han}]{2,16}?),?(?:哪一?[个种项边方]|谁)的?(\p{Script=Han}{2,6}?)(?:更|比较|较|要更|相对)?[多少大小高低长短快慢贵](?:一些|一点|些)?[呢呀]?[?。]?$/u.exec(
+      question,
+    );
+  if (!match) return;
+  const [, a, b, property] = match;
+  if (a === b || /[和与跟、]/.test(b)) return;
+  const axis = [/留白|空白|间距|间隔/, /用时|耗时|时长/, /气温|温度/, /价钱|价格/, /费用|花费/].find(
+    (set) => set.exec(property)?.[0] === property,
+  );
+  // All variable names above contain Han letters and ASCII alphanumerics
+  // only. One side may omit a repeated attribute, but not both. An
+  // explicit relational verb must separate the non-overlapping names.
+  const prop = '(的?(?:' + (axis?.source ?? property) + '))?';
+  const verb = '(大于|小于|高于|低于|多于|少于|长于|短于|快于|慢于|等于|[><=]|比)';
+  const adjective = '((?:更|还要|还|要)?[高低大小长短多少快慢贵])?';
+  const sides = (x: string, y: string) => {
+    const middle = '(?:应当|需要|应该|要|应|会)?' + verb + '(?:同一|每一|各)?';
+    return new RegExp('^' + x + prop + middle + y + prop + adjective + '!?$', 'u');
+  };
+  const patterns = [sides(a, b), sides(b, a)];
+  return {
+    label: '直接比较「' + a + '」和「' + b + '」' + property + '的原句',
+    namedOrder: true,
+    supports: (s) =>
+      key(s)
+        .split(/[,;。:]/)
+        .some((piece) =>
+          patterns.some((pattern) => {
+            const result = pattern.exec(piece);
+            return !!result && !!(result[1] || result[3]) && (result[2] === '比') === !!result[4];
+          }),
+        ),
+  };
+}
+
 export function requirement(question: string, q: Request): Need | undefined {
   const text = key(question);
   // "去哪里查 X 有多少" and "X 有多少，看哪张表" ask for a
@@ -145,7 +185,7 @@ export function requirement(question: string, q: Request): Need | undefined {
       label: '是否允许携带的规定',
       supports: (s) => /携带|带入|带进|带上|自带|禁带|(?:可以|能|不准|允许|不得)带|开卷|闭卷/.test(s),
     };
-  const value = amount(question);
+  const value = amount(question) ?? namedOrder(text);
   if (value) return value;
   // Asking for an origin is different from asking which fields to record.
   // A date elsewhere on the page, or a list of timestamps, won't suffice.
