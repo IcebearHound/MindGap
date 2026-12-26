@@ -72,10 +72,11 @@ import { photoNote } from './Notes.tsx';
 import { transcribe } from '../perception/index.ts';
 import { stopIndex } from '../intelligence/retrieval.ts';
 import { readCourse } from '../reader/index.ts';
+import { audioTypes, cueTypes, OptionalMaterials, useMaterials } from '../combined/Materials.tsx';
+import { includeMaterials } from '../combined/plan.ts';
 
 export const deckTypes = '.pptx,.pdf,.lens,.md,.markdown,.txt';
-export const audioTypes = 'audio/*,.webm,.m4a,.aac,.ogg,.wav,.mp3,.flac';
-export const cueTypes = '.srt,.vtt,.txt';
+export { audioTypes, cueTypes };
 const toneLabels = ['鸢尾', '松绿', '琥珀', '靛蓝', '莓果', '天蓝'];
 export function tones(tone: Tone, select: (v: Tone) => void) {
   return (
@@ -332,6 +333,8 @@ function LessonForm({
   );
   const [recording, setRecording] = useState(record);
   const [text, setText] = useState('');
+  const draft = useMaterials(deck);
+  const combined = !!(draft.plan || draft.error);
   const title =
     original?.title ||
     file?.name.replace(/\.[^\.]+$/, '') ||
@@ -340,7 +343,20 @@ function LessonForm({
   return (
     <Form
       protect
-      label={original ? '保存更改' : recording ? '建课并录音' : '进入课堂'}
+      dirty={combined}
+      disabled={!!draft.error}
+      className={deck && file && !record ? 'bundle-form' : ''}
+      extra={
+        combined && (
+          <span className="item-text">
+            <b className="cut" title={file?.name}>
+              {file?.name}
+            </b>
+            <small>共 {draft.materials.audio && draft.materials.caption ? 3 : 2} 个文件 · 一节新课堂</small>
+          </span>
+        )
+      }
+      label={original ? '保存更改' : recording ? '建课并录音' : combined ? '确认建课' : '进入课堂'}
       icon={recording ? Mic : Check}
       onSubmit={async (fd) => {
         if (isBusy()) throw Error('请先结束当前录音。');
@@ -373,6 +389,18 @@ function LessonForm({
           files.set(ref.id, file);
           l.deck = ref.id;
         }
+        if (draft.plan) {
+          const current = data();
+          const staged = includeMaterials(current, l, files, draft.plan);
+          draft.setSaving(true);
+          try {
+            await replaceWorkspace(current, staged.next, staged.files, []);
+          } finally {
+            draft.setSaving(false);
+          }
+          openLesson(l.id, { tab: 'audio' });
+          return;
+        }
         update((s) => {
           s.lessons.unshift(l);
           s.active = l.id;
@@ -398,6 +426,7 @@ function LessonForm({
       <Field label="课程">
         <input
           data-focus
+          disabled={draft.saving}
           autoComplete="off"
           value={course}
           maxLength={120}
@@ -412,6 +441,7 @@ function LessonForm({
             <button
               type="button"
               key={name}
+              disabled={draft.saving}
               onClick={() => {
                 setCourse(name);
                 setTone(color);
@@ -425,13 +455,14 @@ function LessonForm({
       <Field label="本节标题">
         <input
           name="title"
+          disabled={draft.saving}
           maxLength={200}
           required
           defaultValue={title}
           placeholder="例如 第三讲 · 聚合与分组"
         />
       </Field>
-      <div className="field">
+      <div className="field" inert={draft.saving}>
         <span>课堂颜色</span>
         {tones(tone, setTone)}
       </div>
@@ -446,7 +477,8 @@ function LessonForm({
           />
         </Field>
       )}
-      {!original && !record && (
+      {deck && file && !original && !recording && <OptionalMaterials deck={deck} file={file} draft={draft} />}
+      {!original && !record && !combined && (
         <Toggle title="进入课堂时开始录音" checked={recording} onChange={setRecording} />
       )}
       {recording && (
