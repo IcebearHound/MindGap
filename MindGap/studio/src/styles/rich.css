@@ -61,6 +61,110 @@
   background: var(--brand-soft);
   color: var(--brand-text);
 }
+.citations {
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.cite-passage {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-align: left;
+  background: transparent;
+  border-radius: 12px;
+  padding: 11px 13px;
+  column-gap: 10px;
+  white-space: normal;
+  color: var(--fore);
+  font-weight: 470;
+  font-size: 0.94rem;
+  line-height: 1.6;
+}
+.cite-passage + .cite-passage,
+.citations details {
+  border-top: 1px solid var(--line);
+}
+.cite-passage + .cite-passage {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.cite-meta,
+.citation-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--brand-text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 590;
+}
+.cite-meta {
+  white-space: nowrap;
+  font-size: 0.84rem;
+}
+.cite-meta .cut {
+  color: var(--sub);
+  font-weight: 465;
+  margin-left: 4px;
+}
+.cite-go {
+  grid-area: 1 / 2 / 3;
+  color: var(--sub);
+}
+.citations summary {
+  padding: 11px 14px;
+  cursor: pointer;
+  font-size: 0.86rem;
+  color: var(--brand-text);
+  font-weight: 560;
+}
+.citation-heading {
+  margin-bottom: 3px;
+  overflow-wrap: anywhere;
+}
+.citation-context {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 15px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.citation-context .rich {
+  font-size: 1rem;
+  color: var(--sub);
+}
+.citation-context mark {
+  color: var(--ink);
+  background: var(--brand-soft);
+  border-bottom: 2px solid var(--brand);
+  padding-block: 1px;
+}
+.citation-context mark .rich {
+  color: inherit;
+  font-weight: 600;
+}
+::highlight(citation) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--brand) 24%, var(--paper));
+  text-decoration: underline var(--brand);
+}
+.citation-neighbor {
+  display: flex;
+  gap: 8px;
+  color: var(--sub);
+  padding-block: 4px;
+}
+.citation-neighbor small {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+}
+.citation-neighbor .rich {
+  font-size: 0.92rem;
+}
+.citation-details .btn {
+  min-height: 44px;
+}
 .source-row .item-text b {
   font-size: 0.93rem;
   font-weight: 500;

@@ -56,12 +56,14 @@ export function Rich({
   text,
   className = '',
   clickable = true,
+  as: Tag = 'div',
 }: {
   lesson: Lesson;
   page: number;
   text: string;
   className?: string;
   clickable?: boolean;
+  as?: 'div' | 'span';
 }) {
   const chunks = useMemo(() => {
     const lower = text.toLowerCase();
@@ -118,7 +120,7 @@ export function Rich({
     return bits;
   }, [l.terms, page, text, clickable, l.id]);
   return (
-    <div
+    <Tag
       className={'rich ' + (clickable ? 'live ' : '') + className}
       onClick={
         clickable
@@ -136,7 +138,7 @@ export function Rich({
       }
     >
       {chunks}
-    </div>
+    </Tag>
   );
 }
 export function SourceRow({ source: s, compact = false }: { source: Source; compact?: boolean }) {

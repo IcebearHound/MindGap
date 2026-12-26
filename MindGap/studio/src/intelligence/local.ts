@@ -1,24 +1,13 @@
 import { Wllama } from '@wllama/wllama';
 import base from '@wllama/wllama/esm/wasm/wllama.wasm?url';
 import compat from '@wllama/wllama-compat/wasm/wllama.wasm?url';
-import { openDB } from 'idb';
 import { stopIndex } from './retrieval.ts';
-import { durableBlob } from '../core/durable.ts';
+import { eraseModel, readModel, saveModel } from './modelStore.ts';
+export { exists, optionalModel } from './modelStore.ts';
 
-export const optionalModel = 'Qwen3-0.6B-Q4_K_M.gguf';
-const parts = () =>
-  openDB('MindGap.DeviceModels', 1, {
-    upgrade(db) {
-      db.createObjectStore('models');
-    },
-  });
 let instance: Wllama | null = null;
 let busy = false;
 let release = 0;
-export async function exists() {
-  const db = await parts();
-  return !!(await db.getKey('models', 'qwen'));
-}
 export async function unload() {
   clearTimeout(release);
   const old = instance;
@@ -27,21 +16,27 @@ export async function unload() {
 }
 export async function removeEngine() {
   if (busy) throw Error('还有讲解正在生成，请稍后再移除。');
-  await unload();
-  await (await parts()).delete('models', 'qwen');
-}
-export async function install(file: File) {
-  if (busy) throw Error('请等待上一项任务完成。');
-  if (file.size !== 396705472 || (await file.slice(0, 4).text()) !== 'GGUF') {
-    throw Error('请选择与本版配套的 ' + optionalModel + '，其他量化版本暂不支持。');
+  busy = true;
+  try {
+    await unload();
+    await eraseModel();
+  } finally {
+    busy = false;
   }
-  await unload();
-  const blob = await durableBlob(file);
-  await (await parts()).put('models', blob, 'qwen');
+}
+export async function install(file: File, report: (fraction: number) => void = () => {}) {
+  if (busy) throw Error('请等待上一项任务完成。');
+  busy = true;
+  try {
+    await unload();
+    await saveModel(file, report);
+  } finally {
+    busy = false;
+  }
 }
 async function load() {
   if (instance) return instance;
-  const file = await (await parts()).get('models', 'qwen');
+  const file = await readModel();
   if (!file) throw Error('本机还没有生成模型，请至学习画像导入模型包。');
   const runtime = new Wllama(
     { default: base },

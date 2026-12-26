@@ -1,9 +1,10 @@
-import type { Prefs } from '../core/model.ts';
+import type { Lesson, Prefs } from '../core/model.ts';
+import { personalized } from '../core/practice.ts';
 
 // The hint switch and a request to withhold the result both beat a
 // contradictory "give the answer" on the same turn.
 const withhold =
-  /(?:不|别)(?:要|用|必)?(?:直接|马上|立刻|急着)?(?:给出|说出|给|说|告诉|透露|揭晓|公布|展示|写出)?(?:我)?(?:直接的?|最终的?|完整的?)?(?:答案|结论|结果|解答)/;
+  /(?:不(?:要|用|必|想|需要)?|别)(?:直接|马上|立刻|急着)?(?:给出|说出|给|说|告诉|透露|揭晓|公布|展示|写出|看|知道|把|显示|输出|提供|讲|直说)?(?:我)?(?:直接|最终|完整|正确|标准|具体)?的?(?:答案|结论|结果|解答)/;
 const requestHint =
   /(?<!不要|别|不|只)(?:(?:只(?:给|要|提供|讲|说|想要)?|给)(?:我)?(?:一点|一个|一些|个|些)?(?:提示|思路)|提示一下|提示即可|提示模式|引导我|启发)/;
 const direct =
@@ -30,4 +31,11 @@ export function voice(adapted: { profile: Prefs; why: string }, question: string
   const hint = profile.style === '启发';
   const changed = profile.style !== adapted.profile.style || profile.depth !== adapted.profile.depth;
   return { profile, hint, why: changed ? '按这次提问调整，不改变默认画像' : adapted.why };
+}
+
+export function turnVoice(prefs: Prefs, l: Lesson, page: number, question: string, hint?: boolean) {
+  const adapted = personalized(prefs, l, page);
+  // Feedback can change depth, but should not override a preference for hints.
+  if (prefs.style === '启发') adapted.profile.style = '启发';
+  return voice(adapted, question, hint);
 }

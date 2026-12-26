@@ -1,12 +1,12 @@
 import { type Lesson, type Source, type Prefs, type Turn, uid } from '../core/model.ts';
 import { today, excerpt, clock } from '../core/time.ts';
 import { cuesAt, notesAt } from '../core/timeline.ts';
-import { personalized } from '../core/practice.ts';
 import { findEvidence, pageSource } from './retrieval.ts';
 import { call, platform } from '../core/native.ts';
 import { tutor } from '../core/engines.ts';
 import { parseExample, explainExample, relatedExample } from './checked.ts';
-import { voice } from './voice.ts';
+import { turnVoice } from './voice.ts';
+import { finishReteach, isReteach, reteachPlan, retryMaterial, type Reteach } from './reteach.ts';
 import { guide } from '../grounding/index.ts';
 
 export function parents(l: Lesson, id?: string | null) {
@@ -25,13 +25,7 @@ export function parents(l: Lesson, id?: string | null) {
 export function engineName(p: Prefs) {
   return p.model === '@qwen' ? 'Qwen3 · 本机' : p.model && platform === 'windows' ? p.model : '语义导学';
 }
-export function turnVoice(prefs: Prefs, l: Lesson, page: number, question: string, hint?: boolean) {
-  const adapted = personalized(prefs, l, page);
-  // A previous “没看懂” can change depth, but should not reveal a result
-  // to someone who prefers hints. They can still request it explicitly.
-  if (prefs.style === '启发') adapted.profile.style = '启发';
-  return voice(adapted, question, hint);
-}
+export { turnVoice };
 export type Prompt = {
   l: Lesson;
   page: number;
@@ -41,6 +35,7 @@ export type Prompt = {
   parentId?: string | null;
   note?: string;
   hint?: boolean;
+  reteach?: Reteach;
   material?: string;
   purpose?: 'qa' | 'supplement';
   signal?: AbortSignal;
@@ -125,8 +120,38 @@ function extractive(p: Prefs, refs: Source[], hint: boolean) {
     .join('\n\n');
 }
 export async function teach(params: Prompt): Promise<{ turn: Turn; warning?: string }> {
+  const { reteach, l, parentId, prefs } = params;
+  if (!reteach) return answerQuestion(params);
+  const path = parents(l, parentId);
+  const parent = path.at(-1);
+  if (!parent || !l.slides[parent.page]) throw Error('原问题或课件已移除，请重新提问。');
+  const { profile } = reteachPlan(l, parent, prefs, params.hint ? { ...reteach, style: '启发' } : reteach);
+  // “再举个例子” needs the same antecedent as the original question, even
+  // on the third try. Only the saved turn links to the immediate parent.
+  const original = path.findLast((t) => !isReteach(t)) ?? parent;
+  const { turn, warning } = await answerQuestion(
+    {
+      ...params,
+      question: parent.question,
+      page: parent.page,
+      time: parent.time,
+      note: parent.note,
+      material: retryMaterial(l, parent),
+      parentId: original.parentId,
+      purpose: 'qa',
+      prefs: profile,
+    },
+    parent,
+  );
+  params.signal?.throwIfAborted();
+  return { turn: finishReteach(l, parent, turn, profile), warning };
+}
+
+async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Turn; warning?: string }> {
   const { l, page, time, question, prefs, parentId, note, onText, onStage, signal } = params;
-  const { profile, hint } = turnVoice(prefs, l, page, question, params.hint);
+  const { profile, hint } = prior
+    ? { profile: prefs, hint: prefs.style === '启发' }
+    : turnVoice(prefs, l, page, question, params.hint);
   const slide = l.slides[page];
   const supplement = params.purpose === 'supplement';
   const path = parents(l, parentId);
@@ -230,6 +255,7 @@ export async function teach(params: Prompt): Promise<{ turn: Turn; warning?: str
         : modes[profile.style];
     const system =
       '你是大学课程助教，中文回答。' +
+      (prior ? '学生没看懂上一版。保留原题条件，按本次指定的风格和详略重新组织思路，避免重复上一版。' : '') +
       instruction +
       ' 学生基础：' +
       profile.level +
@@ -259,6 +285,7 @@ export async function teach(params: Prompt): Promise<{ turn: Turn; warning?: str
           (x) =>
             '上一个问题：' + excerpt(x.question, 100) + '；先前回答：' + excerpt(x.answer, small ? 90 : 280),
         ),
+      prior && '上一版讲解：' + excerpt(prior.answer, small ? 90 : 280),
       '问题：' + excerpt(q, small ? 380 : 1800),
     ]
       .filter(Boolean)
@@ -269,7 +296,8 @@ export async function teach(params: Prompt): Promise<{ turn: Turn; warning?: str
     } else answer = await call<string>('chat', { model: profile.model, system, question: text }, 110000);
   }
   signal?.throwIfAborted();
-  if (!supplement && (hint || profile.style === '启发')) refs = refs.map((s) => ({ ...s, quote: '' }));
+  if (!supplement && hint)
+    refs = refs.map((s) => ({ ...s, label: s.kind + ' · P' + (s.page + 1), quote: '' }));
   return {
     turn: {
       id: uid(),

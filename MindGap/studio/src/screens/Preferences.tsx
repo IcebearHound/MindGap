@@ -110,8 +110,10 @@ function Engine() {
     task(
       '导入本机模型',
       async (progress) => {
-        progress(0.2, '正在保存模型文件，请保持应用开启');
-        await (await import('../intelligence/local.ts')).install(file);
+        progress(0.02, '正在保存模型文件，请保持应用开启');
+        await (
+          await import('../intelligence/local.ts')
+        ).install(file, (rate) => progress(0.02 + rate * 0.96, rate === 1 ? '正在检查模型文件' : undefined));
         progress(1, '模型已保存');
       },
       () => {

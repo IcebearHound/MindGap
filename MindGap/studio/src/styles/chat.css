@@ -120,6 +120,51 @@
   padding-top: 12px;
   flex-wrap: wrap;
 }
+.reteach-entry {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  scroll-margin-block: 16px;
+}
+.reteach-entry .between {
+  font-size: 0.94rem;
+}
+.reteach-entry .between span,
+.reteach-origin {
+  color: var(--sub);
+  font-size: 0.84rem;
+}
+.reteach-entry .btn {
+  flex: 1 0 auto;
+  padding-inline: 9px;
+}
+.reteach-origin {
+  margin-top: 8px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.reteach-options .segments {
+  width: 100%;
+}
+.reteach-options .segments button,
+.reteach-options .btn,
+.reteach-entry .btn {
+  min-height: 44px;
+}
+.reteach-options .end {
+  flex-wrap: wrap;
+}
+.reteach-options .ai-meta,
+.thread .answer-head {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.reteach-options .prompt-box,
+.thread .prompt-box {
+  overflow-wrap: anywhere;
+}
 .thread .rich {
   font-size: 1rem;
 }

@@ -4,6 +4,7 @@ import {
   ArrowUp,
   AudioLines,
   ChevronLeft,
+  Columns2,
   CornerDownRight,
   Download,
   GitFork,
@@ -11,6 +12,7 @@ import {
   MessageCircle,
   NotebookPen,
   Plus,
+  RefreshCw,
   SlidersHorizontal,
   Sparkles,
   Square,
@@ -23,16 +25,20 @@ import { uid, styles, depths, levels, type Lesson, type Prefs, type Source } fro
 import { change, update, data, getLesson, useData } from '../core/vault.ts';
 import { clock, today } from '../core/time.ts';
 import { parents, engineName, teach, turnVoice } from '../intelligence/coach.ts';
+import { isReteach, reteachPlan, wasHint, type Reteach } from '../intelligence/reteach.ts';
+import { arrange, fork } from '../core/graph.ts';
+import { compareQuestions } from '../map/Contrast.tsx';
 import { examplePrompt, parseExample } from '../intelligence/checked.ts';
 import { openExperiment } from './Experiment.tsx';
 import { FlaskConical } from 'lucide-react';
 import { tutor } from '../core/engines.ts';
 import { timeline, pageAt } from '../core/timeline.ts';
 import { pause, currentPlace } from '../core/media.ts';
-import { sheet, toast, dismiss, work } from '../core/navigation.ts';
+import { sheet, toast, dismiss, work, requestClose } from '../core/navigation.ts';
 import { openLesson, openMap } from '../core/open.ts';
 import { exportText } from '../core/native.ts';
 import { Rich, SourceRow } from './Rich.tsx';
+import { Citations } from './Citations.tsx';
 import {
   Btn,
   IconBtn,
@@ -55,6 +61,7 @@ import '../styles/checked.css';
 type AskOptions = {
   parentId?: string;
   hint?: boolean;
+  reteach?: Reteach;
   note?: string;
   material?: string;
   time?: number;
@@ -66,7 +73,7 @@ export function ask(l: Lesson, page: number, initial = '', opts: AskOptions = {}
   const p = currentPlace(l);
   const t = opts.time ?? (p.page === page ? p.time : timeline(l)[page].start);
   sheet(
-    opts.supplement ? '对照课堂补记' : opts.parentId ? '继续追问' : '课堂讲解',
+    opts.reteach ? '同题重讲' : opts.supplement ? '对照课堂补记' : opts.parentId ? '继续追问' : '课堂讲解',
     <Composer id={l.id} page={page} start={initial} options={{ ...opts, time: t }} />,
     'm',
   );
@@ -105,6 +112,7 @@ export function Composer({
     [error, setError] = useState(''),
     [done, setDone] = useState<string>();
   const [hint, setHint] = useState(draft?.hint ?? !!options.hint);
+  const [retry, setRetry] = useState(options.reteach);
   const [suggestion, setSuggestion] = useState<{
     text: string;
     refs: Source[];
@@ -156,6 +164,7 @@ export function Composer({
         parentId: options.parentId,
         note: options.note,
         hint,
+        reteach: retry,
         material: options.material,
         purpose: options.supplement ? 'supplement' : 'qa',
         signal: ctl.signal,
@@ -260,6 +269,58 @@ export function Composer({
         </div>
       </div>
     );
+  if (retry) {
+    if (!previous) return <Empty title="原问题已移除" />;
+    const { profile: next, hint: onlyHint, available } = reteachPlan(l, previous, w.prefs, retry);
+    const engine = task ? (onlyHint ? '条件提示' : '条件复算') : engineName(next);
+    function choose(choice: Reteach) {
+      setError('');
+      setRetry(choice);
+    }
+    return (
+      <div className="stack reteach-options">
+        <div>
+          <p className="prompt-box">{previous.question}</p>
+          <div className="reteach-origin">
+            P{previous.page + 1} · {clock(previous.time)}　原讲解：{previous.mode}
+          </div>
+        </div>
+        {onlyHint ? (
+          <Callout icon={Lightbulb}>只给提示，不揭晓答案。使用本机提示，不调用生成模型。</Callout>
+        ) : (
+          <div className="field">
+            <span>这次怎么讲</span>
+            <Segments
+              label="这次怎么讲"
+              value={next.style}
+              options={available}
+              onChange={(style) => choose({ style, depth: next.depth })}
+            />
+          </div>
+        )}
+        <div className="field">
+          <span>详细程度</span>
+          <Segments
+            label="详细程度"
+            value={next.depth}
+            options={depths}
+            onChange={(depth) => choose({ style: next.style, depth })}
+          />
+        </div>
+        <div className="ai-meta" aria-live="polite">
+          {task ? <FlaskConical size={16} /> : <Sparkles size={16} />}
+          {engine} · {next.level} · 仅此一次，不改学习画像
+        </div>
+        <ErrorLine message={error} />
+        <div className="end">
+          <Btn onClick={requestClose}>取消</Btn>
+          <Btn icon={GitFork} tone="accent" onClick={runTask}>
+            {onlyHint ? '生成提示' : '生成新讲解'}
+          </Btn>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="stack composer" data-unsaved={!!q && q !== start}>
       {previous && (
@@ -396,6 +457,7 @@ export function Composer({
 
 function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?: () => void }) {
   const [limit, more] = useState(20);
+  const entry = useRef<HTMLDivElement>(null);
   const w = useData(),
     l = w.lessons.find((x) => x.id === lesson),
     h = l?.history.find((x) => x.id === id);
@@ -403,12 +465,24 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
     return <Empty title="这条分支已移除">{restart && <Btn onClick={restart}>返回提问</Btn>}</Empty>;
   const children = l.history.filter((c) => c.parentId === id);
   const example = h.mode.startsWith('条件复算') ? parseExample(h.question) : undefined;
+  const retry = h.help === '没看懂' ? reteachPlan(l, h, w.prefs) : undefined;
+  const original = isReteach(h) && l.history.find((t) => t.id === h.parentId);
+  const startRetry = (onlyHint: boolean) => {
+    if (!retry) return;
+    ask(l, h.page, h.question, {
+      parentId: h.id,
+      time: h.time,
+      note: h.note,
+      reteach: { style: onlyHint ? '启发' : retry.profile.style, depth: retry.profile.depth },
+    });
+  };
   function thumb(value: '有帮助' | '没看懂') {
     change(lesson, (x) => {
       const hit = x.history.find((v) => v.id === id)!;
       hit.help = hit.help === value ? undefined : value;
     });
-    if (value === '没看懂' && w.prefs.adaptive) toast('下次会换一种方式，并讲得更细。', 'info');
+    if (value === '没看懂' && !retry)
+      requestAnimationFrame(() => entry.current?.scrollIntoView({ block: 'nearest' }));
   }
   return (
     <div className={'stack thread' + (example ? ' checked-thread' : '')}>
@@ -432,16 +506,23 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
         {h.mode}
       </div>
       <Rich lesson={l} page={h.page} text={h.answer} />
+      {original && !wasHint(h) && (
+        <Btn
+          icon={Columns2}
+          onClick={() => {
+            const pair = fork(arrange(l.history), original.id, h.id);
+            if (pair) compareQuestions(l, pair);
+          }}
+        >
+          对照原讲解
+        </Btn>
+      )}
       {example && (
         <Btn icon={FlaskConical} tone="soft" onClick={() => openExperiment(l, h, example)}>
           换条件验证
         </Btn>
       )}
-      <div className="actions">
-        {h.refs.map((s, i) => (
-          <SourceRow key={i} source={s} compact />
-        ))}
-      </div>
+      <Citations refs={h.refs} lesson={lesson} turn={h.id} />
       <div className="actions">
         <Btn
           tone="accent"
@@ -493,6 +574,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
         <div className="actions">
           <Btn
             icon={ThumbsUp}
+            aria-pressed={h.help === '有帮助'}
             tone={h.help === '有帮助' ? 'soft' : 'quiet'}
             onClick={() => thumb('有帮助')}
             small
@@ -501,6 +583,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
           </Btn>
           <Btn
             icon={ThumbsDown}
+            aria-pressed={h.help === '没看懂'}
             tone={h.help === '没看懂' ? 'soft' : 'quiet'}
             onClick={() => thumb('没看懂')}
             small
@@ -509,6 +592,24 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
           </Btn>
         </div>
       </div>
+      {retry && (
+        <div className="reteach-entry" ref={entry}>
+          <div className="between">
+            <b>同题重讲</b>
+            <span>保留原讲解</span>
+          </div>
+          <div className="actions">
+            {!retry.hint && (
+              <Btn icon={RefreshCw} tone="soft" onClick={() => startRetry(false)}>
+                换个讲法
+              </Btn>
+            )}
+            <Btn icon={Lightbulb} tone={retry.hint ? 'soft' : 'outline'} onClick={() => startRetry(true)}>
+              只给提示
+            </Btn>
+          </div>
+        </div>
+      )}
       <div>
         <Row
           icon={AudioLines}
@@ -520,7 +621,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
           <Row
             icon={CornerDownRight}
             title={l.history.find((x) => x.id === h.parentId)?.question}
-            sub="上一个问题"
+            sub={original ? '原讲解 · ' + original.mode : '上一个问题'}
             onClick={() => showTurn(l, h.parentId!)}
           />
         )}
@@ -528,7 +629,13 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
           .slice(-limit)
           .reverse()
           .map((c) => (
-            <Row key={c.id} icon={GitFork} title={c.question} sub="追问" onClick={() => showTurn(l, c.id)} />
+            <Row
+              key={c.id}
+              icon={GitFork}
+              title={c.question}
+              sub={isReteach(c) ? c.mode : '追问'}
+              onClick={() => showTurn(l, c.id)}
+            />
           ))}
         {children.length > limit && (
           <Btn small onClick={() => more(limit + 30)}>
