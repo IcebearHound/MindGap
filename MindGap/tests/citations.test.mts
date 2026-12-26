@@ -4,6 +4,7 @@ import { defaults, newLesson, type Source } from '../studio/src/core/model.ts';
 import { guide } from '../studio/src/grounding/index.ts';
 import { pageSource } from '../studio/src/intelligence/search/passages.ts';
 import { citationList, citationTime, resolveCitation } from '../studio/src/ui/citation.ts';
+import { displayText, slideTarget, type Fragment } from '../studio/src/ui/slideText.ts';
 
 const a = '平均速度是位移与时间的比值。';
 const b = '平均速率是路程与时间的比值。';
@@ -81,6 +82,61 @@ test('折叠空白或截短的页首概览单独标记，不能只截取省略�
   assert.equal(resolveCitation(l, preview).state, 'preview');
   l.slides[0].text = '这里已经不同了。' + preview.quote.slice(0, -1);
   assert.equal(resolveCitation(l, preview).state, 'unavailable');
+});
+
+const visible = (part?: Fragment) => part?.text.slice(part.from, part.to);
+test('标题与正文分开渲染：整段和截取片段都严格保留引文边界', () => {
+  const { l, s } = setup();
+  const title = '读数与换算';
+  const raw = '  ##   ' + title + '   \r\n\r\n   ' + a + '\n' + b + '   ';
+  const slide = { title, text: raw };
+  l.slides[0] = slide;
+  assert.equal(displayText(slide).body, a + '\n' + b);
+  for (const [quote, heading, body] of [
+    [raw.trim(), title, a + '\n' + b],
+    ['换算   \r\n\r\n   平均速', '换算', '平均速'],
+    ['##   读数', '读数', undefined],
+    [title, title, undefined],
+    [a, undefined, a],
+    [a.slice(-3) + '\n' + b.slice(0, 5), undefined, a.slice(-3) + '\n' + b.slice(0, 5)],
+  ] as const) {
+    const result = resolveCitation(l, { ...s, quote });
+    assert.equal(result.state, 'found');
+    assert.equal(result.match.quote, quote);
+    const parts = slideTarget(slide, quote, result.label === '页标题');
+    assert.equal(visible(parts.title), heading);
+    assert.equal(visible(parts.body), body);
+  }
+  assert.deepEqual(slideTarget(slide, '##', false), {});
+  assert.equal(displayText({ title, text: title + '\n\n' + a }).body, a);
+  assert.equal(displayText({ title: '另一个标题', text: raw }).body, raw);
+  assert.equal(visible(slideTarget(slide, raw.trim(), false, true).body), raw.trim());
+  const emoji = { title, text: '甲🍃乙' };
+  assert.equal(visible(slideTarget(emoji, '🍃', false).body), '🍃');
+  assert.deepEqual(slideTarget(emoji, emoji.text.slice(1, 2), false), {});
+});
+
+test('不能按相同后缀猜句；标题副本只合并真正同一处，独立标题单独定位', () => {
+  const { l, s } = setup();
+  const title = '数据分析';
+  const slide = { title, text: '# ' + title + '\n\n' + a + b + a };
+  l.slides[0] = slide;
+  assert.equal(resolveCitation(l, { ...s, quote: title }).state, 'found');
+  assert.equal(resolveCitation(l, s).state, 'unavailable');
+  assert.deepEqual(slideTarget(slide, a, false), {});
+  assert.deepEqual(slideTarget(slide, '错误标题\n\n' + a, false), {});
+  const named = slideTarget(slide, '# ' + title + '\n\n' + a, false);
+  assert.equal(named.body?.from, 0);
+  assert.equal(visible(named.body), a);
+  slide.text += '见' + title + '部分。';
+  assert.equal(resolveCitation(l, { ...s, quote: title }).state, 'unavailable');
+  slide.text = '今天讨论' + title + '。';
+  assert.equal(resolveCitation(l, { ...s, quote: title }).state, 'unavailable');
+  slide.text = a;
+  const found = resolveCitation(l, { ...s, quote: title });
+  assert.equal(found.state, 'found');
+  assert.equal(found.label, '页标题');
+  assert.equal(visible(slideTarget(slide, title, true).title), title);
 });
 
 test('转写按原始小数秒和实际回讲页码核对，不串到相邻课件或改过的字幕', () => {

@@ -1,42 +1,98 @@
 import type { Lesson, Source } from '../core/model.ts';
-import { ui } from '../core/navigation.ts';
+import { toast, ui } from '../core/navigation.ts';
 import { openLesson, openSource } from '../core/open.ts';
 import { citationTime, type Citation } from './citation.ts';
+import { slideTarget, type Fragment, type SlideTarget } from './slideText.ts';
 
-// Rich may split a sentence into several clickable terms. Find it in the
-// rendered text without replacing any nodes, listeners or text selection.
-function flashQuote(host: Element, quote: string) {
-  const text = host.textContent ?? '';
-  const from = text.indexOf(quote);
-  if (from < 0 || from !== text.lastIndexOf(quote)) return;
-  const to = from + quote.length;
-  const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
-  const range = document.createRange();
-  let i = 0;
-  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-    const end = i + (node.textContent?.length ?? 0);
-    if (i <= from && from < end) range.setStart(node, from - i);
-    if (end >= to) {
-      range.setEnd(node, to - i);
-      break;
-    }
-    i = end;
+type Mark = Range | Element;
+
+// Replay the rendered runs against the exact field. Buttons only split text,
+// bold and code hide delimiters, and a formula is one indivisible object.
+// KaTeX's visual and accessibility trees must not count as two copies.
+function locate(host: Element, { text, from, to }: Fragment) {
+  const marks: Mark[] = [];
+  let at = 0;
+  let range: Range | undefined;
+  function take(value: string) {
+    if (!text.startsWith(value, at)) return false;
+    at += value.length;
+    return true;
   }
-  const line = range.getClientRects()[0];
-  if (!line) return;
+  function read(node: Node): boolean {
+    const start = at;
+    if (node instanceof Text) {
+      if (!take(node.data)) return false;
+      if (start < to && at > from && node.length) {
+        if (!range) {
+          range = document.createRange();
+          range.setStart(node, Math.max(0, from - start));
+          marks.push(range);
+        }
+        range.setEnd(node, Math.min(node.length, to - start));
+      }
+      return true;
+    }
+    if (!(node instanceof Element)) return node.nodeType === Node.COMMENT_NODE;
+    if (node.classList.contains('rich-equation')) {
+      const raw = node.querySelector('.math')?.getAttribute('aria-label');
+      if (!raw || !take(raw)) return false;
+      if (start < to && at > from) {
+        if (from > start || to < at) return false;
+        marks.push(node);
+        range = undefined;
+      }
+      return true;
+    }
+    const delimiter = node.tagName === 'STRONG' ? '**' : node.tagName === 'CODE' ? '`' : '';
+    if (!take(delimiter)) return false;
+    for (const child of node.childNodes) if (!read(child)) return false;
+    return take(delimiter);
+  }
+  return read(host) && at === text.length ? marks : [];
+}
+
+let cleanup: (() => void) | undefined;
+export function clearCitation() {
+  cleanup?.();
+  cleanup = undefined;
+}
+
+function flashQuote(host: Element, target: SlideTarget) {
+  const marks: Mark[] = [];
+  for (const field of ['title', 'body'] as const) {
+    const fragment = target[field];
+    if (!fragment) continue;
+    const element = host.querySelector(field === 'title' ? ':scope > .slide-h h2' : ':scope > .rich');
+    const parts = element && locate(element, fragment);
+    if (!parts?.length) return false;
+    marks.push(...parts);
+  }
+  const rects = marks.flatMap((m) => Array.from(m.getClientRects())).filter((r) => r.width && r.height);
+  if (!rects.length) return false;
   const desk = host.closest('.desk');
   const viewport = desk && desk.scrollHeight > desk.clientHeight ? desk : host.closest('.lesson-body');
-  if (desk && viewport) {
+  if (viewport) {
     const bounds = viewport.getBoundingClientRect();
-    if (line.top < bounds.top || line.bottom > bounds.bottom)
-      viewport.scrollBy(0, line.top - bounds.top - bounds.height / 3);
+    const first = rects[0].top;
+    const last = rects.at(-1)!.bottom;
+    if (first < bounds.top || last > bounds.bottom) {
+      const margin = Math.max(12, (bounds.height - (last - first)) / 3);
+      viewport.scrollBy(0, first - bounds.top - margin);
+    }
   }
-  if (!CSS.highlights) return;
-  const flash = new Highlight(range);
-  CSS.highlights.set('citation', flash);
-  setTimeout(() => {
-    if (CSS.highlights.get('citation') === flash) CSS.highlights.delete('citation');
-  }, 6000);
+  const ranges = marks.filter((m) => m instanceof Range);
+  const equations = marks.filter((m) => m instanceof Element);
+  const flash = ranges.length && CSS.highlights ? new Highlight(...ranges) : undefined;
+  if (ranges.length && !flash) return false;
+  if (flash) CSS.highlights.set('citation', flash);
+  for (const element of equations) element.classList.add('citing');
+  const timer = window.setTimeout(clearCitation, 6000);
+  cleanup = () => {
+    clearTimeout(timer);
+    if (flash && CSS.highlights.get('citation') === flash) CSS.highlights.delete('citation');
+    for (const element of equations) element.classList.remove('citing');
+  };
+  return true;
 }
 
 export function returnToCitation(l: Lesson, s: Source, result: Citation) {
@@ -46,6 +102,7 @@ export function returnToCitation(l: Lesson, s: Source, result: Citation) {
   else openSource(s);
   const route = ui().route;
   if (route === previous) return;
+  clearCitation();
   requestAnimationFrame(() => {
     if (ui().route !== route) return;
     if (s.note) {
@@ -62,11 +119,18 @@ export function returnToCitation(l: Lesson, s: Source, result: Citation) {
       return;
     }
     if (result.state !== 'found' || s.kind !== '课件') return;
-    const host = document.querySelector(
-      result.label === '页标题'
-        ? '.lesson-room .slide-h h2'
-        : '.lesson-room :is(.paper-slide, .example-slide) > .rich',
+    const host = document.querySelector<HTMLElement>('.lesson-room .desk :is(.paper-slide, .example-slide)');
+    if (!host) {
+      toast('已回到第 ' + (s.page + 1) + ' 页，原文件视图不显示引文高亮。', 'info');
+      return;
+    }
+    if (host.dataset.lesson !== l.id || host.dataset.slide !== String(s.page)) return;
+    const target = slideTarget(
+      l.slides[s.page],
+      result.match.quote,
+      result.label === '页标题',
+      host.classList.contains('example-slide'),
     );
-    if (host) flashQuote(host, result.match.quote);
+    if (!flashQuote(host, target)) toast('已回到课件页，无法在当前排版中准确标出原句。', 'info');
   });
 }

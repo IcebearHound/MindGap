@@ -148,6 +148,10 @@
   background: color-mix(in srgb, var(--brand) 24%, var(--paper));
   text-decoration: underline var(--brand);
 }
+.rich-equation.citing .math,
+.rich-equation.citing .katex-html > .base {
+  background: color-mix(in srgb, var(--brand) 24%, var(--paper));
+}
 .citation-neighbor {
   display: flex;
   gap: 8px;

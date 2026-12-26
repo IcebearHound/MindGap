@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   ChevronDown,
@@ -23,6 +23,8 @@ import { type ScanResult, mergeScans, SCAN_BATCH_SIZE, scanPdf } from '../scans/
 import { stopIndex } from '../intelligence/retrieval.ts';
 import { Btn, Badge, IconBtn, Callout, Empty, Row, Field, Form, task } from './common.tsx';
 import { Rich, explore, wordAt } from './Rich.tsx';
+import { displayText } from './slideText.ts';
+import { clearCitation } from './citationFocus.ts';
 import { termAt } from '../grounding/definitions.ts';
 import { offerDeck } from './Resources.tsx';
 import { canAddDeck } from '../core/late-deck.ts';
@@ -268,7 +270,7 @@ function Binary({ l, i }: Display) {
 function ExampleSlide({ l, i }: Display) {
   const s = l.slides[i];
   return (
-    <div className={'example-slide tone-' + l.tone}>
+    <div className={'example-slide tone-' + l.tone} data-slide={i} data-lesson={l.id}>
       <div className="example-by">
         <span className="sample-index">{String(i + 1).padStart(2, '0')}</span>
         <span>{l.course}</span>
@@ -403,12 +405,8 @@ export function Slide({
   const source = l.deck && l.files.find((f) => f.id === l.deck);
   const raw = original && original.id === l.deck ? original.raw : undefined;
   const s = l.slides[i];
-  const rawText = s.text.trim();
-  const titleLine = rawText.split('\n', 1)[0];
-  const body =
-    titleLine.replace(/^#{1,6}\s+/, '').trim() === s.title.trim()
-      ? rawText.slice(titleLine.length).trimStart()
-      : s.text;
+  const { body } = displayText(s);
+  useLayoutEffect(() => clearCitation, [l.id, i, s, plain, l.terms]);
   useEffect(() => {
     setError('');
     if (!l.deck) return;
@@ -452,7 +450,7 @@ export function Slide({
           </div>
         )
       ) : (
-        <div className="paper-slide">
+        <div className="paper-slide" data-slide={i} data-lesson={l.id}>
           <div className="between">
             <span className="sub small-text">
               {l.course} · P{i + 1}

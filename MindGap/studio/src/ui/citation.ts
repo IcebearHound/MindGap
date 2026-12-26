@@ -2,6 +2,7 @@ import type { Cue, Lesson, Source } from '../core/model.ts';
 import { pageAt, pageOf, timeline } from '../core/timeline.ts';
 import { pageSource } from '../intelligence/search/passages.ts';
 import { contains, key } from '../grounding/ask.ts';
+import { slideTarget } from './slideText.ts';
 
 // A label can change without changing the quoted sentence. A glossary entry,
 // however, is identified by its name, not just by the text of its definition.
@@ -111,7 +112,11 @@ export function resolveCitation(l: Lesson | undefined, s: Source): Citation {
   }
   const { text, label, cue } = hits[0];
   const at = text.indexOf(quote);
-  if (hits.length !== 1 || text.indexOf(quote, at + 1) !== -1)
+  // A heading copied to slide.title is a single visible source, not two
+  // independent mentions. An additional occurrence in the body still fails.
+  const copiedTitle =
+    s.kind === '课件' && !l.sample && hits.length === 2 && slideTarget(slide, quote, false).title;
+  if ((!copiedTitle && hits.length !== 1) || text.indexOf(quote, at + 1) !== -1)
     return unavailable('同一来源有多处相同文字，无法确定引用的是哪一处。');
   const match = surroundings(text, at, quote);
   if (s.kind === '课件' && match.before) {

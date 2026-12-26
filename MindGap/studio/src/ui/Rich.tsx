@@ -109,16 +109,17 @@ export function Rich({
       const v = m[0];
       if (v.startsWith('$'))
         bits.push(
-          <Suspense
-            key={m.index}
-            fallback={
-              <span className="math" aria-label={v}>
-                {v}
-              </span>
-            }
-          >
-            <MathText equation={v} />
-          </Suspense>,
+          <span key={m.index} className="rich-equation">
+            <Suspense
+              fallback={
+                <span className="math" aria-label={v}>
+                  {v}
+                </span>
+              }
+            >
+              <MathText equation={v} />
+            </Suspense>
+          </span>,
         );
       else if (v.startsWith('**')) bits.push(<strong key={m.index}>{prose(v.slice(2, -2))}</strong>);
       else bits.push(<code key={m.index}>{v.slice(1, -1)}</code>);
