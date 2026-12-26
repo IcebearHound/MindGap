@@ -1,0 +1,113 @@
+.panel {
+  --inset: 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 0.92rem;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.panel summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 8px var(--inset);
+  list-style: none;
+  color: var(--brand-text);
+  border-radius: inherit;
+  cursor: pointer;
+}
+.panel summary::-webkit-details-marker {
+  display: none;
+}
+.panel summary:focus-visible {
+  outline-offset: -3px;
+}
+.panel summary b {
+  margin-right: auto;
+  color: var(--ink);
+}
+.panel summary span {
+  font-size: 0.89rem;
+  font-weight: 570;
+}
+.panel[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.scope,
+.note,
+.trial label {
+  font-size: 0.87rem;
+  color: var(--sub);
+}
+.scope {
+  padding: 0 var(--inset) 10px;
+}
+.review {
+  border-top: 1px solid var(--line);
+  padding: 11px var(--inset) 4px;
+}
+.formula {
+  font-size: 1.02rem;
+  font-weight: 640;
+}
+.steps {
+  color: var(--fore);
+  margin-top: 7px;
+  padding-left: 1.6em;
+  line-height: 1.8;
+}
+.steps li::marker {
+  content: counter(list-item) '） ';
+  color: var(--sub);
+  font-size: 0.88rem;
+}
+.outcome {
+  display: flex;
+  gap: 0 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--brand-text);
+}
+.outcome button {
+  min-height: 44px;
+  border-radius: 8px;
+  gap: 5px;
+  font-weight: 565;
+  font-size: 0.88rem;
+}
+.warning {
+  color: var(--bad);
+}
+.note {
+  padding-bottom: 9px;
+}
+.trial {
+  flex-basis: 100%;
+  padding: 9px 11px 2px;
+  border-radius: var(--small-r);
+  background: var(--wash);
+  margin-bottom: 8px;
+}
+.trial input {
+  display: block;
+  margin: 5px 0 2px;
+  font-size: 1rem;
+  color: var(--ink);
+}
+.trial output {
+  flex: 1;
+  color: var(--fore);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .panel summary:hover {
+    background: var(--hover);
+  }
+  .outcome button:hover {
+    text-decoration: underline;
+  }
+}

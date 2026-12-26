@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>算式复核 · 隔离测试</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <div class="sheet" style="margin: 0 auto">
+      <div class="sheet-in">
+        <div class="sheet-content">
+          <div id="root" class="stack thread"></div>
+        </div>
+      </div>
+    </div>
+    <script type="module">
+      import '../../studio/src/styles/base.css';
+      import '../../studio/src/styles/chat.css';
+      import { createElement as el } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { ArithmeticCheck } from '../../studio/src/arithmetic/ArithmeticCheck.tsx';
+
+      const root = createRoot(document.getElementById('root'));
+      window.show = (answer, theme = 'light', scale = 'normal') => {
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.scale = scale;
+        root.render([el('p', { key: 'source' }, answer), el(ArithmeticCheck, { key: 'check', answer })]);
+      };
+    </script>
+  </body>
+</html>
