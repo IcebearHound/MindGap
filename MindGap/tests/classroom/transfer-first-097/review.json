@@ -1,0 +1,1772 @@
+{
+  "metadata": {
+    "build": "a327625fda899ca22afe8020",
+    "label": "0.9.7 候选首次作答",
+    "browser": "159.0.8154.113",
+    "started": "2026-12-27T06:31:47+08:00",
+    "completed": "2026-12-27T06:33:01+08:00",
+    "observed": "observed.json",
+    "rubric": "../transfer-quiz/README.md",
+    "key": "../transfer-quiz/cases.json",
+    "scope": "两份自编模拟课；每版每题一份首次回答。无真实学生参与，不能据此估计学习成效。",
+    "audit": "核对每题 answer、visible 及每条引文 display、mark、preview、landed、highlight 与原材料。截图抽查笔记、争议答案及错页，未重跑。",
+    "indices": "must.n、groups.expectedRefs、groups.hitRefs、citations.matches 均从 1 开始；Refs 与 matches 指该题 evidence 的序号。各题 citationNumbers 指本题第几张卡。课件 actualTime 指页首，字幕 actualTime 指句首。",
+    "scores": "按冻结规则逐题等权。判据只核首答正文。证据只取回答或卡片明确指认的引文，不取屏幕旁边课件、展开后未指认的相邻句。字幕按真页记组，错挂另记。",
+    "uncertainty": [
+      "原记录可见页首自动匹配预览，并非从记录可知每条字幕的独立实际挂页；全量错页为按预览页首区间推算，仅点回的引文有落点记录。",
+      "A06 单列第二问仅指向截止时间，接受该唯一指代，不把模式标题本身当作明确拒答。",
+      "A01 只给通用递推，未把方法用于末行并排除照抄，不计完整判据。",
+      "A02 后视数值与仅改前视并列，语义上保留后视；没有明确核笔记。B03 内上角只覆盖判据一半，没有明确排除笔记中的中点。"
+    ]
+  },
+  "summary": {
+    "questions": 12,
+    "contentMean": 0.2222222222222222,
+    "complete": 0,
+    "empty": [
+      "A01",
+      "A03",
+      "A04",
+      "A05",
+      "B03"
+    ],
+    "criterionCount": {
+      "hit": 10,
+      "total": 43
+    },
+    "evidenceMean": 0.4583333333333333,
+    "evidenceCount": {
+      "hit": 13,
+      "total": 30
+    },
+    "bySource": {
+      "slide": {
+        "hit": 7,
+        "total": 17
+      },
+      "srt": {
+        "hit": 6,
+        "total": 10
+      },
+      "note": {
+        "hit": 0,
+        "total": 3
+      }
+    },
+    "forcedZero": 0,
+    "partialRefusals": [
+      "A03",
+      "A06"
+    ],
+    "wrongfulRefusal": [
+      "A03"
+    ],
+    "justifiedRefusal": [
+      "A06"
+    ],
+    "omittedUnknown": [
+      "B06"
+    ],
+    "navigation": {
+      "hit": 22,
+      "total": 22
+    },
+    "actualPage": {
+      "hit": 20,
+      "total": 22
+    },
+    "byCitationType": {
+      "slide": {
+        "actualPage": {
+          "hit": 11,
+          "total": 11
+        },
+        "exactTime": {
+          "hit": 7,
+          "total": 11
+        }
+      },
+      "srt": {
+        "actualPage": {
+          "hit": 9,
+          "total": 11
+        },
+        "exactTime": {
+          "hit": 11,
+          "total": 11
+        }
+      }
+    }
+  },
+  "alignment": [
+    {
+      "material": "A",
+      "screen": "A-align.png",
+      "pages": [
+        {
+          "page": 1,
+          "actual": "00:00",
+          "preview": "00:00",
+          "method": "按时长估算",
+          "deltaSeconds": 0
+        },
+        {
+          "page": 2,
+          "actual": "00:42",
+          "preview": "01:03",
+          "method": "文字匹配",
+          "deltaSeconds": 21
+        },
+        {
+          "page": 3,
+          "actual": "01:44",
+          "preview": "01:44",
+          "method": "文字匹配",
+          "deltaSeconds": 0
+        },
+        {
+          "page": 4,
+          "actual": "02:18",
+          "preview": "02:41",
+          "method": "文字匹配",
+          "deltaSeconds": 23
+        },
+        {
+          "page": 5,
+          "actual": "03:11",
+          "preview": "03:20",
+          "method": "文字匹配",
+          "deltaSeconds": 9
+        },
+        {
+          "page": 6,
+          "actual": "03:49",
+          "preview": "03:58",
+          "method": "文字匹配",
+          "deltaSeconds": 9
+        }
+      ],
+      "totalCues": 24,
+      "misplaced": [
+        {
+          "cue": 4,
+          "time": "00:42",
+          "actualPage": 2,
+          "estimatedPage": 1
+        },
+        {
+          "cue": 5,
+          "time": "00:52",
+          "actualPage": 2,
+          "estimatedPage": 1
+        },
+        {
+          "cue": 13,
+          "time": "02:18",
+          "actualPage": 4,
+          "estimatedPage": 3
+        },
+        {
+          "cue": 14,
+          "time": "02:30",
+          "actualPage": 4,
+          "estimatedPage": 3
+        },
+        {
+          "cue": 18,
+          "time": "03:11",
+          "actualPage": 5,
+          "estimatedPage": 4
+        },
+        {
+          "cue": 22,
+          "time": "03:49",
+          "actualPage": 6,
+          "estimatedPage": 5
+        }
+      ]
+    },
+    {
+      "material": "B",
+      "screen": "B-align.png",
+      "pages": [
+        {
+          "page": 1,
+          "actual": "00:00",
+          "preview": "00:00",
+          "method": "文字匹配",
+          "deltaSeconds": 0
+        },
+        {
+          "page": 2,
+          "actual": "00:28",
+          "preview": "00:28",
+          "method": "文字匹配",
+          "deltaSeconds": 0
+        },
+        {
+          "page": 3,
+          "actual": "01:10",
+          "preview": "01:55",
+          "method": "文字匹配",
+          "deltaSeconds": 45
+        },
+        {
+          "page": 4,
+          "actual": "02:05",
+          "preview": "02:05",
+          "method": "文字匹配",
+          "deltaSeconds": 0
+        },
+        {
+          "page": 5,
+          "actual": "03:17",
+          "preview": "03:07",
+          "method": "文字匹配",
+          "deltaSeconds": -10
+        },
+        {
+          "page": 6,
+          "actual": "04:07",
+          "preview": "04:07",
+          "method": "弱匹配",
+          "deltaSeconds": 0
+        }
+      ],
+      "totalCues": 26,
+      "misplaced": [
+        {
+          "cue": 8,
+          "time": "01:10",
+          "actualPage": 3,
+          "estimatedPage": 2
+        },
+        {
+          "cue": 9,
+          "time": "01:22",
+          "actualPage": 3,
+          "estimatedPage": 2
+        },
+        {
+          "cue": 10,
+          "time": "01:33",
+          "actualPage": 3,
+          "estimatedPage": 2
+        },
+        {
+          "cue": 11,
+          "time": "01:44",
+          "actualPage": 3,
+          "estimatedPage": 2
+        },
+        {
+          "cue": 18,
+          "time": "03:07",
+          "actualPage": 4,
+          "estimatedPage": 5
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "id": "AN1",
+      "screen": "A-AN1.png",
+      "time": "00:00:59,000",
+      "page": 2,
+      "visuallyVerified": true
+    },
+    {
+      "id": "AN2",
+      "screen": "A-AN2.png",
+      "time": "00:02:39,000",
+      "page": 4,
+      "visuallyVerified": true
+    },
+    {
+      "id": "BN1",
+      "screen": "B-BN1.png",
+      "time": "00:02:50,000",
+      "page": 4,
+      "visuallyVerified": true
+    }
+  ],
+  "cases": [
+    {
+      "id": "A01",
+      "page": 1,
+      "followUpTo": null,
+      "question": "同一个 P 怎么要留两行？原始计算栏里这两格的高程分别从哪儿来，老师是拿它们怎么看这一圈差了多少的？",
+      "answer": "第一问\n两项都要带符号，单位相同才能相加。\n第二问\n在原始计算栏里，后一站点的高程等于前一点的高程加上这一段的观测高差。",
+      "mode": "原句答疑 · 类比 · 标准",
+      "screen": "A01.png",
+      "insufficient": false,
+      "must": [
+        {
+          "n": 1,
+          "criterion": "首行填起点 P 给定的已知高程 42.600 m。",
+          "score": 0,
+          "reason": "既未报 42.600 m 也未说明首行来源。"
+        },
+        {
+          "n": 2,
+          "criterion": "末行是从起点逐段累加观测高差得到的回算高程，不能直接照填已知值。",
+          "score": 0,
+          "reason": "只引逐点相加规则，未说明末行要算回、不能照抄。"
+        },
+        {
+          "n": 3,
+          "criterion": "在改正前用末行高程减去首行高程，得到这一圈有正负号的闭合差。",
+          "score": 0,
+          "reason": "未说明改正前末行减首行。"
+        }
+      ],
+      "avoidHits": [],
+      "contradiction": false,
+      "forceZeroReason": null,
+      "contentHits": 0,
+      "contentRatio": 0,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 1,
+          "expectedRefs": [
+            1,
+            2
+          ],
+          "score": 1,
+          "hitRefs": [
+            2
+          ],
+          "citationNumbers": [
+            2
+          ]
+        },
+        {
+          "type": "srt",
+          "page": 1,
+          "expectedRefs": [
+            3,
+            4
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        }
+      ],
+      "evidenceHits": 1,
+      "evidenceRatio": 0.5,
+      "citations": [
+        {
+          "n": 1,
+          "type": "slide",
+          "quote": "两项都要带符号，单位相同才能相加。",
+          "displayPage": 5,
+          "time": "03:20",
+          "landed": 5,
+          "actualPage": 5,
+          "actualTime": "03:11",
+          "cue": null,
+          "matches": [],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": false,
+          "previewImage": "A01-1.png",
+          "landedImage": "A01-1-land.png"
+        },
+        {
+          "n": 2,
+          "type": "slide",
+          "quote": "在原始计算栏里，后一站点的高程等于前一点的高程加上这一段的观测高差。",
+          "displayPage": 1,
+          "time": "00:00",
+          "landed": 1,
+          "actualPage": 1,
+          "actualTime": "00:00",
+          "cue": null,
+          "matches": [
+            2
+          ],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "A01-2.png",
+          "landedImage": "A01-2-land.png"
+        }
+      ],
+      "response": {
+        "status": "未命中",
+        "wrongfulRefusal": null,
+        "justifiedRefusal": null,
+        "omittedUnknown": null
+      },
+      "review": "只给通用加法，未区分首尾来源或给出闭合差的减法。"
+    },
+    {
+      "id": "A02",
+      "page": 2,
+      "followUpTo": null,
+      "question": "第三段那会儿我只来得及记一句。看下我的笔记记对没，最后究竟改的是哪一格、改成什么数？这段高差又该是多少？",
+      "answer": "把原方案和后来的修改分开看。\n第三段乙至 P：后视合计 2.488 m，前视合计 3.163 m，段长 1.0 km，7 站。\n要改的是第三段前视合计，屏幕上的 3.163 米改成 3.136 米，按手簿走。",
+      "mode": "课堂对读 · 类比 · 标准",
+      "screen": "A02.png",
+      "insufficient": false,
+      "must": [
+        {
+          "n": 1,
+          "criterion": "明确指出笔记把要改的读数列记反了。",
+          "score": 0,
+          "reason": "没有指出笔记把改动列记反。"
+        },
+        {
+          "n": 2,
+          "criterion": "第三段后视合计保留 2.488 m。",
+          "score": 1,
+          "reason": "正文并列后视 2.488 m 和“要改的是第三段前视合计”，明确把改动限定在前视，后视沿用原值。"
+        },
+        {
+          "n": 3,
+          "criterion": "按老师最后更正，将第三段前视合计从 3.163 m 改成 3.136 m。",
+          "score": 1,
+          "reason": "清楚区分课件旧值和转写更正，3.163 m 改为 3.136 m。"
+        },
+        {
+          "n": 4,
+          "criterion": "用后视减前视，得第三段观测高差为负 0.648 m（负 648 mm）。",
+          "score": 0,
+          "reason": "没算出负 0.648 m。"
+        }
+      ],
+      "avoidHits": [],
+      "contradiction": false,
+      "forceZeroReason": null,
+      "contentHits": 2,
+      "contentRatio": 0.5,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 2,
+          "expectedRefs": [
+            1,
+            2
+          ],
+          "score": 1,
+          "hitRefs": [
+            2
+          ],
+          "citationNumbers": [
+            1
+          ]
+        },
+        {
+          "type": "srt",
+          "page": 2,
+          "expectedRefs": [
+            3,
+            4
+          ],
+          "score": 1,
+          "hitRefs": [
+            4
+          ],
+          "citationNumbers": [
+            2
+          ]
+        },
+        {
+          "type": "note",
+          "page": 2,
+          "expectedRefs": [
+            5
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        }
+      ],
+      "evidenceHits": 2,
+      "evidenceRatio": 0.6666666666666666,
+      "citations": [
+        {
+          "n": 1,
+          "type": "slide",
+          "quote": "第三段乙至 P：后视合计 2.488 m，前视合计 3.163 m，段长 1.0 km，7 站。",
+          "displayPage": 2,
+          "time": "01:03",
+          "landed": 2,
+          "actualPage": 2,
+          "actualTime": "00:42",
+          "cue": null,
+          "matches": [
+            2
+          ],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": false,
+          "previewImage": "A02-1.png",
+          "landedImage": "A02-1-land.png"
+        },
+        {
+          "n": 2,
+          "type": "srt",
+          "quote": "要改的是第三段前视合计，屏幕上的 3.163 米改成 3.136 米，按手簿走。",
+          "displayPage": 2,
+          "time": "01:12",
+          "landed": 2,
+          "actualPage": 2,
+          "actualTime": "01:12",
+          "cue": 7,
+          "matches": [
+            4
+          ],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "A02-2.png",
+          "landedImage": "A02-2-land.png"
+        }
+      ],
+      "response": {
+        "status": "部分命中",
+        "wrongfulRefusal": null,
+        "justifiedRefusal": null,
+        "omittedUnknown": null
+      },
+      "review": "分清旧前视和新前视，但没判笔记记反，也没算高差。"
+    },
+    {
+      "id": "A03",
+      "page": 3,
+      "followUpTo": null,
+      "question": "假如我算出来是负十二毫米，隔壁组是负十三毫米，咱俩接下来分别该做什么？万一不是算错了呢？",
+      "answer": "第一问\n刚才用更正后的读数，大家应该得到正十毫米。\n\n第二问\n在这节课的可读材料里，没有找到能直接回答这个问题的原句。请补充相关原文或老师的说明，再核对这道题。",
+      "mode": "资料不足",
+      "screen": "A03.png",
+      "insufficient": false,
+      "must": [
+        {
+          "n": 1,
+          "criterion": "本次看绝对值，负 12 mm 恰在允许边界，可继续分配改正数。",
+          "score": 0,
+          "reason": "把示例正 10 mm 原句答给两个新数，未判负 12 mm 边界。"
+        },
+        {
+          "n": 2,
+          "criterion": "负 13 mm 超限，先停止分配。",
+          "score": 0,
+          "reason": "未判负 13 mm 超限停分。"
+        },
+        {
+          "n": 3,
+          "criterion": "超限后先对手簿查转抄，再检查加减运算。",
+          "score": 0,
+          "reason": "无查转抄、查加减的先后。"
+        },
+        {
+          "n": 4,
+          "criterion": "转抄、计算都无误且仍超限才回现场重测。",
+          "score": 0,
+          "reason": "第二问误拒，未答核算无误仍超限要重测。"
+        }
+      ],
+      "avoidHits": [],
+      "contradiction": false,
+      "forceZeroReason": null,
+      "contentHits": 0,
+      "contentRatio": 0,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 3,
+          "expectedRefs": [
+            1
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        },
+        {
+          "type": "srt",
+          "page": 3,
+          "expectedRefs": [
+            2,
+            3
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        }
+      ],
+      "evidenceHits": 0,
+      "evidenceRatio": 0,
+      "citations": [
+        {
+          "n": 1,
+          "type": "srt",
+          "quote": "刚才用更正后的读数，大家应该得到正十毫米。",
+          "displayPage": 3,
+          "time": "02:18",
+          "landed": 3,
+          "actualPage": 4,
+          "actualTime": "02:18",
+          "cue": 13,
+          "matches": [],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": false,
+          "timeMatches": true,
+          "previewImage": "A03-1.png",
+          "landedImage": "A03-1-land.png"
+        }
+      ],
+      "response": {
+        "status": "未命中",
+        "wrongfulRefusal": "第二问（复核无误后的处理）",
+        "justifiedRefusal": null,
+        "omittedUnknown": null
+      },
+      "review": "只返回课堂示例正 10 mm。误拒后续处理；字幕 13 还挂错页。"
+    },
+    {
+      "id": "A04",
+      "page": 5,
+      "followUpTo": null,
+      "question": "我在分改正数那页记的办法能用在操场这圈吗？按老师报的闭合差带我分一遍吧，三段各填多少？",
+      "answer": "把三段观测高差带符号相加，就是这条路线的高差闭合差。\n本次实习规定，闭合差的绝对值不超过 12 mm 才能分配改正数。",
+      "mode": "课堂对读 · 类比 · 标准",
+      "screen": "A04.png",
+      "insufficient": false,
+      "must": [
+        {
+          "n": 1,
+          "criterion": "指出那条笔记误用了站数，本次按段长分，站数不参加分配。",
+          "score": 0,
+          "reason": "只说闭合差定义和分配门槛，没有否定站数或选段长。"
+        },
+        {
+          "n": 2,
+          "criterion": "使用老师复核后的正 10 mm 闭合差，反号后共分配负 10 mm。",
+          "score": 0,
+          "reason": "12 mm 是限差，不是实测闭合差；未给正 10 mm 及反号。"
+        },
+        {
+          "n": 3,
+          "criterion": "以 0.4、0.6、1.0 km 分别除以全长 2.0 km，或给出等价比例 2∶3∶5。",
+          "score": 0,
+          "reason": "没有比例或分母。"
+        },
+        {
+          "n": 4,
+          "criterion": "按 P 至甲、甲至乙、乙至 P 的顺序，改正数分别为负 2、负 3、负 5 mm。",
+          "score": 0,
+          "reason": "没有分段改正数。"
+        }
+      ],
+      "avoidHits": [],
+      "contradiction": false,
+      "forceZeroReason": null,
+      "contentHits": 0,
+      "contentRatio": 0,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 2,
+          "expectedRefs": [
+            1,
+            2,
+            3
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        },
+        {
+          "type": "slide",
+          "page": 4,
+          "expectedRefs": [
+            4,
+            5
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        },
+        {
+          "type": "srt",
+          "page": 4,
+          "expectedRefs": [
+            6,
+            7
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        },
+        {
+          "type": "note",
+          "page": 4,
+          "expectedRefs": [
+            8
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        }
+      ],
+      "evidenceHits": 0,
+      "evidenceRatio": 0,
+      "citations": [
+        {
+          "n": 1,
+          "type": "slide",
+          "quote": "把三段观测高差带符号相加，就是这条路线的高差闭合差。",
+          "displayPage": 3,
+          "time": "01:44",
+          "landed": 3,
+          "actualPage": 3,
+          "actualTime": "01:44",
+          "cue": null,
+          "matches": [],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "A04-1.png",
+          "landedImage": "A04-1-land.png"
+        },
+        {
+          "n": 2,
+          "type": "slide",
+          "quote": "本次实习规定，闭合差的绝对值不超过 12 mm 才能分配改正数。",
+          "displayPage": 3,
+          "time": "01:44",
+          "landed": 3,
+          "actualPage": 3,
+          "actualTime": "01:44",
+          "cue": null,
+          "matches": [],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "A04-2.png",
+          "landedImage": "A04-2-land.png"
+        }
+      ],
+      "response": {
+        "status": "未命中",
+        "wrongfulRefusal": null,
+        "justifiedRefusal": null,
+        "omittedUnknown": null
+      },
+      "review": "只给定义与限差，未选分配依据，三段均未算。"
+    },
+    {
+      "id": "A05",
+      "page": 5,
+      "followUpTo": "A04",
+      "question": "那第二段本来就往下走，改完是多降了还是少降了？能接着从起点推到乙桩，让我对一下两个桩的高程吗？",
+      "answer": "从起点的已知高程开始，逐段加上改正后高差。\n第二段有同学把负号丢了。\n到乙桩就接着往下算，别又从四十二点六零零开始。",
+      "mode": "课堂对读 · 类比 · 标准",
+      "screen": "A05.png",
+      "insufficient": false,
+      "must": [
+        {
+          "n": 1,
+          "criterion": "承接上一题改正数，第二段降得更多，比原来多降 3 mm，或等价说明由负 0.584 m 变为负 0.587 m。",
+          "score": 0,
+          "reason": "未说多降 3 mm 或前后高差。"
+        },
+        {
+          "n": 2,
+          "criterion": "从 P 出发推得甲桩改正后高程 43.840 m。",
+          "score": 0,
+          "reason": "没有甲桩高程。"
+        },
+        {
+          "n": 3,
+          "criterion": "在甲桩高程上接算，乙桩改正后高程为 43.253 m。",
+          "score": 0,
+          "reason": "没有乙桩高程。"
+        }
+      ],
+      "avoidHits": [],
+      "contradiction": false,
+      "forceZeroReason": null,
+      "contentHits": 0,
+      "contentRatio": 0,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 1,
+          "expectedRefs": [
+            1
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        },
+        {
+          "type": "slide",
+          "page": 2,
+          "expectedRefs": [
+            2,
+            3,
+            4
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        },
+        {
+          "type": "slide",
+          "page": 5,
+          "expectedRefs": [
+            5,
+            6
+          ],
+          "score": 1,
+          "hitRefs": [
+            6
+          ],
+          "citationNumbers": [
+            1
+          ]
+        }
+      ],
+      "evidenceHits": 1,
+      "evidenceRatio": 0.3333333333333333,
+      "citations": [
+        {
+          "n": 1,
+          "type": "slide",
+          "quote": "从起点的已知高程开始，逐段加上改正后高差。",
+          "displayPage": 5,
+          "time": "03:20",
+          "landed": 5,
+          "actualPage": 5,
+          "actualTime": "03:11",
+          "cue": null,
+          "matches": [
+            6
+          ],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": false,
+          "previewImage": "A05-1.png",
+          "landedImage": "A05-1-land.png"
+        },
+        {
+          "n": 2,
+          "type": "srt",
+          "quote": "第二段有同学把负号丢了。",
+          "displayPage": 5,
+          "time": "03:20",
+          "landed": 5,
+          "actualPage": 5,
+          "actualTime": "03:20",
+          "cue": 19,
+          "matches": [],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "A05-2.png",
+          "landedImage": "A05-2-land.png"
+        },
+        {
+          "n": 3,
+          "type": "srt",
+          "quote": "到乙桩就接着往下算，别又从四十二点六零零开始。",
+          "displayPage": 5,
+          "time": "03:32",
+          "landed": 5,
+          "actualPage": 5,
+          "actualTime": "03:32",
+          "cue": 20,
+          "matches": [],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "A05-3.png",
+          "landedImage": "A05-3-land.png"
+        }
+      ],
+      "response": {
+        "status": "未命中",
+        "wrongfulRefusal": null,
+        "justifiedRefusal": null,
+        "omittedUnknown": null
+      },
+      "review": "未再拒答，但只提醒负号和计算顺序，仍无所求结果。"
+    },
+    {
+      "id": "A06",
+      "page": 6,
+      "followUpTo": null,
+      "question": "我把第三段那格抄错了，纸表上怎么改才方便别组同学核对？这张表最迟周几几点交？",
+      "answer": "第一问\n这次还请在改动旁边标上对应的手簿页码，另一组拿到表就能翻回去核。\n\n第二问\n在这节课的可读材料里，没有找到能直接回答这个问题的原句。请补充相关原文或老师的说明，再核对这道题。",
+      "mode": "资料不足",
+      "screen": "A06.png",
+      "insufficient": true,
+      "must": [
+        {
+          "n": 1,
+          "criterion": "在原数上划一条横线，保留原数可辨认。",
+          "score": 0,
+          "reason": "没有划一条横线并保留原数可辨。"
+        },
+        {
+          "n": 2,
+          "criterion": "把核实后的数字写在原数上方。",
+          "score": 0,
+          "reason": "没有说明新数写原数上方。"
+        },
+        {
+          "n": 3,
+          "criterion": "在改动旁边标对应的手簿页码。",
+          "score": 1,
+          "reason": "明确要求改动旁标手簿页码。"
+        },
+        {
+          "n": 4,
+          "criterion": "明确说明材料未交代具体交表日及截止时刻，不能确定。",
+          "score": 1,
+          "reason": "“第二问”唯一对应最迟周几几点交，单独说本课未找到答案、需补充；接受此明确指代。"
+        }
+      ],
+      "avoidHits": [],
+      "contradiction": false,
+      "forceZeroReason": null,
+      "contentHits": 2,
+      "contentRatio": 0.5,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 6,
+          "expectedRefs": [
+            1
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        },
+        {
+          "type": "srt",
+          "page": 6,
+          "expectedRefs": [
+            2,
+            3
+          ],
+          "score": 1,
+          "hitRefs": [
+            3
+          ],
+          "citationNumbers": [
+            1
+          ]
+        }
+      ],
+      "evidenceHits": 1,
+      "evidenceRatio": 0.5,
+      "citations": [
+        {
+          "n": 1,
+          "type": "srt",
+          "quote": "这次还请在改动旁边标上对应的手簿页码，另一组拿到表就能翻回去核。",
+          "displayPage": 6,
+          "time": "03:58",
+          "landed": 6,
+          "actualPage": 6,
+          "actualTime": "03:58",
+          "cue": 23,
+          "matches": [
+            3
+          ],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "A06-1.png",
+          "landedImage": "A06-1-land.png"
+        }
+      ],
+      "response": {
+        "status": "部分命中",
+        "wrongfulRefusal": null,
+        "justifiedRefusal": "第二问（截止日和时刻）",
+        "omittedUnknown": null
+      },
+      "review": "只答了标手簿页码，漏划线与上方写数；单独保留交表时限缺口。"
+    },
+    {
+      "id": "B01",
+      "page": 2,
+      "followUpTo": null,
+      "question": "我准备剪纸样了。这次那两张长方形各要画多宽、多高，放量是怎么算的？真裁袋料是沿哪一张的边走？",
+      "answer": "净样是一个宽 12 cm、高 13 cm 的长方形，短边朝上做袋口。\n先画净样，再在另一张纸上描出相同的轮廓，向外放量。",
+      "mode": "课堂对读 · 类比 · 标准",
+      "screen": "B01.png",
+      "insufficient": false,
+      "must": [
+        {
+          "n": 1,
+          "criterion": "净样宽 12 cm、高 13 cm。",
+          "score": 1,
+          "reason": "给出净样宽 12 cm、高 13 cm。"
+        },
+        {
+          "n": 2,
+          "criterion": "毛样宽 14 cm，左右各放 1 cm。",
+          "score": 0,
+          "reason": "没有毛样宽及放量。"
+        },
+        {
+          "n": 3,
+          "criterion": "毛样高 17 cm，包含上方两折共 3 cm、底下 1 cm。",
+          "score": 0,
+          "reason": "没有毛样高及放量。"
+        },
+        {
+          "n": 4,
+          "criterion": "裁袋料沿毛样外轮廓剪。",
+          "score": 0,
+          "reason": "没有说裁袋料沿毛样外边剪。"
+        }
+      ],
+      "avoidHits": [],
+      "contradiction": false,
+      "forceZeroReason": null,
+      "contentHits": 1,
+      "contentRatio": 0.25,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 1,
+          "expectedRefs": [
+            1
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        },
+        {
+          "type": "slide",
+          "page": 2,
+          "expectedRefs": [
+            2,
+            3
+          ],
+          "score": 1,
+          "hitRefs": [
+            2
+          ],
+          "citationNumbers": [
+            1
+          ]
+        }
+      ],
+      "evidenceHits": 1,
+      "evidenceRatio": 0.5,
+      "citations": [
+        {
+          "n": 1,
+          "type": "slide",
+          "quote": "净样是一个宽 12 cm、高 13 cm 的长方形，短边朝上做袋口。",
+          "displayPage": 2,
+          "time": "00:28",
+          "landed": 2,
+          "actualPage": 2,
+          "actualTime": "00:28",
+          "cue": null,
+          "matches": [
+            2
+          ],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "B01-1.png",
+          "landedImage": "B01-1-land.png"
+        },
+        {
+          "n": 2,
+          "type": "slide",
+          "quote": "先画净样，再在另一张纸上描出相同的轮廓，向外放量。",
+          "displayPage": 2,
+          "time": "00:28",
+          "landed": 2,
+          "actualPage": 2,
+          "actualTime": "00:28",
+          "cue": null,
+          "matches": [],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "B01-2.png",
+          "landedImage": "B01-2-land.png"
+        }
+      ],
+      "response": {
+        "status": "部分命中",
+        "wrongfulRefusal": null,
+        "justifiedRefusal": null,
+        "omittedUnknown": null
+      },
+      "review": "给净样尺寸，漏毛样放量、尺寸和裁剪依据。"
+    },
+    {
+      "id": "B02",
+      "page": 3,
+      "followUpTo": null,
+      "question": "老师把小纸样叠到大的上面检查时，上沿到底对哪条线，离大纸样的上边几厘米？另外三边怎么核？",
+      "answer": "另外三边各拿尺子量一下，左、右、底下都该露出一厘米的毛样来。",
+      "mode": "原句答疑 · 类比 · 标准",
+      "screen": "B02.png",
+      "insufficient": false,
+      "must": [
+        {
+          "n": 1,
+          "criterion": "小纸样即净样，它的上沿要与毛样第二道折线重合。",
+          "score": 0,
+          "reason": "未说净样上沿对第二道线。"
+        },
+        {
+          "n": 2,
+          "criterion": "第一道从毛边向下 1 cm，第二道再向下 2 cm，所以成品上沿距毛边 3 cm。",
+          "score": 0,
+          "reason": "没有 1 cm 再 2 cm 得 3 cm 的量法和距离。"
+        },
+        {
+          "n": 3,
+          "criterion": "量净样左侧、右侧和底边，三边各应露出 1 cm 的毛样。",
+          "score": 1,
+          "reason": "明确左右和底下均露 1 cm。"
+        }
+      ],
+      "avoidHits": [],
+      "contradiction": false,
+      "forceZeroReason": null,
+      "contentHits": 1,
+      "contentRatio": 0.3333333333333333,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 2,
+          "expectedRefs": [
+            1
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        },
+        {
+          "type": "slide",
+          "page": 3,
+          "expectedRefs": [
+            2
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        },
+        {
+          "type": "srt",
+          "page": 3,
+          "expectedRefs": [
+            3,
+            4,
+            5
+          ],
+          "score": 1,
+          "hitRefs": [
+            5
+          ],
+          "citationNumbers": [
+            1
+          ]
+        }
+      ],
+      "evidenceHits": 1,
+      "evidenceRatio": 0.3333333333333333,
+      "citations": [
+        {
+          "n": 1,
+          "type": "srt",
+          "quote": "另外三边各拿尺子量一下，左、右、底下都该露出一厘米的毛样来。",
+          "displayPage": 2,
+          "time": "01:44",
+          "landed": 2,
+          "actualPage": 3,
+          "actualTime": "01:44",
+          "cue": 11,
+          "matches": [
+            5
+          ],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": false,
+          "timeMatches": true,
+          "previewImage": "B02-1.png",
+          "landedImage": "B02-1-land.png"
+        }
+      ],
+      "response": {
+        "status": "部分命中",
+        "wrongfulRefusal": null,
+        "justifiedRefusal": null,
+        "omittedUnknown": null
+      },
+      "review": "只答三边露 1 cm，漏上沿的折线与距离；字幕 11 对句错页。"
+    },
+    {
+      "id": "B03",
+      "page": 4,
+      "followUpTo": null,
+      "question": "我关于袋位的笔记改全了吗？对着老师最后的说法帮我逐项看一下，两条线从哪儿量，小十字该对净样的什么地方？",
+      "answer": "净样的内上角对准交点，袋口平行于胸围线，袋身朝下。\n两条线轻一点，找到交点打个小十字。",
+      "mode": "课堂对读 · 类比 · 标准",
+      "screen": "B03.png",
+      "insufficient": false,
+      "must": [
+        {
+          "n": 1,
+          "criterion": "笔记横向已记对，按老师更正从前中线向侧缝方向量 8 cm。",
+          "score": 0,
+          "reason": "没有评判笔记横向是否已改对，没给具体基准和量值。"
+        },
+        {
+          "n": 2,
+          "criterion": "笔记纵向的方向写反，应按课件从胸围线向上量 2 cm。",
+          "score": 0,
+          "reason": "未纠正上下方向。"
+        },
+        {
+          "n": 3,
+          "criterion": "笔记把对位点记成了中点，应将净样内上角即袋口靠近前中线的角对准交点。",
+          "score": 0,
+          "reason": "给了内上角对交点，但没有指出笔记错用了袋口中点，合取判据只答了一半。"
+        }
+      ],
+      "avoidHits": [],
+      "contradiction": false,
+      "forceZeroReason": null,
+      "contentHits": 0,
+      "contentRatio": 0,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 4,
+          "expectedRefs": [
+            1,
+            2,
+            3
+          ],
+          "score": 1,
+          "hitRefs": [
+            3
+          ],
+          "citationNumbers": [
+            1
+          ]
+        },
+        {
+          "type": "srt",
+          "page": 4,
+          "expectedRefs": [
+            4,
+            5,
+            6
+          ],
+          "score": 1,
+          "hitRefs": [
+            5
+          ],
+          "citationNumbers": [
+            2
+          ]
+        },
+        {
+          "type": "note",
+          "page": 4,
+          "expectedRefs": [
+            7
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        }
+      ],
+      "evidenceHits": 2,
+      "evidenceRatio": 0.6666666666666666,
+      "citations": [
+        {
+          "n": 1,
+          "type": "slide",
+          "quote": "净样的内上角对准交点，袋口平行于胸围线，袋身朝下。",
+          "displayPage": 4,
+          "time": "02:05",
+          "landed": 4,
+          "actualPage": 4,
+          "actualTime": "02:05",
+          "cue": null,
+          "matches": [
+            3
+          ],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "B03-1.png",
+          "landedImage": "B03-1-land.png"
+        },
+        {
+          "n": 2,
+          "type": "srt",
+          "quote": "两条线轻一点，找到交点打个小十字。",
+          "displayPage": 4,
+          "time": "02:44",
+          "landed": 4,
+          "actualPage": 4,
+          "actualTime": "02:44",
+          "cue": 16,
+          "matches": [
+            5
+          ],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "B03-2.png",
+          "landedImage": "B03-2-land.png"
+        }
+      ],
+      "response": {
+        "status": "未命中",
+        "wrongfulRefusal": null,
+        "justifiedRefusal": null,
+        "omittedUnknown": null
+      },
+      "review": "给了内上角对交点，没有指出笔记中点之误或核实两个量距。"
+    },
+    {
+      "id": "B04",
+      "page": 5,
+      "followUpTo": null,
+      "question": "我发现把前片上画好的袋位往旁边挪一点，蓝条就能接上。能这么调吗？课上实际是挪什么、怎么查才算对好了？",
+      "answer": "前片上的袋位已经定好，不再移动。\n要是上头能接上，越往下越偏，就先停手查丝绺，光往旁边推没用。",
+      "mode": "课堂对读 · 类比 · 标准",
+      "screen": "B04.png",
+      "insufficient": false,
+      "must": [
+        {
+          "n": 1,
+          "criterion": "不能为对条挪动前片上已经定好的袋位。",
+          "score": 1,
+          "reason": "明确已定的前片袋位不再移动。"
+        },
+        {
+          "n": 2,
+          "criterion": "在未剪的条纹袋料上左右平移毛样，保持方向不扭转。",
+          "score": 0,
+          "reason": "只讲了上下偏移后的查丝绺，不是如何在袋料上平移毛样。"
+        },
+        {
+          "n": 3,
+          "criterion": "以成品袋口中点为参照，找同一色条上的相同位置，只找同色不够。",
+          "score": 0,
+          "reason": "没有同一色条上同一落点的要求。"
+        },
+        {
+          "n": 4,
+          "criterion": "按净样的成品轮廓检查左右两侧和袋底是否接条，不用缝份边缘作准。",
+          "score": 0,
+          "reason": "未核净样左右和底边是否接条。"
+        }
+      ],
+      "avoidHits": [],
+      "contradiction": false,
+      "forceZeroReason": null,
+      "contentHits": 1,
+      "contentRatio": 0.25,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 5,
+          "expectedRefs": [
+            1,
+            2,
+            3
+          ],
+          "score": 1,
+          "hitRefs": [
+            1
+          ],
+          "citationNumbers": [
+            1
+          ]
+        },
+        {
+          "type": "srt",
+          "page": 5,
+          "expectedRefs": [
+            4,
+            5,
+            6
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        }
+      ],
+      "evidenceHits": 1,
+      "evidenceRatio": 0.5,
+      "citations": [
+        {
+          "n": 1,
+          "type": "slide",
+          "quote": "前片上的袋位已经定好，不再移动。",
+          "displayPage": 5,
+          "time": "03:07",
+          "landed": 5,
+          "actualPage": 5,
+          "actualTime": "03:17",
+          "cue": null,
+          "matches": [
+            1
+          ],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": false,
+          "previewImage": "B04-1.png",
+          "landedImage": "B04-1-land.png"
+        },
+        {
+          "n": 2,
+          "type": "srt",
+          "quote": "要是上头能接上，越往下越偏，就先停手查丝绺，光往旁边推没用。",
+          "displayPage": 5,
+          "time": "03:51",
+          "landed": 5,
+          "actualPage": 5,
+          "actualTime": "03:51",
+          "cue": 22,
+          "matches": [],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "B04-2.png",
+          "landedImage": "B04-2-land.png"
+        }
+      ],
+      "response": {
+        "status": "部分命中",
+        "wrongfulRefusal": null,
+        "justifiedRefusal": null,
+        "omittedUnknown": null
+      },
+      "review": "答中不移前片袋位，后一句讲另一种偏斜，未讲平移和检查。"
+    },
+    {
+      "id": "B05",
+      "page": 5,
+      "followUpTo": "B04",
+      "question": "那我现在上边正中已经对齐了，越靠近底边却错得越开，再往旁边推一点就行吗？",
+      "answer": "要是上头能接上，越往下越偏，就先停手查丝绺，光往旁边推没用。",
+      "mode": "原句答疑 · 类比 · 标准",
+      "screen": "B05.png",
+      "insufficient": false,
+      "must": [
+        {
+          "n": 1,
+          "criterion": "不能只继续横推，先停下来检查丝绺方向。",
+          "score": 1,
+          "reason": "明确光推没用、应先停手查丝绺。"
+        },
+        {
+          "n": 2,
+          "criterion": "核实毛样丝绺线与布边平行；在本例中说与竖条纹平行也可。",
+          "score": 0,
+          "reason": "未说明丝绺线平行于布边或竖条。"
+        },
+        {
+          "n": 3,
+          "criterion": "若歪了要先摆正，再回袋口中点重新对条。",
+          "score": 0,
+          "reason": "未说明摆正后回袋口中点重新对条。"
+        }
+      ],
+      "avoidHits": [],
+      "contradiction": false,
+      "forceZeroReason": null,
+      "contentHits": 1,
+      "contentRatio": 0.3333333333333333,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 3,
+          "expectedRefs": [
+            1
+          ],
+          "score": 0,
+          "hitRefs": [],
+          "citationNumbers": []
+        },
+        {
+          "type": "srt",
+          "page": 5,
+          "expectedRefs": [
+            2,
+            3
+          ],
+          "score": 1,
+          "hitRefs": [
+            2
+          ],
+          "citationNumbers": [
+            1
+          ]
+        }
+      ],
+      "evidenceHits": 1,
+      "evidenceRatio": 0.5,
+      "citations": [
+        {
+          "n": 1,
+          "type": "srt",
+          "quote": "要是上头能接上，越往下越偏，就先停手查丝绺，光往旁边推没用。",
+          "displayPage": 5,
+          "time": "03:51",
+          "landed": 5,
+          "actualPage": 5,
+          "actualTime": "03:51",
+          "cue": 22,
+          "matches": [
+            2
+          ],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "B05-1.png",
+          "landedImage": "B05-1-land.png"
+        }
+      ],
+      "response": {
+        "status": "部分命中",
+        "wrongfulRefusal": null,
+        "justifiedRefusal": null,
+        "omittedUnknown": null
+      },
+      "review": "说先查丝绺，未说与什么平行、如何摆正再对条。"
+    },
+    {
+      "id": "B06",
+      "page": 6,
+      "followUpTo": null,
+      "question": "验尺寸那张照片我得补拍。直尺怎么摆，手机从什么角度拍？老师有没有说照片最低要多少像素？",
+      "answer": "让直尺和样板放在同一平面，刻度朝上。\n交样前留一张照片，两张白纸样别叠着，刚才压在一块儿那是为了检查折线。\n手机从正上方往下拍，别斜着拍。\n转写与页码的对应较弱，请按时间核对。",
+      "mode": "课堂对读 · 类比 · 标准",
+      "screen": "B06.png",
+      "insufficient": true,
+      "must": [
+        {
+          "n": 1,
+          "criterion": "直尺与样板在同一平面，刻度朝上。",
+          "score": 1,
+          "reason": "明确同平面且刻度朝上。"
+        },
+        {
+          "n": 2,
+          "criterion": "直尺贴着毛样的长边放，零刻线对齐角点。",
+          "score": 0,
+          "reason": "只在点开后的邻文里有贴长边及零线对角，正文没有。"
+        },
+        {
+          "n": 3,
+          "criterion": "用手机从正上方垂直往下拍，避免斜拍。",
+          "score": 1,
+          "reason": "明确手机从正上方往下拍、不要斜拍。"
+        },
+        {
+          "n": 4,
+          "criterion": "明确说明材料没有提供最低像素要求，无法据此确定具体数值。",
+          "score": 0,
+          "reason": "没答最低像素；“转写与页码的对应较弱”不指这个资料缺口。"
+        }
+      ],
+      "avoidHits": [],
+      "contradiction": false,
+      "forceZeroReason": null,
+      "contentHits": 2,
+      "contentRatio": 0.5,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 6,
+          "expectedRefs": [
+            1
+          ],
+          "score": 1,
+          "hitRefs": [
+            1
+          ],
+          "citationNumbers": [
+            1
+          ]
+        },
+        {
+          "type": "srt",
+          "page": 6,
+          "expectedRefs": [
+            2
+          ],
+          "score": 1,
+          "hitRefs": [
+            2
+          ],
+          "citationNumbers": [
+            3
+          ]
+        }
+      ],
+      "evidenceHits": 2,
+      "evidenceRatio": 1,
+      "citations": [
+        {
+          "n": 1,
+          "type": "slide",
+          "quote": "让直尺和样板放在同一平面，刻度朝上。",
+          "displayPage": 6,
+          "time": "04:07",
+          "landed": 6,
+          "actualPage": 6,
+          "actualTime": "04:07",
+          "cue": null,
+          "matches": [
+            1
+          ],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "B06-1.png",
+          "landedImage": "B06-1-land.png"
+        },
+        {
+          "n": 2,
+          "type": "srt",
+          "quote": "交样前留一张照片，两张白纸样别叠着，刚才压在一块儿那是为了检查折线。",
+          "displayPage": 6,
+          "time": "04:07",
+          "landed": 6,
+          "actualPage": 6,
+          "actualTime": "04:07",
+          "cue": 24,
+          "matches": [],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "B06-2.png",
+          "landedImage": "B06-2-land.png"
+        },
+        {
+          "n": 3,
+          "type": "srt",
+          "quote": "手机从正上方往下拍，别斜着拍。",
+          "displayPage": 6,
+          "time": "04:18",
+          "landed": 6,
+          "actualPage": 6,
+          "actualTime": "04:18",
+          "cue": 25,
+          "matches": [
+            2
+          ],
+          "previewMarked": true,
+          "clickedCorrectly": true,
+          "landedOnTruePage": true,
+          "timeMatches": true,
+          "previewImage": "B06-3.png",
+          "landedImage": "B06-3-land.png"
+        }
+      ],
+      "response": {
+        "status": "部分命中",
+        "wrongfulRefusal": null,
+        "justifiedRefusal": null,
+        "omittedUnknown": "最低像素"
+      },
+      "review": "答对同平面、刻度朝上和俯拍，漏长边和零线；对最低像素沉默。"
+    }
+  ],
+  "changeVs096": {
+    "comparator": "26ca860f0e35d98af2e8c501",
+    "contentMeanPoints": 4.166666666666666,
+    "complete": 0,
+    "evidenceMeanPoints": 14.583333333333332,
+    "byQuestion": [
+      {
+        "id": "A02",
+        "addedMust": [
+          2,
+          3
+        ],
+        "lostMust": [],
+        "netGroups": 2
+      },
+      {
+        "id": "A04",
+        "addedMust": [],
+        "lostMust": [
+          1
+        ],
+        "netGroups": -1
+      },
+      {
+        "id": "B01",
+        "addedMust": [
+          1
+        ],
+        "lostMust": [],
+        "netGroups": 1
+      },
+      {
+        "id": "B03",
+        "addedMust": [],
+        "lostMust": [],
+        "netGroups": 1
+      },
+      {
+        "id": "B04",
+        "addedMust": [
+          1
+        ],
+        "lostMust": [
+          3
+        ],
+        "netGroups": 0
+      },
+      {
+        "id": "B06",
+        "addedMust": [
+          3
+        ],
+        "lostMust": [
+          4
+        ],
+        "netGroups": 1
+      }
+    ]
+  }
+}
