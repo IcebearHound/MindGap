@@ -5,6 +5,8 @@ import { ask, type GuideInput } from '../studio/src/grounding/ask.ts';
 import { collect } from '../studio/src/grounding/collect.ts';
 import { crossRead } from '../studio/src/grounding/crossRead.ts';
 import { reply } from '../studio/src/grounding/reply.ts';
+import { namedAmount } from '../studio/src/grounding/requirement.ts';
+import { compareLimit, measured, offsets } from '../studio/src/grounding/measured.ts';
 import { claimLinks } from '../studio/src/ui/claimLinks.ts';
 import { resolveCitation } from '../studio/src/ui/citation.ts';
 
@@ -176,4 +178,174 @@ test('前一页长录音不耗尽本页预算；跳页检索的原句仍可用',
   assert.ok(refs.find((s) => s.time === 54 && s.page === 1 && s.kind === '转写'));
   assert.equal(refs.filter((s) => s.kind === '转写' && s.page === 0).length, 12);
   assert.equal(refs.filter((s) => s.kind === '转写' && s.page === 1).length, 32);
+});
+
+test('显式核对上一页的笔记：按页名或页码找，不猜相似标题，也不拿当前页记录顶替', async () => {
+  const l = lesson('删除轨道之前，先保存项目。', ['删除轨道之前别忘了先保存项目。'], '整理音轨');
+  l.slides.push({ title: '导出成品', text: '文件名写组号和日期。' });
+  l.anchors = { 0: 0, 1: 30 };
+  record(l, '删除轨道之前，我要先保存项目。', 'source');
+  record(l, '文件名写组号和日期。', 'local').pinnedPage = 1;
+  for (const question of [
+    '我在整理音轨那页记的办法能用吗？',
+    '帮我核对上一页的笔记。',
+    '看下我第1页的笔记记对没？',
+  ]) {
+    const r = await reply(query(l, question, { page: 1 }));
+    assert.equal(r?.mode, '笔记核对', question);
+    assert.equal(r!.refs[0].note, 'source');
+    assert.ok(r!.refs.every((s) => s.page === 0));
+    valid(l, r!.refs);
+    assert.ok(claimLinks(r!)?.complete);
+  }
+  l.slides[1].title = '整理音轨进阶';
+  for (const question of ['我在整理音轨那页记的办法能用吗？', '请核对那页的笔记', '第8页的笔记记对了吗？']) {
+    const r = await reply(query(l, question, { page: 1 }));
+    assert.equal(r?.mode, '资料不足');
+    assert.deepEqual(r!.refs, []);
+  }
+});
+
+function battery(change = '损耗从 0.4 伏改为 0.6 伏。') {
+  const l = lesson('输出电压等于总电压减损耗。备用电池：总电压 12.6 V，损耗 0.4 V。', [
+    '总电压十二点六伏没错，不动。',
+    change,
+  ]);
+  record(l, '备用电池要动总电压，损耗保留 0.4。');
+  return l;
+}
+const request = '看下我的笔记记对没，究竟要改哪一项？输出电压应该是多少？';
+test('两项只改一项：核对保留项、被改项和原文公式，再按同单位算一步', async () => {
+  const l = battery();
+  const r = await reply(query(l, request));
+  assert.equal(r?.mode, '笔记核对');
+  assert.match(r!.answer, /总电压不动，改的是损耗/);
+  assert.match(r!.answer, /12\.6 − 0\.6 = \*\*12 V/);
+  assert.ok(r!.refs.some((s) => s.quote.includes('输出电压等于总电压减损耗')));
+  assert.deepEqual(
+    r!.refs.filter((s) => s.kind === '转写').map((s) => s.time),
+    [0, 5],
+  );
+  valid(l, r!.refs);
+  assert.ok(claimLinks(r!)?.complete);
+  assert.equal(await crossRead(query(l, request, { hint: true })), undefined);
+  const hint = await reply(query(l, '只给提示，' + request));
+  assert.doesNotMatch(JSON.stringify(hint) ?? '', /改的是损耗|12 V|0\.6/);
+});
+test('不同单位、未确认保留项、二次改口、假设和自动转写不能触发复算', async () => {
+  const silent = battery();
+  silent.cues[0].origin = 'asr';
+  const conflict = battery();
+  conflict.cues.push({ origin: 'manual', start: 12, end: 15, text: '损耗再次改为 0.7 伏。' });
+  for (const l of [
+    silent,
+    conflict,
+    battery('损耗从 0.4 伏改为 0.6 毫伏。'),
+    battery('损耗从 0.3 伏改为 0.6 伏。'),
+    battery('如果换电池，损耗从 0.4 伏改为 0.6 伏。'),
+  ]) {
+    const r = await reply(query(l, request));
+    assert.doesNotMatch(r!.answer, /12\.6 −|12 V/);
+    if (l === silent) assert.ok(!r!.refs.some((s) => s.quote.includes('十二点六伏')));
+  }
+});
+test('数值和时点查同一属性，不拿其他作业、示例、日期栏和时长代替', () => {
+  const min = namedAmount('封面最低要多少像素？')!;
+  assert.equal(min.boundUnit, '像素');
+  assert.match(min.label, /封面最低像素/);
+  assert.ok(min.supports('封面宽至少 600 px。'));
+  for (const s of ['头像最低 600 px。', '封面提供两张。', '封面最多 600 px。', '比如封面最低 300 px。'])
+    assert.ok(!min.supports(s), s);
+  const when = namedAmount('讲义最晚周几几点交？')!;
+  assert.equal(when.due, 'both');
+  assert.deepEqual(
+    when.parts?.map((p) => p.due),
+    ['day', 'clock'],
+  );
+  assert.equal(namedAmount('几点开门？')!.due, undefined);
+  assert.ok(when.supports('周四下午三点前交纸质讲义。'));
+  for (const s of [
+    '讲义封面写 12 月 8 日。',
+    '录音长度 02:00。',
+    '报名截止周六十点。',
+    '上周三 11:00 交。',
+    '只交一份，讲座周一 12:00 开始。',
+  ])
+    assert.ok(!when.supports(s), s);
+  assert.equal(namedAmount('哪几点需要留意？'), undefined);
+  const distance = namedAmount('离红线几厘米？')!;
+  assert.ok(distance.supports('端点距红线 3 cm。'));
+  assert.ok(!distance.supports('端点距蓝线 3 cm。'));
+});
+test('知道交件日但没有时刻：保留具体做法、日期、未提及的钟点，各有依据', async () => {
+  const l = lesson('展板装箱前包好四角。', ['展板装箱时，正面朝上。', '展板周五交。']);
+  const r = await reply(query(l, '展板装箱怎么做？展板最晚周几几点交？'));
+  assert.equal(r?.mode, '资料不足');
+  assert.match(r!.answer, /包好四角/);
+  assert.match(r!.answer, /周五交/);
+  assert.match(r!.answer, /没有找到截止时刻/);
+  valid(l, r!.refs);
+  assert.ok(claimLinks(r!)?.complete);
+});
+test('两组带符号的量按绝对值比较；不同单位、范围、多个上限都不代入', async () => {
+  const l = lesson('偏移量的绝对值不超过 8 mm 才能入库。', [
+    '正好等于上限也算通过。超了就先停下来。',
+    '先检查读数，再去校准。无误仍超限就退回。',
+    '例如昨天测得正五毫米。',
+  ]);
+  const question = '偏移量为负八毫米和 -9 mm，分别该怎么做？';
+  const a = query(l, question);
+  const result = await reply(a);
+  assert.match(result!.answer, /恰好达标[\s\S]*超出允许范围/);
+  assert.match(result!.answer, /先检查读数，再去校准/);
+  assert.doesNotMatch(result!.answer, /正五毫米/);
+  valid(l, result!.refs);
+  const page = collect(a, ask(a));
+  assert.equal(measured('负八毫米和正十二点二厘米'), '-8mm和+12.2cm');
+  for (const q of [
+    '偏移量为 -8 cm 和 -9 cm，分别合格吗？',
+    '偏移量约为 -8 mm 和 -9 mm，分别合格吗？',
+    '偏移量为 -8 mm/s 和 -9 mm/s，分别合格吗？',
+    '长度 -8 mm 和 -9 mm，分别合格吗？',
+    '直径测得 -8 mm 和 -9 mm，分别合格吗？',
+  ])
+    assert.equal(compareLimit(q, page), undefined, q);
+  assert.equal(compareLimit(question, [...page, ...page]), undefined);
+  const strict = collect(a, ask(a)).map((p) => ({ ...p, body: p.body.replace('不超过', '小于') }));
+  const answer = compareLimit(question, strict);
+  assert.ok(answer && !answer.inclusive);
+  assert.equal(answer.answer.match(/超出允许范围/g)?.length, 2);
+});
+
+test('同方向的连续位移：只有从第一段终点继续、单位一致且数值唯一才能合计', () => {
+  const a = '从基准点向右量第一次的进给量到第一标记';
+  const b = '再从第一标记向右量第二次的进给量到第二标记';
+  const q = query(lesson('滑轨第一次进给 4.5 mm，第二次进给 2 mm。'), '离基准点几毫米？');
+  const refs = collect(q, ask(q));
+  assert.match(offsets(a, b, refs)?.answer ?? '', /4\.5 \+ 2 = \*\*6\.5 mm\*\*/);
+  assert.equal(offsets(a, b.replace('向右', '向左'), refs)?.answer, undefined);
+  assert.equal(offsets(a, b.replace('第一标记', '基准点'), refs)?.answer, undefined);
+  assert.equal(offsets(a, b, [...refs, ...refs])?.answer, undefined);
+  assert.equal(
+    offsets(
+      a,
+      b,
+      refs.map((p) => ({ ...p, body: p.body.replace('2 mm', '2 cm') })),
+    )?.answer,
+    undefined,
+  );
+});
+
+test('同一组问题中的做法与缺项分开；举例中的数值和假设修改不当规定', async () => {
+  const l = lesson('合照存档时按日期建文件夹。', [
+    '例如海报最少 1000 像素。',
+    '如果空间不够，合照存档改成只留缩略图。',
+  ]);
+  const r = await reply(query(l, '合照存档时怎么做？海报最低要多少像素？'));
+  assert.equal(r?.mode, '资料不足');
+  assert.match(r!.answer, /日期建文件夹/);
+  assert.match(r!.answer, /没有找到海报最低像素/);
+  assert.doesNotMatch(r!.answer, /1000|缩略图/);
+  assert.ok(claimLinks(r!)?.complete);
+  valid(l, r!.refs);
 });

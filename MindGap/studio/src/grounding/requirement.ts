@@ -3,10 +3,18 @@ import { key, type Request } from './ask.ts';
 // A matching topic is not an answer to "how much?". Find a value in the
 // requested unit, and bind it to the requested property in the same clause.
 // If there is no such value, show the gap instead of the nearest number.
-export type Need = { label: string; supports: (text: string) => boolean; namedOrder?: true };
+export type Need = {
+  label: string;
+  supports: (text: string) => boolean;
+  namedOrder?: true;
+  parts?: Need[];
+  due?: 'both' | 'day' | 'clock' | 'any';
+  boundUnit?: string;
+  distance?: { origin: string; unit: string };
+};
 const number = /(?:[+-]?\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万亿]+(?:点[零一二三四五六七八九]+)?)/;
 const unit =
-  /^(?:摄氏度|小时|分钟|毫秒|微秒|天|周|个月|月|年|秒|米|厘米|毫米|千米|公里|千克|公斤|克|毫升|升|元|度|次|个人|人|位|名|个|份|台|层|组|张|件|页|项|条|门|字|拍|题|圈|套|段|遍|行|块|步|节|分|[kmgt]?(?:hz|b|w)|°c?|%)/i;
+  /^(?:摄氏度|小时|分钟|毫秒|微秒|天|周|个月|月|年|秒|米|厘米|毫米|千米|公里|千克|公斤|克|毫升|升|元|度|次|个人|人|位|名|个|份|台|层|组|张|件|页|项|条|门|字节|字|拍|题|圈|套|段|遍|行|块|步|节|分贝|分|像素|帧|赫兹|千赫兹|兆赫兹|(?:[kmgt]?(?:hz|b|w)|[cmk]?m|px|fps|dpi|ppi|db|ms|kg|ml)(?![a-z])|°c?|%)/i;
 const properties = [
   /间隔|间距|距离|相距|间空|隔开|每隔|隔多|隔为|间的?距离/,
   /边长|宽度|长度|长为|宽为|高为|高度|直径|半径|厚度/,
@@ -25,44 +33,126 @@ const measures: Record<string, RegExp> = {
   摄氏度: /^(?:°c|度|摄氏度)/,
   '%': /^%/,
 };
+for (const names of [
+  '毫米 mm',
+  '厘米 cm',
+  '千米 公里 km',
+  '米 m',
+  '千克 公斤 kg',
+  '毫升 ml',
+  '毫秒 ms',
+  '像素 px',
+  '赫兹 hz',
+  '千赫兹 khz',
+  '兆赫兹 mhz',
+  '字节 b',
+  '分贝 db',
+]) {
+  const choices = names.split(' ');
+  const pattern = new RegExp('^(?:' + choices.slice(0, -1).join('|') + '|' + choices.at(-1) + '(?![a-z]))');
+  for (const choice of choices) measures[choice] = pattern;
+}
 
-function amount(question: string): Need | undefined {
+// An example date, a cue's timestamp or a duration isn't a due date. A
+// request for both day and time needs both facts about the same event.
+function schedule(q: string): Need | undefined {
+  const day =
+    /(?:周|星期|礼拜)几|几号|哪(?:几|一)?(?:个星期|一周的?)?(?:号|天|日)|几月几[日号]|具体日期/.test(q);
+  const time = /(?<!这|那|有|哪|分|说|列|提)几点(?!建议|要求|原因|注意|区别|问题|体会)|具体时刻/.test(q);
+  const handIn = /(?<!社|相|公|立)交(?!流|互|通|叉|替|换|易)|上传|递交|交齐|收齐|收件/.test(q);
+  const due = handIn || /截止|期限|最迟|最晚|到期/.test(q);
+  if (!day && !time && !(due && /截止|期限|到期|什么时候|何时/.test(q))) return;
+  const date =
+    /(?:\d{4}[/-])?\d{1,2}[/-]\d{1,2}(?!\d)|[零〇一二三四五六七八九十\d](?:日|号)(?!码|楼|线|牌|表)|(?:周|星期|礼拜)[一二三四五六日天]/;
+  const hour =
+    /(?:[01]?\d|2[0-3]):[0-5]\d|[一二两三四五六七八九十\d](?:点(?![一二三四五六七八九零\d]+(?:米|秒|克))|时(?:整|前|后|\d+分))/;
+  const match = (d: boolean, t: boolean) => (text: string) =>
+    key(text)
+      .split(/[,;。]/)
+      .some((s) => {
+        if (
+          due &&
+          (!/截止|最迟|最晚|到期|(?<!社|公|相|立)交(?!流|互|通|叉|替|换|易)|收齐|上传|期限/.test(s) ||
+            /例如|比如|假如|上次|上周|原定|待定|尚未|还没|示例|取消|作废|预计/.test(s) ||
+            (handIn && /报名|预约|签到|入场|开会|考试|开课/.test(s) && !/交|上传/.test(s)))
+        )
+          return false;
+        return d || t ? (!d || date.test(s)) && (!t || hour.test(s)) : date.test(s) || hour.test(s);
+      });
+  const label = due ? '截止' : '具体';
+  return {
+    label: label + (day && time ? '日期和时刻' : day ? '日期' : time ? '时刻' : '时间'),
+    due: due ? (day && time ? 'both' : day ? 'day' : time ? 'clock' : 'any') : undefined,
+    supports: match(day, time),
+    parts:
+      day && time
+        ? [
+            { label: label + '日期', due: due ? 'day' : undefined, supports: match(true, false) },
+            { label: label + '时刻', due: due ? 'clock' : undefined, supports: match(false, true) },
+          ]
+        : undefined,
+  };
+}
+
+export function namedAmount(question: string): Need | undefined {
   const q = key(question);
-  if (/哪(?:几|一)?(?:个星期|一周的?)?(?:号|天|日)|几月几[日号]|具体日期/.test(q))
-    return {
-      label: '具体日期',
-      supports: (s) =>
-        /(?:\d{1,4}[./-]){1,2}\d{1,2}|[零〇一二三四五六七八九十\d](?:日|号|月)|(?:周|星期)[一二三四五六日天]/.test(
-          s,
-        ),
-    };
-  const m =
-    /多少|(?<!哪|这|那|第|前|好|多做|再做|多试|再试|有这么)几(?=位|名|人|个|次|天|周|年|条|组|秒|分钟|小时|件|张|页|元|台|层|项|分|门|米|克|度|拍|字|题|圈|套|段|遍|行|块|节)|百分之几|多久|多长时间|多远/.exec(
-      q,
-    );
+  const when = schedule(q);
+  if (when) return when;
+  if (
+    /(?:怎么|怎样|如何)(?:看|算|计算|确定|知道|判断|求得|得出)[^?。;]{0,18}多少(?:的|呢|啊)?[?。]?$/.test(q)
+  )
+    return;
+  const m = [
+    ...q.matchAll(/多少|百分之几|多久|多长时间|多远|(?<!哪|这|那|第|前|好|多做|再做|多试|再试|有这么)几/g),
+  ].find((x) => x[0] !== '几' || unit.test(q.slice(x.index + 1)));
   if (!m) return;
   const u = m[0] === '百分之几' ? '%' : unit.exec(q.slice(m.index + m[0].length))?.[0];
+  const origin = /(?:距离|距|离)([\p{Script=Han}]{2,12})$/u.exec(q.slice(0, m.index))?.[1];
+  const lower = /最低|至少|最少|下限|不低于|不得少于/.test(q);
+  const bound = lower
+    ? /最低|至少|最少|下限|不(?:得|能)?(?:低于|少于|小于)|起步|以上|≥|>=/
+    : /最高|最多|至多|上限|不超过/.test(q)
+      ? /最高|最多|至多|上限|不(?:得|能)?(?:超过|高于|多于)|以内|以下|≤|<=/
+      : undefined;
+  const named =
+    bound &&
+    /([\p{Script=Han}]{2,12}?)(?:的)?(?:最低|至少|最少|最高|最多|至多|上限|下限)/u.exec(q)?.[1]?.slice(-2);
+  const attached =
+    named && !/老师|说过|规定|没有|要求|这个|这次|建议|应该|需要|说$/.test(named) ? named : undefined;
   const period = /每(?:一)?(秒钟?|分钟?|小时|天|日|周|星期|个?月|年)[^，,。；;?]{0,9}$/.exec(
     q.slice(0, m.index),
   )?.[1];
   const span = period?.replace('钟', '').replace('个', '');
   const role = properties.find((r) => r.test(q));
-  const label = period
-    ? '每' + period + '的具体数量' + (u ? '（' + u + '）' : '')
-    : u && ['位', '名', '人', '个人'].includes(u)
-      ? '具体人数'
-      : u === '度'
-        ? '具体度数'
-        : role === properties[0]
-          ? '具体间距或间隔'
-          : '所问的数值' + (u && u !== '个' ? '（' + u + '）' : '');
+  const label =
+    origin && u
+      ? '距「' + origin + '」的直接数值（' + u + '）'
+      : bound && u
+        ? (attached ?? '') + (lower ? '最低' : '最高') + u + '要求'
+        : period
+          ? '每' + period + '的具体数量' + (u ? '（' + u + '）' : '')
+          : u && ['位', '名', '人', '个人'].includes(u)
+            ? '具体人数'
+            : u === '度'
+              ? '具体度数'
+              : role === properties[0]
+                ? '具体间距或间隔'
+                : '所问的数值' + (u && u !== '个' ? '（' + u + '）' : '');
   return {
     label,
+    distance: !bound && origin && u ? { origin, unit: u } : undefined,
+    boundUnit: !origin && bound && u ? u : undefined,
     supports: (text) =>
       key(text)
         .split(/[,;。]/)
         .some((s) => {
-          if (role && !role.test(s)) return false;
+          if (origin && (!s.includes(origin.slice(-2)) || !/距|离|相隔/.test(s))) return false;
+          if (
+            bound &&
+            (!bound.test(s) || (attached && !s.includes(attached)) || /例如|比如|举例|假如|示例|原定/.test(s))
+          )
+            return false;
+          if (!origin && role && !role.test(s)) return false;
           if (span && !new RegExp('(?:每(?:一)?(?:个)?|/|每隔一)' + span).test(s)) return false;
           if (u === '%' && /百分之[零一二三四五六七八九十百\d]/.test(s)) return true;
           for (const hit of s.matchAll(new RegExp(number.source, 'g'))) {
@@ -189,7 +279,7 @@ export function requirement(question: string, q: Request): Need | undefined {
       label: '是否允许携带的规定',
       supports: (s) => /携带|带入|带进|带上|自带|禁带|(?:可以|能|不准|允许|不得)带|开卷|闭卷/.test(s),
     };
-  const value = amount(question) ?? namedOrder(text);
+  const value = namedAmount(question) ?? namedOrder(text);
   if (value) return value;
   // Asking for an origin is different from asking which fields to record.
   // A date elsewhere on the page, or a list of timestamps, won't suffice.
@@ -242,8 +332,6 @@ export function requirement(question: string, q: Request): Need | undefined {
     )?.[1];
   if (attribute && !/时候|情况|条件|方式|方法|方面|东西|地方|顺序/.test(attribute))
     return { label: '关于「' + attribute + '」的要求', supports: (s) => s.includes(attribute) };
-  if (/几点(?:钟|开始|结束|上课|开门|关门|到|前|后|[?。]|$)|具体时刻/.test(text))
-    return { label: '具体时刻', supports: (s) => /\d{1,2}[:：]\d{2}|[一二两三四五六七八九十\d]点/.test(s) };
   if (
     /谁(?:来|去|负责|担任|提出|设计|发明|写的|[?。]|$)|叫什么名字|哪一?位(?:老师|同学|教授|作者)/.test(text)
   )

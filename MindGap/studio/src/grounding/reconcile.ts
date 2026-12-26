@@ -1,6 +1,7 @@
 import type { Source } from '../core/model.ts';
 import { key, type Request } from './ask.ts';
 import { place } from './index.ts';
+import { measured } from './measured.ts';
 
 const flat = (s: string) => key(s).replace(/[。,!?;:、]/gu, '');
 const negative = /(?:别|不|没|无|禁|而非|切忌|避免|勿).{0,6}$/u;
@@ -62,6 +63,102 @@ function measure(note: string, quote: string) {
 
 type Guide = { lead: string; test?: string };
 
+// Keep verdicts local to one clause. In particular, a later instruction
+// changing one dimension says nothing about another unless it explicitly
+// leaves the other one unchanged.
+function revised(note: string, refs: Source[], change: Source, kept?: Source) {
+  const original = note
+    .split(/[，,。；;、]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const clauses = original.map(measured);
+  const updated = measured(change.quote);
+  const summary: string[] = [];
+  if (kept) {
+    const move = clauses
+      .map((c) => /(?<!不|没|别|勿)(?:要动|要改|改动|更改|修改)([\p{Script=Han}]{2,9})$/u.exec(c)?.[1])
+      .find(Boolean);
+    const leave = clauses
+      .map((c) => /^([\p{Script=Han}]{2,9}?)(?:那[格项栏列])?(?:保留|不改|不动|不变)/u.exec(c)?.[1])
+      .find(Boolean);
+    if (
+      move &&
+      leave &&
+      move !== leave &&
+      kept.quote.includes(move) &&
+      !kept.quote.includes(leave) &&
+      updated.includes(leave) &&
+      !updated.includes(move) &&
+      /改为|改成|更正为/.test(updated) &&
+      !/不用|不要|别改|没改/.test(note)
+    ) {
+      return '笔记把改动项记反了：**' + move + '不动，改的是' + leave + '**。';
+    }
+  }
+  const same = clauses.find(
+    (c) =>
+      c.length >= 6 &&
+      hasPosition(c) &&
+      updated.includes(c) &&
+      !negative.test(updated.slice(0, updated.indexOf(c))),
+  );
+  if (same) summary.push('「' + original[clauses.indexOf(same)] + '」与口头更正一致。');
+  const slide = refs
+    .filter((s) => s.kind === '课件')
+    .map((s) => measured(s.quote))
+    .join('。');
+  if (kept && /照(?:投影|课件|原)|不改|不动|不变/.test(kept.quote)) {
+    for (const c of clauses) {
+      const point =
+        /^([\p{Script=Han}]{2,12}?)(?:以|往|向|朝)([上下左右])(?:量|移|走)?(\d+(?:\.\d+)?[a-zA-Z]+)$/u.exec(
+          c,
+        );
+      if (!point) continue;
+      const [, object, direction, size] = point;
+      const axis = /[上下]/.test(direction) ? /上下|竖向|纵向|垂直/ : /左右|横向|水平/;
+      if (!kept.quote.includes(object) && !axis.test(kept.quote)) continue;
+      const reversed = '下上右左'['上下左右'.indexOf(direction)];
+      const matches = slide
+        .split(/[，,。；;]/)
+        .filter((line) => /^[向往朝][上下左右]/.test(line.split(object)[1] ?? ''));
+      if (matches.length !== 1 || updated.includes(object)) continue;
+      const [prefix, offset] = matches[0].split(object);
+      const target = /^[向往朝]([上下左右])([量移走]?)(\d+(?:\.\d+)?[a-zA-Z]+)$/.exec(offset);
+      if (target && target[1] === reversed && target[3] === size && !negative.test(prefix)) {
+        const verb = target[2];
+        summary.push(
+          '「' +
+            object +
+            '」的方向记反了：应向' +
+            reversed +
+            verb +
+            ' ' +
+            size.replace(/(\d)([a-zA-Z])/, '$1 $2') +
+            '。',
+        );
+      }
+    }
+  }
+  for (const ref of refs.filter((s) => s.kind === '转写' && s !== change)) {
+    const m =
+      /(?:[,，]|^)(?:别|不要|不能)用(?:整个|这个|那个)?([\p{Script=Han}]{2,12})的([\p{Script=Han}]{2,8}?)(?:去|来|作|当|[,，。])/u.exec(
+        ref.quote,
+      );
+    if (
+      !m ||
+      !clauses.some((c) => c.endsWith(m[1] + m[2]) && !negative.test(c.slice(0, -m[1].length - m[2].length)))
+    )
+      continue;
+    const target = /([\p{Script=Han}]{2,12})对准([\p{Script=Han}]{2,10})(?:[，,。]|$)/u.exec(slide);
+    if (target)
+      summary.push('笔记中的「' + m[1] + m[2] + '」不对，应将' + target[1] + '对准' + target[2] + '。');
+  }
+  return summary.join('');
+}
+function hasPosition(c: string) {
+  return /从.{2,12}(?:往|向)|对准|对齐|平行|垂直/.test(c);
+}
+
 // The student's draft is never evidence for itself. Quote differences,
 // including the exact operator, without silently deciding whose copy wins.
 function difference(note: string, records: Source[], q: Request): Guide {
@@ -71,6 +168,18 @@ function difference(note: string, records: Source[], q: Request): Guide {
     return { lead: '这条笔记与一处课堂原句一致。', test: '试着不看原文，用不同的说法讲一遍。' };
   for (const s of records) {
     const quote = key(s.quote);
+    const method =
+      /^([\p{Script=Han}]{2,20})按([\p{Script=Han}]{2,8})[,。]([\p{Script=Han}]{2,8})(?:只|仅)(?:作|供|留作)(?:参考|记录|备查)/u.exec(
+        quote,
+      );
+    if (
+      method &&
+      text.includes('按' + method[3]) &&
+      text.includes(method[1].slice(-3)) &&
+      !text.includes('不按')
+    ) {
+      return { lead: '笔记中「按' + method[3] + '」不适用于这里。课堂明确说**按' + method[2] + '**。' };
+    }
     for (const m of quote.matchAll(opposite)) {
       const [, limit, adverb = '', rest] = m;
       const word = sharedAction(rest, text);
@@ -124,8 +233,16 @@ function difference(note: string, records: Source[], q: Request): Guide {
   };
 }
 
-export function readingGuide(q: Request, note: string | undefined, refs: Source[], revision: boolean): Guide {
-  if (revision) {
+export function readingGuide(
+  q: Request,
+  note: string | undefined,
+  refs: Source[],
+  change?: Source,
+  keep?: Source,
+): Guide {
+  if (change) {
+    const comparison = note && revised(note, refs, change, keep);
+    if (comparison) return { lead: comparison, test: '哪些要按口头更正，哪些仍按课件？' };
     const lead =
       q.depth === '简短'
         ? '课件在前，口头修改在后。'
