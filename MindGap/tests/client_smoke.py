@@ -327,6 +327,9 @@ def picture_case(a, folder):
 def phone_case(a, folder):
     a.shot("test-mobile-home")
     a.tap("更多功能")
+    # Touch sheets avoid re-filtering the full classroom on every audio frame.
+    expect(a.top).to_be_visible()
+    assert a.top.evaluate("d => getComputedStyle(d, '::backdrop').backdropFilter") == "none"
     a.tap("使用指南", a.top)
     a.top.get_by_role("button", name=re.compile("^手机拍照，电脑收板书")).click()
     a.tap("跨网", a.top)

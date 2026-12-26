@@ -19,11 +19,14 @@ const examples = {
   deck: '数据库系统·聚合与分组.md',
   audio: '数据库系统·聚合与分组.wav',
   subtitles: '数据库系统·聚合与分组.srt',
+  clock: '校时练习·越往后越慢.srt',
   physics: '大学物理·速度与速率.md',
   schedule: '学习日程·课程、实验与考试.ics',
   cinema: '剪辑入门.md',
   visit: '看展须知.md',
   plan: '行前说明.srt',
+  wayfinding: '导视走查.md',
+  interview: '口述展签.md',
 };
 const dates = Array.from(
   read(output, '演示材料', examples.schedule)

@@ -821,6 +821,14 @@ hr {
   background: rgba(24, 24, 48, 0.34);
   backdrop-filter: blur(4px);
 }
+/* Keep a readable scrim without filtering the whole classroom behind a
+   touch sheet. Its waveform can keep changing while audio is previewed. */
+@media (hover: none), (pointer: coarse), (prefers-reduced-transparency: reduce) {
+  .sheet::backdrop {
+    background: rgba(24, 24, 48, 0.44);
+    backdrop-filter: none;
+  }
+}
 .sheet-in {
   display: flex;
   flex-direction: column;

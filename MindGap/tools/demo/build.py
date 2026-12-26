@@ -1,4 +1,4 @@
-"""Rebuild the eight standalone import files with just the Python standard library."""
+"""Rebuild the eleven standalone import files with just the Python standard library."""
 import argparse
 import ast
 from datetime import date, datetime, timedelta, timezone
@@ -14,6 +14,7 @@ OUT = APP.parent / "release" / "演示材料"
 SQL = "数据库系统·聚合与分组"
 PHYSICS = "大学物理·速度与速率"
 CALENDAR = "学习日程·课程、实验与考试.ics"
+CLOCK = "校时练习·越往后越慢.srt"
 AUDIO = APP / "assets" / "lecture.wav"
 
 
@@ -38,7 +39,7 @@ def stamp(seconds):
     return f"{hh:02}:{mm:02}:{ss:02},{ms:03}"
 
 
-def captions():
+def captions(*, drift=False):
     source = (APP / "sample.js").read_text(encoding="utf-8").strip()
     sample = json.loads(source.removeprefix("window.MGSample = ").removesuffix(";"))
     with wave.open(str(AUDIO), "rb") as wav:
@@ -51,8 +52,13 @@ def captions():
         start, end = cue["start"], cue["end"]
         if not (previous <= start < end <= duration and cue["text"].strip()):
             raise ValueError(f"第 {i} 段字幕时间或正文有误。")
-        rows.append(f'{i}\r\n{stamp(start)} --> {stamp(end)}\r\n{cue["text"]}\r\n')
         previous = end
+        if drift:
+            # A deliberately misaligned second clock, for an audible correction exercise.
+            # Warp the same millisecond-quantized SRT that the student
+            # downloaded, not the higher-precision internal timestamps.
+            start, end = [2 + 1.1 * (round(t * 1000) / 1000) for t in (start, end)]
+        rows.append(f'{i}\r\n{stamp(start)} --> {stamp(end)}\r\n{cue["text"]}\r\n')
     return "\r\n".join(rows)
 
 
@@ -91,6 +97,7 @@ def main():
     files = {
         SQL + ".md": database(),
         SQL + ".srt": captions(),
+        CLOCK: captions(drift=True),
         PHYSICS + ".md": "# 速度与速率\n\n平均速度是位移与时间的比值。平均速率是路程与时间的比值。\n",
         CALENDAR: calendar(base),
     }
@@ -100,7 +107,8 @@ def main():
     shutil.copyfile(AUDIO, OUT / (SQL + ".wav"))
     # Keep the demos and the regression fixtures byte-for-byte identical.
     other = [APP / "tests/holdout/inputs/剪辑入门.md", APP / "tests/versions/看展须知.md",
-             APP / "tests/versions/行前说明.srt"]
+             APP / "tests/versions/行前说明.srt", APP / "tests/firstlook/导视走查.md",
+             APP / "tests/firstlook/口述展签.md"]
     for source in other:
         shutil.copyfile(source, OUT / source.name)
     print(f"日程基准日：{base}（北京时间）\n{OUT}")

@@ -1,7 +1,7 @@
 {
   "name": "mindgap-study",
   "private": true,
-  "version": "0.9.4",
+  "version": "0.9.5",
   "type": "module",
   "scripts": {
     "dev": "node tools/assets.mjs && vite --host 127.0.0.1",
@@ -10,7 +10,7 @@
     "verify:publish": "node tools/publish-check.mjs",
     "pages": "node tools/pages.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "unit": "node --test tests/*.cjs tests/*.test.mts cloud/tests/policy.test.mjs cloud/bridge/tests/policy.test.mjs",
+    "unit": "node --test --test-concurrency=3 tests/*.cjs tests/*.test.mts cloud/tests/policy.test.mjs cloud/bridge/tests/policy.test.mjs",
     "test": "npm run unit && npm run check",
     "format": "prettier --write studio/src studio/index.html vite.config.ts",
     "windows": "pwsh -NoProfile -File ./tools/windows.ps1",

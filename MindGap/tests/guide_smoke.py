@@ -31,7 +31,12 @@ def check(browser, width, height, args):
     p.get_by_role("link", name="90 秒体验").click()
     p.locator(".math summary").click()
     expect(p.locator(".math details p")).to_be_visible()
+    expect(p.locator("#materials")).to_contain_text("带上录音和字幕")
+    expect(p.locator("#materials")).to_contain_text("回到提问")
     for title, term in [
+        ("声音和字幕越到后面越不齐，怎么办？", "错开"),
+        ("课件里只有图片，能用来提问吗？", "识别本页文字"),
+        ("需要另装大模型吗？", "本次改用关键词"),
         ("手机能帮电脑记疑问吗？", "随堂按键"),
         ("怎么让手机直接回到老师讲这题的地方？", "附上课堂位置"),
         ("录音太大，能先同步其他课吗？", "选择课堂"),
@@ -41,18 +46,30 @@ def check(browser, width, height, args):
         expect(section.locator("p").first).to_contain_text(term)
         assert p.evaluate("document.body.scrollWidth<=innerWidth")
         section.locator("summary").click()
+    p.locator(".clock summary").click()
+    expect(p.locator(".clock ol")).to_contain_text("01:00.840")
+    p.locator("#cases > summary").click()
+    expect(p.locator("#cases code")).to_have_count(4)
+    for title, term in [("核对「走对」和「独立」", "二十秒"), ("核对两种用法和缺项", "没规定正文字数")]:
+        section = p.locator("#cases details").filter(has=p.get_by_text(title, exact=True))
+        section.locator("summary").click()
+        expect(section.locator("p")).to_contain_text(term)
+        assert p.evaluate("document.body.scrollWidth<=innerWidth")
+    p.locator("#cases").evaluate("e => e.scrollIntoView()")
+    if width in (1366, 390):
+        pic("cases")
     p.locator(".math").evaluate("e => e.scrollIntoView({block:'center'})")
     if width == 1366:
         pic("count")
         for target in ["materials", "link", "account"]:
             p.locator("#" + target).evaluate("e => e.scrollIntoView()")
             pic(target)
-        p.locator(".more").last.evaluate("e => e.scrollIntoView({block:'center'})")
+        p.locator(".shell > .more").last.evaluate("e => e.scrollIntoView({block:'center'})")
         pic("sources")
         with tempfile.TemporaryDirectory() as folder:
-            expect(p.locator("a[download]")).to_have_count(8)
+            expect(p.locator("a[download]")).to_have_count(11)
             files = set()
-            for i in range(8):
+            for i in range(11):
                 with p.expect_download(timeout=12000) as d:
                     p.locator("a[download]").nth(i).click()
                 file = d.value
@@ -61,8 +78,8 @@ def check(browser, width, height, args):
                 file.save_as(dest)
                 files.add(file.suggested_filename)
                 assert dest.read_bytes() == (args.release / "演示材料" / file.suggested_filename).read_bytes()
-            assert len(files) == 8
-            assert {"剪辑入门.md", "看展须知.md", "行前说明.srt"} <= files
+            assert len(files) == 11
+            assert {"剪辑入门.md", "看展须知.md", "行前说明.srt", "导视走查.md", "口述展签.md", "校时练习·越往后越慢.srt"} <= files
         # Decode the pixels of the static public QR, not its neighbouring link.
         jsqr = Path(__file__).resolve().parents[1] / "node_modules/jsqr/dist/jsQR.js"
         decoder = jsqr.read_text(encoding="utf8")
@@ -75,7 +92,7 @@ def check(browser, width, height, args):
             return module.exports(ctx.getImageData(0,0,c.width,c.height).data, c.width, c.height).data;
         }""")
         assert decoded == "https://icebearhound.github.io/MindGap/"
-        print("PASS all 8 downloads byte-for-byte and QR target")
+        print("PASS all 11 downloads byte-for-byte and QR target")
     p.locator('footer a[href="#top"]').click()
     assert p.evaluate("scrollY") < 1
     assert not errors, errors

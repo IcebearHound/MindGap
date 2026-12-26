@@ -13,11 +13,11 @@
 
 内置三节可移除示例课，数据库课含约 75 秒合成语音。示例记录不计入个人学习表现。也可以直接从课件、空白课堂或录音开始。
 
-想换资料试试？[生成演示材料](MindGap/tools/demo/README.md)，从「导入课件」开始，试试课件、录音和字幕对齐，或用物理短课测试「没看懂 → 换个讲法」。
+想换资料试试？[生成演示材料](MindGap/tools/demo/README.md)，从「导入课件 → 带上录音和字幕」开始，[展开原稿，逐页试听](MindGap/docs/COMBINED.md)，或用物理短课测试「没看懂 → 换个讲法」。
 
 ## 讲解能不能核对？
 
-[剪辑入门](MindGap/tests/holdout/inputs/剪辑入门.md)第 1 页并没有答案。试问「班长那段对话，反打时右边的同学该往哪看？后面插的夕阳下的教学楼又是在暗示什么？」点第一问的 **P2** 看视线，点第二问的 **P3** 看时间变化。再问镜头焦段，看看资料不足时如何[补证后重问](MindGap/docs/GAPS.md)。
+[剪辑入门](MindGap/tests/holdout/inputs/剪辑入门.md)第 1 页并没有答案。试问「班长那段对话，反打时右边的同学该往哪看？后面插的夕阳下的教学楼又是在暗示什么？」点第一问的 **P2** 看视线，点「回到课件」查原句，再从标题下的「回到提问」点第二问的 **P3** 看时间变化。再问镜头焦段，看看资料不足时如何[补证后重问](MindGap/docs/GAPS.md)。
 
 如果课件、字幕和笔记给出的说法不一致，用[看展案例](MindGap/tests/versions/README.md)检查它能否分别指出三处原文。[72 题复测记录与复验方法](MindGap/docs/VALIDATION.md)把答全、回查和缺项提示分开记录。
 
@@ -40,4 +40,4 @@
 - **复习**：[闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
 - **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [照片隐私](MindGap/docs/PHOTO-PRIVACY.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [加密接力](MindGap/cloud/bridge/README.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
 
-当前是 0.9.4 参赛体验版。网页公开的是构建产物；源代码、测试、云端部署文件和客户端工程保存在本私有仓库。
+当前是 0.9.5 参赛体验版。网页公开的是构建产物；源代码、测试、云端部署文件和客户端工程保存在本私有仓库。

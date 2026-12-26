@@ -85,6 +85,16 @@ figcaption {text-align:center;margin-top:15px}
 .more {display:grid;grid-template-columns:1.1fr .9fr;gap:5%;margin-top:54px;border-top:1px solid var(--line);padding-top:36px}
 .more p {font-size:15px}
 .more .actions a {font-size:14px;background:var(--paper);padding:6px 14px;border-radius:9px}
+.clock {margin-top:18px}
+.clock .file {margin:0 0 14px}
+.cases {margin-top:42px;padding:0 clamp(16px,3vw,32px);background:var(--paper);border:1px solid var(--line);border-radius:16px}
+.cases>summary {color:var(--purple);font-size:17px}
+.cases .more {margin:0;padding:0 0 26px;border:none;align-items:start}
+.cases p {padding:0}
+.cases code {display:block;margin:10px 0;padding:10px 15px;background:white;color:var(--ink);border-left:3px solid #8774ee;font:inherit;line-height:1.7;cursor:text}
+.cases details {margin-top:16px}
+.cases details summary {padding:12px 0}
+.cases>small {display:block;padding-bottom:24px}
 .mobile .grid {grid-template-columns:1.23fr .77fr;gap:7%}
 .mobile figure {justify-self:center;width:min(100%,288px)}
 .mobile .preview {border:7px solid white;border-radius:24px}
@@ -212,8 +222,22 @@ figcaption {text-align:center;margin-top:15px}
 <div class="more">
 <div>
 <h3>把课件、原声和字幕对齐</h3>
-<p>按顺序下载三份文件。先导入 MD 课件，点「关联录音」选 WAV，再从「转写 → 导入字幕」选择 SRT。预览中有 11 段话。第 3 页匹配较弱，核对 00:26 的「小林重修了数据库」，再点「采用这版对齐」。</p>
+<p>下载这三份材料。导入 MD 课件后展开「带上录音和字幕」，分别添加 WAV 和 SRT。预览应有 5 页课件、11 段字幕。第 3 页显示弱匹配，点 00:26 试听「小林重修了数据库」，点页标题看原稿，核对后点「确认建课」。</p>
 <div class="actions"><a href="{{data:deck}}" download="{{file:deck}}">{{icon:Download}} 课件 MD</a><a href="{{data:audio}}" download="{{file:audio}}">{{icon:Download}} 录音 WAV</a><a href="{{data:subtitles}}" download="{{file:subtitles}}">{{icon:Download}} 字幕 SRT</a></div>
+<details class="clock"><summary>声音和字幕越到后面越不齐，怎么办？</summary>
+<p>试用一份故意错开的字幕。选上面的 MD 和 WAV，把原字幕换成下方的练习版。最后一句超出录音，暂时不能建课。</p>
+<a class="file" href="{{data:clock}}" download="{{file:clock}}">{{icon:Download}} {{file:clock}}</a>
+<ol>
+<li>点「校正字幕时间」，选第 1 句「先看选课表」，把录音时刻填为 <b>00:00.000</b>。</li>
+<li>点「越往后越偏？再对一句」，选第 10 句「现在来做一个迁移练习」，填 <b>01:00.840</b>。</li>
+<li>点「更新对齐预览」，从第 3 页的 00:26 试听，核对「小林重修了数据库」。两个时刻之间的句子也跟着调整了。</li>
+</ol>
+<p>如果只是整段晚了几秒，对一句就够了。换成自己的录音时，请按实际听到的时刻填写。</p>
+</details>
+<details><summary>课件里只有图片，能用来提问吗？</summary>
+<p>把扫描 PDF 或图片版 PPTX 导入课堂。在没有正文的页面点「识别本页文字」，核对公式和数字，改好再点「采纳」。PPTX 只识别单张、不透明的矩形 PNG/JPG 图片页；多图或复杂裁剪请先从原稿导出 PDF。</p>
+<p>回答里的引文可以带你回到原页。能找到唯一原句时，会直接标出它；识别稿、演讲者备注或多次出现的句子请点「文字」核对。</p>
+</details>
 </div>
 <div>
 <h3>把课、实验和考试排进一周</h3>
@@ -227,7 +251,7 @@ figcaption {text-align:center;margin-top:15px}
 <h3>问两件事，点回两页原文</h3>
 <p>导入《剪辑入门》，停在第 1 页。在「AI 讲解」一次发出两个问题：</p>
 <p><b>班长那段对话，反打时右边的同学该往哪看？后面插的夕阳下的教学楼又是在暗示什么？</b></p>
-<p>第一问点 P2 看视线方向，第二问点 P3 看时间变化。再问「拍夕阳下教学楼的空镜头，老师建议用什么焦段的镜头？」讲义里没有焦段。点「记为疑问」，等问过老师后再补充依据。</p>
+<p>点 P2 查看视线方向，点「回到课件」核对高亮。再点顶部「回到提问」，从同一回答点 P3 核对时间变化。试问「拍夕阳下教学楼的空镜头，老师建议用什么焦段的镜头？」讲义里没有焦段。点「记为疑问」，等问过老师后再补充依据。</p>
 <div class="actions"><a href="{{data:cinema}}" download="{{file:cinema}}">{{icon:Download}} 剪辑入门 MD</a></div>
 </div>
 <div>
@@ -237,6 +261,30 @@ figcaption {text-align:center;margin-top:15px}
 <div class="actions"><a href="{{data:visit}}" download="{{file:visit}}">{{icon:Download}} 看展须知 MD</a><a href="{{data:plan}}" download="{{file:plan}}">{{icon:Download}} 行前说明 SRT</a></div>
 </div>
 </div>
+<details id="cases" class="cases">
+<summary>换两份讲义试试：能接着上一问判断吗？知道何时该说不知道吗？</summary>
+<div class="more">
+<div>
+<h3>一个人走对了路，算独立完成吗？</h3>
+<p>导入《导视走查》，在第 1 页打开「AI 讲解」，使用默认的语义导学。</p>
+<code>对方在长凳那儿一直不走，我什么时候能开口？说什么？</code>
+<p>点「追问」后再发送下一句，保留「这句话」的上下文。</p>
+<code>那他听完这句话就选了东梯，最后到了排练室，两栏分别怎么填？</code>
+<a class="file" href="{{data:wayfinding}}" download="{{file:wayfinding}}">{{icon:FileText}} {{file:wayfinding}} {{icon:Download}}</a>
+<details><summary>核对「走对」和「独立」</summary><p>第 3 页说明，从长凳旁起算，等二十秒仍没跨线，才说一次「请先试着选一条路」。如果说过这句，就已经有提醒。按第 4 页的两条规则，第一次选东记为正确，独立到达则记否。</p></details>
+</div>
+<div>
+<h3>访谈没听清，哪些话还能用？</h3>
+<p>导入《口述展签》，在第 3 页问同一段录音的两种用法。</p>
+<code>校友说排队的那句话里，地点听不清，整句意思都受影响了。写逐字稿和选上墙引语各该怎么办？</code>
+<p>翻到第 6 页，另起一问，看看讲义有没有给这个数字。</p>
+<code>这次上墙的展签正文限制在多少字以内？</code>
+<a class="file" href="{{data:interview}}" download="{{file:interview}}">{{icon:FileText}} {{file:interview}} {{icon:Download}}</a>
+<details><summary>核对两种用法和缺项</summary><p>逐字稿里写「〔听不清〕」并记下时码（第 3 页）。这处缺失已经影响句意，所以改选一句听得清、意思完整的话作引语（第 4 页）。讲义没规定正文字数；「交三样」不是字数上限。</p></details>
+</div>
+</div>
+<small>这些是开发时用过的题。换成自己的资料时，先记下你认为必要的原句，再核对回答有没有遗漏条件。</small>
+</details>
 </div></section>
 <section id="link" class="mobile tint"><div class="shell grid">
 <div>
@@ -265,7 +313,8 @@ figcaption {text-align:center;margin-top:15px}
 <details><summary>同步会带走什么？</summary><p>课件、笔记、照片、录音、问答、练习、画像、日程和归档日报都可同步。默认手动，首次成功后可在「管理账号」打开自动同步。每份云端快照最多 128 MiB，试用池总容量有限。大文件优先同网直传。同步不保留历史版本；定期在「资料接力」备份全部。</p></details>
 <details><summary>录音太大，能先同步其他课吗？</summary><p>在「立即同步 → 选择课堂」取消勾选这节课，点「保存选择」。它的课堂资料、关联日程和引用该课的归档日报会暂停同步。先核对其余变更，再点「确认同步」。本机原件不动，已有云端副本仍占空间。</p><p>选择只对这台设备上的当前账号有效。恢复时重新勾选，保留「合并两端」，核对各自新增的内容。更改选择后先手动同步一次，再按需开启自动同步。</p></details>
 <details><summary>哪些资料可能被别人看到？</summary><p>拍照传送会移除支持格式的拍摄信息，但仍保留画面与文件名。「发送文件」保留原件及其元数据。退出账号不会清除本机学习库，网页的同域站点也共享存储边界。敏感材料优先用个人设备上的独立客户端。录音和拍照前要取得许可。</p></details>
-<details><summary>需要另装大模型吗？</summary><p>不用。内置语义导学检索课堂证据，并能按支持的题型复算。想尝试本机生成，可在「学习画像 → 讲解引擎」导入另行提供的 Qwen3-0.6B-Q4_K_M.gguf（约 378 MiB，演示包不含此文件）。低配置设备可能等几分钟。等不及时点「改用课堂导学」，只影响这次提问。模型可能答错，请对照引文和独立复算结果。模型文件本身不同步。</p></details>
+<details><summary>需要另装大模型吗？</summary><p>不用。内置语义导学能查找课堂原句、复算部分题型。记得课件里的原词又赶时间？等待时点「本次改用关键词」，速度更快，但可能漏掉近义说法。下一问恢复语义查找。</p>
+<p>想尝试本机生成，可在「学习画像 → 讲解引擎」导入另行提供的 Qwen3-0.6B-Q4_K_M.gguf（约 378 MiB，演示包不含此文件）。低配置设备可能等几分钟。等不及时点「改用课堂导学」，只影响这次提问。模型可能答错，请对照引文和独立复算结果。模型文件本身不同步。</p></details>
 </div>
 <figure class="scan" id="scan"><img src="{{qr}}" loading="lazy" alt="知隙网页版入口二维码"><h3>扫码打开网页版</h3><p>这是公开入口，不是个人配对码。</p><a href="{{url}}" target="_blank" rel="noopener noreferrer">icebearhound.github.io/MindGap/ ↗</a></figure>
 </div></section>
