@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, test, type TestContext } from 'node:test';
 import { connectBridge } from '../studio/src/link/bridge/index.ts';
 import { maxClear, secureLink } from '../studio/src/link/private.ts';
 import { cleanCode, newCode } from '../studio/src/link/room.ts';
@@ -24,6 +24,7 @@ class Socket {
   onmessage?: (event: { data: unknown }) => void;
   onclose?: (event: { code: number; reason: string }) => void;
   sent: Bytes[] = [];
+  controls: string[] = [];
   peer?: Socket;
   constructor(url: string, offered: string[]) {
     this.url = url;
@@ -38,7 +39,11 @@ class Socket {
   receive(data: unknown) {
     this.onmessage?.({ data });
   }
-  send(data: Bytes) {
+  send(data: Bytes | string) {
+    if (typeof data === 'string') {
+      this.controls.push(data);
+      return;
+    }
     this.sent.push(data);
     if (this.peer) queueMicrotask(() => this.peer?.receive(data.slice().buffer));
   }
@@ -59,13 +64,16 @@ function deferred<T>() {
   const promise = new Promise<T>((done) => (resolve = done));
   return { promise, resolve };
 }
-async function dial(host = false, input = pin) {
+async function dial(host = false, input = pin, onWaiting?: () => void) {
   const controller = new AbortController();
   controllers.push(controller);
   let shown = 0;
   const created = deferred<Socket>();
   Socket.created = created.resolve;
-  const result = connectBridge(url, input, host, controller.signal, () => shown++);
+  const result = connectBridge(url, input, host, controller.signal, () => {
+    shown++;
+    onWaiting?.();
+  });
   const socket = await created.promise;
   return { socket, result, controller, shown: () => shown };
 }
@@ -74,6 +82,12 @@ async function pairGuest() {
   socket.open();
   socket.receive('ready');
   return { socket, controller, wire: await result };
+}
+
+function noTimers(t: TestContext) {
+  const now = Date.now();
+  t.mock.timers.runAll();
+  assert.equal(Date.now(), now, '断开后仍有计划任务');
 }
 
 test('接力仅在子协议里传角色和独立房间标识，主机收到 waiting 才能亮码', async () => {
@@ -107,14 +121,27 @@ test('接力仅在子协议里传角色和独立房间标识，主机收到 wait
 test(
   '双向接力沿用双屏核对：单方确认不能发，双方确认后最大帧和反向消息可解密',
   { timeout: 5000 },
-  async () => {
+  async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    function idle(seconds: number, ...sockets: Socket[]) {
+      for (let i = 0; i < Math.floor(seconds / 20); i++) {
+        const before = sockets.map((s) => s.controls.length);
+        t.mock.timers.tick(20_000);
+        for (const [index, socket] of sockets.entries()) {
+          assert.deepEqual(socket.controls.slice(before[index]), ['mg:ping']);
+          socket.receive('mg:pong');
+        }
+      }
+      t.mock.timers.tick((seconds % 20) * 1000);
+    }
     const code = newCode();
     const host = await dial(true, code);
+    host.socket.open();
+    host.socket.receive('waiting');
+    idle(70, host.socket);
     const guest = await dial(false, code);
     host.socket.peer = guest.socket;
     guest.socket.peer = host.socket;
-    host.socket.open();
-    host.socket.receive('waiting');
     guest.socket.open();
     const peers = [host, guest];
     const checks = peers.map(() => deferred<{ code: string; confirm: () => Promise<void> }>());
@@ -138,9 +165,11 @@ test(
     assert.equal(a.code, b.code);
     await a.confirm();
     assert.equal(active, 0);
+    idle(60, host.socket, guest.socket);
     assert.equal(host.socket.sent.length + guest.socket.sent.length, 4);
     await b.confirm();
     const [sendA, sendB] = await Promise.all(senders.map((p) => p.promise));
+    idle(90, host.socket, guest.socket);
     const packet = new Uint8Array(maxClear).fill(79);
     const reply = utf8('课堂笔记');
     await Promise.all([sendA(packet), sendB(reply)]);
@@ -151,7 +180,8 @@ test(
   },
 );
 
-test('握手前后均可取消，非法输入和提前取消不建立连接', async () => {
+test('握手前后均可取消，非法输入和提前取消不建立连接', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   let opened = 0;
   Socket.created = () => opened++;
   const c = new AbortController();
@@ -182,6 +212,7 @@ test('握手前后均可取消，非法输入和提前取消不建立连接', as
   assert.equal(closed.length, 1);
   assert.match(closed[0], /取消/);
   assert.equal(socket.onmessage, null);
+  noTimers(t);
 });
 
 test('拒绝错误子协议、握手乱序和重复控制消息，网络错误及关闭码不回显服务端原文', async () => {
@@ -191,6 +222,9 @@ test('拒绝错误子协议、握手乱序和重复控制消息，网络错误�
   for (const [host, packets] of [
     [true, ['ready']],
     [true, ['waiting', 'waiting']],
+    [true, ['mg:pong']],
+    [true, ['waiting', 'mg:pong']],
+    [false, ['mg:pong']],
     [false, ['waiting']],
     [false, [new ArrayBuffer(1)]],
   ] as const) {
@@ -215,27 +249,199 @@ test('拒绝错误子协议、握手乱序和重复控制消息，网络错误�
 });
 
 test('握手、亮码、配对和背压各自有时限，切换阶段会清理之前的计时器', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const slow = await dial();
-  t.mock.timers.tick(15_000);
-  await assert.rejects(slow.result, /超时/);
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  function idle(socket: Socket, count: number) {
+    for (let i = 1; i <= count; i++) {
+      t.mock.timers.tick(20_000);
+      assert.deepEqual(socket.controls, Array(i).fill('mg:ping'));
+      socket.receive('mg:pong');
+    }
+    t.mock.timers.tick(19_999);
+    assert.equal(socket.readyState, Socket.OPEN);
+    t.mock.timers.tick(1);
+    assert.equal(socket.controls.length, count);
+  }
+  for (const open of [false, true]) {
+    const slow = await dial();
+    if (open) slow.socket.open();
+    t.mock.timers.tick(15_000);
+    await assert.rejects(slow.result, /超时/);
+    assert.deepEqual(slow.socket.controls, []);
+    noTimers(t);
+  }
   const host = await dial(true);
   host.socket.open();
   host.socket.receive('waiting');
-  t.mock.timers.tick(179_999);
-  assert.equal(host.socket.readyState, Socket.OPEN);
-  t.mock.timers.tick(1);
+  idle(host.socket, 8);
   await assert.rejects(host.result, /超时/);
+  noTimers(t);
   const { wire, socket } = await pairGuest();
-  t.mock.timers.tick(719_999);
-  assert.equal(socket.readyState, Socket.OPEN);
-  t.mock.timers.tick(1);
+  idle(socket, 35);
   await assert.rejects(wire.send(Uint8Array.of(8)), /超时/);
+  noTimers(t);
   const blocked = await pairGuest();
   blocked.socket.bufferedAmount = 256 * 1024;
   const write = blocked.wire.send(Uint8Array.of(8));
   t.mock.timers.tick(20_000);
   await assert.rejects(write, /超时/);
+  assert.deepEqual(blocked.socket.controls, []);
+  noTimers(t);
+});
+
+test('从亮码起空闲 20 秒保活，跨 ready 的回声不占早收缓存，不重复启用计时器', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { socket, result, shown } = await dial(true);
+  socket.open();
+  t.mock.timers.tick(12_000);
+  socket.receive('waiting');
+  t.mock.timers.tick(19_999);
+  assert.deepEqual(socket.controls, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(socket.controls, ['mg:ping']);
+  t.mock.timers.tick(7_000);
+  socket.receive('ready');
+  const wire = await result;
+  socket.receive('mg:pong');
+  assert.equal(shown(), 1);
+  for (let i = 0; i < 16; i++) socket.receive(Uint8Array.of(i).buffer);
+  const packets: number[] = [];
+  const closed: string[] = [];
+  wire.subscribe(
+    (d) => packets.push(...d),
+    (why) => closed.push(why!),
+  );
+  assert.deepEqual(
+    packets,
+    Array.from({ length: 16 }, (_, i) => i),
+  );
+  t.mock.timers.tick(19_999);
+  assert.equal(socket.controls.length, 1);
+  t.mock.timers.tick(1);
+  assert.deepEqual(socket.controls, ['mg:ping', 'mg:ping']);
+  socket.receive('mg:pong');
+  assert.equal(packets.length, 16);
+  assert.deepEqual(closed, []);
+  socket.receive('mg:pong');
+  assert.match(closed[0], /协议/);
+  noTimers(t);
+});
+
+test('发包和收包都推迟保活；浏览器缓冲及待发队列均优先，不插入业务帧', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { socket, wire } = await pairGuest();
+  const incoming: number[] = [];
+  wire.subscribe(
+    (d) => incoming.push(...d),
+    () => {},
+  );
+  t.mock.timers.tick(19_999);
+  await wire.send(Uint8Array.of(1));
+  t.mock.timers.tick(19_999);
+  socket.receive(Uint8Array.of(2).buffer);
+  t.mock.timers.tick(19_999);
+  assert.deepEqual(socket.controls, []);
+  socket.bufferedAmount = 256 * 1024;
+  t.mock.timers.tick(1);
+  t.mock.timers.tick(19_999);
+  const queued = wire.send(Uint8Array.of(3));
+  socket.bufferedAmount = 0;
+  t.mock.timers.tick(1);
+  assert.deepEqual(socket.controls, []);
+  t.mock.timers.tick(24);
+  await queued;
+  assert.deepEqual(socket.sent, [Uint8Array.of(1), Uint8Array.of(3)]);
+  assert.deepEqual(incoming, [2]);
+  t.mock.timers.tick(20_000);
+  assert.deepEqual(socket.controls, ['mg:ping']);
+  socket.receive('mg:pong');
+  socket.receive('mg:ping');
+  await assert.rejects(wire.send(Uint8Array.of(4)), /协议/);
+  noTimers(t);
+});
+
+test('迟到回声、页面恢复和持续传输不误断；前台连续三次空闲探测无应答才报中断', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { socket, wire } = await pairGuest();
+  const reasons: string[] = [];
+  wire.subscribe(
+    () => {},
+    (reason) => reasons.push(reason!),
+  );
+  for (let i = 0; i < 3; i++) t.mock.timers.tick(20_000);
+  t.mock.timers.tick(65_000); // A suspended tab runs only its one overdue timer.
+  assert.deepEqual(socket.controls, Array(4).fill('mg:ping'));
+  for (let i = 0; i < 4; i++) socket.receive('mg:pong');
+  for (let i = 0; i < 3; i++) t.mock.timers.tick(20_000);
+  for (let i = 0; i < 10; i++) {
+    t.mock.timers.tick(12_000);
+    socket.receive(Uint8Array.of(i).buffer);
+  }
+  assert.equal(socket.controls.length, 7);
+  for (let i = 0; i < 3; i++) t.mock.timers.tick(20_000);
+  t.mock.timers.tick(19_999);
+  assert.equal(socket.controls.length, 10);
+  assert.deepEqual(reasons, []);
+  t.mock.timers.tick(1);
+  assert.equal(reasons.length, 1);
+  assert.match(reasons[0], /检查网络/);
+  noTimers(t);
+});
+
+test('切到相机期间仍有心跳机会时，不把后台未派发的回声误判成断网', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const page = { hidden: true };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: page, configurable: true });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'document', previous);
+    else Reflect.deleteProperty(globalThis, 'document');
+  });
+  const { socket, wire } = await pairGuest();
+  for (let i = 0; i < 5; i++) t.mock.timers.tick(20_000);
+  assert.deepEqual(socket.controls, Array(5).fill('mg:ping'));
+  page.hidden = false;
+  for (let i = 0; i < 5; i++) socket.receive('mg:pong');
+  await wire.send(Uint8Array.of(1));
+  wire.close();
+  noTimers(t);
+});
+
+test('亮码失败、取消、主动断开、网络错误和保活发送失败均清理待执行任务', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const failed = await dial(true, pin, () => {
+    throw Error(pin);
+  });
+  failed.socket.open();
+  failed.socket.receive('waiting');
+  await assert.rejects(failed.result, /无法显示/);
+  noTimers(t);
+  const host = await dial(true);
+  host.socket.open();
+  host.socket.receive('waiting');
+  t.mock.timers.tick(20_000);
+  host.controller.abort();
+  await assert.rejects(host.result, { name: 'AbortError' });
+  noTimers(t);
+  for (const end of ['close', 'error', 'send']) {
+    const { socket, wire } = await pairGuest();
+    const reasons: string[] = [];
+    wire.subscribe(
+      () => assert.fail(),
+      (reason) => reasons.push(reason!),
+    );
+    if (end === 'send')
+      socket.send = () => {
+        throw Error(pin);
+      };
+    t.mock.timers.tick(20_000);
+    if (end === 'close') wire.close();
+    if (end === 'error') socket.onerror!();
+    assert.equal(reasons.length, 1);
+    assert.match(reasons[0], end === 'close' ? /已关闭/ : /检查网络/);
+    assert.ok(!reasons[0].includes(pin));
+    assert.equal(socket.onmessage, null);
+    noTimers(t);
+  }
 });
 
 test('背压队列有界，源数组复用不串包，断开时拒绝全部排队写入', async () => {

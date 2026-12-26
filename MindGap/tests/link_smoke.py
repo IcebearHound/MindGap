@@ -2,6 +2,8 @@
 Default: start a local Worker with DEV_CORS:true, then build with
 VITE_MINDGAP_API=http://127.0.0.1:8799 and preview on 4177. No user profile,
 real camera, persistent keys or existing account. --live requires explicit use.
+For a slow manual handoff, use --case bridge --idle. It waits 70 seconds at
+the QR and 90 more after pairing before asking the phone to take a picture.
 """
 import argparse, re, time, tempfile, secrets
 from pathlib import Path
@@ -92,8 +94,39 @@ class Side:
         self.click('返回')
         self.transfer()
 
-def pair(a,b,manual,folder):
+class IdleCheck:
+    """Count only the fixed control messages. Never log pairing or file data."""
+    def __init__(self, side):
+        self.side = side
+        self.sent = self.received = 0
+        side.p.on('websocket', self.watch)
+
+    def watch(self, socket):
+        if socket.url == self.side.socket:
+            socket.on('framesent', self.send)
+            socket.on('framereceived', self.receive)
+
+    def send(self, frame):
+        if frame == 'mg:ping':
+            self.sent += 1
+
+    def receive(self, frame):
+        if frame == 'mg:pong':
+            self.received += 1
+
+    def check(self, stage):
+        assert self.side.links == [self.side.socket], 'unexpected reconnect'
+        assert self.sent >= 2 and self.received >= 2, (stage, self.sent, self.received)
+        print('PASS', stage, 'phone' if self.side.phone else 'desktop', self.sent, 'probes,',
+              self.received, 'responses', flush=True)
+        self.sent = self.received = 0
+
+
+def pair(a,b,manual,folder,*,idle=False):
     bridge=a.opt.case=='bridge'
+    if idle:
+        assert bridge
+        check_host, check_guest = IdleCheck(a), IdleCheck(b)
     if a.l('.lesson-head .peer-quick').count(): a.click('设备互联')
     else:
         a.click('课堂工具'); a.row('设备互联')
@@ -116,6 +149,11 @@ def pair(a,b,manual,folder):
     else:
         digits=a.dlg.locator('.pair-digits').inner_text()
         assert len(digits)==19
+        if idle:
+            a.p.wait_for_timeout(70_000)
+            check_host.check('70s at invite')
+            assert not b.links
+            assert a.dlg.locator('.pair-digits').inner_text() == digits
         a.dlg.locator('.local-qr img').wait_for()
         if not a.opt.live:a.pic('net-code')
         png=folder/'join-qr.png'
@@ -139,13 +177,18 @@ def pair(a,b,manual,folder):
     for side in (a,b):
         expect(side.dlg).to_contain_text('跨网接力中' if bridge else 'Wi-Fi 已直连',timeout=18000)
         assert side.links==([side.socket] if bridge else [])
+    if idle:
+        a.p.wait_for_timeout(90_000)
+        for check in (check_host, check_guest):
+            expect(check.side.dlg).to_contain_text('跨网接力中')
+            check.check('90s after confirmation')
     print('PASS','opt-in relay QR and confirmation' if bridge else 'two-way offline handshake' if manual else 'short-code QR and two-sided handshake',flush=True)
 
 def direct(a,b,folder,manual):
     a.transfer();a.pic('net-transfer');a.desk()
     a.l('.cover-title').click()
     b.transfer();b.pic('net-mobile-transfer')
-    pair(a,b,manual,folder)
+    pair(a,b,manual,folder,idle=getattr(a.opt,'idle',False))
     a.click('请手机拍照',a.dlg)
     expect(b.dlg).to_contain_text('对方希望你拍张课堂照片')
     png=folder/'board.png'
@@ -310,9 +353,13 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--case',choices=['cloud','wifi','offline','bridge'],required=True)
     parser.add_argument('--live',action='store_true')
+    parser.add_argument('--port',type=int,choices=[4177,4186],default=4177,help='local preview port')
     parser.add_argument('--out',type=Path)
+    parser.add_argument('--idle',action='store_true',help='pause at the QR and again before sending (--case bridge only)')
     o=parser.parse_args()
-    o.url='https://icebearhound.github.io/MindGap/' if o.live else 'http://127.0.0.1:4177/'
+    if o.idle and o.case!='bridge':
+        parser.error('--idle requires --case bridge')
+    o.url='https://icebearhound.github.io/MindGap/' if o.live else f'http://127.0.0.1:{o.port}/'
     if o.out:o.out.mkdir(parents=True,exist_ok=True)
     with sync_playwright() as pw, tempfile.TemporaryDirectory(prefix='mg-roundtrip') as f:
         args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']

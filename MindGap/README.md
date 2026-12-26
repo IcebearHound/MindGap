@@ -1,20 +1,22 @@
-# 知隙客户端 · 0.9.2
+# 知隙客户端 · 0.9.3
 
 [开始使用](../README.md) · [网页体验](https://icebearhound.github.io/MindGap/) · [互传与同步](docs/CONNECT.md) · [制作离线使用指南](tools/guide/README.md)
 
 ## 安装
 
-- **电脑**：Windows 10 1809 或更新版本、x64、Microsoft Edge WebView2 Evergreen。运行 `MindGap-Windows-x64-0.9.2-Setup.exe`，或完整解压同版 ZIP 后启动 `MindGap.exe`。体验版未做发行代码签名。两种启动方式默认共用 `%LOCALAPPDATA%\MindGap\Study`；若需独立资料库，在可写目录用 `MindGap.exe --portable`，不要转发含有 `MindGapData` 的文件夹。
+- **电脑**：Windows 10 1809 或更新版本、x64、Microsoft Edge WebView2 Evergreen。运行 `MindGap-Windows-x64-0.9.3-Setup.exe`，或完整解压同版 ZIP 后启动 `MindGap.exe`。体验版未做发行代码签名。两种启动方式默认共用 `%LOCALAPPDATA%\MindGap\Study`；若需独立资料库，在可写目录用 `MindGap.exe --portable`，不要转发含有 `MindGapData` 的文件夹。
 - **手机**：[Android 9+，WebView 110+](docs/ANDROID.md)。测试 APK 使用项目本地开发签名。换签名、卸载或清空应用前，先在「资料接力」导出可恢复的完整备份。
 - **网页**：首次联网打开 [GitHub Pages](https://icebearhound.github.io/MindGap/)。想完整离线使用，在「学习画像 → 安装与离线使用」提前下载离线包；安装和下载是两步。[离线与更新](docs/WEB.md)
 
 默认使用本机中文 BGE 检索、原文引导和有明确适用范围的题型复算；内置普通话转写和照片识字。生成式讲解另选 **学习画像 → 讲解引擎 → 选择本机模型文件**，导入 [Qwen3-0.6B-Q4_K_M.gguf](tools/licenses/Qwen3-0.6B-Q4_K_M.md) 后启用。导入时请保持应用开启。模型会复制到本机独立存储区，占约 378 MiB；「移除」不删除原始下载文件或已生成的讲解。低内存设备可继续使用语义导学。Windows 还可以选择已运行的本机 Ollama。等待过程中可[改用课堂导学](docs/GENERATION.md)，只影响这一轮问题。模型文件、提醒权限和界面外观不跨设备同步。
 
-### 从 0.9.0 或 0.9.1 升级
+### 从 0.9.0、0.9.1 或 0.9.2 升级
 
 先在「资料接力」备份，确认录音已保存后再关闭程序。Windows 安装版使用新安装包覆盖原安装目录；解压版请解压到新目录。使用 `--portable` 时，先复制旧目录下的 `MindGapData` 到新目录，再以相同参数启动。Android 使用同一签名的新 APK 直接更新，不要先卸载。网页版保存改动后，从「学习画像 → 安装与离线使用」检查更新。若曾下载过离线包，请在新版本中确认离线状态。
 
-在「学习画像 → 关于知隙」核对版本号。0.9.2 会优先核对课内原句再回答。试着用自己的话问一个操作顺序，点回答下的依据，再点「回到课件」，核对高亮的是不是支持结论的那一句。缺少数值时可以[补充依据后再问](docs/GAPS.md)。在同一题里问两件事，可逐句回查各自的来源；同一事项的课件、笔记和转写若有[不同记录](docs/GROUNDING.md)，可展开对照并记为疑问。
+在「学习画像 → 关于知隙」核对版本号。使用跨网接力时，两端都请升级到 **0.9.3**。发码和连接后暂时不传文件，客户端会维持空闲连接；原有 3 分钟等待和 12 分钟接力上限不变。[互联与断线处理](docs/CONNECT.md)
+
+讲解会优先核对课内原句再回答。试着用自己的话问一个操作顺序，点回答下的依据，再点「回到课件」，核对高亮的是不是支持结论的那一句。缺少数值时可以[补充依据后再问](docs/GAPS.md)。在同一题里问两件事，可逐句回查各自的来源；同一事项的课件、笔记和转写若有[不同记录](docs/GROUNDING.md)，可展开对照并记为疑问。
 
 ## 从源码运行
 
