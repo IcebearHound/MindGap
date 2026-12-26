@@ -55,34 +55,38 @@ export function AnnotatedAnswer({
 }) {
   return (
     <div className="rich linked-answer">
-      {claims.map(({ text, after, source: s, index }, i) => {
+      {claims.map(({ text, after, label: caption, source: s, index }, i) => {
         const Icon = s && sourceIcon(s, l);
         const origin = s?.lesson === l.id && l.slides[s.page] ? s.page : page;
         const samePage =
           s && claims.some((c) => c.index !== index && c.source?.page === s.page && c.source.kind === s.kind);
         const label = s && (s.kind === '课件' ? 'P' + (s.page + 1) : s.kind);
+        const chip = s && Icon && (
+          <button
+            type="button"
+            className="claim-source"
+            aria-haspopup="dialog"
+            aria-label={'核对第' + (index + 1) + '条依据，' + s.kind + '第' + (s.page + 1) + '页'}
+            title={'核对原文 · ' + s.label}
+            onClick={() => inspect(s, l.id, turn)}
+          >
+            <Icon size={14} aria-hidden="true" />
+            {caption ? (s.kind === '转写' ? '转写 ' + precise(s.time) : caption) : label}
+            {!caption && samePage ? ' · ' + (index + 1) : ''}
+          </button>
+        );
         return (
           <div
             className={
-              'linked-claim' + (s && /^\*\*(课件|笔记|批注|转写|照片) /.test(text) ? ' version-claim' : '')
+              'linked-claim' +
+              (caption ? ' reading-claim' : '') +
+              (s && /^\*\*(课件|笔记|批注|转写|照片) /.test(text) ? ' version-claim' : '')
             }
             key={i}
           >
+            {caption && chip}
             <Rich lesson={l} page={origin} as="span" text={text} />
-            {s && Icon && (
-              <button
-                type="button"
-                className="claim-source"
-                aria-haspopup="dialog"
-                aria-label={'核对第' + (index + 1) + '条依据，' + s.kind + '第' + (s.page + 1) + '页'}
-                title={'核对原文 · ' + s.label}
-                onClick={() => inspect(s, l.id, turn)}
-              >
-                <Icon size={14} aria-hidden="true" />
-                {label}
-                {samePage ? ' · ' + (index + 1) : ''}
-              </button>
-            )}
+            {!caption && chip}
             {after && <Rich lesson={l} page={origin} as="span" text={'\n' + after} />}
           </div>
         );

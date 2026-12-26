@@ -1,4 +1,5 @@
-import type { Workspace, Journal, Source } from './model.ts';
+import { revisions, checkedSource } from './corrections.ts';
+import type { Workspace, Journal, Source, Lesson, Note } from './model.ts';
 import { dayOf, excerpt, eventEnd, sortEvents, shift } from './time.ts';
 import { allCards } from './practice.ts';
 import { pageOf } from './timeline.ts';
@@ -27,13 +28,38 @@ export function dailyFacts(w: Workspace, day: string, now = new Date()) {
   return { ...dayRecord, ...queues };
 }
 
-function headline(d: DayRecord, hasQuestion: boolean) {
+export function recordName(l: Lesson, n: Note, day: string) {
+  const { current, responses } = revisions(l);
+  if (current.get(n.id)?.some((other) => other.created <= day)) return '原笔记 · 已订正';
+  return responses.has(n.id) ? '我的订正' : n.response ? '我的作答' : '笔记';
+}
+
+// An archived journal is a snapshot. Filter its excerpts for a new model
+// call without rewriting the saved record or inserting later corrections.
+export function insightSources(w: Workspace, items: Source[]) {
+  return items.filter((s) => {
+    if (!s.note) return true;
+    if (s.label.startsWith('原笔记 · 已订正')) return false;
+    const l = w.lessons.find((x) => x.id === s.lesson);
+    if (!l) return true;
+    return ![...revisions(l).responses.values()].some((h) => {
+      const original = checkedSource(h)!;
+      return (
+        original.note === s.note &&
+        (original.quote === s.quote.trim() || excerpt(original.quote, 120) === s.quote.trim())
+      );
+    });
+  });
+}
+
+function headline(d: DayRecord, hasQuestion: boolean, revised: boolean) {
   const c = d.counts;
   if (c.cross) return '隔天换题，独立答对了';
   if (c.variant) return '换个问法，独立答对了';
   if (c.solutions) return '把答案放一边，再想一次';
   if (c.hints) return '下次试试不看提示';
   if (hasQuestion) return '从课堂里的一个疑问说起';
+  if (revised) return '把订正过的地方再讲一遍';
   if (c.questions) return '把提问变成自己的解释';
   if (c.notes) return '从课堂记录里找一个重点';
   return c.attempts ? '回看这次练习' : '留给自己的一句话';
@@ -46,7 +72,8 @@ export function summarizeDay(d: DayRecord): Journal {
     d.independent.find((x) => x.form === 'variant') ??
     attempts[0];
   const question = notes.find(({ n }) => n.type === 'question');
-  const title = headline(d, !!question);
+  const corrected = notes.find(({ l, n }) => revisions(l).responses.has(n.id));
+  const title = headline(d, !!question, !!corrected);
   const story = [
     notes.length ? '记下 ' + notes.length + ' 条笔记' : '',
     questions.length ? '提出 ' + questions.length + ' 个问题' : '',
@@ -57,11 +84,15 @@ export function summarizeDay(d: DayRecord): Journal {
     ? '「' + excerpt(focus.a.question, 60) + '」 · ' + resultLabel(focus)
     : question
       ? '疑问：' + excerpt(question.n.text, 90)
-      : questions.length
-        ? '提问：' + excerpt(questions[0].h.question, 90)
-        : notes.length
-          ? '课堂摘记：' + excerpt(notes[0].n.text || notes[0].l.title, 90)
-          : '';
+      : corrected
+        ? '回忆「' +
+          excerpt(corrected.l.slides[pageOf(corrected.l, corrected.n)]?.title || corrected.l.title, 42) +
+          '」：哪一步容易弄错？你后来是怎么想的？'
+        : questions.length
+          ? '提问：' + excerpt(questions[0].h.question, 90)
+          : notes.length
+            ? '课堂摘记：' + excerpt(notes[0].n.text || notes[0].l.title, 90)
+            : '';
   const items: Source[] = [
     ...attempts.slice(0, 6).map((x): Source => ({
       lesson: x.l.id,
@@ -77,7 +108,7 @@ export function summarizeDay(d: DayRecord): Journal {
       time: n.time,
       kind: '笔记',
       note: n.id,
-      label: excerpt('笔记 · ' + courseLabel(l), 180),
+      label: excerpt(recordName(l, n, day) + ' · ' + courseLabel(l), 180),
       quote: excerpt(n.text || l.title, 120),
     })),
     ...questions.slice(0, 6).map(({ h, l }): Source => ({

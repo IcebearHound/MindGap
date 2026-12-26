@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   CircleHelp,
   Crop,
+  BookOpenCheck,
   Download,
   Expand,
   Image as ImageIcon,
@@ -54,6 +55,7 @@ import {
   ErrorLine,
 } from './common.tsx';
 import { makeCard } from '../screens/Practice.tsx';
+import { checkedSource, revisions } from '../core/corrections.ts';
 import { ask, showTurn } from './Chat.tsx';
 import { Citations } from './Citations.tsx';
 import { QuestionTrace } from './Questions.tsx';
@@ -527,13 +529,27 @@ function Details({ id, note }: { id: string; note: string }) {
   const response = n.response;
   const original =
     response && l.history.find((h) => h.id === response.turn && h.question === response.question);
+  const audit = checkedSource(original);
+  const corrections = revisions(l).current.get(n.id);
+  const checkable =
+    n.type === 'note' &&
+    !n.sample &&
+    n.text.trim().length >= 3 &&
+    n.text.trim().length <= 900 &&
+    (!!s.text.trim() || cues.some((c) => c.origin !== 'asr' && c.text.trim()));
   const isPhoto = n.type === 'photo' && !!n.file;
   return (
     <div className="stack">
       <div className={isPhoto ? 'between photo-meta' : 'between'}>
         <div className="row">
           <Badge tone={l.tone} icon={noteTypes[n.type]}>
-            {response ? '我的作答' : noteLabels[n.type]}
+            {audit
+              ? '我的订正'
+              : response
+                ? '我的作答'
+                : corrections
+                  ? '原笔记 · 已订正'
+                  : noteLabels[n.type]}
           </Badge>
           <small className="sub">
             {l.course} · P{i + 1}
@@ -573,8 +589,24 @@ function Details({ id, note }: { id: string; note: string }) {
         </button>
       )}
       {n.id === 'demo-n3' && <BoardDemo />}
-      {response && <div className="prompt-box">{response.question}</div>}
+      {audit ? (
+        <div className="audit-excerpt">
+          <small>当时记的是</small>
+          {audit.quote}
+        </div>
+      ) : (
+        response && <div className="prompt-box">{response.question}</div>
+      )}
       <Rich text={n.text} lesson={l} page={i} />
+      {corrections?.map((c) => (
+        <Row
+          key={c.id}
+          title="查看订正"
+          icon={BookOpenCheck}
+          sub={<span className="clamp">{excerpt(c.text, 120)}</span>}
+          onClick={() => showNote(l, c.id)}
+        />
+      ))}
       {response && (
         <div>
           {n.refs?.length ? (
@@ -594,17 +626,32 @@ function Details({ id, note }: { id: string; note: string }) {
         </div>
       )}
       <div className="actions">
+        {checkable && (
+          <Btn
+            icon={BookOpenCheck}
+            tone={corrections ? 'soft' : 'accent'}
+            onClick={() =>
+              ask(l, i, '「' + excerpt(s.title, 22) + '」这条笔记记对了吗？', {
+                note: n.id,
+                time: n.time,
+                checkNote: true,
+              })
+            }
+          >
+            {corrections ? '再次核对' : '核对笔记'}
+          </Btn>
+        )}
         {response ? (
           original ? (
             <Btn icon={Sparkles} onClick={() => showTurn(l, original.id)}>
-              对照原讲解
+              {audit ? '查看核对过程' : '对照原讲解'}
             </Btn>
           ) : (
             <small className="sub">原提问已移除</small>
           )
         ) : (
           <Btn
-            tone="accent"
+            tone={checkable ? undefined : 'accent'}
             icon={Sparkles}
             onClick={() =>
               ask(l, i, (isQuestion ? '' : '解释这条课堂笔记：') + n.text, {
@@ -617,27 +664,31 @@ function Details({ id, note }: { id: string; note: string }) {
             结合课件讲解
           </Btn>
         )}
-        <Btn
-          icon={Plus}
-          tone={response ? 'accent' : undefined}
-          onClick={() =>
-            makeCard(
-              l,
-              i,
-              response
-                ? {
-                    note: n,
-                    question: response.question,
-                    answer: n.text,
-                    time: n.time,
-                    basis: { kind: 'response', refs: n.refs ?? [] },
-                  }
-                : { note: n },
-            )
-          }
-        >
-          复习卡
-        </Btn>
+        {!corrections && (
+          <Btn
+            icon={Plus}
+            tone={response ? 'accent' : undefined}
+            onClick={() =>
+              makeCard(
+                l,
+                i,
+                response
+                  ? {
+                      note: n,
+                      question: audit
+                        ? '关于「' + excerpt(s.title, 36) + '」，我当时需要订正什么？'
+                        : response.question,
+                      answer: n.text,
+                      time: n.time,
+                      basis: { kind: 'response', refs: n.refs ?? [] },
+                    }
+                  : { note: n },
+              )
+            }
+          >
+            复习卡
+          </Btn>
+        )}
       </div>
       {isQuestion && (
         <button
@@ -656,7 +707,7 @@ function Details({ id, note }: { id: string; note: string }) {
       )}
       {isQuestion && <QuestionTrace l={l} n={n} />}
       <div>
-        <Section title={response ? '作答位置' : '课堂依据'} />
+        <Section title={audit ? '订正位置' : response ? '作答位置' : '课堂依据'} />
         <Row
           icon={l.audio ? Play : BookOpen}
           title={s.title}
@@ -697,20 +748,28 @@ function Details({ id, note }: { id: string; note: string }) {
           label="删除这条记录"
           className="warn"
           onClick={() =>
-            confirmAction('删除课堂记录？', '关联图片也会从本机移除，已创建的复习卡会保留。', async () => {
-              change(
-                id,
-                (x) => {
-                  x.notes = x.notes.filter((r) => r.id !== note);
-                  if (n.file) x.files = x.files.filter((f) => f.id !== n.file);
-                },
-                new Map(),
-                n.file ? [n.file] : [],
-              );
-              await flush();
-              dismiss();
-              toast('已移除课堂记录。');
-            })
+            confirmAction(
+              '删除课堂记录？',
+              audit && audit.note && revisions(l).current.get(audit.note)?.length === 1
+                ? '这是原笔记当前唯一的订正。删除后，原笔记会重新参与讲解。已创建的复习卡会保留。'
+                : corrections
+                  ? '订正和核对时引用的原文会保留。'
+                  : '关联图片也会从本机移除，已创建的复习卡会保留。',
+              async () => {
+                change(
+                  id,
+                  (x) => {
+                    x.notes = x.notes.filter((r) => r.id !== note);
+                    if (n.file) x.files = x.files.filter((f) => f.id !== n.file);
+                  },
+                  new Map(),
+                  n.file ? [n.file] : [],
+                );
+                await flush();
+                dismiss();
+                toast('已移除课堂记录。');
+              },
+            )
           }
         />
       </div>
@@ -727,6 +786,8 @@ function toggleStar(id: string, note: string) {
 export function NoteItem({ l, n, context = false }: { l: Lesson; n: Note; context?: boolean }) {
   const Icon = noteTypes[n.type],
     i = pageOf(l, n);
+  const { responses, current } = revisions(l);
+  const audit = responses.has(n.id);
   return (
     <div className={'note-item type-' + n.type} id={'note-' + n.id}>
       <div className="note-top">
@@ -735,7 +796,17 @@ export function NoteItem({ l, n, context = false }: { l: Lesson; n: Note; contex
           {l.audio || isBusy() ? clock(n.time) : 'P' + (i + 1)}
         </button>
         <Icon size={14} />
-        <small>{n.response ? '我的作答' : n.solved ? '已解决' : noteLabels[n.type]}</small>
+        <small>
+          {audit
+            ? '我的订正'
+            : current.has(n.id)
+              ? '已订正'
+              : n.response
+                ? '我的作答'
+                : n.solved
+                  ? '已解决'
+                  : noteLabels[n.type]}
+        </small>
         {context && <small className="cut">{l.course}</small>}
         <div className="grow" />
         <IconBtn
@@ -759,7 +830,7 @@ export function NoteItem({ l, n, context = false }: { l: Lesson; n: Note; contex
           showNote(l, n.id);
         }}
       >
-        {n.response && <b className="clamp">{excerpt(n.response.question, 84)}</b>}
+        {n.response && !audit && <b className="clamp">{excerpt(n.response.question, 84)}</b>}
         <Rich text={excerpt(n.text, 340)} lesson={l} page={i} />
         {n.file && <Photo id={n.file} alt={n.text} />}
         {n.id === 'demo-n3' && <BoardDemo />}
@@ -844,7 +915,11 @@ export async function exportNotes(l: Lesson) {
         ' · ' +
         clock(n.time) +
         ' · ' +
-        (n.response ? '我的作答\n\n' + n.response.question : noteLabels[n.type]) +
+        (n.response
+          ? (revisions(l).responses.has(n.id) ? '我的订正' : '我的作答') + '\n\n' + n.response.question
+          : revisions(l).current.has(n.id)
+            ? '原笔记 · 已订正'
+            : noteLabels[n.type]) +
         '\n\n' +
         n.text +
         (n.ocr ? '\n\n识别文字：' + n.ocr : '') +

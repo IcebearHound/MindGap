@@ -10,6 +10,7 @@ import {
 } from '../core/model.ts';
 import { today } from '../core/time.ts';
 import { timeline } from '../core/timeline.ts';
+import { checkedSource } from '../core/corrections.ts';
 import { originalNote } from '../grounding/collect.ts';
 import { citation, fields, location, materials } from '../intelligence/search/passages.ts';
 import { citationList, resolveCitation, sourceKey } from './citation.ts';
@@ -26,7 +27,10 @@ export function usableSource(l: Lesson, s: Source) {
 }
 
 export function suggestedSources({ lesson, turn }: ResponseTarget) {
-  return citationList(turn.refs).flatMap(({ source }) => (usableSource(lesson, source) ? [source] : []));
+  const audit = checkedSource(turn);
+  return citationList(turn.refs).flatMap(({ source }) =>
+    (!audit || !source.note) && usableSource(lesson, source) ? [source] : [],
+  );
 }
 
 // Literal selection is independent of semantic ranking. Preserve newlines,
@@ -63,13 +67,19 @@ function* lines(text: string, match: string) {
   }
 }
 
-export function sourceLines(l: Lesson, page: number | undefined, query: string, limit = 24) {
+export function sourceLines(
+  l: Lesson,
+  page: number | undefined,
+  query: string,
+  limit = 24,
+  classroomOnly = false,
+) {
   const match = query.trim().toLowerCase();
   const refs: Source[] = [];
   let omitted = false;
   if ((page == null && !match) || match.length > 360) return { refs, omitted, more: false };
   for (const m of materials(l)) {
-    if ('note' in m && !originalNote(m.note)) continue;
+    if ('note' in m && (classroomOnly || !originalNote(m.note))) continue;
     if (page != null && location(m) !== page) continue;
     const seen = new Set<string>();
     const parts = fields(m);
@@ -100,6 +110,16 @@ export function prepareResponse(
   const l = findLesson(w, lesson.id);
   const text = raw.trim();
   if (!text || text === turn.question.trim()) throw Error('用自己的话写下你的判断或理由。');
+  const checked = checkedSource(turn);
+  if (checked) {
+    if (
+      !usableSource(l, checked) ||
+      l.notes.find((n) => n.id === checked.note)?.text.trim() !== checked.quote
+    )
+      throw Error('原笔记已经改变。请复制这次订正，重新核对。');
+    if (picked.some((s) => s.note)) throw Error('请从课件或转写中选择订正依据。');
+    if (text === checked.quote) throw Error('订正和原笔记相同，请写下要改的地方。');
+  }
   if (text.length > 32000) throw Error('作答最多 32,000 字。');
   if (
     !l.history.includes(turn) ||

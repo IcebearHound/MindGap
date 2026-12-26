@@ -1,4 +1,5 @@
 import type { Lesson, Source } from '../core/model.ts';
+import { revisions } from '../core/corrections.ts';
 import { excerpt } from '../core/time.ts';
 import { findEvidence, searchSession } from '../intelligence/retrieval.ts';
 import type { SelectText } from '../intelligence/search/rank.ts';
@@ -10,7 +11,11 @@ import { questions } from './goals.ts';
 // not spend its limited candidate slots on copies of that same question.
 export function studyText(wanted?: Source['kind']): SelectText {
   return (owner, quote) => {
-    if ('note' in owner && !originalNote(owner.note)) return '';
+    if (
+      'note' in owner &&
+      (!originalNote(owner.note) || (!wanted && revisions(owner.lesson).current.has(owner.note.id)))
+    )
+      return '';
     const kind = 'page' in owner ? '课件' : 'cue' in owner ? '转写' : '笔记';
     if (wanted && wanted !== kind) return '';
     if (!/[？?]/.test(quote)) return quote;

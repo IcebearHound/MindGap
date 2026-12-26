@@ -16,6 +16,7 @@ import {
   suggestedSources,
   type ResponseTarget,
 } from './response.ts';
+import { checkedSource } from '../core/corrections.ts';
 import '../styles/answers.css';
 
 function peek(s: Source) {
@@ -39,6 +40,7 @@ function SourcePicker({
   apply: (next: Source[]) => void;
 }) {
   const { lesson: l, turn: h } = target;
+  const checking = !!checkedSource(h);
   const suggested = useMemo(() => suggestedSources(target), [target]);
   type View = 'references' | 'page' | 'search';
   const [view, setView] = useState<View>(suggested.length ? 'references' : 'page');
@@ -52,8 +54,8 @@ function SourcePicker({
     () =>
       view === 'references'
         ? { refs: suggested, omitted: false, more: false }
-        : sourceLines(l, view === 'page' ? page : undefined, view === 'page' ? '' : term, limit),
-    [view, suggested, l, page, term, limit],
+        : sourceLines(l, view === 'page' ? page : undefined, view === 'page' ? '' : term, limit, checking),
+    [view, suggested, l, page, term, limit, checking],
   );
   const id = useLayer();
   const ordered = chosen.map(sourceKey);
@@ -112,7 +114,7 @@ function SourcePicker({
             value={value}
             maxLength={120}
             onChange={(e) => setValue(e.target.value)}
-            placeholder="输入课件、转写或笔记里的原词"
+            placeholder={checking ? '输入课件或转写里的原词' : '输入课件、转写或笔记里的原词'}
           />
           <Btn type="submit" icon={Search} disabled={!value.trim()}>
             查找
@@ -192,13 +194,15 @@ function SourcePicker({
 
 function Draft(target: ResponseTarget) {
   const { lesson: l, turn } = target;
-  const [refs, setRefs] = useState<Source[]>([]);
+  const audit = checkedSource(turn);
+  const [initial] = useState(() => (audit ? suggestedSources(target).slice(0, maxSources) : []));
+  const [refs, setRefs] = useState<Source[]>(initial);
   const [busy, setBusy] = useState(false);
   return (
     <Form
-      label="保存作答"
+      label={audit ? '保存订正' : '保存作答'}
       protect
-      dirty={refs.length > 0}
+      dirty={refs.length !== initial.length || refs.some((s, i) => sourceKey(s) !== sourceKey(initial[i]))}
       className="answer-draft"
       extra={
         <Btn onClick={requestClose} tone="quiet">
@@ -215,7 +219,11 @@ function Draft(target: ResponseTarget) {
           if (next !== w) await replaceWorkspace(w, next, new Map(), []);
           showNote(getLesson(l.id), note.id);
           toast(
-            next === w ? '已找到相同作答，没有重复保存。' : '已记在 P' + (turn.page + 1) + ' 的课堂笔记。',
+            next === w
+              ? '已找到相同作答，没有重复保存。'
+              : audit
+                ? '订正已保存，原笔记仍可查看。'
+                : '已记在 P' + (turn.page + 1) + ' 的课堂笔记。',
           );
         } finally {
           setBusy(false);
@@ -226,14 +234,20 @@ function Draft(target: ResponseTarget) {
         <Badge tone={l.tone}>P{turn.page + 1}</Badge>
         <b>{turn.question}</b>
       </div>
-      <Field label="我的解释">
+      {audit && (
+        <div className="audit-excerpt">
+          <small>原笔记会保留</small>
+          {audit.quote}
+        </div>
+      )}
+      <Field label={audit ? '我现在的理解' : '我的解释'}>
         <textarea
           name="answer"
           required
           maxLength={32000}
           rows={5}
           readOnly={busy}
-          placeholder="先说结论，再用自己的话解释理由。"
+          placeholder={audit ? '哪里记偏了？用自己的话写下准确的说法。' : '先说结论，再用自己的话解释理由。'}
           data-focus
         />
       </Field>
@@ -252,7 +266,11 @@ function Draft(target: ResponseTarget) {
           </Btn>
         </div>
         {refs.length === 0 ? (
-          <small className="sub">可从不同页挑出支持或反驳你判断的句子。作答存为笔记，不自动判分。</small>
+          <small className="sub">
+            {audit
+              ? '可从课件和转写中选取依据。订正将另存为笔记。'
+              : '可从不同页挑出支持或反驳你判断的句子。作答存为笔记，不自动判分。'}
+          </small>
         ) : (
           citationList(refs).map(({ source: s, preview }, i) => (
             <div className="draft-source" key={sourceKey(s)}>
@@ -277,7 +295,7 @@ function Draft(target: ResponseTarget) {
 function start(target: ResponseTarget) {
   if (isBusy()) return toast('请先保存录音。', 'info');
   pause();
-  sheet('我来答', <Draft {...target} />);
+  sheet(checkedSource(target.turn) ? '写订正' : '我来答', <Draft {...target} />);
 }
 
 function Previous({ lesson, turn }: { lesson: string; turn: string }) {
@@ -289,7 +307,7 @@ function Previous({ lesson, turn }: { lesson: string; turn: string }) {
     <div className="stack">
       <p className="prompt-box">{h.question}</p>
       <Btn tone="accent" icon={PencilLine} onClick={() => start({ lesson: l, turn: h })}>
-        再答一次
+        {checkedSource(h) ? '再写一次订正' : '再答一次'}
       </Btn>
       <div>
         {attempts.map((n) => (
@@ -307,18 +325,20 @@ function Previous({ lesson, turn }: { lesson: string; turn: string }) {
 }
 
 export function ResponseAction({ lesson: l, turn: h }: ResponseTarget) {
+  const audit = checkedSource(h);
+  const title = audit ? '我的订正' : '我的作答';
   const wrote = l.notes.some((n) => n.response?.turn === h.id);
   return (
     <Btn
       icon={wrote ? NotebookPen : PencilLine}
       small
-      tone="quiet"
+      tone={audit ? 'soft' : 'quiet'}
       aria-haspopup="dialog"
       onClick={() =>
-        wrote ? sheet('我的作答', <Previous lesson={l.id} turn={h.id} />) : start({ lesson: l, turn: h })
+        wrote ? sheet(title, <Previous lesson={l.id} turn={h.id} />) : start({ lesson: l, turn: h })
       }
     >
-      {wrote ? '我的作答' : '我来答'}
+      {wrote ? title : audit ? '写订正' : '我来答'}
     </Btn>
   );
 }

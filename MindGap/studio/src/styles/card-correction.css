@@ -1,0 +1,10 @@
+/* Keep the answer, original and revision in reading order on narrow screens. */
+@media (max-width: 475px) {
+  .card-checked .card-compare {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .card-checked .card-reply b {
+    min-height: 0;
+  }
+}

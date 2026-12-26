@@ -11,8 +11,12 @@ import { dependent, timing } from './continuation.ts';
 import { wording } from './wording.ts';
 import { rubric } from './rubric.ts';
 import { conditionalReply } from './conditional.ts';
+import { ringReply } from '../ring/reply.ts';
+import { crossRead, noteRequest } from './crossRead.ts';
 
-type Reply = Guide & { mode: '原文精讲' | '原句答疑' | '出处对照' | '资料不足' | '条件推演' };
+type Reply = Guide & {
+  mode: '原文精讲' | '原句答疑' | '出处对照' | '资料不足' | '条件推演' | '队列推演' | '课堂对读' | '笔记核对';
+};
 
 // A short handout fits in the sentence budget. Do not first encode every
 // paragraph and then encode it again, or discard all but one hit per page.
@@ -194,6 +198,12 @@ async function single(
 }
 
 export async function reply(input: GuideInput, similarity?: Similarity): Promise<Reply | undefined> {
+  const checking = !input.material && (input.checkNote || noteRequest.test(input.question));
+  const computed = !checking && ringReply(input);
+  if (computed) return computed;
+  const paired = await crossRead(input, similarity);
+  if (paired) return paired;
+  if (checking && !ask(input).hint) return missing('足以核对这条笔记的课件或已校对的转写');
   const tasks = activities(input.question);
   const parts = questions(input.question, tasks);
   if (input.material || ask(input).hint || (!parts && !input.previous)) return single(input, similarity);

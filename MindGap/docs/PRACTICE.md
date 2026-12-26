@@ -7,6 +7,14 @@
 3. 在「我的卡背」旁点 **修改 → 保存卡背**。改卡不会改写当时的讲解、课件或这次闭卷回答。再按翻开前的表现选 **有遗漏** 或 **能独立解释**。仅打开卡背、查来源或修改卡背不会提交自评。
 4. 想检验自己会不会换个情境算？在「疑问追踪」点 **关联客观题**，选已有题或 **根据本页出题**。先确认题目确实检验这个疑问，再加入复习。有了可练的客观题，**验证一下** 才会出现。只有自评时可以 **再回忆**；自评不算独立答对，也不会自动解决疑问。
 
+## 先做了卡，后来才订正笔记
+
+例如你把「采访结束马上停止录音」做成了卡，核对课堂后另写了「再录十秒环境声」。
+
+- 在 **复习 → 全部** 找到标有「旧卡背待核对」的卡，点题目，再点 **对照卡背和我的订正**。也可以先练习，写下回答、翻面后再对照。展开 **我选的原文** 可核对订正时选的课件或转写。
+- 卡背照抄了当时的原笔记时，先暂停自评。选好订正，点 **用这条更新卡背 → 更新并安排重练**。原题和历次作答都保留，卡背改用这条个人订正及其引用。今天从头复习，下次按看过答案记录，不算独立完成。日程提醒不会被勾掉。
+- 如果卡背是你另写的，系统只提示「关联笔记有订正」，不替你判断对错。可保留原卡，或点 **修改** 自己写。只查看、取消替换，都不会改卡。客观题不会因为关联了同一条笔记就更换答案。
+
 ## 卡背与课堂资料分别保存
 
 - 「助教回答」「我上次的回答」「建卡时的课件」标明保存的是什么。手填或改过的内容显示为「我的卡背」。只改日期保留原标记。修改有标准答案的题目或卡背后，这张卡改为自评，不再沿用旧选项判分。
@@ -24,10 +32,13 @@
 在 MindGap 目录使用 Node.js 24、Python、Playwright 和本机 Chrome。浏览器用例仅用本地 Vite、临时浏览器上下文和合成课件。
 
 ```powershell
-node --test tests/practice.test.mts tests/workspace.test.mts tests/learning-path.test.mts
+node --test tests/practice.test.mts tests/card-correction.test.mts tests/workspace.test.mts tests/learning-path.test.mts
 npm run dev -- --port 4191 --strictPort
 # 另开终端
 py -B -X utf8 tests/practice_smoke.py --port 4191 --output ../.work/practice
+py -B -X utf8 tests/card-correction_smoke.py --port 4191 --output ../.work/card-correction
 ```
 
 [浏览器用例](../tests/practice_smoke.py)在桌面和深色大字触屏视口中核对错卡、更正、刷新、重复自评、未来日程和关联客观题；桌面另检查无来源旧卡和校订后失效的引文。跨天、过期、重复引用和题型变化见[单元用例](../tests/practice.test.mts)。
+
+[订正回归](../tests/card-correction_smoke.py)从同一条笔记制作两张卡，先自评，再另写订正，核对保留自写卡背、更新旧卡、写入失败与重试。多条订正、旧编辑器、删除和历史成绩见[订正用例](../tests/card-correction.test.mts)。

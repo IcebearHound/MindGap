@@ -529,6 +529,7 @@ export function Form({
     <form
       onSubmit={submit}
       onInputCapture={() => {
+        if (error) setError('');
         edited.current = true;
       }}
       className={'mg-form ' + className}

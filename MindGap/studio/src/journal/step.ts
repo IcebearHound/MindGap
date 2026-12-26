@@ -1,11 +1,13 @@
 import type { Activity, Card, Lesson, Note, Workspace } from '../core/model.ts';
 import { dateLabel, dayOf, eventStart } from '../core/time.ts';
+import { revisions } from '../core/corrections.ts';
+import { pageOf } from '../core/timeline.ts';
 import { liveQueues } from '../core/digest.ts';
 import { support, type DayRecord } from './evidence.ts';
 
 type Step = { title: string; why: string; event?: Activity } & (
   | { kind: 'practice'; l: Lesson; c: Card }
-  | { kind: 'note'; l: Lesson; n: Note }
+  | { kind: 'note'; l: Lesson; n: Note; revised?: true }
   | { kind: 'page'; l: Lesson; page: number }
   | { kind: 'event'; event: Activity }
 );
@@ -87,7 +89,18 @@ export function nextStep(w: Workspace, week: DayRecord[], now = new Date()): Ste
   const event = targets[0] ?? near[0];
   if (event) return { kind: 'event', title: event.title, event, why: '查看日程，给准备工作留出时间。' };
   for (const d of records) {
-    const note = d.notes[0];
+    const correction = d.notes.find(({ l, n }) => revisions(l).responses.has(n.id));
+    if (correction) {
+      const { l, n } = correction;
+      return {
+        kind: 'note',
+        ...correction,
+        revised: true,
+        title: '「' + (l.slides[pageOf(l, n)]?.title || l.title) + '」中，哪一步需要改？',
+        why: '先说一遍原因和改法，再对照你写的订正。',
+      };
+    }
+    const note = d.notes.find(({ l, n }) => !revisions(l).current.has(n.id));
     if (note)
       return {
         kind: 'note',

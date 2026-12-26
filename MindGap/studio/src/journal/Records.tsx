@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Target,
 } from 'lucide-react';
+import { recordName } from '../core/digest.ts';
 import type { Journal, Source } from '../core/model.ts';
 import { clock, dateLabel, excerpt, dayOf, asDate, weekdays } from '../core/time.ts';
 import { sheet } from '../core/navigation.ts';
@@ -101,7 +102,7 @@ function entries(d: DayRecord): Entry[] {
       kind: '课堂笔记',
       key: n.id,
       title: n.text || l.title,
-      sub: '笔记 · ' + courseLabel(l) + ' · ' + clock(n.time),
+      sub: recordName(l, n, d.day) + ' · ' + courseLabel(l) + ' · ' + clock(n.time),
       open: () => showNote(l, n.id),
     });
   for (const { l, h } of d.questions)
@@ -282,7 +283,9 @@ export function TodayStep({ days }: { days: DayRecord[] }) {
     step.kind === 'practice'
       ? '开始练习'
       : step.kind === 'note'
-        ? '查看笔记'
+        ? step.revised
+          ? '查看订正'
+          : '查看笔记'
         : step.kind === 'page'
           ? '回到课堂'
           : '查看日程';

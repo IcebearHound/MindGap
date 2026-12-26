@@ -35,6 +35,9 @@ export interface Hit {
   heading: number;
   identifier: boolean;
   mass: number;
+  // A short non-generic body match can bridge a gap. Only page-specific
+  // ones can also form a pair of independent single-word captions.
+  fragment?: string;
 }
 
 // A singleton posting is just a page number. A negative sign marks headings.
@@ -82,6 +85,7 @@ export function indexPages(slides: Slide[]) {
           hits.set(page, hit);
         }
         hit.count++;
+        if (hit.count === 1 && p > 0 && idf >= 0.48 && !generic.test(token)) hit.fragment = token;
         if (single) {
           hit.unique++;
           if (token.length >= 4 && !han(token)) hit.identifier = true;
@@ -172,8 +176,7 @@ export function supports(hit: Hit) {
 }
 
 const photoIndices = new WeakMap<Slide[], Index>();
-// Short function words common to any two Chinese slides are not enough
-// on their own to recommend moving a student's photo.
+// Function words alone should neither link short cues nor relocate a photo.
 const generic =
   /^(?:如果|还有|有一|一个|有个|只有|这种|这些|可以|因为|所以|什么|如何|我们|需要|应该|通过|进行|是否|则是|就是|作用|必须|一下|以及|对于|这样|那么|没有|下面|上面|一种|时候|第一|第二|几个|其他|其中|但是|方法|内容|同一|不同|表示)$/;
 export function suggestPhoto(

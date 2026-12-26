@@ -82,8 +82,11 @@ export function publish(plan: Plan, media: Media): Paper {
     }
     for (const note of chapter.notes) {
       const record = add(section, 'article', note.question ? 'record doubt' : 'record');
+      if (note.old) record.classList.add('superseded');
       const bar = add(record, 'div', 'note-info');
       add(bar, 'b', 'kind', note.kind);
+      if (note.pair) add(bar, 'span', 'visit', '对照 ' + note.pair);
+      else if (note.old) add(bar, 'span', 'visit', '未附对应订正');
       add(bar, 'time', 'time', stamp(note.time));
       if (note.visit) add(bar, 'span', 'visit', '第 ' + note.visit + ' 次到本页');
       if (note.text) add(record, 'p', '', note.text);

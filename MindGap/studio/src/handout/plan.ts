@@ -1,4 +1,5 @@
 import { isDemoAudio, noteLabels, type Lesson, type Note } from '../core/model.ts';
+import { revisions } from '../core/corrections.ts';
 import { pageOf, segmentAt, segmentsOf } from '../core/timeline.ts';
 import { clock } from '../core/time.ts';
 
@@ -22,6 +23,8 @@ export type Choices = {
 export type Interval = { from: number; to: number; at: number };
 export type Entry = {
   kind: string;
+  old: boolean;
+  pair?: number;
   question: boolean;
   time: number;
   text: string;
@@ -61,6 +64,35 @@ function point(text: string) {
 export function picture(n: Note) {
   return (n.type === 'photo' || n.type === 'ink') && !!n.file;
 }
+
+// Only number pairs within the supplied set. The private picker can show
+// all matches; the paper must not reveal links or gaps from omitted notes.
+export function describeNotes(l: Lesson, notes: Note[]) {
+  const { current, responses } = revisions(l);
+  const pairs = new Map<string, number>();
+  if (current.size) {
+    const ids = new Set(notes.map((n) => n.id));
+    let group = 0;
+    for (const n of notes) {
+      const matches = current.get(n.id)?.filter((r) => ids.has(r.id));
+      if (!matches?.length) continue;
+      pairs.set(n.id, ++group);
+      for (const r of matches) pairs.set(r.id, group);
+    }
+  }
+  return (n: Note) => {
+    const old = current.has(n.id);
+    const kind = old
+      ? '旧记（已订正）'
+      : responses.has(n.id)
+        ? '本人订正'
+        : n.response
+          ? '本人作答'
+          : noteLabels[n.type];
+    return { kind, old, pair: pairs.get(n.id) };
+  };
+}
+
 function interval(l: Lesson, n: Note) {
   const from = Math.max(0, Math.ceil((n.time - 3) * 1000) / 1000);
   const to = Math.floor(Math.min(l.duration, n.time + 12) * 1000) / 1000;
@@ -116,6 +148,7 @@ export function plan(l: Lesson, c: Choices): Plan {
   const pages = new Map<number, Chapter>();
   const images = new Map<string, boolean>();
   const entries: Entry[] = [];
+  const describe = describeNotes(l, selected);
   let chars = 0;
   for (const n of selected) {
     const page = pageOf(l, n);
@@ -128,7 +161,7 @@ export function plan(l: Lesson, c: Choices): Plan {
     }
     const entry: Entry = {
       time: n.time,
-      kind: noteLabels[n.type],
+      ...describe(n),
       question: n.type === 'question',
       text: clean(n.text),
     };

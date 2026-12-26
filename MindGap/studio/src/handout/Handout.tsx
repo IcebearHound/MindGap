@@ -13,7 +13,8 @@ import {
   Square,
   Star,
 } from 'lucide-react';
-import { noteLabels, type Lesson } from '../core/model.ts';
+import type { Lesson } from '../core/model.ts';
+import { revisions } from '../core/corrections.ts';
 import { close, sheet, toast } from '../core/navigation.ts';
 import { pageOf } from '../core/timeline.ts';
 import { excerpt } from '../core/time.ts';
@@ -30,7 +31,7 @@ import {
   useDismissGuard,
   useLayer,
 } from '../ui/common.tsx';
-import { mib, nameOf, picture, plan, stamp, type Choices } from './plan.ts';
+import { describeNotes, mib, nameOf, picture, plan, stamp, type Choices } from './plan.ts';
 import { prepare } from './prepare.ts';
 import { preview, type Paper } from './publish.ts';
 import './handout.css';
@@ -79,6 +80,7 @@ function Handout({ lesson: l }: { lesson: Lesson }) {
   const [scope, filter] = useState('all');
   const [page, go] = useState(0);
   const [agreed, consent] = useState(false);
+  const [keepOld, confirmOld] = useState(false);
   const [paper, show] = useState<Paper>();
   const [saving, lock] = useState(false);
   const [progress, report] = useState<{ value: number; label: string }>();
@@ -87,17 +89,23 @@ function Handout({ lesson: l }: { lesson: Lesson }) {
   const list = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const { ids } = choices;
-  const notes = useMemo(
-    () =>
-      l.notes.map((n) => ({ n, page: pageOf(l, n) })).sort((a, b) => a.page - b.page || a.n.time - b.n.time),
-    [l],
-  );
+  const { responses } = revisions(l);
+  const notes = useMemo(() => {
+    const describe = describeNotes(l, l.notes);
+    return l.notes
+      .map((n) => ({ n, page: pageOf(l, n), ...describe(n) }))
+      .sort((a, b) => a.page - b.page || a.n.time - b.n.time);
+  }, [l]);
   const pages = useMemo(() => Array.from(new Set(notes.map((item) => item.page))), [notes]);
   const rows = notes.filter(
     ({ n, page }) =>
       scope === 'all' ||
-      (scope === 'star' ? n.star : scope === 'picked' ? ids.has(n.id) : page === Number(scope)),
+      (scope === 'star' && n.star) ||
+      (scope === 'picked' && ids.has(n.id)) ||
+      (scope === 'corrections' && responses.has(n.id)) ||
+      page === Number(scope),
   );
+  const old = notes.filter(({ n, old }) => old && ids.has(n.id));
   const pictures = notes.filter(({ n }) => ids.has(n.id) && picture(n)).length;
   const total = Math.max(1, Math.ceil(rows.length / pageSize));
   const current = Math.min(total - 1, page);
@@ -112,6 +120,7 @@ function Handout({ lesson: l }: { lesson: Lesson }) {
   }, [l, choices]);
   const draft = ready.draft;
   const needApproval = draft?.whole && !agreed;
+  const needOldApproval = old.length > 0 && !keepOld;
 
   function update(partial: Partial<Choices>) {
     const next = { ...choices, ...partial };
@@ -138,6 +147,11 @@ function Handout({ lesson: l }: { lesson: Lesson }) {
     if (!next.delete(key)) next.add(key);
     update({ ids: next });
   }
+  function dropOld() {
+    const next = new Set(ids);
+    for (const { n } of old) next.delete(n.id);
+    update({ ids: next });
+  }
   useLayoutEffect(() => {
     list.current?.scrollTo(0, 0);
   }, [current, scope]);
@@ -158,6 +172,7 @@ function Handout({ lesson: l }: { lesson: Lesson }) {
   );
   async function build() {
     if (active.current || !draft || needApproval) return;
+    confirmOld(false);
     fail('');
     const ctl = new AbortController();
     active.current = ctl;
@@ -173,7 +188,7 @@ function Handout({ lesson: l }: { lesson: Lesson }) {
     }
   }
   async function save(share: boolean) {
-    if (!paper || !draft || saving) return;
+    if (!paper || !draft || saving || needOldApproval) return;
     lock(true);
     fail('');
     try {
@@ -208,7 +223,8 @@ function Handout({ lesson: l }: { lesson: Lesson }) {
         </div>
       </div>
     );
-  if (paper && draft)
+  if (paper && draft) {
+    const unmatched = draft.chapters.flatMap((c) => c.notes).filter((n) => n.old && !n.pair).length;
     return (
       <div ref={head} className="handout ho-ready">
         <div className="between wrap">
@@ -228,6 +244,24 @@ function Handout({ lesson: l }: { lesson: Lesson }) {
         </div>
         <PaperView paper={paper} />
         <ErrorLine message={error} />
+        {!!old.length && (
+          <label className="row ho-confirm">
+            <input
+              type="checkbox"
+              checked={keepOld}
+              disabled={saving}
+              onChange={(e) => confirmOld(e.target.checked)}
+            />
+            <span>
+              确认保留 {old.length} 条旧记
+              {unmatched
+                ? unmatched === old.length
+                  ? '（未附对应订正）'
+                  : '，其中 ' + unmatched + ' 条未附对应订正'
+                : '供对照'}
+            </span>
+          </label>
+        )}
         <footer className="ho-footer">
           <span className="sub small-text">
             {draft.whole
@@ -238,17 +272,24 @@ function Handout({ lesson: l }: { lesson: Lesson }) {
           </span>
           <div className="actions">
             {isAndroid && (
-              <Btn icon={Share2} disabled={saving} onClick={() => save(true)}>
+              <Btn icon={Share2} disabled={saving || needOldApproval} onClick={() => save(true)}>
                 分享
               </Btn>
             )}
-            <Btn tone="accent" icon={Download} spin={saving} onClick={() => save(false)}>
+            <Btn
+              tone="accent"
+              icon={Download}
+              spin={saving}
+              disabled={needOldApproval}
+              onClick={() => save(false)}
+            >
               {saving ? '等待系统保存' : '保存 HTML'}
             </Btn>
           </div>
         </footer>
       </div>
     );
+  }
   return (
     <div ref={head} className="handout">
       <div className="ho-compose">
@@ -271,6 +312,7 @@ function Handout({ lesson: l }: { lesson: Lesson }) {
               <option value="all">整节课</option>
               <option value="picked">仅已选 · {ids.size}</option>
               <option value="star">仅收藏</option>
+              {!!responses.size && <option value="corrections">仅本人订正</option>}
               {pages.map((p) => (
                 <option key={p} value={p}>
                   P{p + 1}
@@ -284,18 +326,22 @@ function Handout({ lesson: l }: { lesson: Lesson }) {
           </div>
           <div ref={list} className="ho-rows">
             {rows.length ? (
-              rows.slice(current * pageSize, (current + 1) * pageSize).map(({ n, page: p }) => (
-                <label key={n.id} className={ids.has(n.id) ? 'chosen' : ''}>
-                  <input type="checkbox" checked={ids.has(n.id)} onChange={() => select(n.id)} />
-                  <span>
-                    <small>
-                      P{p + 1} · {stamp(n.time)} · {noteLabels[n.type]} {picture(n) && <Image size={14} />}{' '}
-                      {n.star && <Star size={13} />}
-                    </small>
-                    <span className="clamp">{n.text || noteLabels[n.type]}</span>
-                  </span>
-                </label>
-              ))
+              rows
+                .slice(current * pageSize, (current + 1) * pageSize)
+                .map(({ n, page: p, kind, old, pair }) => (
+                  <label key={n.id} className={ids.has(n.id) ? 'chosen' : ''}>
+                    <input type="checkbox" checked={ids.has(n.id)} onChange={() => select(n.id)} />
+                    <span>
+                      <small>
+                        P{p + 1} · {stamp(n.time)} · <b className={old ? 'ho-old' : ''}>{kind}</b>
+                        {pair && <span>对照 {pair}</span>}
+                        {picture(n) && <Image size={14} />}
+                        {n.star && <Star size={13} />}
+                      </small>
+                      <span className="clamp">{n.text || kind}</span>
+                    </span>
+                  </label>
+                ))
             ) : (
               <div className="ho-empty">{scope === 'picked' ? '还没有勾选记录。' : '这部分没有记录。'}</div>
             )}
@@ -324,7 +370,7 @@ function Handout({ lesson: l }: { lesson: Lesson }) {
           <Field label="讲义标题">
             <input value={choices.title} maxLength={96} onChange={(e) => update({ title: e.target.value })} />
           </Field>
-          <p>默认只带标题、所选正文、页码与时间。不附聊天、引用、识别文字或原文件。</p>
+          <p>默认只带标题、所选正文、类型、页码与时间。不附聊天、引用、识别文字或原文件。</p>
           <Toggle
             title="带上照片与手写"
             sub={pictures ? pictures + ' 张配图，重绘后移除原图元数据。' : '先选带图片的记录。'}
@@ -386,6 +432,14 @@ function Handout({ lesson: l }: { lesson: Lesson }) {
                 ' 条记录' +
                 (draft.images.size ? ' · ' + draft.images.size + ' 张配图' : '')
               : '勾选记录后，先预览再保存。'}
+          {!!old.length && (
+            <span className="ho-old">
+              含 {old.length} 条旧记
+              <button type="button" className="link" onClick={dropOld}>
+                取消勾选旧记
+              </button>
+            </span>
+          )}
         </span>
         <Btn icon={Eye} tone="accent" onClick={build} disabled={!draft || needApproval}>
           预览讲义

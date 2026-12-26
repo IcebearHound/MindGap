@@ -10,11 +10,15 @@ const clean = (s: string) =>
     .replace(/[。！!.]$/, '');
 const header =
   /^(?:\*\*(?:第[一二三]问|判断依据|对照结果|原文例子|课件 P\d+|(?:笔记|批注|照片|转写) [\d:]+)\*\*\n)+/;
-export type Claim = { text: string; after?: string; source?: Source; index: number };
+export type Claim = { label?: string; text: string; after?: string; source?: Source; index: number };
 export function claimLinks(h: Pick<Turn, 'mode' | 'answer' | 'refs'>) {
+  const reading =
+    /^(?:笔记核对|课堂对读)(?: · |$)/.test(h.mode) ||
+    (/^资料不足(?: · |$)/.test(h.mode) && h.answer.includes('**尚缺依据**'));
+  const minimum = reading ? 1 : 2;
   if (
-    !/^(?:原句答疑|资料不足|出处对照)(?: · |$)/.test(h.mode) ||
-    h.refs.length < 2 ||
+    !/^(?:原句答疑|资料不足|出处对照|笔记核对|课堂对读)(?: · |$)/.test(h.mode) ||
+    h.refs.length < minimum ||
     h.mode.includes('启发')
   )
     return;
@@ -33,12 +37,15 @@ export function claimLinks(h: Pick<Turn, 'mode' | 'answer' | 'refs'>) {
     const hit = variants.findIndex((set) => set.has(quote));
     if (hit < 0 || variants.some((set, i) => i !== hit && set.has(quote))) return { text, index: -1 };
     used.add(hit);
+    const leading = text.match(header)?.[0] ?? '';
+    const tag = reading && /^\*\*(课件|笔记|转写|批注|照片) /.test(leading);
     return {
-      text: (text.match(header)?.[0] ?? '') + body,
+      ...(tag ? { label: leading.slice(2, -3) } : {}),
+      text: tag ? body : leading + body,
       after: lines.join('\n'),
       source: h.refs[hit],
       index: hit,
     };
   });
-  return used.size >= 2 ? { claims, complete: used.size === h.refs.length } : undefined;
+  return used.size >= minimum ? { claims, complete: used.size === h.refs.length } : undefined;
 }

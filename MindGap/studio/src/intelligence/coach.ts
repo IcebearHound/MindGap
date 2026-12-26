@@ -9,6 +9,7 @@ import { turnVoice, type OneTurn } from './voice.ts';
 import { finishReteach, isReteach, reteachPlan, retryMaterial, type Reteach } from './reteach.ts';
 import { reply, shortHandout } from '../grounding/reply.ts';
 import { locate, studyText } from '../grounding/retrieve.ts';
+import { checkedSource, revisions } from '../core/corrections.ts';
 import { originalNote } from '../grounding/collect.ts';
 import { checksCount, countRule, modelOrGuide } from './generation.ts';
 
@@ -38,6 +39,7 @@ export type Prompt = {
   parentId?: string | null;
   once?: OneTurn;
   note?: string;
+  checkNote?: boolean;
   hint?: boolean;
   reteach?: Reteach;
   material?: string;
@@ -141,7 +143,8 @@ export async function teach(params: Prompt): Promise<{ turn: Turn; warning?: str
       question: parent.question,
       page: parent.page,
       time: parent.time,
-      note: parent.note,
+      note: checkedSource(parent)?.note ?? parent.note,
+      checkNote: !!checkedSource(parent),
       material: retryMaterial(l, parent),
       parentId: original.parentId,
       purpose: 'qa',
@@ -168,7 +171,7 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
       ? parent.refs[0]
       : undefined;
   const q = question.trim();
-  const task = !supplement && parseExample(q);
+  const task = !supplement && !params.checkNote && parseExample(q);
   if (task) {
     signal?.throwIfAborted();
     onStage?.('按题目条件独立复算…');
@@ -201,6 +204,9 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
     hint,
     context,
     previous,
+    previousRefs: parent?.refs,
+    note,
+    checkNote: params.checkNote,
     material,
     resolved: true,
   };
@@ -210,11 +216,13 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
   const session = searchSession(signal, keywords.signal);
   onStage?.('在本机查找课件和原声…', useKeywords);
   const query = excerpt((supplement || pageRequest ? slide.title + ' ' + context + ' ' : '') + q, 175);
-  const study = !supplement && !l.sample && !hint;
+  const study = !supplement && (!l.sample || params.checkNote) && !hint;
+  const checked = params.checkNote && note && l.notes.find((n) => n.id === note);
+  const terms = checked ? excerpt(checked.text, 175) : query;
   const found = compact
     ? { choices: compact, matched: true }
     : study
-      ? await locate(l, page, q, query, !material, signal, session)
+      ? await locate(l, page, q, terms, !material && !params.checkNote, signal, session)
       : await findEvidence([l], query, { lesson: l.id, page }, 6, studyText(), session);
   const { choices, matched } = found;
   signal?.throwIfAborted();
@@ -224,7 +232,7 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
   ).slice(0, 4);
   if (!refs.some((r) => r.page === page) && primary.quote) refs.push(primary);
   const notes = notesAt(l, page)
-    .filter(originalNote)
+    .filter((n) => originalNote(n) && !revisions(l).current.has(n.id))
     .map((n) => ({
       time: n.time,
       text: [n.text, n.ocr].filter(Boolean).join(' '),
@@ -240,7 +248,8 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
     question: (hint ? '只给提示。' : '') + q,
   };
   let answer = '',
-    mode = keywords.signal.aborted || (!supplement && hint) ? '语义导学' : engineName(profile);
+    mode =
+      params.checkNote || keywords.signal.aborted || (!supplement && hint) ? '语义导学' : engineName(profile);
   if (mode !== '语义导学') {
     const small = profile.model === '@qwen';
     const count = profile.depth === '简短' ? 65 : profile.depth === '详细' ? 265 : 150;
@@ -323,9 +332,10 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
     onStage?.('根据本页依据整理…');
     if (supplement) answer = tutor.supplement(base);
     else {
-      const built = exampleGuide(l, q, profile, !!hint);
+      const built = !params.checkNote && exampleGuide(l, q, profile, !!hint);
       if (built) answer = built;
       else if (
+        !params.checkNote &&
         l.sample === 'sql' &&
         (/\bCOUNT\b|重修|课程号|左连接|去重|分组|查询|\bNULL\b|\bJOIN\b|聚合|借阅|选课|续借|书目|空值|这页|提示|继续|例子|对比|一次|多算/i.test(
           q,
@@ -371,7 +381,7 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
       question: q,
       answer,
       day: today(),
-      note,
+      note: mode.startsWith('笔记核对') ? (refs[0]?.note ?? note) : note,
       refs,
       createdAt: new Date().toISOString(),
       mode: mode + ' · ' + profile.style + ' · ' + profile.depth,

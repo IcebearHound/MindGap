@@ -21,14 +21,20 @@ import {
   assess,
   challenge,
   dueCards,
-  evidence,
   fromSource,
   isObjective,
   nextVariant,
   proofLabel,
 } from '../core/practice.ts';
-import { draftCard, reviseCard, type CardEntry } from '../core/cardBack.ts';
-import { BackField, CardCheck } from '../ui/CardCheck.tsx';
+import {
+  backCorrection,
+  draftCard,
+  reviewEvidence,
+  reviseCard,
+  sameBack,
+  type CardEntry,
+} from '../core/cardBack.ts';
+import { BackField, CardCheck, saveCardEdit } from '../ui/CardCheck.tsx';
 import { ObjectiveStep, QuestionPanel } from '../ui/Questions.tsx';
 import { findLesson, type Lesson, type Card, type Note, type Attempt } from '../core/model.ts';
 import { clock, relativeDay, today } from '../core/time.ts';
@@ -228,11 +234,12 @@ function editCard(l: Lesson, c: Card, fresh = false) {
         const question = String(form.get('question')).trim(),
           answer = String(form.get('answer')).trim(),
           due = String(form.get('due'));
-        const card = reviseCard(l, c, question, answer, due);
-        change(l.id, (x) => {
-          if (fresh) x.cards.push(card);
-          else x.cards = x.cards.map((old) => (old.id === card.id ? card : old));
-        });
+        if (fresh) {
+          const card = reviseCard(l, c, question, answer, due);
+          change(l.id, (x) => {
+            if (!x.cards.some((old) => old.id === card.id)) x.cards.push(card);
+          });
+        } else saveCardEdit(l, c, question, answer, due);
         toast((fresh ? '已加入' : '已更新') + ' · ' + relativeDay(due) + '复习', 'ok', {
           label: '查看',
           fn: () => go('review'),
@@ -253,7 +260,10 @@ function editCard(l: Lesson, c: Card, fresh = false) {
       <Field label={c.topic ? '知识点' : '合上原文时看到的问题'}>
         <textarea rows={2} data-focus required maxLength={1800} name="question" defaultValue={c.question} />
       </Field>
-      <BackField card={c} />
+      <BackField card={c} l={l} />
+      {!fresh && backCorrection(l, c) && (
+        <small className="sub">关联笔记有订正。改写卡背后，会从所选日期重新复习，下次注明已查看答案。</small>
+      )}
       <Field label="复习日期">
         <input type="date" name="due" required defaultValue={c.due} />
       </Field>
@@ -287,15 +297,28 @@ function Challenge({ id, card }: { id: string; card: string }) {
     c = l.cards.find((x) => x.id === card)!;
   // Keep the actual variant after grading; the self-review editor may only
   // change the back of the current card.
-  const [initial] = useState(() => challenge(l, c));
+  const [{ initial, pending }] = useState(() => ({
+    initial: challenge(l, c),
+    pending: !!backCorrection(l, c),
+  }));
   const task = initial.options ? initial : challenge(l, c);
+  const stale = backCorrection(l, c)?.stale;
+  const revised = pending && !sameBack(c, initial.explanation) && c.support === 'solution';
   const [selected, select] = useState(-1),
     [draft, setDraft] = useState(''),
     [hint, showHint] = useState(c.support === 'hint'),
     [reveal, setReveal] = useState(false);
   const [result, setResult] = useState<ReturnType<typeof assess>>();
   function grade(correct: boolean) {
-    if (result) return;
+    const live = getLesson(id);
+    if (
+      result ||
+      revised ||
+      live.attempts !== l.attempts ||
+      !live.cards.includes(c) ||
+      backCorrection(live, c)?.stale
+    )
+      return;
     const record = assess(c, task, task.options?.[selected] ?? draft, correct, hint);
     update((d) => {
       const source = findLesson(d, id);
@@ -466,15 +489,42 @@ function Challenge({ id, card }: { id: string; card: string }) {
       {reveal ? (
         <>
           <CardCheck l={l} c={c} reply={draft} />
-          <small className="sub">按翻开前的回答自评，不计入客观题答对数。</small>
-          <div className="between wrap">
-            <Btn onClick={() => grade(false)} icon={RotateCcw}>
-              有遗漏
-            </Btn>
-            <Btn tone="accent" onClick={() => grade(true)} icon={Check}>
-              {c.support === 'solution' ? '看过答案后能解释' : hint ? '提示后能解释' : '能独立解释'}
-            </Btn>
-          </div>
+          {revised ? (
+            <>
+              <small role="status" className="sub">
+                已更新卡背，今天重练。本次回答不计自评。
+              </small>
+              <div className="between wrap">
+                <Btn onClick={() => close(key)}>完成</Btn>
+                <Btn
+                  tone="accent"
+                  icon={RotateCcw}
+                  onClick={() => {
+                    close(key);
+                    practice(l, c);
+                  }}
+                >
+                  重新练习
+                </Btn>
+              </div>
+            </>
+          ) : stale ? (
+            <small className="sub">
+              {c.archived ? '请先恢复复习卡，再采用订正。' : '旧卡背暂不自评。请先采用订正或手动修改。'}
+            </small>
+          ) : (
+            <>
+              <small className="sub">按翻开前的回答自评，不计入客观题答对数。</small>
+              <div className="between wrap">
+                <Btn onClick={() => grade(false)} icon={RotateCcw}>
+                  有遗漏
+                </Btn>
+                <Btn tone="accent" onClick={() => grade(true)} icon={Check}>
+                  {c.support === 'solution' ? '看过答案后能解释' : hint ? '提示后能解释' : '能独立解释'}
+                </Btn>
+              </div>
+            </>
+          )}
         </>
       ) : (
         <div className="between wrap">
@@ -503,11 +553,13 @@ function CardInfo({ id, card }: { id: string; card: string }) {
     l = findLesson(w, id),
     c = l.cards.find((c) => c.id === card)!;
   const log = l.attempts.filter((a) => a.card === card).reverse();
+  const [compare, setCompare] = useState(false);
+  const correction = backCorrection(l, c);
   return (
     <div className="stack">
       <div className="row wrap">
         <Badge tone={l.tone}>{l.course}</Badge>
-        <Badge tone="gray">{evidence(l, c)}</Badge>
+        <Badge tone={correction ? 'peach' : 'gray'}>{reviewEvidence(l, c)}</Badge>
         <span className="grow" />
         <IconBtn
           label={c.archived ? '恢复复习卡' : '移出队列'}
@@ -529,6 +581,14 @@ function CardInfo({ id, card }: { id: string; card: string }) {
         />
       </div>
       <h2>{c.question}</h2>
+      {correction && (
+        <>
+          <Btn tone="soft" aria-expanded={compare} onClick={() => setCompare(!compare)}>
+            {compare ? '收起对照' : '对照卡背和我的订正'}
+          </Btn>
+          {compare && <CardCheck l={l} c={c} compare />}
+        </>
+      )}
       <Row
         icon={BookOpen}
         title={l.slides[c.page].title}
@@ -536,7 +596,14 @@ function CardInfo({ id, card }: { id: string; card: string }) {
         onClick={() => openLesson(l, { page: c.page, time: c.time })}
       />
       <div className="actions">
-        <Btn icon={BrainCircuit} tone="accent" onClick={() => practice(l, c)}>
+        <Btn
+          icon={BrainCircuit}
+          tone="accent"
+          onClick={() => {
+            setCompare(false);
+            practice(l, c);
+          }}
+        >
           开始练习
         </Btn>
         <Btn icon={CalendarPlus} onClick={() => addReview(l, c)}>
@@ -633,7 +700,7 @@ export function ReviewList({
               <b className="cut">{c.question}</b>
               <small className="cut">
                 {l.course} · P{c.page + 1} ·{' '}
-                {c.sample && !l.attempts.some((a) => a.card === c.id) ? '示例' : evidence(l, c)}
+                {c.sample && !l.attempts.some((a) => a.card === c.id) ? '示例' : reviewEvidence(l, c)}
               </small>
             </div>
           </button>

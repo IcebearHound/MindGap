@@ -13,6 +13,10 @@ export type GuideInput = {
   resolved?: boolean;
   context?: string;
   previous?: Source;
+  // Addresses only. A new answer must recover the text from the current lesson.
+  previousRefs?: Source[];
+  note?: string;
+  checkNote?: boolean;
   material?: string;
 };
 export type Guide = { answer: string; refs: Source[] };

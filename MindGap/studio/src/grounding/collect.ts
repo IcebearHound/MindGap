@@ -1,3 +1,4 @@
+import { revisions } from '../core/corrections.ts';
 import type { Source, Note } from '../core/model.ts';
 import { pageAt, pageOf, timeline } from '../core/timeline.ts';
 import { citation, type Material } from '../intelligence/search/passages.ts';
@@ -91,7 +92,9 @@ export function* definitionLines(title: string, text: string) {
 export const originalNote = (note: Note) =>
   !['question', 'ai', 'recall'].includes(note.type) && !(note.type === 'quote' && note.refs?.length);
 
-export function collect(input: GuideInput, q: Request) {
+// For cross-source questions, inspect whole local passages around the few
+// strongest page hits; one caption hit is not a substitute for the slide.
+export function collect(input: GuideInput, q: Request, nearby?: ReadonlySet<number>) {
   const { lesson: l, page } = input;
   const rows = timeline(l);
   const refs = input.refs
@@ -99,7 +102,11 @@ export function collect(input: GuideInput, q: Request) {
     .filter((r) => r.lesson === l.id && l.slides[r.page] && r.quote.trim() && (q.name || r.page === page));
   const result: Passage[] = [];
   const seen = new Set<string>();
-  const places = new Set([page, ...refs.filter((r) => r.kind === '课件').map((r) => r.page)]);
+  const places = new Set([
+    page,
+    ...(nearby ?? []),
+    ...refs.filter((r) => r.kind === '课件').map((r) => r.page),
+  ]);
   const weak = (n: number) =>
     l.slides.length > 1 && (rows[n].method === 'estimate' || rows[n].confidence < 0.55);
 
@@ -107,9 +114,10 @@ export function collect(input: GuideInput, q: Request) {
     const text = owner.text;
     if (!text || (!q.name && warnings.length)) return;
     const matches = fields.filter((r) => text.includes(r.quote));
-    if (where !== page && !matches.length) return;
+    const local = where === page || nearby?.has(where);
+    if (!local && !matches.length) return;
     const ranges: Array<[number, number]> = [];
-    if (where === page) ranges.push([0, 'page' in owner ? 5000 : 650]);
+    if (local) ranges.push([0, 'page' in owner ? 5000 : 650]);
     for (const needle of [q.selected, q.name, ...(q.pair ?? []), ...matches.map((r) => r.quote)]) {
       if (!needle) continue;
       const at = text.indexOf(needle);
@@ -161,9 +169,10 @@ export function collect(input: GuideInput, q: Request) {
       [],
     );
   }
+  const corrected = q.wanted === '笔记' ? undefined : revisions(l).current;
   let notes = 0;
   for (const note of l.notes) {
-    if (!originalNote(note)) continue;
+    if (!originalNote(note) || corrected?.has(note.id)) continue;
     const picks = refs.filter((r) => r.note === note.id);
     if (!picks.length && notes >= 18) continue;
     const where = pageOf(l, note);
@@ -175,16 +184,19 @@ export function collect(input: GuideInput, q: Request) {
     if (note.ocr) read({ ...owner, text: note.ocr }, where, picks, [...warnings, '识别文字请对照原图']);
   }
   const times = new Set(refs.filter((r) => r.kind === '转写').map((r) => r.time));
-  let cues = 0;
+  const counts = new Map<number, number>();
+  const planned = new Set([page, ...(nearby ?? [])]);
   for (const cue of l.cues) {
     const picked = times.has(cue.start);
-    if (cues >= 32 && !picked) continue;
+    if (!picked && !planned.size) continue;
     const where = pageAt(l, cue.start);
-    if (where !== page && !picked) continue;
+    if (!picked && !planned.has(where)) continue;
     const warnings = weak(where) ? ['转写与页码的对应较弱'] : [];
     if (cue.origin === 'asr') warnings.push('自动转写尚未逐句校订');
     if (!q.name && warnings.length) continue;
-    cues++;
+    const count = (counts.get(where) ?? 0) + 1;
+    counts.set(where, count);
+    if (count >= (where === page ? 32 : 12)) planned.delete(where);
     read(
       { lesson: l, cue, text: cue.text, title: '' },
       where,

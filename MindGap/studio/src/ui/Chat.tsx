@@ -49,8 +49,10 @@ import { AnnotatedAnswer, Citations } from './Citations.tsx';
 import { resolveCitation } from './citation.ts';
 import { claimLinks } from './claimLinks.ts';
 import { GapActions } from './GapActions.tsx';
+import { checkedSource, revisions } from '../core/corrections.ts';
 import { ResponseAction } from './AnswerDraft.tsx';
 import { ConditionalCheck } from '../conditional/Check.tsx';
+import { RingCheck } from '../ring/Check.tsx';
 import {
   Btn,
   IconBtn,
@@ -78,6 +80,7 @@ type AskOptions = {
   material?: string;
   time?: number;
   supplement?: boolean;
+  checkNote?: boolean;
 };
 const drafts = new WeakMap<Lesson['slides'][number], { text: string; hint: boolean; once?: OneTurn }>();
 export function ask(l: Lesson, page: number, initial = '', opts: AskOptions = {}) {
@@ -85,7 +88,15 @@ export function ask(l: Lesson, page: number, initial = '', opts: AskOptions = {}
   const p = currentPlace(l);
   const t = opts.time ?? (p.page === page ? p.time : timeline(l)[page].start);
   sheet(
-    opts.reteach ? '同题重讲' : opts.supplement ? '对照课堂补记' : opts.parentId ? '继续追问' : '课堂讲解',
+    opts.checkNote
+      ? '核对笔记'
+      : opts.reteach
+        ? '同题重讲'
+        : opts.supplement
+          ? '对照课堂补记'
+          : opts.parentId
+            ? '继续追问'
+            : '课堂讲解',
     <Composer id={l.id} page={page} start={initial} options={{ ...opts, time: t }} />,
     'm',
   );
@@ -139,7 +150,8 @@ export function QuestionReturn({
     if (!valid) setClosed(true);
   }, [valid]);
   if (!valid) return null;
-  const label = note ? '回到作答' : '回到提问';
+  const revised = owner && note && revisions(owner).responses.has(note.id);
+  const label = revised ? '回到订正' : note ? '回到作答' : '回到提问';
   return (
     <div className="question-return">
       <button
@@ -157,7 +169,7 @@ export function QuestionReturn({
       </button>
       <IconBtn
         icon={X}
-        label={note ? '收起作答入口' : '收起提问入口'}
+        label={revised ? '收起订正入口' : note ? '收起作答入口' : '收起提问入口'}
         size={16}
         onClick={() => setClosed(true)}
       />
@@ -294,6 +306,8 @@ export function Composer({
   const w = useData(),
     l = w.lessons.find((x) => x.id === id)!;
   const slide = l.slides[page];
+  const noteToCheck = options.checkNote && l.notes.find((n) => n.id === options.note);
+  const prefs = options.checkNote ? { ...w.prefs, model: '' } : w.prefs;
   const draft = inline ? drafts.get(slide) : undefined;
   const [q, setQ] = useState(draft?.text ?? start),
     [busy, setBusy] = useState<Pending>(),
@@ -325,13 +339,9 @@ export function Composer({
     if (q.trim() || hint || once) drafts.set(slide, { text: q, hint, once });
     else drafts.delete(slide);
   }, [inline, slide, q, hint, once]);
-  const {
-    profile,
-    why,
-    hint: guiding,
-  } = turnVoice(w.prefs, l, page, options.supplement ? '' : q, hint, once);
+  const { profile, why, hint: guiding } = turnVoice(prefs, l, page, options.supplement ? '' : q, hint, once);
   const preset = !options.supplement && !q && examplePrompt(l.sample, slide.title, slide.text);
-  const task = !options.supplement && parseExample(q);
+  const task = !options.supplement && !options.checkNote && parseExample(q);
   function fill(text: string) {
     setQ((current) => current || text);
     input.current?.focus();
@@ -371,10 +381,11 @@ export function Composer({
         page,
         time,
         question,
-        prefs: w.prefs,
+        prefs,
         once,
         parentId: options.parentId,
         note: options.note,
+        checkNote: options.checkNote,
         hint,
         reteach: retry,
         material: options.material,
@@ -545,6 +556,12 @@ export function Composer({
           <span className="cut">{slide.title}</span>
         </div>
       )}
+      {noteToCheck && (
+        <div className="audit-excerpt">
+          <small>待核对 · 原笔记</small>
+          {noteToCheck.text}
+        </div>
+      )}
       {options.supplement ? (
         <Callout icon={NotebookPen}>
           只对照本页原文、课堂转写和笔记。可先核对引用并修改，再决定是否保存。
@@ -555,7 +572,7 @@ export function Composer({
             <textarea
               ref={input}
               aria-label="你的问题"
-              data-focus={!inline ? true : undefined}
+              data-focus={!inline && !noteToCheck ? true : undefined}
               rows={inline ? 3 : 4}
               placeholder="这一步为什么成立？也可以留空，直接讲解本页…"
               value={q}
@@ -661,7 +678,13 @@ export function Composer({
       <ErrorLine message={error} />
       {!inline && (
         <Btn onClick={runTask} tone="accent" icon={Sparkles}>
-          {options.supplement ? '生成补记建议' : guiding ? '给我一个提示' : '生成讲解'}
+          {options.supplement
+            ? '生成补记建议'
+            : guiding
+              ? '给我一个提示'
+              : options.checkNote
+                ? '对照课堂原文'
+                : '生成讲解'}
         </Btn>
       )}
       {inline && (
@@ -696,6 +719,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
     return <Empty title="这条分支已移除">{restart && <Btn onClick={restart}>返回提问</Btn>}</Empty>;
   const children = l.history.filter((c) => c.parentId === id);
   const example = h.mode.startsWith('条件复算') ? parseExample(h.question) : undefined;
+  const audit = checkedSource(h);
   const gap = h.mode.startsWith('资料不足') || h.mode.startsWith('出处对照');
   const retry = !gap && h.help === '没看懂' ? reteachPlan(l, h, w.prefs) : undefined;
   const original = isReteach(h) && l.history.find((t) => t.id === h.parentId);
@@ -771,6 +795,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
         </Btn>
       )}
       <ConditionalCheck lesson={l} turn={h} />
+      <RingCheck lesson={l} turn={h} />
       <Citations refs={h.refs} lesson={lesson} turn={h.id} folded={links?.complete} />
       {gap ? (
         <GapActions lesson={l} turn={h} />
@@ -785,43 +810,47 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
             >
               追问
             </Btn>
-            <Btn
-              icon={NotebookPen}
-              small
-              onClick={() => {
-                change(lesson, (x) =>
-                  x.notes.push({
-                    id: uid(),
-                    created: today(),
-                    updated: Date.now(),
-                    time: h.time,
-                    pinnedPage: l.audio && pageAt(l, h.time) === h.page ? undefined : h.page,
-                    type: 'quote',
-                    text: h.question + '\n' + h.answer,
-                    star: false,
-                    refs: h.refs,
-                  }),
-                );
-                toast('已记在 P' + (h.page + 1) + ' 的课堂笔记中。');
-              }}
-            >
-              摘录
-            </Btn>
-            <Btn
-              icon={Plus}
-              small
-              onClick={() =>
-                makeCard(l, h.page, {
-                  question: h.question,
-                  answer: h.answer,
-                  basis: { kind: 'turn', refs: h.refs },
-                  time: h.time,
-                  note: l.notes.find((n) => n.id === h.note),
-                })
-              }
-            >
-              复习卡
-            </Btn>
+            {!audit && (
+              <>
+                <Btn
+                  icon={NotebookPen}
+                  small
+                  onClick={() => {
+                    change(lesson, (x) =>
+                      x.notes.push({
+                        id: uid(),
+                        created: today(),
+                        updated: Date.now(),
+                        time: h.time,
+                        pinnedPage: l.audio && pageAt(l, h.time) === h.page ? undefined : h.page,
+                        type: 'quote',
+                        text: h.question + '\n' + h.answer,
+                        star: false,
+                        refs: h.refs,
+                      }),
+                    );
+                    toast('已记在 P' + (h.page + 1) + ' 的课堂笔记中。');
+                  }}
+                >
+                  摘录
+                </Btn>
+                <Btn
+                  icon={Plus}
+                  small
+                  onClick={() =>
+                    makeCard(l, h.page, {
+                      question: h.question,
+                      answer: h.answer,
+                      basis: { kind: 'turn', refs: h.refs },
+                      time: h.time,
+                      note: l.notes.find((n) => n.id === h.note),
+                    })
+                  }
+                >
+                  复习卡
+                </Btn>
+              </>
+            )}
           </div>
           <div className="between feedback">
             <span className="sub small-text">这次讲解</span>
@@ -916,18 +945,30 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
           icon={Trash2}
           label="删除这个分支"
           className="warn"
-          onClick={() =>
-            confirmAction('移除这个问题和后续追问？', '摘录到笔记或复习卡里的文字会保留。', () => {
-              const remove = new Set([id]);
-              for (const t of getLesson(lesson).history)
-                if (t.parentId && remove.has(t.parentId)) remove.add(t.id);
-              change(l.id, (x) => {
-                x.history = x.history.filter((t) => !remove.has(t.id));
-              });
-              dismiss();
-              restart?.();
-            })
-          }
+          onClick={() => {
+            const branch = (l: Lesson) => {
+              const ids = new Set([id]);
+              for (const t of l.history) if (t.parentId && ids.has(t.parentId)) ids.add(t.id);
+              return ids;
+            };
+            const previous = getLesson(lesson);
+            const remove = branch(previous);
+            const correcting = [...revisions(previous).responses.values()].some((t) => remove.has(t.id));
+            confirmAction(
+              '移除这个问题和后续追问？',
+              correcting
+                ? '订正和原笔记的文字会保留，但将失去关联。原笔记会重新参与讲解，旧卡也将不再提示订正。'
+                : '摘录到笔记或复习卡里的文字会保留。',
+              () => {
+                if (getLesson(lesson) !== previous) return toast('课堂已变化，请重新确认删除。', 'info');
+                change(l.id, (x) => {
+                  x.history = x.history.filter((t) => !remove.has(t.id));
+                });
+                dismiss();
+                restart?.();
+              },
+            );
+          }}
         />
       </div>
     </div>

@@ -180,7 +180,11 @@ export function requirement(question: string, q: Request): Need | undefined {
       label: '对「' + recommend + '」的推荐',
       supports: (s) => s.includes(recommend) && /推荐|建议|首选|优先|可选|可以用/.test(s),
     };
-  if (/(?:允许|能|可不可以|可以|能不能|准不准|可否)(?:自带|携带|带(?!来|动|给|走|出|领|入公式))/.test(text))
+  if (
+    /(?:允许|能|可不可以|可以|能不能|准不准|可否)(?:自带|携带|带(?!来|动|给|走|出|领|入公式|着?我(?:们)?(?:一起)?(?:算|做|看|读|学|过|推|理解|分析|复习|练|想|梳理|走一遍|操作)))/.test(
+      text,
+    )
+  )
     return {
       label: '是否允许携带的规定',
       supports: (s) => /携带|带入|带进|带上|自带|禁带|(?:可以|能|不准|允许|不得)带|开卷|闭卷/.test(s),

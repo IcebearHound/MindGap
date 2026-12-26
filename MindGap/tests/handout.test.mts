@@ -57,6 +57,91 @@ const chosen = (ids: string[], options: Partial<Choices> = {}): Choices => ({
   ...options,
 });
 
+function correct(l: Lesson, old: Note, id: string, text: string) {
+  const response = { turn: 'privateCheck' + id, question: 'privatePrompt' };
+  l.history.push({
+    id: response.turn,
+    parentId: null,
+    page: 0,
+    time: old.time,
+    question: response.question,
+    answer: 'privateExplanation',
+    day,
+    createdAt: day,
+    mode: '笔记核对 · privateMode',
+    refs: [
+      {
+        kind: '笔记',
+        lesson: l.id,
+        note: old.id,
+        page: 0,
+        time: old.time,
+        label: 'privateOwner',
+        quote: old.text,
+      },
+    ],
+  });
+  l.notes.push({ ...note(id, 72), type: 'recall', response, text });
+}
+
+test('只选订正或只选旧记：不带出另一条的正文、页码、原声或核对过程', () => {
+  const l = sample();
+  const old = l.notes[1];
+  old.text = '结束时立刻停录';
+  correct(l, old, 'privateReply', '多录十秒环境声');
+  const x = plan(l, chosen(['privateReply'], { slides: true, photos: true, audio: true }));
+  assert.deepEqual(
+    x.chapters.map((c) => [c.page, c.point]),
+    [[2, '第三页']],
+  );
+  assert.deepEqual(x.clips, [{ from: 69, to: 84, at: 0 }]);
+  assert.equal(x.images.size, 0);
+  const [reply] = x.chapters[0].notes;
+  assert.equal(reply.kind, '本人订正');
+  assert.equal(reply.text, '多录十秒环境声');
+  assert.equal(reply.pair, undefined);
+  assert.doesNotMatch(JSON.stringify(x), /private|立刻停录/);
+  const y = plan(l, chosen([old.id]));
+  const [before] = y.chapters[0].notes;
+  assert.equal(before.old, true);
+  assert.equal(before.kind, '旧记（已订正）');
+  assert.equal(before.text, old.text);
+  assert.equal(before.pair, undefined);
+  assert.doesNotMatch(JSON.stringify(y), /private|环境声/);
+});
+
+test('跨页对照只给两边都选中的记录编号，多次订正共用一组，其他作答和回忆各自标明', () => {
+  const l = sample();
+  correct(l, l.notes[0], 'a1', 'privateOmitted');
+  correct(l, l.notes[3], 'd1', '第一次订正');
+  correct(l, l.notes[3], 'd2', '第二次订正');
+  l.notes.push(
+    { ...note('r', 72), type: 'recall', response: { turn: 'privateDeleted', question: 'privatePrompt' } },
+    { ...note('s', 72), type: 'recall' },
+  );
+  const x = plan(l, chosen(['d', 'd2', 'd1', 'r', 's']));
+  assert.deepEqual(
+    x.chapters.flatMap((c) => c.notes.map((n) => [n.kind, n.pair])),
+    [
+      ['旧记（已订正）', 1],
+      ['本人订正', 1],
+      ['本人订正', 1],
+      ['本人作答', undefined],
+      ['回忆', undefined],
+    ],
+  );
+  assert.doesNotMatch(JSON.stringify(x), /private/);
+  l.notes = l.notes.map((n) => (n.id === 'd' ? { ...n, text: '原笔记后来改写了' } : n));
+  const y = plan(l, chosen(['d', 'd1']));
+  assert.deepEqual(
+    y.chapters.flatMap((c) => c.notes.map((n) => [n.kind, n.pair])),
+    [
+      ['笔记', undefined],
+      ['本人订正', undefined],
+    ],
+  );
+});
+
 test('最少范围：未勾选不能导出；只取正文、类型和定位，不自动附引文、OCR、照片、录音或课件', () => {
   const l = sample();
   assert.throws(() => plan(l, chosen([])), /勾选/);

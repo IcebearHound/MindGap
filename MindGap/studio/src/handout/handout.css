@@ -1,8 +1,5 @@
 .handout {
-  display: grid;
   gap: 17px;
-}
-.handout:not(.ho-ready) {
   display: flex;
   flex-direction: column;
   max-height: max(255px, calc(min(88dvh, 940px) - 124px));
@@ -51,7 +48,8 @@
 }
 .ho-rows small {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 2px 6px;
   align-items: center;
   color: var(--sub);
   font-size: 0.82rem;
@@ -62,6 +60,22 @@
 }
 .ho-rows label.chosen small {
   color: var(--brand-text);
+}
+.ho-old {
+  display: block;
+  color: var(--bad);
+}
+.ho-old button {
+  margin-left: 10px;
+  min-height: 32px;
+}
+.ho-confirm {
+  padding: 10px 12px;
+  background: var(--badbg);
+  border-radius: 10px;
+  color: var(--fore);
+  font-size: 0.93rem;
+  cursor: pointer;
 }
 .ho-empty {
   padding: 26px 12px;
@@ -135,12 +149,16 @@
   display: block;
   border: 1px solid var(--line);
   border-radius: 13px;
+  min-height: min(220px, 44dvh);
   max-height: min(55dvh, 600px);
   overflow: auto;
   overscroll-behavior: contain;
 }
 .ho-ready {
   gap: 12px;
+}
+.ho-ready > :not(.ho-preview) {
+  flex: none;
 }
 .ho-wait {
   max-width: 580px;
@@ -149,7 +167,7 @@
   padding: 20px 0;
 }
 @media (max-width: 740px) {
-  .handout:not(.ho-ready) {
+  .handout {
     max-height: max(255px, calc(93dvh - 114px - env(safe-area-inset-bottom)));
   }
   .handout,
@@ -166,7 +184,7 @@
     gap: 7px;
   }
   .ho-rows {
-    max-height: 25dvh;
+    max-height: clamp(210px, 36dvh, 300px);
   }
   .ho-rows label {
     padding: 9px;
