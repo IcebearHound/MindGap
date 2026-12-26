@@ -1,7 +1,9 @@
-import { serviceOrigin } from './site.ts';
+import { bridgeFor, serviceOrigin } from './site.ts';
 import type { Bytes } from './codec.ts';
 const env = import.meta.env?.VITE_MINDGAP_API;
 export const endpoint: string = env || serviceOrigin;
+const bridge = bridgeFor(endpoint);
+export const bridgeURL = bridge ? bridge + '/v1/link' : '';
 export class ServiceError extends Error {
   status: number;
   constructor(message: string, status: number) {

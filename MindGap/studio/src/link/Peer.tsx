@@ -6,6 +6,7 @@ import {
   BookOpen,
   Camera,
   Check,
+  Cloud,
   CloudOff,
   Download,
   FileArchive,
@@ -53,7 +54,8 @@ import {
   useLayer,
 } from '../ui/common.tsx';
 import { ReadCode, Code } from '../network/Code.tsx';
-import { endpoint } from '../network/api.ts';
+import { bridgeURL, endpoint } from '../network/api.ts';
+import { bridgePrefix } from './room.ts';
 import { incomingFile } from '../App.tsx';
 import { selectLesson } from '../screens/Library.tsx';
 import { noteEditor, photoNote, Photo, showNote } from '../ui/Notes.tsx';
@@ -136,15 +138,16 @@ export function DirectCard() {
           <MonitorSmartphone size={27} />
         </span>
         <div className="item-text">
-          <h2>设备直传</h2>
-          <small>{ready ? s.status : 'Wi-Fi · 蓝牙'}</small>
+          <h2>设备互联</h2>
+          <small>{ready ? s.status : bridgeURL ? 'Wi-Fi · 蓝牙 · 跨网' : 'Wi-Fi · 蓝牙'}</small>
         </div>
         <Badge tone={ready ? 'jade' : 'iris'}>{ready ? '已连接' : '免账号'}</Badge>
       </div>
       <p className="sub">
         {ready
           ? '在手机上拍照，直接放进电脑正在记录的课堂。也可以互传文件、文字和整节课。'
-          : '手机拍板书，电脑接着记。同一局域网或蓝牙配对，文件直接在两台设备之间传送。'}
+          : '手机拍板书，电脑接着记。同网或蓝牙可直传。' +
+            (bridgeURL ? '两端不在同一网络时，可选加密接力。' : '')}
       </p>
       <div className="actions">
         <Btn tone="accent" icon={ready ? Send : Link2} onClick={openLink}>
@@ -169,7 +172,8 @@ function CountDown({ until }: { until: number }) {
 }
 function PairPanel() {
   const s = useLink();
-  const [channel, choose] = useState<'wifi' | 'bluetooth'>('wifi');
+  const [channel, choose] = useState<'wifi' | 'bluetooth' | 'bridge'>(s.mode === 'offline' ? 'wifi' : s.mode);
+  const crossing = channel === 'bridge';
   const [ble, available] = useState<boolean>();
   const [input, setInput] = useState('');
   const [showJoin, join] = useState(false);
@@ -202,16 +206,21 @@ function PairPanel() {
     const pin = input.trim();
     if (!pin || pin.startsWith('MG1.')) return toast('请使用另一台设备的配对码，不是账号密钥。', 'info');
     if (s.stage === 'display') return void manualResponse(pin);
+    if (crossing) return void startPair('bridge', pin);
+    if (pin.toUpperCase().startsWith(bridgePrefix))
+      return toast('这是跨网接力码。请在两端选择「跨网」。', 'info');
     void startPair(pin.startsWith('MGW1.') ? 'offline' : 'wifi', pin);
   }
   const reader = (answer: boolean) => (
     <div className="stack code-entry">
       <Field
-        label={answer ? '填入另一端的回应码' : '输入配对码'}
+        label={answer ? '填入另一端的回应码' : crossing ? '输入跨网接力码' : '输入配对码'}
         hint={
           answer
             ? '请从加入方复制完整回应码，或拍摄它的二维码。'
-            : '可输入 16 位短码，也可以粘贴 MGW1. 开头的离线邀请。'
+            : crossing
+              ? '请使用「跨网」里生成的四组字符，也可以粘贴完整接力码。'
+              : '可输入 16 位短码，也可以粘贴 MGW1. 开头的离线邀请。'
         }
       >
         <textarea
@@ -226,9 +235,9 @@ function PairPanel() {
           placeholder={answer ? 'MGW1.…' : 'XXXX-XXXX-XXXX-XXXX'}
         />
       </Field>
-      <ReadCode accept={setInput} />
+      <ReadCode accept={setInput} bridge={crossing} />
       <Btn tone="accent" icon={Link2} disabled={!input.trim()} onClick={enter}>
-        {answer ? '核对回应' : '加入连接'}
+        {answer ? '核对回应' : crossing ? '加入跨网接力' : '加入连接'}
       </Btn>
     </div>
   );
@@ -243,6 +252,7 @@ function PairPanel() {
             label="连接方式"
             value={channel}
             onChange={(v) => {
+              if (s.stage === 'error') disconnect();
               choose(v);
               join(false);
               setInput('');
@@ -250,9 +260,48 @@ function PairPanel() {
             options={[
               { id: 'wifi', label: 'Wi-Fi', icon: Wifi },
               { id: 'bluetooth', label: '蓝牙', icon: Bluetooth },
+              ...(bridgeURL ? [{ id: 'bridge' as const, label: '跨网', icon: Cloud }] : []),
             ]}
           />
-          {channel === 'wifi' ? (
+          {crossing ? (
+            <>
+              <Callout icon={ShieldCheck}>
+                <b>校园网不能互访，或手机在用流量？</b>
+                <p>
+                  选择跨网后，资料在设备上加密，由 Cloudflare
+                  临时转发，不保存到账号。两端都要在线，需核对六位数。
+                </p>
+              </Callout>
+              {showJoin ? (
+                <>
+                  {reader(false)}
+                  <Btn tone="quiet" small onClick={() => join(false)}>
+                    返回发起端
+                  </Btn>
+                </>
+              ) : (
+                <div className="peer-start">
+                  <Btn
+                    tone="accent"
+                    icon={QrCode}
+                    onClick={() => {
+                      setInput('');
+                      void startPair('bridge');
+                    }}
+                  >
+                    生成接力码
+                  </Btn>
+                  <Btn icon={ScanLine} onClick={() => join(true)}>
+                    扫码或输码加入
+                  </Btn>
+                </div>
+              )}
+              <small className="sub">
+                每份最多 16 MB。每次接力最多 12 分钟，双向合计 48 MB（含传输开销）。大文件请优先用 Wi-Fi
+                直传。
+              </small>
+            </>
+          ) : channel === 'wifi' ? (
             <>
               <div className="pair-steps">
                 <span>
@@ -351,15 +400,21 @@ function PairPanel() {
       ) : (
         <>
           <div className="between">
-            <Badge icon={s.mode === 'bluetooth' ? Bluetooth : Wifi}>
-              {s.mode === 'bluetooth' ? '蓝牙' : s.mode === 'offline' ? '离线配对' : 'Wi-Fi'}
+            <Badge icon={s.mode === 'bluetooth' ? Bluetooth : s.mode === 'bridge' ? Cloud : Wifi}>
+              {s.mode === 'bluetooth'
+                ? '蓝牙'
+                : s.mode === 'bridge'
+                  ? '跨网接力'
+                  : s.mode === 'offline'
+                    ? '离线配对'
+                    : 'Wi-Fi'}
             </Badge>
             {s.expires && <CountDown until={s.expires} />}
           </div>
           {s.stage === 'confirm' ? (
             <>
               <h3>另一台设备也显示这组数字吗？</h3>
-              <div className="verify-pin" aria-label="核对码">
+              <div className="verify-pin" role="img" aria-label={'核对码 ' + s.token?.split('').join(' ')}>
                 <span>{s.token?.slice(0, 3)}</span>
                 <span>{s.token?.slice(3)}</span>
               </div>
@@ -378,7 +433,9 @@ function PairPanel() {
                       ? '回应码 · 让发起端读取'
                       : s.mode === 'offline'
                         ? '离线邀请 · 让加入端读取'
-                        : '配对码 · 让另一端扫码或输入'
+                        : s.mode === 'bridge'
+                          ? '接力码 · 让另一端扫码或输入'
+                          : '配对码 · 让另一端扫码或输入'
                   }
                 />
               )}
@@ -394,7 +451,9 @@ function PairPanel() {
                 <p className="sub small-text">
                   {s.stage === 'respond'
                     ? '在发起端点「拍摄二维码」或填入回应码。'
-                    : '另一端打开「资料接力 → 连接手机或电脑 → 扫码或输码加入」。'}{' '}
+                    : s.mode === 'bridge'
+                      ? '另一端打开「设备互联 → 跨网 → 扫码或输码加入」。'
+                      : '另一端打开「设备互联 → Wi-Fi → 扫码或输码加入」。'}{' '}
                   {s.status}
                 </p>
               ) : null}
@@ -409,14 +468,21 @@ function PairPanel() {
     </div>
   );
 }
+// A picker, editor or confirmation can outlive the connection that opened it.
+function recipient(pairId: string | undefined) {
+  if (!pairId || pairId !== useLink.getState().pairId) throw Error('连接已改变。请重新选择接收设备。');
+  return link();
+}
 function Connected() {
   const s = useLink();
+  const bridge = s.mode === 'bridge';
   const held = inFlight(s.to);
   useData();
   const target = currentClass();
   const phone =
     isAndroid || (platform === 'web' && matchMedia('(pointer:coarse) and (max-width: 820px)').matches);
-  const capture = () => pick('image/*', (f) => sendPhoto(f), true);
+  const photo = (f: File) => sendPhoto(f, s.pairId);
+  const capture = () => pick('image/*', photo, true);
   function end() {
     if (transferPending())
       return confirmAction(
@@ -433,6 +499,7 @@ function Connected() {
         <Badge tone="jade" icon={ShieldCheck}>
           {s.status} · 加密传输
         </Badge>
+        {bridge && s.expires && <CountDown until={s.expires} />}
         <Btn small tone="quiet" icon={Link2Off} onClick={end}>
           断开
         </Btn>
@@ -463,10 +530,14 @@ function Connected() {
             请手机拍照
           </Btn>
         )}
-        <Btn icon={Image} disabled={held} onClick={() => pick('image/*', sendPhoto)}>
+        <Btn icon={Image} disabled={held} onClick={() => pick('image/*', photo)}>
           传送照片
         </Btn>
-        <Btn icon={FileUp} disabled={held} onClick={() => pick('', (f) => link().offer(f, 'file'))}>
+        <Btn
+          icon={FileUp}
+          disabled={held}
+          onClick={() => pick('', (f) => recipient(s.pairId).offer(f, 'file'))}
+        >
           发送文件
         </Btn>
         <Btn icon={MessageSquare} disabled={held} onClick={sendMemo}>
@@ -490,16 +561,25 @@ function Connected() {
           />
           {s.cameraTarget && (
             <small className="sub">
-              只自动接收单张不超过 16 MB 的 JPG、PNG、WebP，本次连接最多 64 MB。其他内容仍需确认。
+              只自动接收 JPG、PNG、WebP。
+              {s.mode === 'bluetooth'
+                ? '每张最多 6 MB。'
+                : bridge
+                  ? '每张最多 16 MB，计入接力流量。'
+                  : '每张最多 16 MB，本次连接合计最多 64 MB。'}
+              其他内容仍需确认。
             </small>
           )}
         </div>
       )}
       <small className="sub">
         请保持两端在前台。
-        {s.mode === 'bluetooth'
-          ? '每份不超过 6 MB，大图会压缩；发送原件请用「发送文件」。'
-          : '单个文件最多 512 MB。'}{' '}
+        {bridge
+          ? 'Cloudflare 只转发加密内容，每份最多 16 MB，双向合计 48 MB（含开销）。'
+          : s.mode === 'bluetooth'
+            ? '每份不超过 6 MB，大图会压缩。'
+            : '单个文件最多 512 MB。'}
+        照片直传会移除定位和拍摄设备信息，文件名和画面仍可见。「发送文件」保留原件。
       </small>
     </>
   );
@@ -576,6 +656,7 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
   );
 }
 function sendMemo() {
+  const { pairId } = useLink.getState();
   sheet(
     '发送便笺',
     <Form
@@ -585,7 +666,7 @@ function sendMemo() {
       onSubmit={async (fd) => {
         const text = String(fd.get('text')).trim();
         if (!text) throw Error('请先输入便笺。');
-        await link().offer(new File([text], '课堂便笺.txt', { type: 'text/plain' }), 'note');
+        await recipient(pairId).offer(new File([text], '课堂便笺.txt', { type: 'text/plain' }), 'note');
       }}
     >
       <Field label="文字内容">
@@ -596,9 +677,13 @@ function sendMemo() {
 }
 function sendLibrary() {
   if (isBusy()) return toast('请先停止并保存录音。', 'info');
+  const { pairId } = useLink.getState();
   function start(id?: string) {
     const send = () => {
-      task('整理资料', (progress, signal) => sendCourse(id, progress, signal));
+      task('整理资料', (progress, signal) => {
+        recipient(pairId);
+        return sendCourse(id, progress, signal);
+      });
     };
     confirmAction(
       id ? '发送这节课？' : '发送全部学习资料？',

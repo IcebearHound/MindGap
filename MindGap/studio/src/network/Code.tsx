@@ -4,6 +4,7 @@ import { Btn, ErrorLine, useLayer } from '../ui/common.tsx';
 import { exportText, platform } from '../core/native.ts';
 import { close, pick, sheet, toast, ui, work } from '../core/navigation.ts';
 import { useLink } from '../link/session.ts';
+import { bridgePrefix } from '../link/room.ts';
 import { Live } from './scan/Live.tsx';
 import { label, readValue, type Target } from './scan/value.ts';
 
@@ -68,7 +69,7 @@ export function Code({
         <small className="dim">{caption}</small>
         {value.length <= 30 ? (
           <strong className="pair-digits" dir="ltr">
-            {value}
+            {value.startsWith(bridgePrefix) ? value.slice(bridgePrefix.length) : value}
           </strong>
         ) : (
           <textarea
@@ -127,9 +128,11 @@ async function readImage(file: File) {
 export function ReadCode({
   accept,
   credential = false,
+  bridge = false,
 }: {
   accept: (value: string) => void;
   credential?: boolean;
+  bridge?: boolean;
 }) {
   const [busy, set] = useState(false);
   const owner = useLayer();
@@ -139,7 +142,13 @@ export function ReadCode({
   const offer = useLink((s) =>
     !credential && s.mode === 'offline' && s.stage === 'display' ? s.token : undefined,
   );
-  const target: Target = credential ? { kind: 'key' } : offer ? { kind: 'reply', offer } : { kind: 'join' };
+  const target: Target = credential
+    ? { kind: 'key' }
+    : bridge
+      ? { kind: 'bridge' }
+      : offer
+        ? { kind: 'reply', offer }
+        : { kind: 'join' };
   const canScan = platform !== 'android' && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
   useEffect(
     () => () => {
@@ -147,7 +156,7 @@ export function ReadCode({
       if (scanner.current && ui().layers.some((layer) => layer.id === scanner.current))
         close(scanner.current);
     },
-    [offer, credential],
+    [offer, credential, bridge],
   );
   useEffect(() => {
     if (!filled) return;

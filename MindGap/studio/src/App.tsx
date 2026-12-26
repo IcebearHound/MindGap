@@ -17,6 +17,7 @@ import {
   LibraryBig,
   LoaderCircle,
   Mic,
+  MonitorSmartphone,
   NotebookPen,
   PenLine,
   Plus,
@@ -70,7 +71,7 @@ import MapScreen from './screens/Map.tsx';
 import Preferences from './screens/Preferences.tsx';
 import Digest from './screens/Digest.tsx';
 import Transfer, { shareLesson, importPack } from './screens/Transfer.tsx';
-import { LinkShortcut } from './link/Peer.tsx';
+import { LinkShortcut, openLink } from './link/Peer.tsx';
 import { transferPending } from './link/session.ts';
 import { cloudEvents, useCloud } from './network/sync.ts';
 import './styles/frame.css';
@@ -137,6 +138,7 @@ function quickNote() {
   addNote();
 }
 function guide() {
+  const example = data().lessons.find((l) => l.sample === 'sql');
   sheet(
     '使用指南',
     <div className="stack">
@@ -144,21 +146,27 @@ function guide() {
         <GraduationCap size={20} />
         <div>
           <b>第一次用知隙？</b>
-          <p>试着在《聚合与分组》里把第二条选课记录改成空值，再关上课件做一道变式题。</p>
+          <p>
+            {example
+              ? '在《聚合与分组》第 3 页把第二行的课程号改成空值。三种计数中，哪一个变了？'
+              : '课上标记疑问，课后从那一页回听。先导入一份自己的课件，也可以直接录音。'}
+          </p>
         </div>
       </div>
       <div>
-        {data().lessons.some((l) => l.sample === 'sql') && (
+        {example ? (
           <Row
             icon={BookOpen}
             title="体验示例课堂"
-            sub="跟随 75 秒合成录音，查看选课记录与板书"
-            onClick={() =>
-              openLesson(
-                data().lessons.find((l) => l.sample === 'sql')!,
-                { page: 2 },
-              )
-            }
+            sub="跟随 75 秒合成录音，试试换条件和闭卷复习"
+            onClick={() => openLesson(example, { page: 2 })}
+          />
+        ) : (
+          <Row
+            icon={Upload}
+            title="导入自己的课件"
+            sub="PDF、PPTX 或分好页的 Markdown 讲义"
+            onClick={() => importCourse()}
           />
         )}
         <Row
@@ -188,9 +196,15 @@ function guide() {
           onClick={() => go('prefs')}
         />
         <Row
+          icon={MonitorSmartphone}
+          title="手机拍照，电脑收板书"
+          sub="配对后在电脑开启「照片直入本课」。校园网不能互访时，双方可选「跨网」"
+          onClick={openLink}
+        />
+        <Row
           icon={ArrowLeftRight}
           title="从另一台设备继续"
-          sub="带走笔记、课件与练习进度"
+          sub="登录账号同步，或用学习包带走笔记、课件与练习进度"
           onClick={() => go('transfer')}
         />
       </div>

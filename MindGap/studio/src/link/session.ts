@@ -7,22 +7,32 @@ import { platform } from '../core/native.ts';
 import { toast, ui } from '../core/navigation.ts';
 import { clock, sizeOf } from '../core/time.ts';
 import { createOffer, joinOffer } from './wifi/index.ts';
-import { newCode, room } from './room.ts';
+import { bridgePin, bridgePrefix, newCode, room } from './room.ts';
+import { bridgeURL } from '../network/api.ts';
+import { connectBridge } from './bridge/index.ts';
 import { connectWebBle, advertiseBle } from './bluetooth/index.ts';
 import { connectWindowsBle } from './windows/index.ts';
 import { secureLink } from './private.ts';
-import { mailbox, maxSize, type Mailbox, type FileState, type Offer } from './files.ts';
+import {
+  mailbox,
+  maxSize,
+  type Mailbox,
+  type FileState,
+  type Offer,
+  type Transport as Mode,
+} from './files.ts';
+import { preparePhoto } from './photoPrivacy.ts';
 import type { Wire } from './wire.ts';
 
 export type Inbox = {
   file: File;
   offer: Offer;
+  mode: Mode;
   pairId?: string;
   spot?: Spot;
   received: number;
   seen?: boolean;
 };
-type Mode = 'wifi' | 'offline' | 'bluetooth';
 type Link = {
   stage: 'idle' | 'waiting' | 'display' | 'respond' | 'confirm' | 'ready' | 'error';
   mode: Mode;
@@ -75,8 +85,11 @@ export function disconnect(message = '') {
   endPair = undefined;
   confirmCode = undefined;
   acceptManual = undefined;
-  const { inbox } = state();
-  set({ ...empty, stage: message ? 'error' : 'idle', status: message, inbox }, true);
+  const { inbox, mode } = state();
+  set(
+    { ...empty, mode: message ? mode : 'wifi', stage: message ? 'error' : 'idle', status: message, inbox },
+    true,
+  );
 }
 function attach(wire: Wire, op: AbortController, host: boolean) {
   if (currentOp !== op) {
@@ -84,7 +97,8 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
     return;
   }
   clearTimeout(deadline);
-  const ble = state().mode === 'bluetooth';
+  const { mode } = state();
+  const bridgeEnd = mode === 'bridge' ? Date.now() + 12 * 60_000 : undefined;
   let spot: Spot | undefined;
   let admitted = 0,
     auto: string | undefined;
@@ -96,7 +110,7 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
     },
     ready(send) {
       if (currentOp !== op) return;
-      client = mailbox(ble, send, {
+      client = mailbox(mode, send, {
         change(lane, info) {
           if (currentOp !== op) return;
           if (lane === 'from') {
@@ -122,7 +136,7 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
         },
         arrived(offer, file) {
           if (currentOp !== op) return;
-          const entry = { offer, file, pairId: state().pairId, received: Date.now(), spot };
+          const entry = { offer, file, mode, pairId: state().pairId, received: Date.now(), spot };
           spot = undefined;
           set((s) => ({ inbox: [entry, ...s.inbox] }));
           if (auto === offer.id && entry.spot) {
@@ -153,8 +167,8 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
         stage: 'ready',
         pairId: crypto.randomUUID(),
         token: undefined,
-        expires: undefined,
-        status: ble ? '蓝牙已配对' : 'Wi-Fi 已直连',
+        expires: bridgeEnd,
+        status: mode === 'bridge' ? '跨网接力中' : mode === 'bluetooth' ? '蓝牙已配对' : 'Wi-Fi 已直连',
       });
       if (ui().layers.at(-1)?.title !== '设备互联') notify('两台设备已连接，可以互传资料。');
     },
@@ -163,7 +177,7 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
       if (op !== currentOp) return;
       const online = state().stage === 'ready';
       disconnect(reason);
-      if (online) notify('对方已断开。收到的内容仍在收件箱。');
+      if (online) notify((reason || '连接已结束。') + '已接收的内容仍在收件箱。');
     },
   });
   if (currentOp === op) endPair = stop;
@@ -191,7 +205,8 @@ export async function startPair(mode: Mode, input?: string) {
   set({
     mode,
     stage: 'waiting',
-    status: mode === 'bluetooth' ? '请在两端打开蓝牙' : '正在准备直连…',
+    status:
+      mode === 'bluetooth' ? '请在两端打开蓝牙' : mode === 'bridge' ? '正在连接跨网接力…' : '正在准备直连…',
     expires: Date.now() + 180000,
   });
   deadline = window.setTimeout(() => {
@@ -199,7 +214,14 @@ export async function startPair(mode: Mode, input?: string) {
   }, 180000);
   try {
     let wire: Wire;
-    if (mode === 'bluetooth') {
+    if (mode === 'bridge') {
+      if (!bridgeURL || typeof WebSocket === 'undefined') throw Error('当前版本不支持跨网接力。');
+      const pin = host ? newCode() : bridgePin(input!);
+      wire = await connectBridge(bridgeURL, pin, host, signal, () => {
+        if (currentOp === op && host)
+          set({ stage: 'display', token: bridgePrefix + pin, status: '等待另一端加入。' });
+      });
+    } else if (mode === 'bluetooth') {
       wire = await (host ? advertiseBle : platform === 'windows' ? connectWindowsBle : connectWebBle)(
         signal,
         status,
@@ -276,7 +298,7 @@ export async function sendCourse(
   pause();
   const w = snapshot(data(), id);
   const bytes = w.lessons.flatMap((l) => l.files).reduce((sum, a) => sum + a.size, 0);
-  const limit = maxSize(state().mode === 'bluetooth');
+  const limit = maxSize(state().mode);
   if (bytes > limit)
     throw Error(
       '附件共 ' + sizeOf(bytes) + '，超出当前连接的 ' + sizeOf(limit) + ' 上限。请改用 Wi-Fi 或导出学习包。',
@@ -289,33 +311,13 @@ export async function sendCourse(
   });
   await connection.offer(file, id ? 'lesson' : 'library');
 }
-export async function sendPhoto(file: File) {
+export async function sendPhoto(file: File, pairId = state().pairId) {
   const connection = link();
-  if (!/^image\//i.test(file.type) && !/[.](?:jpg|jpeg|webp|png|avif|heic)$/i.test(file.name))
-    throw Error('请选择课堂照片。');
-  if (state().mode === 'bluetooth' && file.size > 360 * 1024) {
-    const image = await createImageBitmap(file).catch(() => {
-      throw Error('无法压缩照片，请改用 Wi-Fi 发送原件。');
-    });
-    try {
-      const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
-      const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(image.width * scale));
-      c.height = Math.max(1, Math.round(image.height * scale));
-      const ctx = c.getContext('2d');
-      if (!ctx) throw Error('无法压缩照片。');
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, c.width, c.height);
-      ctx.drawImage(image, 0, 0, c.width, c.height);
-      const jpeg = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, 'image/jpeg', 0.82));
-      if (jpeg && jpeg.size < file.size) file = new File([jpeg], '课堂照片-蓝牙.jpg', { type: jpeg.type });
-    } finally {
-      image.close();
-    }
-  }
+  if (pairId !== state().pairId) throw Error('连接已改变。请重新选择设备。');
+  const photo = await preparePhoto(file, state().mode === 'bluetooth');
   if (connection !== client) throw Error('连接已改变。请重新选择设备。');
   clearQuestion();
-  return connection.offer(file, 'photo');
+  return connection.offer(photo, 'photo');
 }
 export const inFlight = (s?: FileState) => s?.state === 'waiting' || s?.state === 'progress';
 export const transferPending = () => inFlight(state().to) || inFlight(state().from);

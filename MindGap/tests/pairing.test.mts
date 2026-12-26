@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
-import { mailbox, type FileState } from '../studio/src/link/files.ts';
+import { limitOf, mailbox, type Transport, type FileState } from '../studio/src/link/files.ts';
 import { secureLink, type PrivateEvents } from '../studio/src/link/private.ts';
 import type { Wire } from '../studio/src/link/wire.ts';
 import { fresh } from '../studio/src/network/codec.ts';
@@ -12,7 +12,7 @@ async function until(predicate: () => unknown, ms = 5000) {
     await wait(3);
   }
 }
-function duo() {
+function duo(mode: Transport = 'wifi') {
   const wires: Wire[] = [],
     rx: ((packet: Uint8Array) => void)[] = [],
     close: ((s?: string) => void)[] = [];
@@ -54,7 +54,7 @@ function duo() {
       confirm[i] = tap;
     },
     ready(send) {
-      mail[i] = mailbox(false, send, {
+      mail[i] = mailbox(mode, send, {
         change(_, s) {
           lanes[i].push(s);
         },
@@ -122,6 +122,27 @@ test('拒绝和中途断开不会产生残件，再次可发；重复的受保�
   await until(() => end[0] && end[1]);
   assert.equal(letters[0].length, 0);
 });
+test('直传和中转各有上限；跨网大文件在本机停止，不触发对方邀请', async () => {
+  const mb = 1024 * 1024;
+  assert.equal(limitOf('library', 'wifi'), 512 * mb);
+  assert.equal(limitOf('photo', 'offline'), 50 * mb);
+  assert.equal(limitOf('photo', 'bluetooth'), 6 * mb);
+  assert.equal(limitOf('photo', 'bridge'), 16 * mb);
+  assert.equal(limitOf('sync', 'bridge'), 16 * mb);
+  assert.equal(limitOf('note', 'bridge'), 64000);
+  const testPair = duo('bridge');
+  await testPair.pair();
+  const before = testPair.logs.map((x) => x.length);
+  const file = new File([new Uint8Array(16 * mb + 1)], 'large.jpg');
+  await assert.rejects(testPair.mail[0].offer(file, 'photo'), /16 MB/);
+  assert.deepEqual(
+    testPair.logs.map((x) => x.length),
+    before,
+  );
+  assert.equal(testPair.lanes[1].length, 0);
+  testPair.stops[0]();
+});
+
 test('未配对时断开不传输数据，超限或空文件不会发出邀请', async () => {
   const a = duo();
   a.stops[1]();

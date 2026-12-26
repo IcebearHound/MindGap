@@ -394,7 +394,7 @@
     display: none;
   }
   .capture-bar {
-    padding: 6px;
+    padding: 7px 6px;
   }
   .capture-bar button {
     font-size: 0.815rem;

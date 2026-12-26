@@ -13,17 +13,24 @@ class Side:
         self.opt=options
         self.phone=phone
         self.errors=[]
+        self.links=[]
         self.p=p=browser.new_page(locale='zh-CN',accept_downloads=True,is_mobile=phone,has_touch=phone,viewport=({"width":390,"height":844} if phone else {"width":1400,"height":940}))
         self.l=p.locator
         p.on('pageerror',lambda e:self.errors.append(str(e)[:140]))
         p.on('response',lambda r:self.response(r))
+        p.on('websocket',lambda ws:self.links.append(ws.url))
         p.set_default_timeout(25000 if options.live else 14000)
         p.goto(options.url,timeout=120000,wait_until='domcontentloaded')
         self.l('.cover-title').wait_for(timeout=90000)
         origin=p.evaluate("async()=>await (await fetch('./network.txt')).text()")
+        endpoints=origin.strip().splitlines()
         if not options.live:
-            assert origin.strip()=='http://127.0.0.1:8799', "Build a local network version first."
-        self.root=origin.strip()
+            assert endpoints[0]=='http://127.0.0.1:8799', "Build a local network version first."
+        if options.case=='bridge':
+            assert endpoints[1]==('wss://mindgap-study-bridge.campuslink-pairing.workers.dev'
+                                  if options.live else 'ws://127.0.0.1:8797')
+            self.socket=endpoints[1]+'/v1/link'
+        self.root=endpoints[0]
     def response(self,r):
         if '/v1/' in r.url and r.status>=400 and not ('/pair/' in r.url and r.status==404):
             self.errors.append('request '+str(r.status)+' '+urlsplit(r.url).path.split('/')[2])
@@ -41,7 +48,8 @@ class Side:
         assert self.p.evaluate("document.body.scrollWidth<=innerWidth+1")
         assert not self.p.evaluate("""()=>[...document.querySelectorAll('.sheet-content,.cloud-card,.peer-start,.peer-actions,.sync-preview,.code-data')].filter(e=>e.clientWidth&&e.scrollWidth>e.clientWidth+5).map(e=>e.className)""")
         if self.opt.out:
-            self.p.screenshot(path=self.opt.out/(label+'.png'),animations='disabled')
+            name=label.replace('net-', 'bridge-') if self.opt.case=='bridge' else label
+            self.p.screenshot(path=self.opt.out/(name+'.png'),animations='disabled')
     def transfer(self):
         if self.phone:
             self.click('更多功能')
@@ -85,12 +93,21 @@ class Side:
         self.transfer()
 
 def pair(a,b,manual,folder):
+    bridge=a.opt.case=='bridge'
     if a.l('.lesson-head .peer-quick').count(): a.click('设备互联')
     else:
         a.click('课堂工具'); a.row('设备互联')
     b.click('设备互联')
     a.pic('net-pair-start')
-    if manual:a.row('无外网，离线配对')
+    assert not a.links and not b.links
+    if bridge:
+        a.click('跨网',a.dlg)
+        b.click('跨网',b.dlg)
+        expect(a.dlg).to_contain_text('Cloudflare 临时转发')
+        b.pic('net-choice')
+        assert not a.links and not b.links
+        a.click('生成接力码',a.dlg)
+    elif manual:a.row('无外网，离线配对')
     else:a.click('发起配对',a.dlg)
     b.click('扫码或输码加入',b.dlg)
     if manual:
@@ -100,25 +117,29 @@ def pair(a,b,manual,folder):
         digits=a.dlg.locator('.pair-digits').inner_text()
         assert len(digits)==19
         a.dlg.locator('.local-qr img').wait_for()
-        a.pic('net-code')
+        if not a.opt.live:a.pic('net-code')
         png=folder/'join-qr.png'
         a.dlg.locator('.local-qr img').screenshot(path=png)
         b.sendfile('识别二维码图片',png)
-        expect(b.dlg.locator('[name=pair-code]')).to_have_value(digits)
-    b.click('加入连接',b.dlg)
+        expect(b.dlg.locator('[name=pair-code]')).to_have_value(('MGR1.' if bridge else '')+digits)
+        assert not b.links
+    b.click('加入跨网接力' if bridge else '加入连接',b.dlg)
     if manual:
         code=b.dlg.locator('.code-data textarea').input_value()
         a.dlg.locator('[name=pair-code]').fill(code)
         a.click('核对回应',a.dlg)
     left=a.l('.verify-pin').inner_text(timeout=45000)
     assert left==b.l('.verify-pin').inner_text(timeout=45000)
-    b.pic('net-check')
+    for side in (a,b):
+        assert side.l('.verify-pin').get_attribute('aria-label')=='核对码 '+' '.join(re.sub(r'\s','',left))
+    if not a.opt.live:b.pic('net-check')
     a.click('数字一致，确认连接',a.dlg)
     expect(a.dlg).to_contain_text('等待另一端确认')
     b.click('数字一致，确认连接',b.dlg)
     for side in (a,b):
-        expect(side.dlg).to_contain_text('Wi-Fi 已直连')
-    print('PASS','two-way offline handshake' if manual else 'short-code QR and two-sided handshake',flush=True)
+        expect(side.dlg).to_contain_text('跨网接力中' if bridge else 'Wi-Fi 已直连',timeout=18000)
+        assert side.links==([side.socket] if bridge else [])
+    print('PASS','opt-in relay QR and confirmation' if bridge else 'two-way offline handshake' if manual else 'short-code QR and two-sided handshake',flush=True)
 
 def direct(a,b,folder,manual):
     a.transfer();a.pic('net-transfer');a.desk()
@@ -197,9 +218,9 @@ def direct(a,b,folder,manual):
     expect(a.l('.page-notes')).to_contain_text('手机核对：')
     a.click('设备互联')
     b.click('设备互联')
-    print('PASS direct two-way sync, peer review + reply, duplicate photos verified',flush=True)
+    print('PASS two-way sync, peer review + reply, duplicate photos verified',flush=True)
     b.click('断开',b.dlg)
-    expect(a.dlg).to_contain_text('发起配对',timeout=50000)
+    expect(a.dlg).to_contain_text('生成接力码' if a.opt.case=='bridge' else '发起配对',timeout=50000)
     print('PASS single-lesson merge, photo persisted, orderly disconnect',flush=True)
 
 def cloud(a,b,folder):
@@ -287,7 +308,7 @@ def cloud(a,b,folder):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('--case',choices=['cloud','wifi','offline'],required=True)
+    parser.add_argument('--case',choices=['cloud','wifi','offline','bridge'],required=True)
     parser.add_argument('--live',action='store_true')
     parser.add_argument('--out',type=Path)
     o=parser.parse_args()
@@ -304,7 +325,7 @@ def main():
             assert not a.errors and not b.errors,(a.errors,b.errors)
         except Exception:
             for sid,v in zip(('left','right'),(a,b)):
-                if not v.l('input[type=password], .login-confirm').count():
+                if not v.l('input[type=password], .login-confirm, .code-data, .verify-pin, [name=pair-code]').count():
                     print(sid,v.errors,v.l('body').inner_text()[-310:],flush=True)
             raise
         finally:

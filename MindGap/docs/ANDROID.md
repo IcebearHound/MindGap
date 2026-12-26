@@ -35,7 +35,7 @@ npm run android
 
 测试目录要有 `index.html` 和独立脚本。夹具和正式应用使用相同的包名与存储源，**只在隔离的测试模拟器中安装夹具**。不要加载不受信任的页面。正式签名只接受项目的 `dist`。
 
-[原生入口](../native/android/app/src/main/java/cn/mindgap/study/StudyActivity.java) 以 `https://appassets.androidplatform.net/index.html` 加载 APK 内资源。[本地资源处理器](../native/android/app/src/main/java/cn/mindgap/study/LocalContent.java) 校验来源与路径，拒绝非本地请求和页面跳转。应用清单不申请 `INTERNET`。WebView 仅通过 [消息桥](../studio/src/core/native.ts) 交换 JSON；外来文件不以可执行脚本类型提供。
+[原生入口](../native/android/app/src/main/java/cn/mindgap/study/StudyActivity.java) 以 `https://appassets.androidplatform.net/index.html` 加载 APK 内资源。应用清单声明 `INTERNET` 和 `ACCESS_NETWORK_STATE`，用于[账号与设备互联](CONNECT.md)。[本地资源处理器](../native/android/app/src/main/java/cn/mindgap/study/LocalContent.java) 阻止外部页面跳转，按构建时固定的服务地址放行同步及配对所用的 HTTPS `/v1/` 接口、跨网接力的 WSS `/v1/link`。Wi-Fi 直传另用 WebRTC。Android 端等待蓝牙连接时还需允许附近设备。WebView 通过[消息桥](../studio/src/core/native.ts)与原生端交换 JSON；外来文件不以可执行脚本类型提供。
 
 - **初始化。** 注册 `mg-back`、`mg-resume`、`mg-incoming`、`mg-event` 监听后发送 `state`。首次 `state` 会释放冷启动时暂存的分享和日程事件。旧页面的操作不要在恢复时重复提交。
 - **录音。** `record.start` 使用小写 UUID 作为录音标识。状态中的 `elapsed` 是毫秒，暂停时保持不变。停止后用 `record.status.pending` 中的标识读取同源 `/recordings/{id}`（M4A、AAC 单声道）。确认本地事务成功后再调用 `record.saved`，失败则保留待处理文件。

@@ -13,6 +13,8 @@
 
 内置三节可移除示例课，数据库课含约 75 秒合成语音。示例记录不计入个人学习表现。也可以直接从课件、空白课堂或录音开始。
 
+想用自己的资料验证？[生成演示材料](MindGap/tools/demo/README.md)，从「导入课件」开始，试试课件、录音和字幕对齐，或用物理短课测试「没看懂 → 换个讲法」。
+
 ## 三个入口，一份可带走的资料
 
 | 入口 | 最适合 |
@@ -26,8 +28,8 @@
 ## 设计与实现
 
 - **课堂**：[原页阅读](MindGap/docs/READER.md) · [时间与内容对齐](MindGap/docs/ALIGNMENT.md) · [转写与 OCR](MindGap/docs/PERCEPTION.md) · [转写校订](MindGap/docs/PROOFING.md) · [板书矫正](MindGap/docs/PHOTO.md) · [手写批注](MindGap/docs/INK.md)
-- **问答**：[语义检索](MindGap/docs/RETRIEVAL.md) · [原文精讲](MindGap/docs/GROUNDING.md) · [条件复算](MindGap/docs/CHECKED.md) · [对话地图](MindGap/docs/MAP.md)
+- **问答**：[语义检索](MindGap/docs/RETRIEVAL.md) · [原文精讲](MindGap/docs/GROUNDING.md) · [条件复算](MindGap/docs/CHECKED.md) · [引用核对](MindGap/docs/CITATIONS.md) · [同题重讲](MindGap/docs/RETEACH.md) · [对话地图](MindGap/docs/MAP.md)
 - **复习**：[闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
-- **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
+- **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [照片隐私](MindGap/docs/PHOTO-PRIVACY.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [加密接力](MindGap/cloud/bridge/README.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
 
 当前是 0.9.0 参赛体验版。网页公开的是构建产物；源代码、测试、云端部署文件和客户端工程保存在本私有仓库。

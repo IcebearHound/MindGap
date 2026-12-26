@@ -8,7 +8,7 @@
 - **手机**：[Android 9+，WebView 110+](docs/ANDROID.md)。测试 APK 使用项目本地开发签名。换签名、卸载或清空应用前，先在「资料接力」导出可恢复的完整备份。
 - **网页**：首次联网打开 [GitHub Pages](https://icebearhound.github.io/MindGap/)。想完整离线使用，在「学习画像 → 安装与离线使用」提前下载离线包；安装和下载是两步。[离线与更新](docs/WEB.md)
 
-默认使用本机中文 BGE 检索、原文引导和有明确适用范围的题型复算；内置普通话转写和照片识字。生成式讲解另选 **学习画像 → 讲解引擎 → 选择本机模型文件**，导入 [Qwen3-0.6B-Q4_K_M.gguf](tools/licenses/Qwen3-0.6B-Q4_K_M.md) 后启用。设备需有足够内存，短题也可能有误或等待较久。Windows 还可以选择已运行的本机 Ollama。模型文件、提醒权限和界面外观不跨设备同步。
+默认使用本机中文 BGE 检索、原文引导和有明确适用范围的题型复算；内置普通话转写和照片识字。生成式讲解另选 **学习画像 → 讲解引擎 → 选择本机模型文件**，导入 [Qwen3-0.6B-Q4_K_M.gguf](tools/licenses/Qwen3-0.6B-Q4_K_M.md) 后启用。导入时请保持应用开启。模型会复制到本机独立存储区，占约 378 MiB；「移除」不删除原始下载文件或已生成的讲解。低内存设备可继续使用语义导学。Windows 还可以选择已运行的本机 Ollama。模型文件、提醒权限和界面外观不跨设备同步。
 
 ## 从源码运行
 
@@ -40,7 +40,7 @@ npm run preview
 ./tools/android.ps1
 ```
 
-不要将签名密钥、个人备份、真实二维码或安装包提交到源代码仓库。Android 正式签名说明见 [ANDROID.md](docs/ANDROID.md)。网页端按[静态分支发布流程](docs/WEB.md#发布到-github-pages)从本地构建，只向同一私有仓库的 `gh-pages` 分支上传检查后的网页资源。提交到 `main` 不会自动部署网页或 Worker；后端独立使用 [D1 迁移与 Worker 发布](docs/CLOUD-SERVER.md)。
+不要将签名密钥、个人备份、真实二维码或安装包提交到源代码仓库。Android 正式签名说明见 [ANDROID.md](docs/ANDROID.md)。网页端按[静态分支发布流程](docs/WEB.md#发布到-github-pages)从本地构建，只向同一私有仓库的 `gh-pages` 分支上传检查后的网页资源。提交到 `main` 不会自动部署网页或 Worker；后端独立使用 [D1 迁移与 Worker 发布](docs/CLOUD-SERVER.md)和[跨网接力 Worker](cloud/bridge/README.md)。
 
 ### 回归验证
 

@@ -41,9 +41,11 @@ const control = z.discriminatedUnion('op', [
 const malformed = () => Error('接收的数据不是完整的传输消息。');
 const group = 32;
 const chunk = maxClear - 37;
-export const maxSize = (ble: boolean) => (ble ? 6 : 512) * 1024 * 1024;
-export const limitOf = (kind: Offer['kind'], ble: boolean) =>
-  Math.min(maxSize(ble), kind === 'photo' ? 50 * 1024 * 1024 : kind === 'note' ? 64000 : Infinity);
+export type Transport = 'wifi' | 'offline' | 'bluetooth' | 'bridge';
+export const maxSize = (mode: Transport) =>
+  (mode === 'bluetooth' ? 6 : mode === 'bridge' ? 16 : 512) * 1024 * 1024;
+export const limitOf = (kind: Offer['kind'], mode: Transport) =>
+  Math.min(maxSize(mode), kind === 'photo' ? 50 * 1024 * 1024 : kind === 'note' ? 64000 : Infinity);
 function publicState(x: FileState): FileState {
   return { file: x.file, state: x.state, bytes: x.bytes, reason: x.reason };
 }
@@ -51,7 +53,7 @@ function publicState(x: FileState): FileState {
 /** One file in each direction; the recipient grants space before the first byte.
  * At most two batches are awaiting acknowledgement; an interrupted partial file
  * never appears in the inbox, and bytes are discarded when the pair is closed. */
-export function mailbox(ble: boolean, post: (data: Bytes) => Promise<void>, events: Events) {
+export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, events: Events) {
   let rx: Incoming | undefined,
     tx: Outgoing | undefined,
     closed = false;
@@ -88,16 +90,14 @@ export function mailbox(ble: boolean, post: (data: Bytes) => Promise<void>, even
     if (tx) throw Error('请等待上一项传送完成。');
     const size = source.size;
     if (!size) throw Error('不能发送空文件。');
-    if (size > limitOf(kind, ble))
+    if (size > limitOf(kind, mode)) {
+      if (kind === 'note') throw Error('文字过长，请改用文件发送。');
+      if (mode === 'bluetooth') throw Error('蓝牙直传每份限 6 MB。请压缩照片或使用 Wi-Fi。');
+      if (mode === 'bridge') throw Error('跨网接力每份限 16 MB。大文件请用同一 Wi-Fi 直传或账号同步。');
       throw Error(
-        ble
-          ? '蓝牙直传每份限 6 MB。请压缩照片或使用 Wi-Fi。'
-          : kind === 'note'
-            ? '文字过长，请改用文件发送。'
-            : kind === 'photo'
-              ? '照片超过 50 MB，请压缩后发送。'
-              : '文件超过 512 MB，请按节导出学习包。',
+        kind === 'photo' ? '照片超过 50 MB，请压缩后发送。' : '文件超过 512 MB，请按节导出学习包。',
       );
+    }
     const name =
       source.name.replace(/[\u0000-\u001f/\\:*?"<>|\u202a-\u202e\u2066-\u2069]/g, '_').slice(-240) ||
       '课堂附件';
@@ -200,7 +200,7 @@ export function mailbox(ble: boolean, post: (data: Bytes) => Promise<void>, even
     }
     if (p.op === 'offer') {
       const file = p.item;
-      if (rx || file.size > limitOf(file.kind, ble) || tx?.file.id === file.id) {
+      if (rx || file.size > limitOf(file.kind, mode) || tx?.file.id === file.id) {
         await send({ op: 'stop', id: file.id, reason: 'failed' });
         return;
       }

@@ -36,7 +36,7 @@ function safe() {
     throw Error('请先保存其他窗口中正在编辑的内容。');
 }
 function room(w: Workspace) {
-  const limit = maxSize(state().mode === 'bluetooth');
+  const limit = maxSize(state().mode);
   if (attachments(w).reduce((n, f) => n + f.size, 0) > limit)
     throw Error('全部资料超过当前连接的 ' + sizeOf(limit) + ' 上限，请改用 Wi-Fi 或按课堂发送。');
   return limit;
@@ -52,9 +52,14 @@ export function beginExchange() {
     title,
     <div className="stack">
       <p>
-        将本机全部课件、照片、录音、笔记、问答、日程、复习进度、画像和日报直接发给已配对设备。请确认两台都是自己的设备。
+        将本机全部课件、照片、录音、笔记、问答、日程、复习进度、画像和日报发给已配对设备。请确认两台都是自己的设备。
       </p>
-      <p>对方核对后可以合并并回传。回传结果也需要你确认。仅通过当前连接传输，不需要账号。</p>
+      <p>
+        对方核对后可以合并并回传。回传结果也需要你确认。
+        {state().mode === 'bridge'
+          ? '本次通过 Cloudflare 转发加密资料，每份最多 16 MB。'
+          : '仅通过当前设备直连传输，不需要账号。'}
+      </p>
     </div>,
     () => {
       task('打包学习资料', async (progress, signal) => {
@@ -207,7 +212,7 @@ function PeerReview({ view }: { view: Plan }) {
     <div className="stack sync-preview">
       <div className="between wrap">
         <Badge tone="jade" icon={ShieldCheck}>
-          设备直连 · 加密传输
+          {view.item.mode === 'bridge' ? '跨网接力' : '设备直连'} · 加密传输
         </Badge>
         <b>{reply ? '回传结果' : '合并后回传'}</b>
       </div>

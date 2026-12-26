@@ -1,10 +1,17 @@
-import { cleanCode } from '../../link/room.ts';
+import { bridgePin, bridgePrefix, cleanCode } from '../../link/room.ts';
 import { maxCode, unpack } from '../../link/wifi/signal.ts';
 import { decode } from '../codec.ts';
 
-export type Target = { kind: 'key' } | { kind: 'join' } | { kind: 'reply'; offer: string };
+export type Target =
+  { kind: 'key' } | { kind: 'join' } | { kind: 'bridge' } | { kind: 'reply'; offer: string };
 export const label = (target: Target) =>
-  target.kind === 'key' ? '账号密钥' : target.kind === 'reply' ? '离线回应码' : '设备配对码';
+  target.kind === 'key'
+    ? '账号密钥'
+    : target.kind === 'reply'
+      ? '离线回应码'
+      : target.kind === 'bridge'
+        ? '跨网接力码'
+        : '设备配对码';
 const wrongKey = '这是账号密钥。请改扫另一台设备的配对码。';
 const wrongType = '请使用知隙账号密钥的二维码或密钥文件。';
 const broken = '请使用完整的知隙账号密钥或密钥文件。';
@@ -26,6 +33,13 @@ export function readValue(raw: string, target: Target) {
     return value;
   }
   if (value.startsWith('MG1.')) throw Error(wrongKey);
+  if (target.kind === 'bridge') {
+    if (!value.startsWith(bridgePrefix))
+      throw Error('请扫跨网接力码。同网短码和离线邀请请在「Wi-Fi」中使用。');
+    bridgePin(value);
+    return value;
+  }
+  if (value.startsWith(bridgePrefix)) throw Error('这是跨网接力码。请在两端选择「跨网」并确认使用加密中转。');
   if (value.startsWith('MGW1.')) {
     const expected = target.kind === 'join' ? 'offer' : 'answer';
     const message = unpack(value, expected);

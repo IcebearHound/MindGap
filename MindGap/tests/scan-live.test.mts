@@ -4,6 +4,7 @@ import QR from 'qrcode';
 import { readValue } from '../studio/src/network/scan/value.ts';
 import { cameraMessage, scan } from '../studio/src/network/scan/camera.ts';
 import { pack, type Signal } from '../studio/src/link/wifi/signal.ts';
+import { bridgePin, bridgePrefix } from '../studio/src/link/room.ts';
 
 // Fixed local fixtures only. No login, key generation or peer connection.
 const key = 'MG1.demo_1.' + 'A'.repeat(43);
@@ -45,6 +46,18 @@ test('扫码区分密钥、短码和离线码，不填入外部地址或把内�
     }
   }
 });
+test('跨网须显式选择，局域网码、跨网码与登录密钥不能混扫', () => {
+  const relay = bridgePrefix + pin;
+  assert.equal(readValue(relay, { kind: 'bridge' }), relay);
+  assert.equal(bridgePin(relay), bridgePin(pin.toLowerCase().replaceAll('-', ' ')));
+  assert.throws(() => readValue(relay, { kind: 'join' }), /跨网/);
+  assert.throws(() => readValue(pin, { kind: 'bridge' }), /跨网/);
+  assert.throws(() => readValue(pack(offer()), { kind: 'bridge' }), /跨网/);
+  assert.throws(() => readValue(key, { kind: 'bridge' }), /账号密钥/);
+  assert.throws(() => readValue(relay, { kind: 'key' }), /账号密钥/);
+  assert.throws(() => bridgePin(bridgePrefix + pin + '.extra'), /跨网/);
+});
+
 test('长码沿用局域网协议校验：区分邀请、回应、过期与另一场配对', () => {
   const signal = offer(),
     invitation = pack(signal);

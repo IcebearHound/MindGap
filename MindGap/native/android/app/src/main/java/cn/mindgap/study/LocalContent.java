@@ -31,21 +31,28 @@ class LocalContent extends WebViewClient {
 
     private final Context app;
     private final String server;
+    private final String bridge;
     private final String policy;
 
-    private static String bundledEndpoint(Context app) {
+    private static String[] bundledEndpoints(Context app) {
         try (java.io.BufferedReader in = new java.io.BufferedReader(
                 new java.io.InputStreamReader(app.getAssets().open("network.txt"), java.nio.charset.StandardCharsets.UTF_8))) {
             String origin = in.readLine();
-            if (origin != null && origin.matches("https://[a-z0-9-]+\\.[a-z0-9-]+\\.workers\\.dev")) return origin;
+            String socket = in.readLine();
+            final String worker = "[a-z0-9-]+\\.[a-z0-9-]+\\.workers\\.dev";
+            if (origin != null && origin.matches("https://" + worker)) {
+                return new String[]{origin, socket != null && socket.matches("wss://" + worker) ? socket : ""};
+            }
         } catch (IOException ignored) { /* Locally built offline edition. */ }
-        return "";
+        return new String[]{"", ""};
     }
 
     LocalContent(Context context) {
         this.app = context.getApplicationContext();
-        server = bundledEndpoint(app);
-        policy = POLICY.replace("connect-src 'self'", "connect-src 'self' " + server);
+        String[] endpoints = bundledEndpoints(app);
+        server = endpoints[0];
+        bridge = endpoints[1];
+        policy = POLICY.replace("connect-src 'self'", "connect-src 'self' " + server + " " + bridge);
     }
 
     @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -67,6 +74,8 @@ class LocalContent extends WebViewClient {
 
     @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
         Uri url = request.getUrl();
+        if (!request.isForMainFrame() && !request.isRedirect() && !bridge.isEmpty() &&
+                "GET".equals(request.getMethod()) && url.toString().equals(bridge + "/v1/link")) return null;
         if (!request.isForMainFrame() && !server.isEmpty() && url.toString().startsWith(server + "/v1/") &&
                 !request.isRedirect() && ("https://" + url.getEncodedAuthority()).equals(server) &&
                 request.getMethod().matches("GET|OPTIONS|POST|PUT|DELETE")) return null;

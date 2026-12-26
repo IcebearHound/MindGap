@@ -27,6 +27,15 @@ export function cleanCode(value: string) {
     throw Error('请输入另一台设备的 16 位配对码，或使用完整的离线码。');
   return pin;
 }
+// Never infer permission to use the relay from a local pairing code.
+export const bridgePrefix = 'MGR1.';
+export function bridgePin(value: string) {
+  const raw = value.trim().toUpperCase();
+  const pin = raw.startsWith(bridgePrefix) ? raw.slice(bridgePrefix.length) : raw;
+  if (!/^(?:[A-Z0-9]{16}|[A-Z0-9]{4}(?:[- ][A-Z0-9]{4}){3})$/.test(pin))
+    throw Error('请输入跨网接力码，或扫描另一端「跨网」中的二维码。');
+  return cleanCode(pin);
+}
 function delay(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
     function cancel() {
