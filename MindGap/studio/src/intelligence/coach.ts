@@ -8,6 +8,7 @@ import { parseExample, explainExample, relatedExample } from './checked.ts';
 import { turnVoice } from './voice.ts';
 import { finishReteach, isReteach, reteachPlan, retryMaterial, type Reteach } from './reteach.ts';
 import { guide } from '../grounding/index.ts';
+import { checksCount, countRule, modelOrGuide } from './generation.ts';
 
 export function parents(l: Lesson, id?: string | null) {
   const items: Turn[] = [];
@@ -39,6 +40,7 @@ export type Prompt = {
   material?: string;
   purpose?: 'qa' | 'supplement';
   signal?: AbortSignal;
+  guide?: AbortSignal;
   onText?: (answer: string) => void;
   onStage?: (message: string) => void;
 };
@@ -50,13 +52,14 @@ const modes: Record<Prefs['style'], string> = {
 };
 function exampleGuide(l: Lesson, question: string, p: Prefs, hint: boolean) {
   if (/\bcount\b/i.test(question) && /[[［【]/.test(question)) {
+    if (hint) return '先列出参与计数的行。哪些行缺少列值？哪些值出现不止一次？';
     return "这组数据不能直接按三种计数复算。请只列一列同类型的值，例如 id=[A, A, NULL, 'NULL']。数字编号作为文本时也加单引号。只支持 COUNT(*)、COUNT(id) 和 COUNT(DISTINCT id)，不代算筛选、分组或表达式。";
   }
   if (l.sample === 'calc' && /切线|斜率|变化率|导数|两点|这页|差商|再举|例子|继续/.test(question)) {
-    if (/[=＝]|x\s*[³^]|sin|cos|log|tan|幂函数|三次/.test(question))
-      return '请先核对题目中的函数和指定点。当前课堂示例是 $y=x^2$，不能把它的结论直接套到另一条曲线上。可以写成“求 y=2x²+3x 在 x=1 处的切线斜率”，用自己的系数替换示例值。';
     if (hint || p.style === '启发')
       return '把两点的横坐标写成 x 和 x+h。先算两点的纵坐标差，再除以 h。你需要在什么时候才让 h 趋近 0？';
+    if (/[=＝]|x\s*[³^]|sin|cos|log|tan|幂函数|三次/.test(question))
+      return '请先核对题目中的函数和指定点。当前课堂示例是 $y=x^2$，不能把它的结论直接套到另一条曲线上。可以写成“求 y=2x²+3x 在 x=1 处的切线斜率”，用自己的系数替换示例值。';
     const first = {
       类比: '想象汽车在一段路上的平均速度。时间段越短，它就越接近某一瞬间仪表盘上的读数。',
       推导: '先取曲线上横坐标为 x、x+h 的两点。纵坐标的差是 $2xh+h^2$，除以非零的 h，得到 $2x+h$。',
@@ -210,53 +213,20 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
     question: (hint ? '只给提示。' : '') + q,
   };
   let answer = '',
-    mode = engineName(profile);
-  if (mode === '语义导学') {
-    onStage?.('根据本页依据整理…');
-    if (supplement) answer = tutor.supplement(base);
-    else {
-      const built = exampleGuide(l, q, profile, !!hint);
-      if (built) answer = built;
-      else if (
-        l.sample === 'sql' &&
-        (/\bCOUNT\b|重修|课程号|左连接|去重|分组|查询|\bNULL\b|\bJOIN\b|聚合|借阅|选课|续借|书目|空值|这页|提示|继续|例子|对比|一次|多算/i.test(
-          q,
-        ) ||
-          parentId)
-      ) {
-        answer = tutor.explain({
-          ...base,
-          question: base.question + (pageRequest || parentId || hint ? ' 本页：' + slide.title : ''),
-        });
-      } else {
-        const plan = guide({ lesson: l, page, question: q, profile, refs, hint, context, material });
-        const evidence = refs.filter((s) => s.kind !== '课件' || l.slides[s.page]?.text.trim());
-        if (plan) {
-          answer = plan.answer;
-          refs = plan.refs;
-          mode = '原文精讲';
-        } else if (!matched && !pageRequest && !parentId && !material) {
-          answer = '这节课里没有找到足够相关的内容。试试圈选一句课件原文，或补充题目中的条件。';
-          refs = [];
-        } else if (!evidence.length)
-          answer = '当前页还没有能核对的正文。请先识别图片、补充课件文字或转写课堂录音。';
-        else answer = extractive(profile, evidence, hint);
-      }
-    }
-    if (warning && mode === '语义导学') mode = '原文导学';
-  } else {
-    onStage?.('在本机生成讲解…');
+    mode = !supplement && hint ? '语义导学' : engineName(profile);
+  if (mode !== '语义导学') {
     const small = profile.model === '@qwen';
     const count = profile.depth === '简短' ? 65 : profile.depth === '详细' ? 265 : 150;
     const instruction = supplement
       ? '仅列出笔记未记下、但课件或转写有直接依据的 1 至 3 条要点，保留来源的时间。不要补充猜测。'
-      : hint
-        ? '只给一个思考问题或第一步提示，不能揭晓答案。'
-        : modes[profile.style];
+      : modes[profile.style];
     const system =
       '你是大学课程助教，中文回答。' +
       (prior ? '学生没看懂上一版。保留原题条件，按本次指定的风格和详略重新组织思路，避免重复上一版。' : '') +
       instruction +
+      (!supplement && checksCount(l, page, q)
+        ? countRule + 'COUNT(course_id) 只数非空值，COUNT(DISTINCT course_id) 再对非空值去重。'
+        : '') +
       ' 学生基础：' +
       profile.level +
       '。' +
@@ -290,10 +260,72 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
     ]
       .filter(Boolean)
       .join('\n');
-    if (small) {
-      const { generate } = await import('./local.ts');
-      answer = await generate(system, text, Math.floor(count * 1.7) + 64, onText, signal);
-    } else answer = await call<string>('chat', { model: profile.model, system, question: text }, 110000);
+    const generated = await modelOrGuide(
+      async (running) => {
+        const stage = (s: string) => {
+          if (!running.aborted) onStage?.(s);
+        };
+        if (small) {
+          stage('正在准备本机生成引擎');
+          const { generate } = await import('./local.ts');
+          running.throwIfAborted();
+          return generate(
+            system,
+            text,
+            Math.floor(count * 1.7) + 64,
+            (chunk) => {
+              if (!running.aborted) onText?.(chunk);
+            },
+            running,
+            stage,
+          );
+        }
+        stage('正在等待本机 Ollama 回复');
+        return call<string>('chat', { model: profile.model, system, question: text }, 110000, running);
+      },
+      signal,
+      params.guide,
+    );
+    if (generated === null) mode = '语义导学';
+    else {
+      mode = '模型生成 · ' + mode;
+      answer = generated;
+    }
+  }
+  if (mode === '语义导学') {
+    onStage?.('根据本页依据整理…');
+    if (supplement) answer = tutor.supplement(base);
+    else {
+      const built = exampleGuide(l, q, profile, !!hint);
+      if (built) answer = built;
+      else if (
+        l.sample === 'sql' &&
+        (/\bCOUNT\b|重修|课程号|左连接|去重|分组|查询|\bNULL\b|\bJOIN\b|聚合|借阅|选课|续借|书目|空值|这页|提示|继续|例子|对比|一次|多算/i.test(
+          q,
+        ) ||
+          parentId)
+      ) {
+        answer = tutor.explain({
+          ...base,
+          question: base.question + (pageRequest || parentId || hint ? ' 本页：' + slide.title : ''),
+        });
+      } else {
+        const plan = guide({ lesson: l, page, question: q, profile, refs, hint, context, material });
+        const evidence = refs.filter((s) => s.kind !== '课件' || l.slides[s.page]?.text.trim());
+        if (plan) {
+          answer = plan.answer;
+          refs = plan.refs;
+          mode = '原文精讲';
+        } else if (!matched && !pageRequest && !parentId && !material) {
+          answer = '这节课里没有找到足够相关的内容。试试圈选一句课件原文，或补充题目中的条件。';
+          refs = [];
+        } else if (!evidence.length)
+          answer = '当前页还没有能核对的正文。请先识别图片、补充课件文字或转写课堂录音。';
+        else answer = extractive(profile, evidence, hint);
+      }
+    }
+    if (warning && mode === '语义导学') mode = '原文导学';
+    if (params.guide?.aborted) mode += ' · 仅本次';
   }
   signal?.throwIfAborted();
   if (!supplement && hint)

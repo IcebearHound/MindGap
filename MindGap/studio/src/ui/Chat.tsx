@@ -3,6 +3,7 @@ import {
   ArrowRight,
   ArrowUp,
   AudioLines,
+  BookOpen,
   ChevronLeft,
   Columns2,
   CornerDownRight,
@@ -28,7 +29,8 @@ import { parents, engineName, teach, turnVoice } from '../intelligence/coach.ts'
 import { isReteach, reteachPlan, wasHint, type Reteach } from '../intelligence/reteach.ts';
 import { arrange, fork } from '../core/graph.ts';
 import { compareQuestions } from '../map/Contrast.tsx';
-import { examplePrompt, parseExample } from '../intelligence/checked.ts';
+import { countExample, examplePrompt, parseExample } from '../intelligence/checked.ts';
+import { checksCount, countRule, generatedMode } from '../intelligence/generation.ts';
 import { openExperiment } from './Experiment.tsx';
 import { FlaskConical } from 'lucide-react';
 import { tutor } from '../core/engines.ts';
@@ -88,6 +90,95 @@ export function askHint(l: Lesson, page: number) {
 export function supplement(l: Lesson, page: number) {
   ask(l, page, '对照这页课件和转写，找出笔记遗漏的内容。', { supplement: true });
 }
+
+function CountCheck() {
+  const [withNull, toggle] = useState(true);
+  const rows = withNull ? ['A', 'A', null] : ['A', 'A'];
+  const { total, nonempty, unique } = countExample({ kind: 'count', column: 'course_id', rows });
+  return (
+    <section className="count-check" aria-label="计数小例">
+      <div className="row">
+        <FlaskConical size={17} />
+        <b>计数小例 · 独立复算</b>
+      </div>
+      <p>{countRule}</p>
+      <div className="count-input">
+        <span>课程号：{rows.map((v) => v ?? 'NULL').join('、')}</span>
+        <button type="button" onClick={() => toggle(!withNull)}>
+          {withNull ? '去掉 NULL 行' : '加回 NULL 行'}
+        </button>
+      </div>
+      <dl aria-live="polite">
+        <dt>COUNT(*)</dt>
+        <dd>{total}</dd>
+        <dt>COUNT(course_id)</dt>
+        <dd>{nonempty.length}</dd>
+        <dt>COUNT(DISTINCT course_id)</dt>
+        <dd>{unique.length}</dd>
+      </dl>
+    </section>
+  );
+}
+
+type Pending = { start: number; guide?: AbortController; engine: string; check: boolean };
+function Waiting({
+  task,
+  stage,
+  text,
+  switchToGuide,
+  stop,
+}: {
+  task: Pending;
+  stage: string;
+  text: string;
+  switchToGuide: () => void;
+  stop: () => void;
+}) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setElapsed((performance.now() - task.start) / 1000), 1000);
+    return () => window.clearInterval(timer);
+  }, [task.start]);
+  return (
+    <div className="stack lesson-wait">
+      <div className="between">
+        <b>{task.engine}</b>
+        <span className="wait-time">已用 {clock(elapsed)}</span>
+      </div>
+      <div className="ai-wait" role="status">
+        <Sparkles size={18} />
+        <b>{stage}</b>
+      </div>
+      {task.guide && <p className="sub">生成可能需要几分钟。改用课堂材料更快，仅影响本次。</p>}
+      <div className="actions">
+        {task.guide && (
+          <Btn icon={BookOpen} tone="soft" onClick={switchToGuide}>
+            改用课堂导学
+          </Btn>
+        )}
+        <Btn icon={Square} onClick={stop}>
+          停止
+        </Btn>
+      </div>
+      {task.check && <CountCheck />}
+      {text ? (
+        <div className="model-draft">
+          <span>生成草稿 · 未保存</span>
+          <p className="pre">{text}</p>
+        </div>
+      ) : (
+        !task.check && (
+          <div className="skeleton" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
 export function Composer({
   id,
   page,
@@ -106,7 +197,7 @@ export function Composer({
   const slide = l.slides[page];
   const draft = inline ? drafts.get(slide) : undefined;
   const [q, setQ] = useState(draft?.text ?? start),
-    [busy, setBusy] = useState(false),
+    [busy, setBusy] = useState<Pending>(),
     [stage, setStage] = useState('');
   const [text, preview] = useState(''),
     [error, setError] = useState(''),
@@ -143,12 +234,28 @@ export function Composer({
   }
   const previous = options.parentId ? l.history.find((h) => h.id === options.parentId) : null;
   const question = options.supplement ? '帮我补充这页遗漏的要点。' : q.trim() || '请讲解这页：' + slide.title;
+  const plan = previous && retry ? reteachPlan(l, previous, w.prefs, retry) : undefined;
+  const onlyHint = !options.supplement && (plan?.hint ?? guiding);
+  const engine = task
+    ? onlyHint
+      ? '条件提示'
+      : '条件复算'
+    : onlyHint
+      ? '本机提示'
+      : engineName(plan?.profile ?? profile);
   async function runTask() {
     if (busy || controller.current) return;
     const p = currentPlace(l);
     const time = options.time ?? (p.page === page ? p.time : timeline(l)[page].start);
     pause();
-    setBusy(true);
+    const guide = !task && !onlyHint && engine !== '语义导学' ? new AbortController() : undefined;
+    setBusy({
+      start: performance.now(),
+      engine,
+      guide,
+      check: !!guide && !options.supplement && checksCount(l, page, question),
+    });
+    setStage('');
     setError('');
     preview('');
     const ctl = new AbortController();
@@ -168,6 +275,7 @@ export function Composer({
         material: options.material,
         purpose: options.supplement ? 'supplement' : 'qa',
         signal: ctl.signal,
+        guide: guide?.signal,
         onText: (text) => {
           if (active()) preview(text);
         },
@@ -194,7 +302,7 @@ export function Composer({
       setError(e instanceof Error ? e.message : '讲解生成失败，请重试。');
     } finally {
       if (live.current && controller.current === ctl) {
-        setBusy(false);
+        setBusy(undefined);
         controller.current = null;
       }
     }
@@ -239,40 +347,27 @@ export function Composer({
     );
   if (busy)
     return (
-      <div className="stack">
-        <div className="ai-wait">
-          <Sparkles size={20} />
-          <b>{stage}</b>
-        </div>
-        {text ? (
-          <p className="pre">{text}</p>
-        ) : (
-          <div className="skeleton">
-            <i />
-            <i />
-            <i />
-          </div>
-        )}
-        <div className="end">
-          <Btn
-            icon={Square}
-            small
-            onClick={() => {
-              controller.current?.abort();
-              controller.current = null;
-              setBusy(false);
-              setError('已取消这次请求。');
-            }}
-          >
-            停止
-          </Btn>
-        </div>
-      </div>
+      <Waiting
+        task={busy}
+        stage={stage}
+        text={text}
+        switchToGuide={() => {
+          busy.guide?.abort();
+          preview('');
+          setBusy({ start: busy.start, engine: '课堂导学', check: false });
+        }}
+        stop={() => {
+          controller.current?.abort();
+          controller.current = null;
+          setBusy(undefined);
+          preview('');
+          setError('已取消这次请求。');
+        }}
+      />
     );
   if (retry) {
-    if (!previous) return <Empty title="原问题已移除" />;
-    const { profile: next, hint: onlyHint, available } = reteachPlan(l, previous, w.prefs, retry);
-    const engine = task ? (onlyHint ? '条件提示' : '条件复算') : engineName(next);
+    if (!previous || !plan) return <Empty title="原问题已移除" />;
+    const { profile: next, available } = plan;
     function choose(choice: Reteach) {
       setError('');
       setRetry(choice);
@@ -419,11 +514,16 @@ export function Composer({
             <FlaskConical size={14} />
             {guiding ? '条件提示 · 只给思路，不展示结果' : '条件复算 · 可修改题目中的参数'}
           </>
+        ) : onlyHint ? (
+          <>
+            <Lightbulb size={14} />
+            本机提示 · 不调用生成模型，不展示答案
+          </>
         ) : (
           <>
             <Sparkles size={14} />
-            {engineName(w.prefs)}
-            {!w.prefs.model ? ' · 本机检索与学习提示' : ' · 本机运行，请核对原文'}
+            {engine}
+            {engine === '语义导学' ? ' · 本机检索与学习提示' : ' · 本机运行，请核对原文'}
           </>
         )}
       </div>
@@ -467,6 +567,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
   const example = h.mode.startsWith('条件复算') ? parseExample(h.question) : undefined;
   const retry = h.help === '没看懂' ? reteachPlan(l, h, w.prefs) : undefined;
   const original = isReteach(h) && l.history.find((t) => t.id === h.parentId);
+  const generated = generatedMode(h.mode);
   const startRetry = (onlyHint: boolean) => {
     if (!retry) return;
     ask(l, h.page, h.question, {
@@ -501,10 +602,12 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
         </Btn>
       </div>
       <h3 className="prompt-box">{h.question}</h3>
+      {generated && !wasHint(h) && checksCount(l, h.page, h.question) && <CountCheck />}
       <div className="answer-head">
         <Sparkles size={18} />
         {h.mode}
       </div>
+      {generated && <div className="model-caution">生成内容未经核验，请对照课堂原文。</div>}
       <Rich lesson={l} page={h.page} text={h.answer} />
       {original && !wasHint(h) && (
         <Btn

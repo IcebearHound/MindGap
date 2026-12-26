@@ -4,14 +4,15 @@ import { personalized } from '../core/practice.ts';
 // The hint switch and a request to withhold the result both beat a
 // contradictory "give the answer" on the same turn.
 const withhold =
-  /(?:不(?:要|用|必|想|需要)?|别)(?:直接|马上|立刻|急着)?(?:给出|说出|给|说|告诉|透露|揭晓|公布|展示|写出|看|知道|把|显示|输出|提供|讲|直说)?(?:我)?(?:直接|最终|完整|正确|标准|具体)?的?(?:答案|结论|结果|解答)/;
+  /(?:不(?:要|用|必|想|需要)?|别)(?:直接|马上|立刻|急着)?(?:给出|说出|给|说|告诉|透露|揭晓|公布|展示|写出|看|知道|把|显示|输出|提供|讲|直说)?(?:我)?(?:(?:这道?题|本题)的?)?(?:直接|最终|完整|正确|标准|具体)?的?(?:答案|结论|结果|解答)/;
 const requestHint =
-  /(?<!不要|别|不|只)(?:(?:只(?:给|要|提供|讲|说|想要)?|给)(?:我)?(?:一点|一个|一些|个|些)?(?:提示|思路)|提示一下|提示即可|提示模式|引导我|启发)/;
+  /(?<!不要|别|不|只|仅)(?:(?:[只仅](?:给|要|提供|讲|说|想要)?|[给求来]|需要|想要)我?(?:一?[点个些])?(?:小?提示|思路|线索)|提示(?:一下|即可|就行|就好|模式|我)|引导我|启发)/;
+const standaloneHint = /(?:^|[，。？！：,!?])请?提示(?:[，。？！：,!?]|$)/;
 const direct =
   /直接(?:给(?:出)?|告诉)(?:我)?(?:最终)?(?:答案|结论|结果)|只(?:要|给|说)(?:我)?(?:答案|结论|结果)/;
 export function voice(adapted: { profile: Prefs; why: string }, question: string, onlyHint = false) {
   const q = question.replace(/\s/g, '');
-  const protectedHint = onlyHint || withhold.test(q) || requestHint.test(q);
+  const protectedHint = onlyHint || withhold.test(q) || requestHint.test(q) || standaloneHint.test(q);
   const profile = { ...adapted.profile };
   let style: Prefs['style'] | undefined;
   if (protectedHint) style = '启发';

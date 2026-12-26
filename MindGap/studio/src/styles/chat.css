@@ -69,6 +69,86 @@
 .ai-wait {
   color: var(--brand-text);
 }
+.lesson-wait {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.lesson-wait .btn {
+  min-height: 44px;
+  padding-inline: 12px;
+}
+.lesson-wait .btn-soft {
+  flex: 1 0 auto;
+}
+.wait-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.wait-time,
+.model-draft span,
+.model-caution {
+  color: var(--sub);
+  font-size: 0.86rem;
+}
+.model-caution {
+  margin-top: -8px;
+}
+.model-draft {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.model-draft p {
+  margin-top: 6px;
+  line-height: 1.85;
+}
+.count-check {
+  display: grid;
+  gap: 6px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  line-height: 1.6;
+  font-size: 0.94rem;
+}
+.count-check .row,
+.count-check dd {
+  color: var(--success);
+  font-weight: 650;
+}
+.count-check .count-input {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 5px;
+  border-block: 1px solid var(--line);
+  font-size: 0.87rem;
+}
+.count-check .count-input button {
+  min-height: 44px;
+  color: var(--brand-text);
+  font-weight: 610;
+}
+.count-check dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  margin: 0;
+}
+.count-check dt {
+  font:
+    0.84rem/1.5 Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+  color: var(--fore);
+}
+.count-check dd {
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+  font-size: 1.04rem;
+}
 .profile-link {
   width: 100%;
   text-align: left;

@@ -35,6 +35,8 @@ internal sealed class StudyWindow : Form
     readonly Label progress = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
         Text = "知隙    MindGap", ForeColor = Color.FromArgb(92, 74, 205), Font = new Font("Microsoft YaHei UI",18,FontStyle.Bold) };
     readonly CancellationTokenSource lifetime = new();
+    // Receive and its continuations run on this window's UI thread.
+    readonly Dictionary<Guid,CancellationTokenSource> chats = new();
     readonly BleCentral bluetooth;
     bool recording;
     bool writing;
@@ -216,7 +218,7 @@ internal sealed class StudyWindow : Form
             using var message=JsonDocument.Parse(args.WebMessageAsJson);
             var root=message.RootElement;
             id=root.GetProperty("id").GetString();
-            if(!Guid.TryParse(id,out _))return;
+            if(!Guid.TryParse(id,out var request))return;
             string? op=root.GetProperty("op").GetString();
             var value=root.GetProperty("data");
             object? response=true;
@@ -238,7 +240,19 @@ internal sealed class StudyWindow : Form
                         closeCheck.TrySetResult(value.GetProperty("state").GetString() ?? "failed");
                     break;
                 case "models": response=await LocalTutor.List(lifetime.Token);break;
-                case "chat": response=await LocalTutor.Generate(value,lifetime.Token);break;
+                case "chat":
+                    using (var generation=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token))
+                    {
+                        if(!chats.TryAdd(request,generation))return;
+                        try {response=await LocalTutor.Generate(value,generation.Token);}
+                        catch(OperationCanceledException) when(generation.IsCancellationRequested) {return;}
+                        finally {chats.Remove(request);}
+                    }
+                    break;
+                case "chat.cancel":
+                    if(Guid.TryParse(value.GetProperty("request").GetString(),out var target) &&
+                       chats.TryGetValue(target,out var active))active.Cancel();
+                    break;
                 case "ble.supported" or "ble.scan" or "ble.connect" or "ble.write" or "ble.accept" or "ble.stop":
                     response=await bluetooth.Handle(op,value);break;
                 case "fullscreen":

@@ -39,15 +39,34 @@ function receive(result: Packet) {
 }
 window.addEventListener('mindgap-native', (ev) => receive((ev as CustomEvent).detail));
 desktop?.addEventListener('message', (e) => receive(e.data));
-export function call<T = unknown>(op: string, data: unknown = {}, timeout = 20000): Promise<T> {
+export function call<T = unknown>(
+  op: string,
+  data: unknown = {},
+  timeout = 20000,
+  signal?: AbortSignal,
+): Promise<T> {
   if (!android && !desktop) return Promise.reject(Error('请在知隙客户端中使用此功能。'));
+  if (signal?.aborted) return Promise.reject(signal.reason);
   const id = uid();
-  return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => {
-      waiting.delete(id);
-      reject(Error('等待客户端响应超时。'));
-    }, timeout);
+  function cancel(reason: Error) {
+    const pending = waiting.get(id);
+    if (!pending) return;
+    waiting.delete(id);
+    clearTimeout(pending.timer);
+    pending.reject(reason);
+    if (desktop && op === 'chat') {
+      try {
+        desktop.postMessage({ id: uid(), op: 'chat.cancel', data: { request: id } });
+      } catch {
+        // Closing or older hosts may not accept cancellation. Ignore any late reply.
+      }
+    }
+  }
+  const abort = () => cancel(new DOMException('已取消。', 'AbortError'));
+  const request = new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => cancel(Error('等待客户端响应超时。')), timeout);
     waiting.set(id, { resolve: (v) => resolve(v as T), reject, timer });
+    signal?.addEventListener('abort', abort, { once: true });
     try {
       if (android) android.postMessage(JSON.stringify({ id, op, data }));
       else desktop!.postMessage({ id, op, data });
@@ -57,6 +76,7 @@ export function call<T = unknown>(op: string, data: unknown = {}, timeout = 2000
       reject(e);
     }
   });
+  return signal ? request.finally(() => signal.removeEventListener('abort', abort)) : request;
 }
 export async function saveAs(name: string, file: Blob, share = false, onProgress?: (f: number) => void) {
   const safe = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '') || 'MindGap';
