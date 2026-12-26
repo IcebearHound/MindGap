@@ -1,1 +1,2 @@
 https://mindgap-study-api.campuslink-pairing.workers.dev
+wss://mindgap-study-bridge.campuslink-pairing.workers.dev
