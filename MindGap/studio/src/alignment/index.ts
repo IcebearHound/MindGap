@@ -1,5 +1,5 @@
 import type { Anchor, Cue, Slide } from '../core/model.ts';
-import { indexPages, relative, strength, supports, type Index } from './evidence.ts';
+import { indexPages, mentions, relative, strength, supports, type Index } from './evidence.ts';
 export { suggestPhoto } from './evidence.ts';
 
 export type AlignedAnchor = Anchor & { reason: string; evidenceAt?: number };
@@ -16,6 +16,7 @@ const lookback = 3,
 // of a page change. An example can still open a *corroborated* explanation.
 const preview =
   /(?:(?:一会儿?|待会儿?|稍后|等下).{0,5}|(?:后面|以后|下(?:节课|次|一页)).{0,5}(?:再|会|要))(?:讲|看|说|介绍|讨论|展开|学习)|(?:留到|放到).{0,8}再|先不(?:讲|展开|讨论)|^先?(?:预告|回顾一下)/;
+const deferred = /稍后|待一?会儿?|等一?会儿?|过一会儿?|晚些时候/;
 const example = /^(?:举个?例子|举例来说|例如|比如|打个比方)/;
 const setup =
   /^(?:请|大家|同学们|我们|接下来|下面)?(?:先(?:在.{1,6}上)?[画写抄列]|(?:先|还是)?(?:拿出|取出|准备好|备好))/;
@@ -26,19 +27,47 @@ const transition = /^(?:(?:现在|下面|接下来)(?:我们)?来?(?:看|做|讲
 // Only the matching copy is filtered; the transcript stays intact.
 function matchingText(raw: string) {
   const text = raw.trim();
-  if (!preview.test(text)) return text;
+  if (!preview.test(text) && !deferred.test(text)) return text;
   return text
     .split(/(?<=[。！？!?；;\n])/)
     .filter((s) => !preview.test(s.trim()))
-    .join('')
-    .trim();
+    .map((s) => s.split(deferred, 1)[0].trim())
+    .filter(Boolean)
+    .join('；');
+}
+
+// Some caption files leave a regular gap between every two lines. Use
+// their typical spacing only when both sides have textual support. A lone
+// gap, a weak inference or a missing end keeps the original pause limit.
+function cadence(cues: Cue[], duration: number) {
+  const gaps: number[] = [];
+  for (let i = 1; i < cues.length && cues[i].start < duration; i++) {
+    gaps.push(Math.max(0, cues[i].start - cues[i - 1].end));
+  }
+  if (gaps.length < 4) return pause;
+  gaps.sort((a, b) => a - b);
+  const typical = gaps[Math.floor((gaps.length - 1) / 2)];
+  return Math.max(pause, Math.min(1.5 * typical, horizon / 2));
+}
+
+function continuous(left: Cue, right: Cue, spacing: number) {
+  const gap = right.start - left.end;
+  return gap <= pause || gap <= Math.min(spacing, left.end - left.start, right.end - right.start);
 }
 
 // Prefix maxima over page numbers. Only promising text overlaps enter this
 // sparse chain. Descending page updates prohibit reusing one utterance.
-function chain(index: Index, cues: Cue[], begin: number, end: number, lo: number, hi: number) {
+function chain(
+  index: Index,
+  cues: Cue[],
+  begin: number,
+  end: number,
+  lo: number,
+  hi: number,
+  spacing: number,
+) {
   const tree = new Array<Link | undefined>(hi - lo + 1);
-  const recent = new Array<Peak | undefined>(hi - lo);
+  const recent = new Array<Link | undefined>(hi - lo);
   let fragment: { page: number; cue: number; word: string } | undefined;
   let afterPause = begin;
   function prefix(exclusive: number) {
@@ -51,7 +80,7 @@ function chain(index: Index, cues: Cue[], begin: number, end: number, lo: number
   }
   for (let cue = begin; cue < end; cue++) {
     const timed = cues[cue];
-    if (cue > begin && timed.start - cues[cue - 1].end > pause) afterPause = cue;
+    if (cue > begin && !continuous(cues[cue - 1], timed, spacing)) afterPause = cue;
     if (!timed.text || example.test(timed.text)) continue;
     const ranked = index.search(timed.text);
     const preparing = setup.test(timed.text);
@@ -67,8 +96,8 @@ function chain(index: Index, cues: Cue[], begin: number, end: number, lo: number
       .sort((a, b) => b.page - a.page);
     for (const hit of candidates) {
       const margin = relative(hit, ranked);
-      if ((margin < 0.05 && !hit.unique) || margin < -0.65) continue;
-      const prev = prefix(hit.page);
+      if (margin < -0.65) continue;
+      let prev = prefix(hit.page);
       // Speech recognition often splits a list across two short captions.
       // Only different, unambiguous terms from consecutive cues count.
       let from: number | undefined;
@@ -80,7 +109,7 @@ function chain(index: Index, cues: Cue[], begin: number, end: number, lo: number
           !last ||
           last.page !== hit.page ||
           last.cue !== cue - 1 ||
-          last.cue < afterPause ||
+          timed.start - cues[last.cue].end > pause ||
           last.cue <= (prev?.cue ?? -1) ||
           last.word === hit.fragment ||
           timed.start - cues[last.cue].start > horizon
@@ -90,25 +119,35 @@ function chain(index: Index, cues: Cue[], begin: number, end: number, lo: number
       }
       const certainty = Math.min(strength(hit, margin), preparing ? 0.45 : 1);
       const weight = Math.log1p(from == null ? hit.mass : 2) * certainty * (preparing ? 0.25 : 1);
-      // Prefer a cluster of explanations over a lone early preview. Never
-      // count a cue that lies on the far side of a pause or another peak.
+      // Either advance to a new page, or continue the preceding run on this
+      // one. A run keeps the path chosen at its beginning: a passing mention
+      // of an earlier page midway cannot change that predecessor retroactively.
       const prior = recent[hit.page - lo];
-      const support =
-        !preparing &&
-        from == null &&
+      const direct = !preparing && from == null;
+      const adjacent = prior?.cue === cue - 1;
+      let peak: Peak = { cue, weight, confidence: certainty, from };
+      let score = (prev?.score ?? 0) + weight;
+      let continuing = false;
+      if (
+        direct &&
         prior &&
         prior.cue >= afterPause &&
-        prior.cue > (prev?.cue ?? -1) &&
-        cue - prior.cue <= lookback &&
-        timed.start - cues[prior.cue].start <= horizon
-          ? Math.min(weight, prior.weight) * 0.25
-          : 0;
-      const current = { cue, weight, confidence: certainty, from };
-      if (!preparing && from == null) recent[hit.page - lo] = current;
-      // The weaker cue confirms an explanation, not a later slide start.
-      const peak = support && prior && prior.weight > weight ? prior : current;
-      const score = (prev?.score ?? 0) + peak.weight + support;
+        (adjacent || (cue - prior.cue <= lookback && timed.start - cues[prior.cue].start <= horizon))
+      ) {
+        // Across a gap credit just a quarter of the weaker match, as before.
+        const combined = prior.score + weight - (adjacent ? 0 : 0.75 * Math.min(weight, prior.peak.weight));
+        if (combined > score) {
+          continuing = true;
+          score = combined;
+          prev = prior.prev;
+          if (prior.peak.weight > weight) peak = prior.peak;
+        }
+      }
+      // Shared vocabulary may reinforce the immediate explanation, but a
+      // near-tie with no distinctive words cannot create a page on its own.
+      if (margin < 0.05 && !hit.unique && !(adjacent && continuing)) continue;
       const link = { page: hit.page, cue, score, peak, prev };
+      if (direct) recent[hit.page - lo] = link;
       for (let i = hit.page - lo + 1; i < tree.length; i += i & -i) {
         if ((tree[i]?.score ?? 0) >= score) break;
         tree[i] = link;
@@ -120,8 +159,9 @@ function chain(index: Index, cues: Cue[], begin: number, end: number, lo: number
 
 // Bound each gap in the explanation, not the length of the explanation.
 // A weak overlap can bridge two stronger cues but cannot move the start alone.
-// The preceding link is a hard floor, so these backward scans never overlap.
-function onset(index: Index, cues: Cue[], begin: number, link: Link): Start {
+// The preceding peak is a hard floor, so these backward scans never overlap.
+// A less certain tail can still be the introduction of the following page.
+function onset(index: Index, cues: Cue[], begin: number, link: Link, spacing: number): Start {
   const {
     page,
     peak: { cue },
@@ -131,16 +171,17 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link): Start {
   let start = link.peak.from ?? cue,
     nearest = start,
     bridges = 0,
+    weakToken = '',
     lead = '',
     afterSetup = false,
     confidence = link.peak.confidence;
-  const floor = Math.max(begin, prev ? prev.cue + 1 : 0);
+  const floor = Math.max(begin, prev ? prev.peak.cue + 1 : 0);
   for (let i = start - 1; i >= floor; i--) {
     const current = cues[i];
     if (
       nearest - i > lookback ||
       cues[nearest].start - current.end > horizon ||
-      cues[i + 1].start - current.end > pause ||
+      !continuous(current, cues[i + 1], spacing) ||
       (page && current.start === 0) ||
       !current.text
     )
@@ -157,19 +198,51 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link): Start {
       break;
     }
     const margin = hit ? relative(hit, ranked) : -Infinity;
+    const previous = ranked.find((h) => h.page === page - 1);
     if (hit && supports(hit) && margin >= -0.65 && (margin >= 0 || hit.unique || hit.heading >= 0.48)) {
+      // A disconnected earlier mention may belong to the previous slide.
+      if (i + 1 < start && !bridges && previous && previous.mass * 2 > hit.mass) break;
       start = nearest = i;
       bridges = 0;
+      weakToken = '';
       lead = '';
       const weak = hit.count === 1 || (peak.start - current.start > horizon && margin < 0.15);
       confidence = Math.min(link.peak.confidence, strength(hit, margin) + 0.12, weak ? 0.53 : 0.95);
       continue;
     }
-    const previous = ranked.find((h) => h.page === page - 1);
+    if (cues[i + 1].start - current.end > pause) break;
+    const adjoining = page > 0 && i === start - 1 && cues[start].start - current.start <= horizon;
+    // In a transition, the first clause can introduce the new title while
+    // the rest of the sentence still contrasts it with the previous topic.
+    if (adjoining && hit?.heading) {
+      const title = index.firstHeading(page, current.text.split(/[，。！？；,;?!]/, 1)[0]);
+      if (title) lead = '句首的' + title;
+    }
     if (previous && (previous.unique >= 2 || previous.heading >= 0.48 || previous.identifier)) break;
+    // A single body word can support a nearby onset when repeated in the
+    // explanation or corroborated by a near phrase. Accept at most one more
+    // distinct, page-specific word beside that pair. Never quote fuzzy text.
+    if (
+      adjoining &&
+      link.peak.from == null &&
+      hit?.count === 1 &&
+      hit.unique &&
+      hit.fragment &&
+      (!previous || previous.mass < hit.mass)
+    ) {
+      const term = hit.fragment;
+      const repeated = margin >= 0.15 && mentions(cues[start].text, term);
+      if (weakToken ? weakToken !== term : repeated || index.nearPhrase(page, current.text, term)) {
+        start = nearest = i;
+        confidence = Math.min(confidence, 0.45);
+        if (weakToken || !repeated) break;
+        weakToken = term;
+        continue;
+      }
+    }
     // A question or activity immediately before the first match may be
     // the opening. Keep looking: students also ask questions mid-slide.
-    if (page && i === start - 1 && cues[start].start - current.start <= horizon) {
+    if (adjoining && !weakToken && !lead) {
       if (question.test(current.text)) lead = '提问';
       else if (transition.test(current.text)) lead = '转场';
     }
@@ -250,6 +323,7 @@ export function align(slides: Slide[], cues: Cue[] = [], options: Options = {}):
   if (!Number.isFinite(duration) || duration <= 0) throw new Error('请检查录音时长。');
   if (lastPin >= duration) throw new Error(conflict);
   starts[n] = estimate(duration);
+  const spacing = cadence(ordered, duration);
 
   let index: Index | undefined;
   let left = -1,
@@ -260,8 +334,8 @@ export function align(slides: Slide[], cues: Cue[] = [], options: Options = {}):
     while (end < ordered.length && ordered[end].start < starts[right].start) end++;
     if (right > left + 1 && end > begin) {
       index ??= indexPages(slides);
-      for (let link = chain(index, ordered, begin, end, left + 1, right); link; link = link.prev) {
-        starts[link.page] = onset(index, ordered, begin, link);
+      for (let link = chain(index, ordered, begin, end, left + 1, right, spacing); link; link = link.prev) {
+        starts[link.page] = onset(index, ordered, begin, link, spacing);
       }
     }
     left = right;

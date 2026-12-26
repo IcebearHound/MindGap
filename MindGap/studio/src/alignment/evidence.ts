@@ -28,6 +28,17 @@ function limit(s: string, size: number) {
   return s.slice(0, first) + '\n…\n' + s.slice(first - size);
 }
 
+// Context of a matching pair with one intervening character. A gap need
+// not be an ASR error, so this signal never supplies text for a quotation.
+function context(text: string, pair: string) {
+  const letters = new Set<string>();
+  for (let i = text.indexOf(pair); i >= 0; i = text.indexOf(pair, i + 1)) {
+    if (i >= 2 && han(text[i - 1]) && han(text[i - 2])) letters.add('<' + text[i - 2]);
+    if (i + 3 < text.length && han(text[i + 2]) && han(text[i + 3])) letters.add('>' + text[i + 3]);
+  }
+  return letters;
+}
+
 export interface Hit {
   page: number;
   count: number;
@@ -153,9 +164,36 @@ export function indexPages(slides: Slide[]) {
       })
       .join('、');
   }
-  return { search, quote };
+  // Keep speech order, even without sentence punctuation. Only the first
+  // distinctive token can introduce a heading. If the preceding page also
+  // has it, or multiple headings do, this is not a topic change signal.
+  function firstHeading(page: number, text: string) {
+    for (const token of tokens(text)) {
+      const found = postings.get(token);
+      if (!found || generic.test(token)) continue;
+      const refs = typeof found === 'number' ? [found] : found;
+      if (!refs.includes(-page - 1) || refs.some((p) => Math.abs(p) === page || (p < 0 && p !== -page - 1)))
+        return '';
+      return quote(page, token, 1);
+    }
+    return '';
+  }
+
+  // Only evaluated for a short body match next to an established peak,
+  // against one bounded page, not against the entire slide collection.
+  function nearPhrase(page: number, text: string, fragment: string) {
+    if (fragment.length !== 2 || !han(fragment)) return false;
+    const around = context(clean(text), fragment);
+    if (!around.size) return false;
+    for (const letter of context(pages[page].body, fragment)) if (around.has(letter)) return true;
+    return false;
+  }
+
+  return { search, quote, firstHeading, nearPhrase };
 }
 export type Index = ReturnType<typeof indexPages>;
+
+export const mentions = (text: string, fragment: string) => tokens(text).has(fragment);
 
 export function relative(hit: Hit, ranked: Hit[]) {
   const competitor = ranked[0] === hit ? ranked[1] : ranked[0];
