@@ -49,6 +49,23 @@
 
 在此配置下实测：广播为 21 字节，仅含 Flags 和服务 UUID。修复前的 0.9.0 APK 在两种 MTU 下分别协商出 20 和 512 字节的帧上限，双向传输的 20 和 25 字节便笺均与原文一致；手机取消核对后，中心端曾等到 100 秒核对超时。加入 GOODBYE 的独立构建在 512 字节帧上限下完成 17,000 字节去程及 25 字节回程，内容均与原文一致；取消核对和传完主动断开时，中心端均收到了单字节 `04`。
 
+### Chromium 网页与 APK 的虚拟桥接复验
+
+此项让打包网页实际调用 Web Bluetooth，手机运行原版 APK。浏览器使用虚拟适配器，Android 使用上面的 NetSim。**浏览器收到的特征值事件来自测试夹具发起的读取**：[CDP BluetoothEmulation](https://github.com/ChromeDevTools/devtools-protocol/blob/master/pdl/domains/BluetoothEmulation.pdl) 支持订阅和读写响应，但没有主动推送指示的命令。因此，这项测试能查出选择器、浏览器 API、分片和应用交互的问题；真实适配器的指示投递仍需真机验收。
+
+1. 用 Playwright 启动临时 Chromium 和全新上下文，屏蔽外网请求、WebSocket 和 Service Worker。仅访问本机回环地址上的打包站点。测试进程启用 `--enable-blink-features=WebBluetoothGetDevices`、`--enable-features=WebBluetoothNewPermissionsBackend`，供夹具取回**已选择**的设备。导航前通过浏览器级 CDP 会话执行 `BluetoothEmulation.enable({state: 'powered-on', leSupported: true})`，并在页面级会话启用 [DeviceAccess](https://github.com/ChromeDevTools/devtools-protocol/blob/master/pdl/domains/DeviceAccess.pdl)。仿真未启用即停止，不回退到主机蓝牙。
+2. 网页打开示例课堂的「设备互联 → 蓝牙 → 选择蓝牙手机」。先用 `cancelPrompt` 取消一次，核对 `getDevices()` 仍为空。安卓点「等待连接」并重试网页选择。收到 NetSim 的匿名广播后，用 `simulateAdvertisement` 向仿真适配器提交虚构地址与 `scanRecord: {name: '', uuids: [serviceId], txPower: 0, appearance: 0, manufacturerData: []}`。检查 `deviceRequestPrompted` 从空列表变为单一候选，再用 `selectPrompt` 选中。
+3. 按浏览器发出的连接、发现和订阅事件依次执行对应的 Bumble 操作，成功后才答复 CDP。用 `addService`、`addCharacteristic`、`addDescriptor` 创建对应的虚拟服务、RX、TX、CCCD。网页每次 `write-with-response` 都把原帧写入 Android RX，等 ATT 成功再答复网页。
+4. 仅给**浏览器虚拟 TX** 增加 READ 属性。对 Android TX 收到的每个 INDICATE，串行调用已授权虚拟 TX 的 `readValue()`，待 CDP 报告 `read` 操作后，用 `simulateCharacteristicOperationResponse` 原样返回该帧。[Blink 的读取回调](https://chromium.googlesource.com/chromium/src/+/main/third_party/blink/renderer/modules/bluetooth/bluetooth_remote_gatt_characteristic.cc) 会触发 `characteristicvaluechanged`。逐帧检查 `isTrusted` 与数据一致性；不替换 `navigator.bluetooth`，不手工派发事件。安卓端仍只有 INDICATE。
+5. 核对两屏六位数字，先在一端确认并观察等待状态，另一端确认后再传资料。在手机点「随堂按键 → 没跟上」，网页核对课堂并确认；开启「标记直入本课」后再点「记重点」。核对网页入课位置与手机回执相同，双向发送合成便笺并核对原文，最后在手机点「断开」，确认网页收到 GOODBYE。
+
+实测版本：知隙 0.9.1 打包网页与 APK（901）、Chromium 159.0.8154.6、Playwright Python 1.60.0、Android Emulator API 36。两次均核对并确认配对，手机主动断开后网页均收到 `04`。
+
+| Android ATT MTU / 帧上限 | 复验结果 |
+| --- | --- |
+| 517 / 512 字节 | 「没跟上」手动确认和「记重点」自动入课均回显 P3 · 00:26；网页发出的 39 字节 UTF-8 便笺与手机预览一致 |
+| 23 / 20 字节 | 取消选择后未授权，重试成功；手机发出的 25 字节便笺与网页预览一致，两个方向的最大帧均为 20 字节 |
+
 ### 真机验收
 
 使用支持 BLE 广播的安卓手机、带蓝牙的电脑和测试资料：
