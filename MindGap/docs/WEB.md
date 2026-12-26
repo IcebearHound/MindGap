@@ -31,6 +31,18 @@ gh run list --branch gh-pages --limit 1
 
 [发布脚本](../tools/pages.mjs)只从生产构建目录生成临时快照。它检查同步地址、内容安全策略、许可与资源白名单，在独立 Git 索引中原样保存文件和空的 `.nojekyll`。不切换工作目录、不合并源码历史、不强推。若发布分支在此期间更新，请核对新变化，不要覆盖他人的发布。GitHub 托管的 Pages 任务完成后，检查[公开站点](https://icebearhound.github.io/MindGap/)响应的 `meta[name="mindgap-release"]` 与脚本打印的版本相同，再用新浏览器配置实测。在 `MindGap` 下运行 `py -B -X utf8 tests/web_smoke.py --live --match-build`；加 `--full` 会下载完整离线包并核对离线重开、音频区间请求和笔记保存。需要回退时，在独立工作区将上一个已验证的静态树作为新的顺序提交，不改写历史。
 
+## 两个窗口同时打开时升级
+
+用独立的 Chrome 配置，在本地同一地址切换 **0.9.2 → 0.9.3** 两个正式构建。设置页出现「新版已就绪」时，另一个课堂页里还在编辑的文字仍保留。关闭设置页、保存这段笔记，再关闭课堂页。重新打开后，阅读进度停在第 2 页，两条笔记都在。
+
+这次测试从完整离线包升级，复用 410 项未变的资源，界面提示还需补 **2.5 MB**。旧缓存不全时所需下载量会更大。补齐后关闭本地服务器并断网，仍能打开原课件、导出原始文件、根据笔记回答并回查原文，也能读取示例录音片段。
+
+[复验脚本](../tests/pwa_upgrade.py)只从两个构建目录读取文件，入口应各自包含 `index.html` 和 `mindgap-sw.js`。在 `MindGap` 下运行，按实际路径替换旧构建与输出目录。复验其他版本时另传 `--from-version` 与 `--to-version`。
+
+```powershell
+py -B -X utf8 tests/pwa_upgrade.py --old ../.work/upgrade-e9/MindGap --new dist --output ../.work/pwa-upgrade/check
+```
+
 ## 边界与验收
 
 缓存名为 `mindgap-offline:1:` 加本应用完整作用域。仅处理与本次打包白名单精确匹配的 GET 请求，跳过带查询串、身份头和禁止缓存的请求。只读取公开静态文件，不发送凭据，不缓存账号接口、配对码、用户上传、外站资源或相邻 Pages 项目。离线服务不访问 IndexedDB。新增静态模型或运行库时，先核对 `tools/pwa.mjs` 白名单并验证离线功能。
