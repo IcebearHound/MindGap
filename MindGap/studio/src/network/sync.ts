@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { openDB } from 'idb';
-import { useSpace, flush, readFile, data, replaceWorkspace } from '../core/vault.ts';
+import { useSpace, readFile, data, replaceWorkspace, confirmCurrentWorkspace } from '../core/vault.ts';
 import { isBusy, pause, player, clearPlayer } from '../core/media.ts';
 import { ui } from '../core/navigation.ts';
 import { examples } from '../core/seed.ts';
@@ -11,6 +11,15 @@ import { endpoint, ServiceError } from './api.ts';
 import { open, seal, stringOf, utf8, type Bytes } from './codec.ts';
 import { readCloud, applySync, portal, type Remote } from './remote.ts';
 import { onDevice, portable, same, reconcile } from './reconcile.ts';
+import { classroomScope } from './scope.ts';
+import {
+  allLessons,
+  selectionKey,
+  readSelection,
+  writeSelection,
+  type Selection,
+  type SelectionBox,
+} from './scopePrefs.ts';
 
 type Receipt = { at: number; revision: number; size: number; limit: number };
 type LoginState = {
@@ -18,13 +27,14 @@ type LoginState = {
   remember: boolean;
   auto: boolean;
   receipt?: Receipt;
+  selection: Selection;
   busy: boolean;
   notice: string;
   problem: string;
 };
 type Cached = { auto: boolean; site: string; session: Session };
-type SealedBase = { box: Bytes; receipt: Receipt };
-type Base = { state: Workspace; receipt: Receipt };
+type SealedBase = { box: Bytes; receipt: Receipt; stamp?: string; review?: boolean };
+type Base = { state: Workspace; receipt: Receipt; review?: boolean; observed?: Workspace };
 let baseline: Base | undefined,
   controller: AbortController | undefined,
   loaded = false;
@@ -38,6 +48,7 @@ const db = memory();
 void db.catch(() => {});
 export const useCloud = create<LoginState>(() => ({
   remember: false,
+  selection: allLessons,
   auto: false,
   busy: false,
   notice: '',
@@ -54,6 +65,16 @@ function resetRetry() {
   retries = 0;
 }
 const context = (s: Session) => 'MG/cloud memory/1/' + endpoint + '/' + s.tag;
+const loadSelection = async (s: Session) =>
+  readSelection(endpoint, s, await (await db).get('link', selectionKey(endpoint, s)));
+const changedScope = () => Error('另一个窗口已更改同步范围。请刷新后再核对，避免传错课堂。');
+function checkStamp(stored: SelectionBox | undefined, selection: Selection) {
+  if ((stored === undefined ? '' : stored?.stamp) !== selection.stamp) throw changedScope();
+}
+async function verifySelection(s: Session, selection: Selection) {
+  if (state().session !== s || state().selection !== selection) throw changedScope();
+  checkStamp(await (await db).get('link', selectionKey(endpoint, s)), selection);
+}
 export async function restoreAccount() {
   if (loaded) return;
   loaded = true;
@@ -67,22 +88,41 @@ export async function restoreAccount() {
       return;
     }
     let auto = saved.auto;
-    const base = await loadBase(saved.session);
-    if (!base) auto = false;
+    const selection = await loadSelection(saved.session);
+    const base = await loadBase(saved.session, selection);
+    if (!base || base.review) auto = false;
     if (!state().session) {
       baseline = base;
-      set({ session: saved.session, remember: true, auto, receipt: base?.receipt });
+      set({
+        session: saved.session,
+        remember: true,
+        auto,
+        selection,
+        receipt: base?.review ? undefined : base?.receipt,
+      });
     }
   } catch {
     set({ problem: '未能读取设备登录信息。你仍可重新登录。' });
   }
 }
-async function loadBase(s: Session): Promise<Base | undefined> {
+const baseContext = (s: Session, receipt: Receipt, stamp: string) =>
+  context(s) + '/' + receipt.revision + (stamp ? '/' + stamp : '');
+
+async function storeBase(s: Session, base: Base, selection: Selection): Promise<SealedBase> {
+  const { receipt, state, review } = base;
+  const box = await seal(s.key, utf8(JSON.stringify(state)), baseContext(s, receipt, selection.stamp));
+  return { receipt, box, stamp: selection.stamp, review };
+}
+async function loadBase(s: Session, selection: Selection): Promise<Base | undefined> {
   try {
     const stored: SealedBase | undefined = await (await db).get('link', 'base');
-    if (!stored) return;
-    const clear = await open(s.key, stored.box, context(s) + '/' + stored.receipt.revision);
-    return { state: parsePackage(JSON.parse(stringOf(clear))), receipt: stored.receipt };
+    if (!stored || (stored.stamp ?? '') !== selection.stamp) return;
+    const clear = await open(s.key, stored.box, baseContext(s, stored.receipt, selection.stamp));
+    return {
+      state: parsePackage(JSON.parse(stringOf(clear))),
+      receipt: stored.receipt,
+      review: stored.review,
+    };
   } catch {
     return;
   }
@@ -98,9 +138,18 @@ async function persistLogin() {
 }
 export async function setAccount(s: Session, remember: boolean) {
   if (state().session) throw Error('请先退出当前账号。');
-  baseline = await loadBase(s);
+  const selection = await loadSelection(s);
+  baseline = await loadBase(s, selection);
   resetRetry();
-  set({ session: s, auto: false, receipt: baseline?.receipt, remember, notice: '', problem: '' });
+  set({
+    session: s,
+    auto: false,
+    selection,
+    receipt: baseline?.review ? undefined : baseline?.receipt,
+    remember,
+    notice: '',
+    problem: '',
+  });
   try {
     await persistLogin();
   } catch {
@@ -114,12 +163,22 @@ export async function disconnectAccount(mode: 'logout' | 'revoke' | 'delete' | '
   if (mode !== 'forget') await invalidate(session, mode, key);
   const storage = await db;
   const tx = storage.transaction('link', 'readwrite');
+  if (mode === 'delete') await tx.store.delete(selectionKey(endpoint, session));
   await Promise.all([tx.store.delete('login'), tx.store.delete('base'), tx.done]);
   baseline = undefined;
-  set({ session: undefined, auto: false, remember: false, receipt: undefined, notice: '', problem: '' });
+  set({
+    session: undefined,
+    auto: false,
+    remember: false,
+    selection: allLessons,
+    receipt: undefined,
+    notice: '',
+    problem: '',
+  });
 }
 export async function automate(value: boolean) {
-  if (value && (!state().session || !baseline)) throw Error('请先手动完成一次同步。');
+  if (value && (!state().session || !baseline || baseline.review)) throw Error('请先手动完成一次同步。');
+  if (value) await verifySelection(state().session!, state().selection);
   resetRetry();
   set({ auto: value, problem: '' });
   lastPull = Date.now();
@@ -144,6 +203,7 @@ export type Preview = {
   session: Session;
   received: number;
   pristine?: boolean;
+  selection: Selection;
 };
 async function protect<T>(signal: AbortSignal, job: (signal: AbortSignal) => Promise<T>) {
   if (state().busy) throw Error('已有同步任务在进行。');
@@ -154,13 +214,19 @@ async function protect<T>(signal: AbortSignal, job: (signal: AbortSignal) => Pro
   signal.addEventListener('abort', stop, { once: true });
   set({ busy: true, notice: '', problem: '' });
   try {
-    const result = await job(ctrl.signal);
-    return result;
+    // Same-origin windows must not change the exclusion set while a packet is
+    // in flight. The persisted stamp also catches a preview opened before a change.
+    if (!navigator.locks) return await job(ctrl.signal);
+    return await navigator.locks.request('MindGap.Link.operation', { ifAvailable: true }, async (lock) => {
+      if (!lock) throw Error('另一个窗口正在同步，请稍后核对。');
+      ctrl.signal.throwIfAborted();
+      return job(ctrl.signal);
+    });
   } catch (error) {
     if (error instanceof ServiceError && error.status === 401) {
       await db.then((store) => store.delete('link', 'login')).catch(() => {});
       baseline = undefined;
-      set({ auto: false, session: undefined, remember: false, receipt: undefined });
+      set({ auto: false, session: undefined, remember: false, selection: allLessons, receipt: undefined });
     }
     if (!ctrl.signal.aborted && !(error instanceof NoLongerIdle))
       set({ problem: error instanceof Error ? error.message : '未完成同步。' });
@@ -184,20 +250,24 @@ export function pristine(w: Workspace) {
 }
 export function peek(progress: Progress, signal: AbortSignal, automatic = false) {
   return protect(signal, async (current) => {
-    const { session } = state();
+    const { session, selection } = state();
     if (!session) throw Error('请先登录。');
+    await verifySelection(session, selection);
     if (!automatic) {
       resetRetry();
       pause();
     }
-    await flush();
-    check();
     const original = data();
+    await confirmCurrentWorkspace(original);
+    check();
     const local = portable(original);
     const api = portal(session, current);
     const head = await api.head();
     const unchanged =
-      automatic && baseline && head.revision === baseline.receipt.revision && same(local, baseline.state);
+      automatic &&
+      baseline &&
+      head.revision === baseline.receipt.revision &&
+      (baseline.observed === original || (!selection.paused.length && same(local, baseline.state)));
     const remote: Remote = unchanged ? { head } : await readCloud(session, api, current, progress, head);
     if (baseline && remote.head.revision < baseline.receipt.revision)
       throw Error('云端版本早于已同步的记录。请检查当前账号。');
@@ -210,8 +280,53 @@ export function peek(progress: Progress, signal: AbortSignal, automatic = false)
       base: baseline?.state ?? (untouched ? local : undefined),
       pristine: untouched,
       session,
+      selection,
       received: Date.now(),
     } as Preview;
+  });
+}
+export const scopeFor = (v: Preview) =>
+  classroomScope(v.local, v.remote.doc?.workspace, v.base, v.selection.paused);
+export function chooseClassrooms(view: Preview, ids: readonly string[], signal: AbortSignal) {
+  return protect(signal, async (current) => {
+    const s = view.session;
+    await verifySelection(s, view.selection);
+    const { selection, record } = await writeSelection(endpoint, s, ids);
+    if (same(selection.paused, view.selection.paused)) return view;
+    // Forget the comparison history only where the two sides will diverge.
+    // When a lesson rejoins it is compared like a first merge, not a deletion.
+    const before = scopeFor(view);
+    const base = classroomScope(view.local, view.remote.doc?.workspace, before.base, selection.paused).base;
+    const updated = base && baseline ? { state: base, receipt: baseline.receipt, review: true } : undefined;
+    const sealed = updated && (await storeBase(s, updated, selection));
+    const storage = await db;
+    await confirmCurrentWorkspace(view.original);
+    check();
+    current.throwIfAborted();
+    const tx = storage.transaction('link', 'readwrite', { durability: 'strict' });
+    const key = selectionKey(endpoint, s);
+    const [prior, login]: [SelectionBox | undefined, Cached | undefined] = await Promise.all([
+      tx.store.get(key),
+      tx.store.get('login'),
+    ]);
+    checkStamp(prior, view.selection);
+    if (state().session !== s) throw changedScope();
+    current.throwIfAborted();
+    const updates = [tx.store.put(record, key)];
+    if (sealed) updates.push(tx.store.put(sealed, 'base'));
+    if (login?.site === endpoint && login.session.tag === s.tag && login.auto)
+      updates.push(tx.store.put({ ...login, auto: false }, 'login'));
+    await Promise.all([...updates, tx.done]);
+    baseline = updated;
+    resetRetry();
+    set({
+      selection,
+      auto: false,
+      receipt: undefined,
+      notice: '已保存同步范围，请核对后手动同步一次。',
+      problem: '',
+    });
+    return { ...view, base, selection };
   });
 }
 export function perform(
@@ -226,15 +341,17 @@ export function perform(
     async function stable() {
       if (automatic && (!state().auto || !canRun() || view.original !== data())) throw new NoLongerIdle();
       if (state().session !== s) throw Error('使用环境已变化，请在资料接力页核对。');
-      await flush();
+      await verifySelection(s, view.selection);
+      await confirmCurrentWorkspace(view.original);
       check();
-      if (view.original !== data()) throw Error('本机资料刚刚改变。请再同步一次，新的记录不会丢失。');
     }
     await stable();
-    const chosen = portable(desired);
+    const scope = scopeFor(view);
+    const chosen = scope.assemble(portable(desired));
     const result = await applySync({
       expected: view.local,
-      desired: chosen,
+      desired: chosen.cloud,
+      paused: scope.held,
       remote: view.remote,
       session: s,
       api: portal(s, current),
@@ -246,22 +363,24 @@ export function perform(
     });
     await stable();
     const { files, remove, head } = result;
-    const changed = !same(view.local, chosen);
+    const changed = !same(view.local, chosen.device);
     if (changed || files.size || remove.length) {
-      await replaceWorkspace(view.original, onDevice(chosen, view.original), files, remove);
+      await replaceWorkspace(view.original, onDevice(chosen.device, view.original), files, remove);
       clearPlayer();
     }
     const receipt = { at: Date.now(), revision: head.revision, size: head.size, limit: head.limit };
-    baseline = { state: chosen, receipt };
+    baseline = { state: chosen.shared, receipt, observed: data() };
     const message =
-      !changed && head.revision === view.remote.head.revision && !files.size
-        ? '两端资料已一致'
-        : '同步完成 · 版本 ' + receipt.revision;
+      (!changed && head.revision === view.remote.head.revision && !files.size
+        ? scope.held.size
+          ? '所选资料已一致'
+          : '两端资料已一致'
+        : '同步完成 · 版本 ' + receipt.revision) +
+      (scope.held.size ? ' · 已暂停 ' + scope.held.size + ' 节课' : '');
     resetRetry();
     set({ receipt, notice: message });
     try {
-      const box = await seal(s.key, utf8(JSON.stringify(chosen)), context(s) + '/' + receipt.revision);
-      await (await db).put('link', { receipt, box } satisfies SealedBase, 'base');
+      await (await db).put('link', await storeBase(s, baseline, view.selection), 'base');
     } catch {
       set({ problem: '同步已完成，但无法留存版本记录。下次需手动核对。', auto: false });
     }
@@ -292,14 +411,25 @@ async function refresh() {
   const signal = new AbortController().signal;
   try {
     const preview = await peek(() => {}, signal, true);
-    const { local, remote, base } = preview;
+    const { remote, base } = preview;
     if (!canRun() || preview.original !== data() || baseline?.state !== base) return;
-    if (remote.head.revision === baseline.receipt.revision && same(base, local)) {
+    if (remote.head.revision === baseline.receipt.revision && !remote.doc) {
+      baseline.observed = preview.original;
       resetRetry();
       return;
     }
     if (!remote.doc) throw Error('云端目录为空。请手动核对后继续。');
-    const planned = reconcile(base, local, remote.doc.workspace);
+    const scope = scopeFor(preview);
+    if (
+      remote.head.revision === baseline.receipt.revision &&
+      same(scope.base, scope.local) &&
+      same(scope.local, scope.other)
+    ) {
+      baseline.observed = preview.original;
+      resetRetry();
+      return;
+    }
+    const planned = reconcile(scope.base, scope.local, scope.other!);
     if (planned.pending || !planned.result) throw Error('两端改到了同一处。请先手动核对。');
     await perform(preview, planned.result, () => {}, signal, true);
   } catch (e) {

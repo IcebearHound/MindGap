@@ -73,11 +73,11 @@ export function reviewTime(events: Activity[], day: string) {
 }
 export const sizeOf = (b: number) =>
   b >= 1073741824
-    ? (b / 1073741824).toFixed(2) + ' GB'
+    ? (b / 1073741824).toFixed(2) + ' GiB'
     : b >= 1048576
-      ? (b / 1048576).toFixed(1) + ' MB'
+      ? (b / 1048576).toFixed(1) + ' MiB'
       : b >= 1024
-        ? Math.ceil(b / 1024) + ' KB'
+        ? (b / 1024).toFixed(1) + ' KiB'
         : b + ' B';
 export const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 export function excerpt(s: string, n = 64) {

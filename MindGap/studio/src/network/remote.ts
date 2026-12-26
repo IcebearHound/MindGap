@@ -128,6 +128,9 @@ async function batches<T>(items: T[], job: (a: T, i: number) => Promise<void>, l
 export type SyncPlan = {
   expected: Workspace;
   desired: Workspace;
+  // Paused lessons stay different on the two devices. Keep the authenticated
+  // remote block references; never open, transfer or remove their local files.
+  paused?: ReadonlySet<string>;
   remote: Remote;
   session: Session;
   api: Portal;
@@ -140,7 +143,17 @@ export type SyncPlan = {
 export async function applySync(p: SyncPlan) {
   const { expected, remote, progress, session: s, signal, api } = p;
   const desired = parsePackage(p.desired);
-  const local = new Map(attachments(expected).map((f) => [f.id, f]));
+  const paused = p.paused ?? new Set<string>();
+  const kept = desired.lessons.filter((l) => paused.has(l.id));
+  if (!same(kept, remote.doc?.workspace.lessons.filter((l) => paused.has(l.id)) ?? [])) throw bad();
+  const retained = new Set(kept.flatMap((l) => l.files.map((f) => f.id)));
+  const local = new Map(
+    expected.lessons
+      .filter((l) => !paused.has(l.id))
+      .flatMap((l) => l.files)
+      .map((f) => [f.id, f]),
+  );
+  if ([...retained].some((id) => local.has(id))) throw bad();
   const remoteItems = new Map(remote.doc?.parts.map((t) => [t.id, t.ids]) || []);
   const known = new Map(
     attachments(remote.doc?.workspace ?? { ...desired, lessons: [] }).map((f) => [f.id, f]),
@@ -154,7 +167,7 @@ export async function applySync(p: SyncPlan) {
   let total = 0,
     visited = 0;
   for (const f of all) total += f.size;
-  if (total > remote.head.limit) throw Error('资料总量超过此账号的云端容量。可改用同网直传或单课学习包。');
+  if (total > remote.head.limit) throw Error('附件总量超过云端容量。点「选择课堂」暂停大课，或用同网直传。');
   const byteSizes = new Map<string, number>();
   for (const f of all) {
     signal.throwIfAborted();
@@ -167,7 +180,10 @@ export async function applySync(p: SyncPlan) {
         if (!remoteIds) throw e;
       }
     let ids: string[] = [];
-    if (blob && blob.size === f.size) {
+    if (retained.has(f.id)) {
+      if (!remoteIds) throw bad();
+      ids = remoteIds;
+    } else if (blob && blob.size === f.size) {
       for (let offset = 0; offset < f.size; offset += unit) {
         signal.throwIfAborted();
         progress((0.2 * (visited + offset)) / Math.max(1, total), '核对原件 · ' + f.name);
@@ -195,7 +211,7 @@ export async function applySync(p: SyncPlan) {
   const projected =
     directory.reduce((a, b) => a + b.length + 28, 0) + [...byteSizes.values()].reduce((a, b) => a + b, 0);
   if (projected > remote.head.limit || chunks.length + directory.length > 2048)
-    throw Error('云端容量或附件数量已达上限。可改用同网直传或学习包。');
+    throw Error('加密后超出云端容量或附件数量上限。点「选择课堂」暂停大课，或用同网直传。');
   let done = 0;
   const steps = Math.max(
     1,

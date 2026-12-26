@@ -6,6 +6,8 @@ import { reconcile, portable, onDevice } from '../studio/src/network/reconcile.t
 import { type Head, type Portal, applySync, readCloud } from '../studio/src/network/remote.ts';
 import { type Bytes, encode, fresh, open, seal, utf8 } from '../studio/src/network/codec.ts';
 import { ServiceError } from '../studio/src/network/api.ts';
+import { classroomScope } from '../studio/src/network/scope.ts';
+import { readSelection, selectionKey, writeSelection } from '../studio/src/network/scopePrefs.ts';
 
 const date = '2026-01-08';
 function make() {
@@ -198,4 +200,128 @@ test('云端目录顺序、附件清单和导入前提均做验证', async () =>
   });
   first.head.blocks.pop();
   await assert.rejects(read(), /目录与附件/);
+});
+
+test('暂停两端不同的附件，不打开本机原件、不拉取云端原件，也不改变旧块', async () => {
+  const { run, read } = await setup();
+  const seed = make();
+  const file = new Blob([new Uint8Array(750000), '云端原件']);
+  const original = newAttachment(file, '听课录音.webm', 'audio');
+  const classes = seed.lessons;
+  classes[0].files.push(original);
+  classes[0].audio = original.id;
+  classes.push(newLesson('实验', '课堂一', [{ title: '做实验', text: '' }], 'iris', date));
+  await applySync({
+    ...run,
+    expected: seed,
+    desired: seed,
+    getLocal: async () => file,
+    remote: await read(),
+  });
+  const remote = await read();
+  const participant = structuredClone(seed);
+  // Keep the same ID but give the local side a different file.
+  participant.lessons[0].files[0].size += 1;
+  participant.lessons[0].files[0].name = '本机另一份.webm';
+  participant.lessons[0].notes[0].text = '本机课堂私有内容';
+  participant.lessons[1].title = '需要发出的课名';
+  const scope = classroomScope(participant, remote.doc!.workspace, seed, [seed.active]);
+  const draft = scope.assemble(scope.local);
+  assert.equal(draft.cloud.lessons[0].files[0].size, file.size);
+  assert.equal(draft.device.lessons[0].files[0].size, file.size + 1);
+  let reads = 0,
+    fetches = 0;
+  const job = {
+    ...run,
+    expected: participant,
+    desired: draft.cloud,
+    remote,
+    paused: scope.held,
+    getLocal: async () => {
+      reads++;
+      throw Error('不允许读取');
+    },
+    api: {
+      ...run.api,
+      get: async () => {
+        fetches++;
+        throw Error('不允许下载');
+      },
+    },
+  };
+  const result = await applySync(job);
+  assert.deepEqual(result.remove, []);
+  assert.equal(result.uploaded, 0);
+  assert.equal(result.downloaded, 0);
+  assert.equal(reads, 0);
+  assert.equal(fetches, 0);
+  const final = await read();
+  assert.equal(final.head.revision, 2);
+  assert.deepEqual(final.doc!.parts, remote.doc!.parts);
+  assert.deepEqual(final.doc!.workspace.lessons[0], seed.lessons[0]);
+  assert.equal(final.doc!.workspace.lessons[1].title, '需要发出的课名');
+  const check = await applySync({
+    ...run,
+    expected: blank(),
+    desired: final.doc!.workspace,
+    remote: final,
+    getLocal: async () => {
+      throw Error('空设备');
+    },
+  });
+  assert.deepEqual(await check.files.get(original.id)!.arrayBuffer(), await file.arrayBuffer());
+  await assert.rejects(applySync({ ...job, remote: final, desired: participant }), /不一致/);
+  assert.deepEqual((await read()).head, final.head);
+});
+
+test('暂停的本机课附件不会落入删除集，参与的旧附件仍按确认删除；云端暂停课不占手机下载', async () => {
+  const { run, read } = await setup();
+  const a = make(),
+    b = make();
+  const raw = new Blob(['原件']);
+  const personal = newAttachment(raw, '本课.txt', 'file');
+  const other = newAttachment(raw, '另一课.txt', 'file');
+  const deleted = newAttachment(raw, '要移除.txt', 'file');
+  a.lessons[0].files = [personal];
+  b.lessons[0].files = [other];
+  const shared = newLesson('实验', '共同课堂', [{ title: '活动', text: '' }], 'iris', date);
+  a.lessons.push({ ...shared, files: [deleted] });
+  b.lessons.push(shared);
+  await applySync({ ...run, expected: b, desired: b, getLocal: async () => raw, remote: await read() });
+  const v = classroomScope(a, b, undefined, [a.active, b.active]);
+  const plan = v.assemble(v.other!);
+  const got = await applySync({
+    ...run,
+    expected: a,
+    remote: await read(),
+    paused: v.held,
+    desired: plan.cloud,
+    getLocal: async () => {
+      throw Error('不应读取');
+    },
+  });
+  assert.deepEqual(got.remove, [deleted.id]);
+  assert.equal(got.downloaded, 0);
+  assert.equal(got.head.revision, 1);
+  assert.equal(plan.device.lessons[0].files[0].id, personal.id);
+});
+
+test('同步范围按账号与站点保存在本机；无记录默认全选，读不到原范围时必须停止', async () => {
+  const {
+    run: { session },
+  } = await setup();
+  const other = (await setup()).run.session;
+  const site = 'https://demo.invalid';
+  assert.deepEqual((await readSelection(site, session)).paused, []);
+  const { selection, record } = await writeSelection(site, session, ['l3', 'l2', 'l3']);
+  assert.deepEqual(selection.paused, ['l2', 'l3']);
+  assert.deepEqual(await readSelection(site, session, record), selection);
+  assert.notEqual(selectionKey(site, session), selectionKey(site, other));
+  await assert.rejects(readSelection(site, other, record), /已停止/);
+  await assert.rejects(readSelection(site + 'other', session, record), /已停止/);
+  await assert.rejects(readSelection(site, session, { ...record, stamp: '' }), /已停止/);
+  await assert.rejects(writeSelection(site, session, ['bad id']), /已停止/);
+  const { record: enabled } = await writeSelection(site, session, []);
+  assert.notEqual(record.stamp, enabled.stamp);
+  assert.deepEqual((await readSelection(site, session, enabled)).paused, []);
 });

@@ -99,6 +99,16 @@ export async function flush() {
   while (writer) await writer;
   if (committed < serial) throw Error(useSpace.getState().problem);
 }
+// A second window can finish a write while this window still has a clean
+// in-memory view. Detect it before publishing that view to another device.
+export async function confirmCurrentWorkspace(expected: Workspace) {
+  await flush();
+  const stored = await db.get('meta', 'active');
+  if ((stored?.revision ?? 0) !== revision)
+    throw Error('另一个窗口已保存新的学习资料。请先刷新，再核对同步内容。');
+  if (expected !== data() || useSpace.getState().save !== 'idle')
+    throw Error('本机资料刚刚改变，请重新核对同步内容。');
+}
 export function update(recipe: (value: Workspace) => void, put: FileSet = new Map(), remove: string[] = []) {
   const view = useSpace.getState();
   if (replacing) throw Error('正在接收学习包，请稍等。');

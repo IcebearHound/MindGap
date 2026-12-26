@@ -34,7 +34,18 @@ import { authenticate, keyCard } from './account.ts';
 import { ChangeList, Conflicts, Overview } from './Review.tsx';
 import { comparison } from './changes.ts';
 import { reconcile, type Choice, type Decisions } from './reconcile.ts';
-import { automate, disconnectAccount, perform, peek, setAccount, useCloud, type Preview } from './sync.ts';
+import {
+  automate,
+  disconnectAccount,
+  perform,
+  peek,
+  scopeFor,
+  setAccount,
+  useCloud,
+  type Preview,
+} from './sync.ts';
+import { ClassroomSelect } from './ClassroomSelect.tsx';
+import { attachmentSize } from './scope.ts';
 import { endpoint } from './api.ts';
 import './network.css';
 
@@ -218,7 +229,8 @@ function AccountOptions() {
         }
       />
       <small className="sub">
-        同步包括课件、照片、录音、笔记、问答、练习、日程、画像和日报。提醒、阅读外观和本地模型留在设备上。每个账号的单次快照上限为
+        点「立即同步 →
+        选择课堂」可暂停部分课堂，不会删除原件。日程、画像和日报也会同步。提醒、阅读外观和本地模型留在设备上。每个账号的单次快照上限为
         128 MiB，免费总空间按需分配。
       </small>
       <div>
@@ -293,18 +305,35 @@ export function syncPreview() {
     (preview) => sheet('核对同步内容', <SyncPreview view={preview} />, 'l'),
   );
 }
-function SyncPreview({ view }: { view: Preview }) {
+function SyncPreview({ view: initial }: { view: Preview }) {
   const id = useLayer();
-  const { session, local, remote, base } = view;
+  const [view, update] = useState(initial);
+  const { session, remote } = view;
+  const scope = useMemo(() => scopeFor(view), [view]);
+  const { local, other, base } = scope;
+  const partial = scope.held.size > 0;
   const [plan, select] = useState<'merge' | Choice>('merge');
   const [decisions, choose] = useState<Decisions>(new Map());
-  const other = remote.doc?.workspace;
+  function saved(next: Preview) {
+    select('merge');
+    choose(new Map());
+    update(next);
+  }
   const calculated = useMemo(
     () => (other ? reconcile(base, local, other, decisions) : null),
     [base, local, other, decisions],
   );
   const desired = !other ? local : plan === 'merge' ? calculated?.result : plan === 'device' ? local : other;
   const changes = useMemo(() => comparison(local, other, desired), [local, other, desired]);
+  const { bytes, issue } = useMemo(() => {
+    if (!desired) return {};
+    try {
+      return { bytes: attachmentSize(scope.assemble(desired).cloud) };
+    } catch (error) {
+      return { issue: error instanceof Error ? error.message : '请先核对资料。' };
+    }
+  }, [scope, desired]);
+  const blocked = !!issue || (bytes !== undefined && bytes > remote.head.limit);
   const conflicts = calculated?.conflicts ?? [];
   const pending = (plan === 'merge' && calculated?.pending) || 0;
   const name = remote.doc ? remote.doc.device + ' · ' + shortDate(remote.doc.stamp) : '尚无云端资料';
@@ -319,7 +348,7 @@ function SyncPreview({ view }: { view: Preview }) {
       false,
     );
   function sync() {
-    if (!desired || pending) return;
+    if (!desired || pending || blocked) return;
     const value = desired;
     if (plan === 'merge' && other && changes?.removed && !view.pristine) {
       return confirmAction(
@@ -339,7 +368,7 @@ function SyncPreview({ view }: { view: Preview }) {
       '覆盖' + target + '资料？',
       '将以' +
         (plan === 'device' ? '本机' : '云端') +
-        '为准，未包含的' +
+        (partial ? '为准。仅替换参与同步的资料，不动暂停项。所选范围内未包含的' : '为准，未包含的') +
         target +
         '学习资料会被移除。请先导出要保留的内容。',
       () => {
@@ -356,6 +385,7 @@ function SyncPreview({ view }: { view: Preview }) {
         </Badge>
         <small className="sub">{name}</small>
       </div>
+      <ClassroomSelect view={view} saved={saved} bytes={bytes} issue={issue} />
       <Overview left={local} right={other} result={desired} />
       {other && (
         <Segments
@@ -377,15 +407,22 @@ function SyncPreview({ view }: { view: Preview }) {
           {conflicts.length ? (
             <Conflicts conflicts={conflicts} choose={choose} />
           ) : (
-            <Callout tone="jade" icon={ShieldCheck}>
-              {!other
-                ? '首次同步，完整资料将加密后上传到你的账号。'
-                : view.pristine
-                  ? '本机只有初始示例，将按云端的资料与阅读位置接着学。'
-                  : base
-                    ? '已核对上次同步后的新增、修改和移除，两端会更新到同一版本。'
-                    : '首次合并会保留两边新增的内容，不把缺少的条目当作删除。'}
-            </Callout>
+            !blocked &&
+            !calculated?.problem && (
+              <Callout tone="jade" icon={ShieldCheck}>
+                {!other
+                  ? partial
+                    ? '首次同步，只上传所选课堂和其他参与同步的资料。'
+                    : '首次同步，完整资料将加密后上传到你的账号。'
+                  : view.pristine
+                    ? '本机只有初始示例，将按云端的资料与阅读位置接着学。'
+                    : base
+                      ? partial
+                        ? '将合并参与同步的新增、修改和移除，不动暂停项。'
+                        : '已核对上次同步后的新增、修改和移除，两端会更新到同一版本。'
+                      : '首次合并会保留两边新增的内容，不把缺少的条目当作删除。'}
+              </Callout>
+            )
           )}
         </>
       ) : (
@@ -393,17 +430,19 @@ function SyncPreview({ view }: { view: Preview }) {
           {plan === 'cloud'
             ? '用云端版替换本机学习资料。本机独有修改将被移除。'
             : '用本机版替换云端快照，其他设备接下来会看到变更。'}
+          {partial && '只替换所选范围，不动暂停项。'}
         </Callout>
       )}
       {!pending && <ChangeList value={changes} />}
       <small className="sub">
-        包含课件、录音、照片、对话、练习、日程、日报和画像。请确认有权上传。设备提醒和模型不随账号同步。
+        {partial
+          ? '其余日程、归档日报和画像也会同步。'
+          : '含课件、录音、照片、笔记、对话、练习、日程、归档日报和画像。'}
+        请确认有权上传。
       </small>
       <div className="between wrap">
-        <span className="sub small-text">
-          云端 {sizeOf(remote.head.size)} / {sizeOf(remote.head.limit)}
-        </span>
-        <Btn tone="accent" icon={FolderSync} disabled={!desired || !!pending} onClick={sync}>
+        <span className="sub small-text">当前云端占用 {sizeOf(remote.head.size)}</span>
+        <Btn tone="accent" icon={FolderSync} disabled={!desired || !!pending || blocked} onClick={sync}>
           确认同步
         </Btn>
       </div>
@@ -430,7 +469,7 @@ export function AccountRow() {
   );
 }
 export function CloudCard() {
-  const { session, receipt, busy, auto, problem, notice } = useCloud();
+  const { session, receipt, busy, auto, problem, notice, selection } = useCloud();
   return (
     <section className="surface pad cloud-card">
       <div className="row">
@@ -459,6 +498,11 @@ export function CloudCard() {
                   sizeOf(receipt.limit)
                 : '准备就绪。先核对两端资料，再决定如何同步。'}
       </p>
+      {session && !!selection.paused.length && (
+        <small className="sub">
+          这台设备已暂停 {selection.paused.length} 节课 · 在「立即同步」中选择课堂
+        </small>
+      )}
       {notice && !problem && <small className="good">{notice}</small>}
       <ErrorLine message={problem} />
       <div className="actions">
