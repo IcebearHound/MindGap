@@ -1,0 +1,107 @@
+.photo-clock-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  border-block-start: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  padding-top: 4px;
+}
+.photo-clock-entry .btn:first-child {
+  color: var(--brand-text);
+  padding-inline-start: 4px;
+}
+.photo-clock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  line-height: 1.6;
+}
+.photo-clock .sub {
+  font-size: 0.93rem;
+}
+.photo-point {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  padding: 12px;
+  text-align: start;
+  line-height: 1.6;
+  min-height: 50px;
+  font-size: 0.97rem;
+  gap: 12px;
+  border-radius: 12px;
+}
+.photo-point time,
+.photo-period {
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+  font-size: 0.88rem;
+}
+.photo-point time {
+  flex: none;
+}
+.photo-period {
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--line);
+  margin-top: 4px;
+}
+.photo-point span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.photo-point[aria-pressed='true'] {
+  color: var(--brand-text);
+  background: var(--brand-soft);
+}
+.photo-point[aria-pressed='true'] time {
+  color: inherit;
+}
+@media (hover: hover) {
+  .photo-point[aria-pressed='false']:hover {
+    background: var(--wash);
+  }
+}
+.sheet-content:has(> .photo-clock) {
+  padding-bottom: 0;
+  scroll-padding-bottom: calc(170px + var(--safe-bottom, 0px));
+}
+.photo-clock-end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  padding-block: 12px calc(14px + var(--safe-bottom, env(safe-area-inset-bottom)));
+  background: var(--paper);
+}
+.photo-clock-end .actions {
+  flex-wrap: nowrap;
+  gap: 8px;
+  justify-content: end;
+}
+.photo-clock-end .btn {
+  min-height: 44px;
+}
+@media (max-width: 570px) {
+  .photo-clock-end .btn {
+    padding-inline: 9px;
+    flex: auto;
+    font-size: 0.9rem;
+  }
+  .photo-point {
+    padding-inline: 8px;
+    gap: 9px;
+  }
+}
+@media (max-height: 485px) {
+  .photo-clock-end {
+    position: static;
+  }
+  .sheet-content:has(> .photo-clock) {
+    scroll-padding-bottom: 0;
+  }
+}

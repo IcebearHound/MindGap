@@ -19,6 +19,7 @@ import {
   Folder,
   GraduationCap,
   Headphones,
+  ImagePlus,
   Lightbulb,
   Link2,
   List,
@@ -103,10 +104,20 @@ function PageNotes({ l, i, landing }: At & { landing?: NoteLanding }) {
     <div className="page-notes">
       <div className="between">
         <button className="notes-link" onClick={() => notes(l)}>
-          <b>本页笔记</b>
+          <b>
+            本页<span className="note-suffix">笔记</span>
+          </b>
           <span>{list.length}</span>
         </button>
-        <More onClick={() => notes(l)}>全部 {all.length} 条</More>
+        <div className="note-tools">
+          {!busy && (
+            <button type="button" className="link" onClick={() => photoNote(l)}>
+              <ImagePlus size={17} />
+              补照片
+            </button>
+          )}
+          <More onClick={() => notes(l)}>全部 {all.length} 条</More>
+        </div>
       </div>
       {!list.length ? (
         <Empty

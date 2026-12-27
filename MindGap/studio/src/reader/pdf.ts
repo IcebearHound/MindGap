@@ -120,6 +120,44 @@ export async function readPdf(file: File, options: ReadOptions): Promise<Course>
   }
 }
 
+// Reuse the PDF sandbox and cancellation path. Matching needs neither
+// selectable text nor an annotation layer. The caller owns just one small
+// canvas at a time and must release it before moving to the next page.
+export async function projectionPages(file: File, signal: AbortSignal, part?: Embedded) {
+  const doc = await useDocument(file, part?.key ?? '', (lifetime) => open(file, lifetime, part), signal);
+  signal.throwIfAborted();
+  return async (index: number) => {
+    signal.throwIfAborted();
+    check(index >= 0 && index < doc.numPages, 'PDF 中没有这一页。');
+    const page = await doc.getPage(index + 1);
+    signal.throwIfAborted();
+    const canvas = document.createElement('canvas');
+    try {
+      const natural = page.getViewport({ scale: 1 });
+      const { width: w, height: h } = natural;
+      check(w > 0 && h > 0 && Number.isFinite(w + h), '此 PDF 页面尺寸无效。');
+      const viewport = page.getViewport({ scale: 640 / Math.max(w, h) });
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const task = page.render({ canvas, viewport, annotationMode: AnnotationMode.DISABLE });
+      const cancel = () => task.cancel();
+      signal.addEventListener('abort', cancel, { once: true });
+      try {
+        await task.promise;
+        signal.throwIfAborted();
+        return canvas;
+      } finally {
+        signal.removeEventListener('abort', cancel);
+      }
+    } catch (e) {
+      canvas.width = 0;
+      throw e;
+    } finally {
+      page.cleanup();
+    }
+  };
+}
+
 export async function pdfPage(
   file: File,
   index: number,

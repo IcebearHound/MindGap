@@ -36,6 +36,10 @@ import { sheet, toast, work, dismiss, pick } from '../core/navigation.ts';
 import { openLesson } from '../core/open.ts';
 import { exportText, saveAs } from '../core/native.ts';
 import { recognizePhoto } from '../perception/index.ts';
+import { sameTimeline } from '../photo/anchors.ts';
+import { PhotoClock } from '../photo/PhotoClock.tsx';
+import { PhotoPreview } from '../photo/Preview.tsx';
+import { FindPage } from '../photo/FindPage.tsx';
 import { MomentLink } from '../moment/Moment.tsx';
 import { PhotoCrop } from '../photo/index.ts';
 import { openHandout } from '../handout/index.ts';
@@ -197,29 +201,6 @@ export function showPhoto(id: string, text: string) {
     'xl',
   );
 }
-function PhotoPreview({ file, alt }: { file?: Blob | null; alt: string }) {
-  const [url, set] = useState(''),
-    [err, setError] = useState(false);
-  useEffect(() => {
-    const src = file ? URL.createObjectURL(file) : '';
-    setError(false);
-    set(src);
-    return () => {
-      if (src) URL.revokeObjectURL(src);
-    };
-  }, [file]);
-  return file === null ? (
-    <Callout tone="peach">未找到本机图片，请检查原件或从学习包恢复。</Callout>
-  ) : err ? (
-    <Callout tone="peach">无法预览这张图片，可在课堂文件中导出原件。</Callout>
-  ) : url ? (
-    <img src={url} className="note-image" onError={() => setError(true)} alt={alt} loading="lazy" />
-  ) : (
-    <div className="image-loading">
-      <ImageIcon size={25} />
-    </div>
-  );
-}
 function NoteForm({
   id,
   old: n,
@@ -255,8 +236,14 @@ function NoteForm({
   const text = caption ?? (copy && title === noteLabels.photo ? title + ' · 校正版' : title);
   const defaultStamp = String(Math.round(place.time * 1000) / 1000);
   const [stamp, setStamp] = useState(defaultStamp);
+  const [pickedTime, setPickedTime] = useState<{ source: Lesson; before: string; at: number }>();
+  function manualTime(value: string) {
+    setStamp(value);
+    setPickedTime(undefined);
+  }
   // The receiver may stamp sub-millisecond audio positions. Rounding is for display only.
-  const noteTime = () => ((n || place.verifyPhoto) && stamp === defaultStamp ? place.time : parseTime(stamp));
+  const noteTime = () =>
+    pickedTime?.at ?? ((n || place.verifyPhoto) && stamp === defaultStamp ? place.time : parseTime(stamp));
   const [initialPin] = useState(() => {
     if (n) return n.pinnedPage ?? -1;
     if (place.verifyPhoto) return place.page;
@@ -265,7 +252,17 @@ function NoteForm({
       (isBusy() || pageAt(l, place.time) === place.page);
     return auto ? -1 : place.page;
   });
-  const [pin, setPin] = useState(initialPin);
+  const [{ pin, previous, compared }, linkTo] = useState<{
+    pin: number;
+    previous?: number;
+    compared?: Lesson;
+  }>({ pin: initialPin });
+  function setPin(pin: number) {
+    linkTo({ pin });
+  }
+  function selectVisual(next: number) {
+    linkTo({ pin: next, previous: next === pin ? previous : pin, compared: l });
+  }
   const match = useMemo(() => (ocr.trim().length > 1 ? suggestPhoto(l.slides, ocr) : null), [ocr, l.slides]);
   const [progress, setProgress] = useState(''),
     [err, error] = useState('');
@@ -332,7 +329,9 @@ function NoteForm({
     <Form
       className={photo ? 'photo-editor' : 'note-editor'}
       protect
-      dirty={!!chosen || pin !== initialPin || favorite !== !!n?.star || ocr !== (n?.ocr || '')}
+      dirty={
+        !!chosen || !!pickedTime || pin !== initialPin || favorite !== !!n?.star || ocr !== (n?.ocr || '')
+      }
       disabled={!!progress}
       label={copy ? '保存为校正版' : n ? '保存更改' : '保存笔记'}
       onSubmit={async () => {
@@ -344,6 +343,10 @@ function NoteForm({
         if (place.verifyPhoto && !place.verifyPhoto())
           throw Error('原课堂、课件或录音已变化，请从收件箱重新选择位置。');
         if (n && !actual.notes.includes(n)) throw Error('这条记录已更新或移除，请重新打开。');
+        if (pickedTime && !sameTimeline(pickedTime.source, actual))
+          throw Error('课堂时间轴已变化，请重新核对时刻。');
+        if (compared && (compared.deck !== actual.deck || compared.slides !== actual.slides))
+          throw Error('比对后课件有变化，请重新核对页码。');
         if (pin !== -1 && !actual.slides[pin]) throw Error('课件页已变化，请重新选择。');
         if (!Number.isFinite(time) || time < 0 || time > Math.max(actual.duration, live ? player().time : 0))
           throw Error('时间超出课堂范围，请调整到 ' + clock(actual.duration) + ' 之内。');
@@ -448,10 +451,40 @@ function NoteForm({
                 {framed ? '重新框选' : '框选矫正'}
               </Btn>
             )}
+            {photo && image && (
+              <FindPage
+                l={l}
+                image={image}
+                page={pin === -1 ? mapped : pin}
+                disabled={!!progress}
+                choose={selectVisual}
+              />
+            )}
             <Btn icon={progress ? X : ScanText} disabled={!image} small onClick={scanOrConfirm} tone="soft">
               {progress ? '取消识别' : ocr.trim() ? '重新提取文字' : '识别图中文字'}
             </Btn>
           </div>
+          {previous != null && (
+            <div className="between photo-picked" role="status">
+              <b>按画面选了 P{pin + 1}</b>
+              <Btn icon={Undo2} tone="quiet" small onClick={() => setPin(previous)}>
+                {previous === -1 ? '改回随时间轴' : '改回 P' + (previous + 1)}
+              </Btn>
+            </div>
+          )}
+          {photo && (
+            <PhotoClock
+              l={l}
+              page={pin === -1 ? mapped : pin}
+              time={at}
+              disabled={!!progress}
+              restore={pickedTime ? () => manualTime(pickedTime.before) : undefined}
+              apply={({ time }) => {
+                setPickedTime({ source: l, before: pickedTime?.before ?? stamp, at: time });
+                setStamp(String(time));
+              }}
+            />
+          )}
           {progress && (
             <small className="brand-ink" role="status">
               {progress}
@@ -480,11 +513,15 @@ function NoteForm({
           </Field>
         )}
         {match && (
-          <Callout icon={Link} tone={match.confidence < 0.55 ? 'peach' : 'jade'}>
+          <Callout
+            icon={Link}
+            tone={match.confidence < 0.55 || (pin >= 0 && pin !== match.page) ? 'peach' : 'jade'}
+          >
             <b>
-              照片可能对应 P{match.page + 1} · {excerpt(l.slides[match.page].title, 32)}
+              按文字，照片可能对应 P{match.page + 1} · {excerpt(l.slides[match.page].title, 32)}
             </b>
             <p>{match.reason}</p>
+            {pin >= 0 && pin !== match.page && <p>仍固定在 P{pin + 1}。核对无误再改页。</p>}
             <button
               type="button"
               className="link"
@@ -519,7 +556,7 @@ function NoteForm({
         </Field>
         <div className="split">
           <Field label={'课堂秒数 · ' + clock(at)}>
-            <input required inputMode="decimal" value={stamp} onChange={(e) => setStamp(e.target.value)} />
+            <input required inputMode="decimal" value={stamp} onChange={(e) => manualTime(e.target.value)} />
           </Field>
           <Field label="关联课件页">
             <select value={pin} onChange={(e) => setPin(+e.currentTarget.value)}>

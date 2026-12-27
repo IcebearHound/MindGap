@@ -1,0 +1,298 @@
+.photo-picked {
+  color: var(--brand-text);
+  background: var(--wash);
+  font-size: 0.9rem;
+  padding: 0 5px 0 12px;
+  border-radius: 12px;
+  flex-wrap: wrap;
+}
+@media (pointer: coarse), (max-width: 819px) {
+  .photo-editor .note-form-img .btn {
+    min-height: 44px;
+  }
+}
+.find-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.find-intro,
+.find-head,
+.find-end,
+.find-intro label,
+.find-tabs,
+.find-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.find-intro,
+.find-end,
+.find-head {
+  justify-content: space-between;
+}
+.find-head {
+  min-height: 39px;
+  margin-bottom: 8px;
+}
+.find-head strong {
+  color: var(--brand-text);
+  font-variant-numeric: tabular-nums;
+}
+.find-head b {
+  font-size: 0.94rem;
+}
+.find-head .row {
+  gap: 6px;
+}
+.find-intro,
+.find-title span,
+.find-missed {
+  color: var(--sub);
+  font-size: 0.88rem;
+  line-height: 1.65;
+}
+.find-intro label {
+  flex: none;
+}
+.find-intro select {
+  width: auto;
+  font-size: 0.88rem;
+  padding: 6px 10px;
+  min-height: 40px;
+}
+.find-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.find-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.find-picture {
+  position: relative;
+  flex: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: safe center;
+  min-height: 188px;
+  max-height: 45dvh;
+  border-radius: 13px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--wash);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.find-picture > * {
+  flex: none;
+}
+.find-picture .mg-reader {
+  isolation: isolate;
+  background: white;
+}
+/* Leave selection and word lookup on the actual page. A zoomed reader
+   can pan independently, so the fit-to-page guide only appears at fit. */
+.find-region .mg-reader-window:not(.mg-reader-zoomed, .mg-reader-prose)::after {
+  content: '';
+  position: absolute;
+  inset: var(--outline);
+  z-index: 1;
+  pointer-events: none;
+  border: 2px solid #6149ee;
+  box-shadow:
+    inset 0 0 0 1px white,
+    0 0 0 1px white,
+    0 0 0 150vmax rgb(25 25 55 / 32%);
+}
+.find-picture .note-image {
+  margin: 0;
+  width: 100%;
+  max-height: inherit;
+  object-fit: contain;
+  background: transparent;
+}
+.find-status {
+  flex-direction: column;
+  text-align: center;
+  justify-content: center;
+  padding: 20px;
+  line-height: 1.6;
+}
+.find-status > svg {
+  color: var(--brand-text);
+}
+.find-status progress {
+  width: min(82%, 240px);
+  height: 8px;
+  accent-color: var(--brand);
+}
+.find-status span {
+  color: var(--sub);
+  font-size: 0.89rem;
+  max-width: 30em;
+}
+.find-tabs {
+  gap: 3px;
+  border-radius: 11px;
+  padding: 3px;
+  background: var(--wash);
+}
+.find-tabs button {
+  padding: 6px 11px;
+  min-height: 36px;
+  min-width: 44px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.find-tabs button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--brand-text);
+  box-shadow: var(--shade);
+}
+.find-title {
+  display: grid;
+  gap: 4px;
+}
+.find-title b {
+  font-size: 1rem;
+}
+.find-missed summary {
+  color: var(--brand-text);
+  cursor: pointer;
+  width: fit-content;
+  padding-block: 5px;
+}
+.find-end {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.find-end > .actions {
+  flex: none;
+}
+@media (max-width: 752px) {
+  .find-page,
+  .find-pair {
+    gap: 12px;
+  }
+  .find-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .find-intro,
+  .find-end {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .find-intro label {
+    justify-content: space-between;
+  }
+  .find-head {
+    margin-bottom: 5px;
+  }
+  .find-head .btn {
+    font-size: 0.84rem;
+    padding-inline: 10px;
+    min-height: 44px;
+  }
+  .find-picture {
+    min-height: 88px;
+    max-height: 29dvh;
+  }
+  .find-picture .note-image {
+    max-height: 21dvh;
+  }
+  .find-tabs button {
+    padding-inline: 8px;
+    min-height: 44px;
+  }
+  .find-status {
+    padding: 11px 14px;
+    gap: 6px;
+  }
+  .find-intro:not(:has(label)),
+  .find-intro > span {
+    display: none;
+  }
+  .sheet-content:has(> .find-page) {
+    padding-bottom: 0;
+    scroll-padding-bottom: calc(102px + var(--safe-bottom, env(safe-area-inset-bottom)));
+  }
+  .find-end {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--paper);
+    padding-block: 10px calc(12px + var(--safe-bottom, env(safe-area-inset-bottom)));
+  }
+  .find-end small {
+    text-align: center;
+    line-height: 1.45;
+  }
+  .find-end .btn {
+    flex: 1;
+    min-height: 44px;
+    padding-inline: 9px;
+  }
+}
+@media (pointer: coarse) and (min-width: 568px) and (max-width: 980px) and (max-height: 500px) {
+  .find-page {
+    gap: 10px;
+  }
+  .find-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .find-head .btn,
+  .find-tabs button {
+    min-height: 44px;
+    padding-inline: 7px;
+  }
+  .find-intro:not(:has(label)),
+  .find-intro > span {
+    display: none;
+  }
+  .find-picture {
+    min-height: 96px;
+    max-height: 41dvh;
+  }
+  .find-picture .note-image {
+    max-height: 41dvh;
+  }
+  .sheet-content:has(> .find-page) {
+    padding-bottom: 0;
+    scroll-padding-bottom: 70px;
+  }
+  .find-end {
+    flex-direction: row;
+    align-items: center;
+    position: sticky;
+    bottom: 0;
+    background: var(--paper);
+    z-index: 2;
+    padding-block: 6px calc(6px + var(--safe-bottom, env(safe-area-inset-bottom)));
+  }
+  .find-end small {
+    text-align: left;
+    line-height: 1.38;
+  }
+}
+@media (max-width: 356px) {
+  .find-head {
+    gap: 4px;
+  }
+  .find-head .btn {
+    padding-inline: 7px;
+  }
+  .find-end .btn {
+    font-size: 0.86rem;
+  }
+  .find-status > svg {
+    display: none;
+  }
+}

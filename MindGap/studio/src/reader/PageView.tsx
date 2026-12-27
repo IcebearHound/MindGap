@@ -9,6 +9,7 @@ export type PageViewProps = {
   page: number;
   onText: (snippet: string) => void;
   lookupTerm?: TermLookup;
+  onReady?: (kind: 'paper' | 'text') => void;
   onError?: (error: Error) => void;
   className?: string;
 };
@@ -40,18 +41,20 @@ async function renderPage(
   }
 }
 
-export function PageView({ file, page, onText, onError, className, lookupTerm }: PageViewProps) {
+export function PageView({ file, page, onText, onReady, onError, className, lookupTerm }: PageViewProps) {
   const view = useRef<HTMLDivElement>(null);
   const reset = useRef<HTMLButtonElement>(null);
   const errors = useRef(onError);
+  const ready = useRef(onReady);
   const select = useRef(onText);
   const touchSelection = useRef<number | undefined>(undefined);
   const [loadingRatio, setLoadingRatio] = useState(16 / 9);
   const [state, setState] = useState<'loading' | 'paper' | Prose | Error>('loading');
   useLayoutEffect(() => {
     errors.current = onError;
+    ready.current = onReady;
     select.current = onText;
-  }, [onError, onText]);
+  }, [onError, onReady, onText]);
   useLayoutEffect(() => {
     const stop = new AbortController();
     const host = view.current!;
@@ -67,9 +70,11 @@ export function PageView({ file, page, onText, onError, className, lookupTerm }:
           dispose = mountPaper(host, reset.current!, result);
           setLoadingRatio(result.width / result.height);
           setState('paper');
+          ready.current?.('paper');
         } else {
           check(result.text, '本页没有原稿或可读文字，请重新导出课程包。');
           setState(result);
+          ready.current?.('text');
         }
       })
       .catch((cause) => {

@@ -255,14 +255,35 @@
   min-height: 0;
   padding: 20px clamp(16px, 1.5vw, 26px) 38px;
 }
+.page-notes {
+  container-type: inline-size;
+}
 .page-notes > .between {
+  flex-wrap: wrap;
+  gap: 0 8px;
   margin-bottom: 13px;
+}
+.note-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 15px;
+  margin-inline-start: auto;
+}
+.note-tools .link {
+  min-height: 40px;
+  gap: 6px;
+}
+@container (max-width: 19rem) {
+  .notes-link .note-suffix {
+    display: none;
+  }
 }
 .notes-link {
   font-size: 1rem;
   color: var(--fore);
 }
-.notes-link span {
+.notes-link > span {
   font-size: 0.76rem;
   color: var(--sub);
   background: var(--wash);
