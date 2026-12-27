@@ -408,7 +408,7 @@ function Bottom({ screen }: { screen: Screen }) {
 }
 function Header({ screen }: { screen: Screen }) {
   const account = useCloud((s) => s.session?.name);
-  const secondary = ['prefs', 'transfer', 'map', 'digest', 'brief'].includes(screen);
+  const secondary = ['prefs', 'transfer', 'map', 'digest'].includes(screen);
   const w = useData(),
     name = w.prefs.name;
   const alerts = onDay(w.events, today()).filter(
@@ -734,6 +734,7 @@ function Frame() {
     focus = useUI((s) => s.focus),
     routeKey = useUI((s) => s.route.key);
   const View = views[screen];
+  const messages = screen === 'brief';
   const opened = screen === 'lesson',
     hidden = opened || focus;
   const day = useHost();
@@ -762,7 +763,7 @@ function Frame() {
   }
   return (
     <div
-      className={'frame' + (hidden ? ' deep' : '') + (focus ? ' focus' : '')}
+      className={'frame' + (messages ? ' messaging' : '') + (hidden ? ' deep' : '') + (focus ? ' focus' : '')}
       onDragEnter={drag}
       onDragOver={(e) => e.preventDefault()}
       onDragLeave={(e) => {
@@ -772,7 +773,7 @@ function Frame() {
     >
       {!hidden && <Sidebar screen={screen} />}
       <div className="workspace">
-        {!hidden && <Header screen={screen} />}
+        {!hidden && !messages && <Header screen={screen} />}
         {problem && (
           <div className="save-warning">
             <span>{problem}</span>
@@ -788,12 +789,12 @@ function Frame() {
         )}
         {rec && !opened && <RecordingBanner />}
         <ContinuationBar />
-        <main className={opened ? 'classroom' : 'viewport scroll'} ref={page}>
-          <div className={opened ? 'stage-root' : 'content'}>
+        <main className={messages ? 'brief-stage' : opened ? 'classroom' : 'viewport scroll'} ref={page}>
+          <div className={opened || messages ? 'stage-root' : 'content'}>
             <View key={routeKey || day} />
           </div>
         </main>
-        {!hidden && <Bottom screen={screen} />}
+        {!hidden && !messages && <Bottom screen={screen} />}
       </div>
       {drop && (
         <div className="drop-screen">

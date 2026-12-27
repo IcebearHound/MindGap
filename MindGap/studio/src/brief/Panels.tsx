@@ -25,6 +25,7 @@ import { editEvent, eventInfo } from '../screens/Planner.tsx';
 import { practice, proposals } from '../screens/Practice.tsx';
 import { support } from '../journal/evidence.ts';
 import { showHistory } from '../journal/Records.tsx';
+import { waveform } from '../ui/waveform.ts';
 import { type Daily } from './plan.ts';
 
 export function Panel({
@@ -41,7 +42,7 @@ export function Panel({
   name: string;
 }) {
   return (
-    <section className={'brief-panel surface panel-' + name} aria-label={title}>
+    <section className={'brief-panel panel-' + name} aria-label={title}>
       <header>
         <h2>
           {icon}
@@ -204,6 +205,58 @@ export function Homework({ d, now }: { d: Daily; now: number }) {
   );
 }
 
+// A playable voice message uses the recording's real peaks and playhead.
+export function Resume({ l, explain }: { l: Lesson; explain: () => void }) {
+  const audio = !!l.audio && l.duration > 0;
+  const wave = audio && waveform(l.peaks, 56);
+  const progress = Math.max(0, Math.min(1, audio ? l.pos / l.duration : (l.page + 1) / l.slides.length));
+  return (
+    <section className="brief-panel panel-resume" aria-label="继续上次课堂">
+      <button
+        className="msg-play"
+        onClick={() => openLesson(l, audio ? { node: 'autoplay' } : {})}
+        aria-label={(audio ? '继续回放：' : '回到课堂：') + l.title}
+      >
+        <span className="msg-play-glyph">
+          {audio ? <Play size={19} fill="currentColor" /> : <BookOpen size={20} />}
+        </span>
+        <span className="msg-track">
+          <b className="cut">{l.title}</b>
+          {wave ? (
+            <svg
+              viewBox="0 0 224 32"
+              preserveAspectRatio="none"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.25"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d={wave} opacity={0.28} />
+              <path d={wave} style={{ clipPath: 'inset(0 ' + (1 - progress) * 100 + '% 0 0)' }} />
+            </svg>
+          ) : (
+            <span className="msg-progress">
+              <i style={{ width: progress * 100 + '%' }} />
+            </span>
+          )}
+        </span>
+        <small>{audio ? clock(l.pos) : 'P' + (l.page + 1)}</small>
+      </button>
+      <div>
+        <button className="cut" onClick={() => openLesson(l)}>
+          {l.sample ? '示例 · ' : ''}
+          {l.course || l.title} · 第 {l.page + 1} 页
+        </button>
+        <button className="brief-more" onClick={explain}>
+          讲解本页
+          <ChevronRight size={14} />
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function Classes({ d }: { d: Daily }) {
   const [limit, more] = useState(3);
   const { selected: l } = d;
@@ -264,10 +317,14 @@ export function Classes({ d }: { d: Daily }) {
 
 export function Review({ d }: { d: Daily }) {
   const [limit, more] = useState(3);
+  const focus = d.focus;
+  const cards = focus?.c
+    ? [{ l: focus.l, c: focus.c }, ...d.due.filter(({ c }) => c.id !== focus.c?.id)]
+    : d.due;
   return (
     <Panel
       name="review"
-      title="待复习"
+      title={focus?.c ? '复习建议' : '待复习'}
       icon={<Layers3 />}
       action={
         <button className="brief-more" onClick={() => go('review')}>
@@ -276,7 +333,7 @@ export function Review({ d }: { d: Daily }) {
         </button>
       }
     >
-      {d.due.slice(0, limit).map(({ l, c }) => (
+      {cards.slice(0, limit).map(({ l, c }) => (
         <div className="brief-course" key={c.id}>
           <button onClick={() => openLesson(l, { page: c.page, time: c.time })}>
             <CourseIcon lesson={l} size={38} />
@@ -284,6 +341,7 @@ export function Review({ d }: { d: Daily }) {
               <b className="clamp">{c.question}</b>
               <small className="cut">
                 {c.sample ? '示例卡 · ' : ''}
+                {focus?.c === c && c.due > d.day ? '提前加练 · ' : ''}
                 {l.course || l.title} · P{c.page + 1}
               </small>
             </span>
@@ -293,12 +351,12 @@ export function Review({ d }: { d: Daily }) {
           </Btn>
         </div>
       ))}
-      {d.due.length > limit && (
+      {cards.length > limit && (
         <button className="brief-more" onClick={() => more(limit + 5)}>
-          还有 {d.due.length - limit} 张
+          还有 {cards.length - limit} 张
         </button>
       )}
-      {!d.due.length && (
+      {!cards.length && (
         <div className="brief-empty">
           今天没有到期的卡片。
           {d.selected && (

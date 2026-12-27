@@ -1,30 +1,38 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   ArrowUp,
+  ArrowDown,
   ArrowUpRight,
-  CalendarDays,
   ChevronRight,
+  ChevronLeft,
+  ChevronDown,
   History,
   LoaderCircle,
   MessageCircle,
-  Settings2,
   Square,
   X,
-  NotebookText,
+  Plus,
+  CalendarDays,
+  BookOpen,
+  PencilLine,
+  Layers3,
+  ListChecks,
+  ChartNoAxesColumn,
+  CornerUpLeft,
+  RotateCw,
+  Trash2,
 } from 'lucide-react';
 import { type Lesson } from '../core/model.ts';
 import { useData } from '../core/vault.ts';
-import { go, sheet, close, toast, useUI } from '../core/navigation.ts';
+import { back, go, sheet, close, toast, useUI } from '../core/navigation.ts';
 import { openLesson, openSource } from '../core/open.ts';
-import { clock, dateLabel, excerpt } from '../core/time.ts';
-import { Btn, IconBtn, PageHeader } from '../ui/common.tsx';
-import { ask, showTurn } from '../ui/Chat.tsx';
+import { clock, dateLabel, excerpt, eventStart, eventEnd, relativeDay, dayOf, hour } from '../core/time.ts';
+import { Btn, IconBtn, confirmAction, useLayer } from '../ui/common.tsx';
+import { showTurn } from '../ui/Chat.tsx';
 import { Rich } from '../ui/Rich.tsx';
-import { practice } from '../screens/Practice.tsx';
-import { eventInfo, noticeEditor } from '../screens/Planner.tsx';
-import { importCourse } from '../ui/Resources.tsx';
-import { Agenda, Classes, Homework, Mastery, Review, Panel } from './Panels.tsx';
+import { noticeEditor } from '../screens/Planner.tsx';
+import { Agenda, Classes, Homework, Mastery, Review, Panel, Resume } from './Panels.tsx';
 import { Quiz } from './Quiz.tsx';
 import { Orbit } from './Orbit.tsx';
 import { dataset, modules, priority, titles, type Module, type Daily } from './plan.ts';
@@ -41,23 +49,32 @@ const menu: Record<Module, string> = {
 };
 const key = 'mindgap.brief.modules';
 const initial: Module[] = ['agenda', 'review', 'homework', 'classes', 'mastery', 'quiz'];
-function preferences() {
+function preferences(): Module[] {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(key) || 'null');
     if (Array.isArray(raw)) {
       const valid = [...new Set<Module>(raw.filter((k) => modules.includes(k)))];
-      if (valid.length) return valid;
+      if (valid.length && valid.join() !== initial.join()) return valid;
     }
   } catch {
     /* Use the complete feed when storage is unavailable. */
   }
   return initial;
 }
-function Customize({ value, save }: { value: Module[]; save: (v: Module[]) => void }) {
+function Customize({
+  value,
+  save,
+  clear,
+}: {
+  value: Module[];
+  save: (v: Module[]) => void;
+  clear?: () => void;
+}) {
+  const layer = useLayer();
   const [list, choose] = useState(value);
   return (
     <div className="stack">
-      <p className="sub small-text">选择每天想看的内容。未选的模块也可以随时问知隙。</p>
+      <p className="sub small-text">置顶的内容会先发来。其他内容可以点消息框旁的「＋」来问。</p>
       {[...list, ...modules.filter((m) => !list.includes(m))].map((m, i) => (
         <div key={m} className="brief-pref">
           <label>
@@ -80,6 +97,25 @@ function Customize({ value, save }: { value: Module[]; save: (v: Module[]) => vo
           )}
         </div>
       ))}
+      {clear && (
+        <button
+          className="brief-more bad"
+          onClick={() =>
+            confirmAction(
+              '清空这次对话？',
+              '会移除日报里的问答消息和草稿。课堂讲解、日程和作答记录仍会保留。',
+              () => {
+                clear();
+                close(layer);
+              },
+              '清空对话',
+            )
+          }
+        >
+          <Trash2 size={15} />
+          清空对话
+        </button>
+      )}
       <div className="brief-row">
         <button className="link" onClick={() => choose(initial)}>
           恢复默认
@@ -101,47 +137,6 @@ function Customize({ value, save }: { value: Module[]; save: (v: Module[]) => vo
         </Btn>
       </div>
     </div>
-  );
-}
-function Lead({ d, now, explain }: { d: Daily; now: number; explain: (l: Lesson) => void }) {
-  const task = priority(d, now);
-  function act() {
-    if (task.event) return eventInfo(task.event.id);
-    if (task.card && task.lesson) return practice(task.lesson, task.card);
-    if (task.lesson) return openLesson(task.lesson);
-    importCourse();
-  }
-  return (
-    <section className="brief-lead">
-      <div>
-        <small>{task.event ? '日程提醒' : task.card ? '优先复习' : '接着学'}</small>
-        <h2 className="clamp">{task.title}</h2>
-        <p className="clamp">{task.why}</p>
-        <div className="actions">
-          <button onClick={act}>
-            {task.event ? '查看详情' : task.card ? '开始练习' : task.lesson ? '回到课堂' : '导入课件'}
-            <ArrowRight size={16} />
-          </button>
-          {task.key === 'classes' && task.lesson && (
-            <button className="brief-ask" onClick={() => explain(task.lesson!)}>
-              讲解本页
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="brief-note-art" aria-hidden="true">
-        <div className="brief-paper">
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
-        <div className="brief-pencil" />
-        <div className="brief-orb">
-          <Orbit size={53} />
-        </div>
-      </div>
-    </section>
   );
 }
 function Thread({
@@ -210,9 +205,9 @@ function Thread({
     </Panel>
   );
 }
-function CourseReply({ l, id }: { l: Lesson; id: string }) {
+function CourseReply({ l, id, follow }: { l: Lesson; id: string; follow: () => void }) {
   const turn = l.history.find((t) => t.id === id);
-  if (!turn) return null;
+  if (!turn) return <p className="msg-bubble">这条课堂讲解已移除。</p>;
   return (
     <Panel
       title="课堂讲解"
@@ -239,7 +234,7 @@ function CourseReply({ l, id }: { l: Lesson; id: string }) {
         ))}
       </div>
       <div className="brief-row">
-        <button className="brief-more" onClick={() => ask(l, turn.page, '', { parentId: turn.id })}>
+        <button className="brief-more" onClick={follow}>
           继续追问
         </button>
         <button className="brief-more" onClick={() => openLesson(l, { page: turn.page, time: turn.time })}>
@@ -250,71 +245,397 @@ function CourseReply({ l, id }: { l: Lesson; id: string }) {
     </Panel>
   );
 }
-export default function Brief() {
-  const w = useData();
-  const focus = useUI((s) => s.route.node === 'ask');
-  const [now, setNow] = useState(Date.now);
-  const [modulesToday, setModules] = useState(preferences);
-  const [query, type] = useState('');
-  const [replies, setReplies] = useState<Reply[]>([]);
-  const [stage, setStage] = useState('');
-  const [error, setError] = useState('');
-  const control = useRef<AbortController | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const reply = replies.at(-1);
-  const request = reply?.request;
-  const d = useMemo(() => dataset(w, now, request), [w, now, request]);
+type Send = (text: string, lesson?: Lesson) => void;
+const icons = {
+  agenda: CalendarDays,
+  classes: BookOpen,
+  review: Layers3,
+  mastery: ChartNoAxesColumn,
+  quiz: PencilLine,
+  homework: ListChecks,
+};
+function Tools({ send }: { send: Send }) {
+  return (
+    <div className="msg-tools">
+      {modules.map((m) => {
+        const Icon = icons[m];
+        return (
+          <button
+            key={m}
+            onClick={() => {
+              close();
+              send(menu[m]);
+            }}
+          >
+            <span>
+              <Icon size={22} />
+            </span>
+            {titles[m]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+function Attachment({ name, d, now }: { name: Module; d: Daily; now: number }) {
+  switch (name) {
+    case 'agenda':
+      return <Agenda d={d} now={now} />;
+    case 'homework':
+      return <Homework d={d} now={now} />;
+    case 'review':
+      return <Review d={d} />;
+    case 'mastery':
+      return <Mastery d={d} />;
+    case 'classes':
+      return <Classes d={d} />;
+    case 'quiz':
+      return <Quiz d={d} />;
+  }
+}
+
+function greeting(now: number) {
+  const h = new Date(now).getHours();
+  return h < 6 ? '夜深了。' : h < 11 ? '早上好。' : h < 14 ? '中午好。' : h < 18 ? '下午好。' : '晚上好。';
+}
+function summary(m: Module, d: Daily, now: number) {
+  switch (m) {
+    case 'agenda': {
+      const e = d.next;
+      if (!e) return d.agenda.length ? '今天的安排都已结束。' : '想先把今天的课加进日程吗？';
+      const lead = e.sample ? '按示例课表，' : '';
+      if (e.sample && d.agenda.every((item) => item.sample) && eventStart(e) > now)
+        return (
+          '示例课表里还有 ' +
+          d.agenda.filter((item) => !item.completed && eventEnd(item) > now).length +
+          ' 项安排。'
+        );
+      return (
+        lead +
+        (eventStart(e) <= now
+          ? '「' + excerpt(e.title, 30) + '」正在进行。'
+          : '「' + excerpt(e.title, 30) + '」' + e.time + ' 开始。')
+      );
+    }
+    case 'homework': {
+      const e = d.urgent ?? d.pending[0];
+      if (!e) return '有新作业的话，可以在这里记下截止时间。';
+      return (
+        '「' +
+        excerpt(e.title, 30) +
+        '」' +
+        (eventEnd(e) < now ? '已过截止时间。' : relativeDay(e.endDate || e.date) + ' ' + e.end + ' 截止。')
+      );
+    }
+    case 'review': {
+      if (d.focus?.c) return '上次这道题没能独立答对，今天再试一次？';
+      if (!d.due.length)
+        return d.selected ? '想加练的话，可以从课堂里挑一道题。' : '先导入一份课件，就可以制作复习卡。';
+      return d.deck === '示例卡'
+        ? '这里有 ' + d.due.length + ' 张示例卡，想试试吗？'
+        : '今天有 ' + d.due.length + ' 张卡要复习，先试试第一张？';
+    }
+    case 'classes': {
+      const l = d.selected;
+      if (!l) return '导入一份课件，我就能帮你找原文、出题。';
+      const title = l.slides[l.page]?.title?.trim();
+      return title
+        ? '上次' + (l.audio ? '听' : '读') + '到「' + excerpt(title, 50) + '」'
+        : '上次看到「' + excerpt(l.title, 32) + '」的第 ' + (l.page + 1) + ' 页。';
+    }
+    case 'mastery':
+      return d.answers.length ? '这是你近七天的作答记录。' : '做一道题，就能在这里看到作答记录。';
+    case 'quiz':
+      return '要不要用一道题试试？';
+  }
+}
+
+function DailyMessages({
+  d,
+  now,
+  order,
+  send,
+  expanded,
+  toggle,
+}: {
+  d: Daily;
+  now: number;
+  order: Module[];
+  send: Send;
+  expanded: boolean;
+  toggle: () => void;
+}) {
   const thread = useMemo(() => threadFor(d), [d]);
+  const task = priority(d, now);
+  const l = d.selected;
+  const routine: Module[] =
+    order === initial
+      ? [
+          task.event || task.card ? task.key : d.agenda.length ? 'agenda' : 'classes',
+          d.focus?.c && task.key === 'review'
+            ? 'mastery'
+            : l
+              ? 'classes'
+              : d.homework.length
+                ? 'homework'
+                : 'agenda',
+        ]
+      : order.slice(0, 2);
+  // Keep a short opening in the conversation. Anything not featured still
+  // has its own live message in the full report.
+  const top = [...new Set(routine)].filter(
+    (m) => m !== 'agenda' || d.agenda.length || order !== initial || !l,
+  );
+  const rest = order.filter((m) => !top.includes(m));
+  const showThread = thread && order.includes('classes');
+  return (
+    <section className="msg-daily" aria-label="AI 日报">
+      <div className="msg-stamp">
+        <b>AI 日报</b>
+        {dateLabel(d.day, true)}
+      </div>
+      {top.map((m, i) => (
+        <div key={m} className="msg-group">
+          <p className="msg-bubble">
+            {!i && greeting(now)}
+            {summary(m, d, now)}
+          </p>
+          {m === 'classes' && l ? (
+            <Resume l={l} explain={() => send('讲解这一页：' + (l.slides[l.page].title || l.title), l)} />
+          ) : (
+            <Attachment name={m} d={d} now={now} />
+          )}
+        </div>
+      ))}
+      {(rest.length > 0 || showThread || (top.includes('classes') && !!l)) && (
+        <>
+          <button className="msg-expand" aria-expanded={expanded} onClick={toggle}>
+            {expanded ? '收起日报' : '查看完整日报'}
+            <ChevronDown size={15} />
+          </button>
+          {expanded && (
+            <div className="msg-extra">
+              {showThread && (
+                <Thread
+                  l={thread.lesson}
+                  q={thread.question}
+                  label={thread.label}
+                  askTopic={(q) => send(q, thread.lesson)}
+                />
+              )}
+              {rest.map((m) => (
+                <Attachment key={m} name={m} d={d} now={now} />
+              ))}
+              {top.includes('classes') && l && <Classes d={d} />}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+type Message = {
+  id: number;
+  at: number;
+  query: string;
+  reply?: Reply;
+  error?: string;
+  chosen?: string;
+  quote?: Reply;
+};
+type Session = { day: string; items: Message[]; draft: string; expanded: boolean };
+// Keep the conversation across in-app jumps to a slide or a recording, never
+// write typed prompts to local storage or copy them into a workspace export.
+function empty(day: string): Session {
+  return { day, items: [], draft: '', expanded: false };
+}
+let recent = empty('');
+let sequence = 0;
+function Response({ reply, now, follow }: { reply: Reply; now: number; follow: () => void }) {
+  const w = useData();
+  const req = reply.request;
+  const d = useMemo(() => dataset(w, now, req), [w, now, req]);
+  const l = d.lessons.find((x) => x.id === reply.answer?.lesson);
+  const dated = req.period && req.panels.some((m) => m === 'agenda' || m === 'homework');
+  const hasAgenda = req.panels.includes('agenda');
+  const first = req.panels[0];
+  const next = d.agenda.length === 1 ? d.agenda[0] : undefined;
+  const date = d.from === d.to ? dateLabel(d.from, true) : dateLabel(d.from) + ' 至 ' + dateLabel(d.to);
+  return (
+    <div className="msg-group">
+      {reply.warning && <p className="msg-bubble">{reply.warning}</p>}
+      {!dated && first && !reply.warning && first !== 'quiz' && (
+        <p className="msg-bubble">{summary(first, d, now)}</p>
+      )}
+      {dated && (
+        <p className="msg-bubble msg-date">
+          {date}
+          {hasAgenda
+            ? next
+              ? '，' + next.time + ' 有「' + excerpt(next.title, 38) + '」。'
+              : '，' + (d.agenda.length ? '有 ' + d.agenda.length + ' 项安排。' : '没有安排。')
+            : d.homework.length
+              ? '，有 ' + d.homework.length + ' 项作业。'
+              : '没有要交的作业。'}
+        </p>
+      )}
+      {req.panels.map((m) => (
+        <Attachment key={m} name={m} d={d} now={now} />
+      ))}
+      {reply.answer &&
+        (l ? (
+          <>
+            <CourseReply l={l} id={reply.answer.turn} follow={follow} />
+            <Quiz d={d} />
+          </>
+        ) : (
+          <p className="msg-bubble">这节课已移除。</p>
+        ))}
+    </div>
+  );
+}
+
+function suggestions(last?: Reply) {
+  if (last?.answer) return ['再举个例子', '这节课考我一道题'];
+  if (last?.request.panels.some((m) => m === 'agenda' || m === 'homework'))
+    return [last.request.period === '明天' ? '后天呢？' : '明天呢？', '今天复习什么？'];
+  if (last?.request.panels.includes('quiz')) return ['我的掌握情况', '今天复习什么？'];
+  return ['明天的安排', '待交作业', '考我一道题'];
+}
+
+export default function Brief() {
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (focus) input.current?.focus();
     const refresh = () => setNow(Date.now());
     const timer = window.setInterval(refresh, 30000);
     document.addEventListener('visibilitychange', refresh);
     return () => {
-      control.current?.abort();
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
+  }, []);
+  const day = dayOf(new Date(now));
+  return <Conversation key={day} day={day} now={now} />;
+}
+
+function Conversation({ day, now }: { day: string; now: number }) {
+  const w = useData();
+  const d = useMemo(() => dataset(w, now), [w, now]);
+  const focus = useUI((s) => s.route.node === 'ask');
+  const [order, setOrder] = useState(preferences);
+  const [session, setSession] = useState(() => (recent.day === day ? recent : empty(day)));
+  const { items, draft, expanded } = session;
+  const [quote, setQuote] = useState<Reply>();
+  const [stage, setStage] = useState('');
+  const [away, setAway] = useState(false);
+  const log = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const control = useRef<AbortController | null>(null);
+  const atBottom = useRef(false);
+  const [limit, show] = useState(8);
+  const latest = items.at(-1);
+  const last = items.findLast((m) => m.reply)?.reply;
+  const update = (patch: Partial<Session>) => setSession((s) => ({ ...s, ...patch }));
+  const measure = () => {
+    const el = log.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    atBottom.current = distance < 10;
+    setAway(distance > 100);
+  };
+  const jump = (end = false) => {
+    const el = log.current;
+    if (el) el.scrollTop = end ? el.scrollHeight : 0;
+  };
+  useLayoutEffect(() => {
+    if (focus) input.current?.focus();
+    return () => control.current?.abort();
   }, [focus]);
+  useLayoutEffect(() => {
+    recent = {
+      ...session,
+      items: items.filter((m) => m.reply || m.error),
+      draft: latest && !latest.reply && !latest.error ? latest.query : draft,
+    };
+  }, [session]);
+  useLayoutEffect(() => {
+    const field = input.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = field.scrollHeight + 'px';
+  }, [draft]);
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (!el) return;
+    if (latest) el.querySelector('.msg-turn:last-child')?.scrollIntoView({ block: 'start' });
+    else el.scrollTop = 0;
+    measure();
+  }, [latest]);
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (!el) return;
+    let height = el.clientHeight;
+    const resize = new ResizeObserver(() => {
+      if (el.clientHeight !== height && atBottom.current && el.querySelector('.msg-turn'))
+        el.scrollTop = el.scrollHeight;
+      height = el.clientHeight;
+      measure();
+    });
+    resize.observe(el);
+    resize.observe(el.firstElementChild!);
+    return () => resize.disconnect();
+  }, []);
   function stop() {
     control.current?.abort();
     control.current = null;
     setStage('');
+    setSession((s) => ({
+      ...s,
+      items: s.items.map((m) => (m.reply || m.error ? m : { ...m, error: '已停止回答' })),
+    }));
   }
-  function reset() {
-    stop();
-    setReplies([]);
-    type('');
-    setError('');
-  }
-  async function send(q: string, lesson?: Lesson) {
-    const text = q.trim();
+  async function send(raw: string, lesson?: Lesson, quoted?: Reply) {
+    const text = raw.trim();
     if (!text) return;
-    stop();
-    setError('');
-    type(text);
-    setStage('正在整理…');
-    input.current?.blur();
-    input.current?.closest('.viewport')?.scrollTo(0, 0);
+    if (control.current) {
+      toast('请先停止当前回答。', 'info');
+      return;
+    }
     const ctl = new AbortController();
     control.current = ctl;
-    const current = () => !ctl.signal.aborted && control.current === ctl;
+    const message: Message = {
+      id: ++sequence,
+      query: text,
+      at: Date.now(),
+      chosen: lesson?.id,
+      quote: quoted,
+    };
+    const current = () => control.current === ctl && !ctl.signal.aborted;
+    const finish = (patch: Partial<Message>) =>
+      setSession((s) => ({
+        ...s,
+        items: s.items.map((m) => (m.id === message.id ? { ...message, ...patch } : m)),
+      }));
+    setStage('正在整理…');
+    setQuote(undefined);
+    setSession((s) => ({ ...s, draft: raw === s.draft ? '' : s.draft, items: [...s.items, message] }));
     try {
-      const result = await answer(
+      const reply = await answer(
         w,
         text,
-        Date.now(),
-        reply,
+        message.at,
+        quoted ?? last,
         ctl.signal,
         (msg) => {
           if (current()) setStage(msg);
         },
         lesson,
+        !!quoted,
       );
       if (!current()) return;
-      setReplies((old) => [...old.slice(-9), result]);
-      type('');
-      if (result.request.create && result.request.panels.some((m) => m === 'agenda' || m === 'homework')) {
+      finish({ reply });
+      if (reply.request.create && reply.request.panels.some((m) => m === 'agenda' || m === 'homework')) {
         noticeEditor(
           text.replace(
             /^(?:请)?(?:帮我)?(?:添加|新增|新建|创建|帮我记|记一条|安排)(?:一条|一个)?(?:日程)?[：: ]*/,
@@ -323,7 +644,7 @@ export default function Brief() {
         );
       }
     } catch (e) {
-      if (current()) setError(e instanceof Error ? e.message : '没有完成，请重试。');
+      if (current()) finish({ error: e instanceof Error ? e.message : '没有完成，请重试。' });
     } finally {
       if (current()) {
         setStage('');
@@ -333,165 +654,192 @@ export default function Brief() {
   }
   function submit(e: FormEvent) {
     e.preventDefault();
-    void send(query);
+    if (stage) return;
+    void send(draft, undefined, quote);
+    input.current?.focus({ preventScroll: true });
   }
-  const panels = reply ? reply.request.panels : modulesToday;
-  const shown = reply?.answer ? d.lessons.find((l) => l.id === reply.answer?.lesson) : undefined;
-  const widgets = {
-    agenda: <Agenda d={d} now={now} />,
-    classes: <Classes d={d} />,
-    review: <Review d={d} />,
-    homework: <Homework d={d} now={now} />,
-    mastery: <Mastery d={d} />,
-    quiz: <Quiz d={d} />,
-  };
-  const cells = panels.map((m) => <div key={m}>{widgets[m]}</div>);
-  if (!reply && thread && panels.includes('classes'))
-    cells.splice(
-      Math.min(panels.indexOf('classes') + 1, panels.length),
-      0,
-      <Thread
-        key="topic"
-        l={thread.lesson}
-        q={thread.question}
-        label={thread.label}
-        askTopic={(q) => void send(q, thread.lesson)}
-      />,
-    );
-  if (reply?.answer && shown)
-    cells.push(
-      <CourseReply key={reply.answer.turn} l={shown} id={reply.answer.turn} />,
-      <Quiz key="quiz" d={d} />,
-      <Classes key="classes" d={d} />,
-    );
-  const dated = request?.period && panels.some((m) => m === 'agenda' || m === 'homework');
-  const date = dated && d.from !== d.to ? request.period : dateLabel(dated ? d.from : d.day, true);
-  const entries = reply
-    ? cells
-    : [
-        <Lead
-          key="lead"
-          d={d}
-          now={now}
-          explain={(l) => void send('讲解这一页：' + l.slides[l.page].title, l)}
-        />,
-        ...cells,
-      ];
-  return (
-    <div className="page brief">
-      <PageHeader
-        title={
-          <span className="today-title">
-            {reply ? '知隙 AI' : 'AI 日报'}
-            <span>{date}</span>
-          </span>
+  function customize() {
+    sheet(
+      '定制日报',
+      <Customize
+        value={order}
+        save={(v) => {
+          setOrder(v.join() === initial.join() ? initial : v);
+          update({ expanded: false });
+          jump();
+        }}
+        clear={
+          items.length || draft
+            ? () => {
+                stop();
+                setQuote(undefined);
+                setSession(empty(day));
+                jump();
+              }
+            : undefined
         }
+      />,
+      's',
+    );
+  }
+  function expand() {
+    update({ expanded: !expanded });
+    if (expanded) jump();
+  }
+  function earlier() {
+    const el = log.current!;
+    const height = el.scrollHeight;
+    show(limit + 8);
+    requestAnimationFrame(() => {
+      el.scrollTop += el.scrollHeight - height;
+    });
+  }
+  return (
+    <div className="brief">
+      <header className="msg-top">
+        <button className="msg-back" onClick={back} aria-label="返回">
+          <ChevronLeft size={26} />
+          <span>返回</span>
+        </button>
+        <button className="msg-contact" aria-label="定制日报" title="定制日报" onClick={customize}>
+          <span className="msg-face">
+            <Orbit size={35} />
+          </span>
+          <b>
+            知隙 AI
+            <ChevronRight size={13} />
+          </b>
+        </button>
+        <div className="msg-tools-top">
+          {items.length > 0 && <IconBtn icon={CalendarDays} label="回日报" onClick={() => jump()} />}
+          <IconBtn icon={History} label="学习日报" onClick={() => go('digest')} size={22} />
+        </div>
+      </header>
+      <div
+        className="msg-log scroll"
+        ref={log}
+        onScroll={measure}
+        role="log"
+        aria-label="知隙 AI 对话"
+        aria-relevant="additions"
       >
-        <Btn tone="quiet" small icon={History} onClick={() => go('digest')}>
-          学习日报
-        </Btn>
-        <IconBtn
-          icon={Settings2}
-          label="定制日报"
-          onClick={() => sheet('定制日报', <Customize value={modulesToday} save={setModules} />, 's')}
-        />
-      </PageHeader>
-      <section className="brief-search">
-        <form onSubmit={submit}>
-          <Orbit size={29} />
-          <input
-            ref={input}
-            aria-label="问知隙 AI"
-            value={query}
-            onChange={(e) => type(e.target.value)}
-            placeholder={reply ? '继续问知隙…' : '问知隙：明天有什么课？'}
-            maxLength={1800}
-            disabled={!!stage}
-          />
-          {stage ? (
-            <button type="button" onClick={stop} aria-label="停止回答">
-              <Square size={15} fill="currentColor" />
-            </button>
-          ) : (
-            <button disabled={!query.trim()} aria-label="发送给知隙" type="submit">
-              <ArrowUp size={21} />
+        <div className="msg-stream">
+          <DailyMessages d={d} now={now} order={order} expanded={expanded} toggle={expand} send={send} />
+          {items.length > limit && (
+            <button className="msg-expand" onClick={earlier}>
+              查看更早的消息
             </button>
           )}
-        </form>
-        {stage && (
-          <p role="status">
-            <LoaderCircle className="spin" size={15} />
-            {stage}
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="bad">
-            {error}
-          </p>
-        )}
-        <div className="brief-shortcuts">
-          {modules.map((m) => (
-            <button key={m} aria-pressed={!!reply && panels.includes(m)} onClick={() => void send(menu[m])}>
-              {titles[m]}
-            </button>
+          {items.slice(-limit).map((m, i, arr) => (
+            <article className="msg-turn" key={m.id}>
+              {(!i || m.at - arr[i - 1].at > 300000) && (
+                <div className="msg-stamp">今天 {hour(new Date(m.at))}</div>
+              )}
+              <div className="msg-sent">
+                {m.quote && (
+                  <small>
+                    <CornerUpLeft size={12} />
+                    {excerpt(m.quote.query, 30)}
+                  </small>
+                )}
+                <p>{m.query}</p>
+              </div>
+              {m.reply ? (
+                <Response
+                  reply={m.reply}
+                  now={now}
+                  follow={() => {
+                    setQuote(m.reply);
+                    input.current?.focus();
+                  }}
+                />
+              ) : m.error ? (
+                <div className="msg-failed">
+                  <span>{m.error}</span>
+                  <button
+                    onClick={() =>
+                      send(
+                        m.query,
+                        w.lessons.find((l) => l.id === m.chosen),
+                        m.quote,
+                      )
+                    }
+                  >
+                    <RotateCw size={14} />
+                    重试
+                  </button>
+                </div>
+              ) : (
+                <div className="msg-writing" role="status">
+                  <span className="msg-bubble">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  {stage}
+                </div>
+              )}
+            </article>
           ))}
         </div>
-      </section>
-      {reply && (
-        <div className="brief-filter">
-          <button className="brief-more" onClick={reset}>
-            <X size={15} />
-            回日报
-          </button>
-          <b className="clamp">{reply.query}</b>
-          {replies.length > 1 && (
-            <button
-              className="brief-more"
-              onClick={() => {
-                stop();
-                setReplies(replies.slice(0, -1));
-                type('');
-                setError('');
-              }}
-            >
-              上一问
-            </button>
-          )}
-        </div>
-      )}
-      {reply?.warning && (
-        <p className="brief-feedback" role="status">
-          {reply.warning}
-        </p>
-      )}
-      <div
-        className={'brief-grid' + (entries.length === 1 ? ' brief-single' : '')}
-        key={reply ? replies.length + reply.query : 'daily'}
-      >
-        {[0, 1].map(
-          (col) =>
-            entries.length > col && (
-              <div className="brief-col" key={col}>
-                {entries.map(
-                  (item, i) =>
-                    i % 2 === col && (
-                      <div style={{ order: i }} key={item.key}>
-                        {item}
-                      </div>
-                    ),
-                )}
-              </div>
-            ),
-        )}
       </div>
-      <footer>
-        <CalendarDays size={15} /> 随学习记录更新
-        <button className="brief-more" onClick={() => go('digest')}>
-          <NotebookText size={15} />
-          归档与反思
-          <ChevronRight size={14} />
-        </button>
-      </footer>
+      <div className="msg-dock">
+        {items.length > 0 && away && (
+          <IconBtn className="msg-jump" icon={ArrowDown} label="最新消息" onClick={() => jump(true)} />
+        )}
+        {!stage && !draft && !quote && (
+          <div className="msg-suggest">
+            {suggestions(last).map((q) => (
+              <button key={q} onClick={() => send(q)}>
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
+        {quote && (
+          <div className="msg-quote">
+            <CornerUpLeft size={16} />
+            <span className="cut">回复：{quote.query}</span>
+            <IconBtn label="取消引用" icon={X} onClick={() => setQuote(undefined)} />
+          </div>
+        )}
+        <form onSubmit={submit} className="msg-compose">
+          <IconBtn
+            className="msg-plus"
+            label="学习工具"
+            size={24}
+            disabled={!!stage}
+            icon={Plus}
+            onClick={() => sheet('学习工具', <Tools send={send} />, 's')}
+          />
+          <div className="msg-field">
+            <textarea
+              ref={input}
+              rows={1}
+              maxLength={1800}
+              enterKeyHint="send"
+              aria-label="问知隙 AI"
+              placeholder="发消息给知隙"
+              value={draft}
+              onChange={(e) => update({ draft: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                  submit(e);
+                }
+              }}
+            />
+            {stage ? (
+              <button type="button" aria-label="停止回答" onClick={stop}>
+                <Square size={14} fill="currentColor" />
+              </button>
+            ) : (
+              <button type="submit" aria-label="发送给知隙" disabled={!draft.trim()}>
+                <ArrowUp size={22} strokeWidth={2.8} />
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

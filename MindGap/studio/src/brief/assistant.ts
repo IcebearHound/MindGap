@@ -88,15 +88,22 @@ export async function answer(
   signal: AbortSignal,
   stage: (msg: string) => void,
   chosen?: Lesson,
+  quoting = false,
 ): Promise<Reply> {
   const request: Request = chosen
     ? { panels: [], lesson: chosen.id }
     : requestFor(query, w.lessons, previous?.request);
-  const d = dataset(w, now, request);
   const follow =
-    !chosen && previous?.answer && /为什么|接着|换个|再讲|再举|这[个里题页]|上面|刚才|详细|继续/.test(query)
+    !chosen &&
+    previous?.answer &&
+    (quoting || /为什么|接着|换个|再讲|再举|这[个里题页]|上面|刚才|详细|继续/.test(query))
       ? previous.answer
       : undefined;
+  if (quoting && follow) {
+    request.panels = [];
+    request.lesson = follow.lesson;
+    delete request.course;
+  }
   if (
     !chosen &&
     !request.panels.length &&
@@ -116,6 +123,7 @@ export async function answer(
   if (request.panels.length) {
     return { query, request };
   }
+  const d = dataset(w, now, request);
   if (!d.selected)
     return { query, request: { panels: ['classes'] }, warning: '还没有可引用的课堂，请先导入课件。' };
   let l = d.selected;
