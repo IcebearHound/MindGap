@@ -158,6 +158,69 @@ export function resolveCitation(l: Lesson | undefined, s: Source): Citation {
   return { state: 'found', match, label, message };
 }
 
+// Historical evidence remains invalid. This is only a possible reading
+// location: keep every part of the saved identity except the assigned page.
+function currentPage(l: Lesson, s: Source) {
+  if (
+    s.lesson !== l.id ||
+    !l.slides[s.page] ||
+    !s.quote.trim() ||
+    !Number.isFinite(s.time) ||
+    s.time < 0 ||
+    s.time > l.duration ||
+    s.kind === '课件' ||
+    s.kind === '词条'
+  )
+    return;
+  const page = pageAt(l, s.time);
+  if (page === s.page) return;
+  if (s.kind === '转写') {
+    if (s.note != null || s.time >= l.duration) return;
+    // A time-only link must land on one speaking row. A second speaker
+    // starting at the same instant or still speaking makes that ambiguous.
+    let found = false;
+    for (const cue of l.cues) {
+      if (cue.start > s.time) break;
+      if (cue.start === s.time) {
+        if (found || cue.end <= s.time) return;
+        found = true;
+      } else if (cue.end > s.time) return;
+    }
+    if (!found) return;
+  } else {
+    if (!s.note) return;
+    const notes = l.notes.filter((n) => n.id === s.note);
+    if (notes.length !== 1 || notes[0].pinnedPage != null) return;
+  }
+  return page;
+}
+
+// Only an explicitly opened, temporary reading copy can point back to the
+// original object. Nothing is written into an answer, note, or learning pack.
+const reviewed = new WeakMap<Source, Source>();
+
+export function movedCitation(l: Lesson, saved: Source) {
+  if (reviewed.has(saved)) return;
+  const page = currentPage(l, saved);
+  if (page == null) return;
+  const source = Object.freeze({ ...saved, page });
+  const result = resolveCitation(l, source);
+  if (result.state !== 'found' || result.match.quote !== saved.quote) return;
+  return {
+    source,
+    result,
+    open() {
+      reviewed.set(source, saved);
+      return source;
+    },
+  };
+}
+
+export function reviewedReference(l: Lesson, refs: Source[] | undefined, source: Source) {
+  const saved = reviewed.get(source);
+  return !!saved && !!refs?.includes(saved) && currentPage(l, saved) === source.page;
+}
+
 export function citationTime(l: Lesson | undefined, s: Source) {
   if (!l?.slides[s.page] || !(l.audio || l.cues.length) || s.time >= l.duration) return;
   const row = timeline(l)[s.page];

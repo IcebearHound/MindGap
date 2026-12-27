@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   BookOpen,
   Camera,
@@ -11,6 +11,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { citationLinks } from '../study/marks.ts';
+import { needsCheck } from '../anchor/plan.ts';
 import type { Cue, Lesson, Source, Turn } from '../core/model.ts';
 import type { Claim } from './claimLinks.ts';
 import { pause, usePlayer } from '../core/media.ts';
@@ -22,7 +23,7 @@ import { ask } from './Chat.tsx';
 import { Btn, Callout, useLayer } from './common.tsx';
 import { OriginalAudio } from './Memory.tsx';
 import { Rich } from './Rich.tsx';
-import { citationList, citationTime, resolveCitation } from './citation.ts';
+import { citationList, citationTime, movedCitation, resolveCitation } from './citation.ts';
 import { returnToCitation } from './citationFocus.ts';
 
 const icons = {
@@ -180,7 +181,7 @@ export function Citations({
 }
 
 export function CitationDetails({
-  source: s,
+  source: saved,
   origin,
   previewOnly,
 }: {
@@ -188,9 +189,22 @@ export function CitationDetails({
   origin?: QuestionOrigin;
   previewOnly?: boolean;
 }) {
-  const l = useData().lessons.find((x) => x.id === s.lesson);
-  const result = useMemo(() => resolveCitation(l, s), [l, s]);
+  const l = useData().lessons.find((x) => x.id === saved.lesson);
+  const archived = useMemo(() => resolveCitation(l, saved), [l, saved]);
   const recording = usePlayer((p) => p.recording !== 'off');
+  const option = useMemo(
+    () =>
+      !previewOnly && !recording && l && archived.state === 'unavailable'
+        ? movedCitation(l, saved)
+        : undefined,
+    [previewOnly, recording, l, saved, archived],
+  );
+  const [opened, show] = useState<Source>();
+  // The choice is valid only for this exact snapshot. A further correction
+  // makes the learner check the new location again.
+  const reading = option && option.source === opened;
+  const s = reading ? option.source : saved;
+  const result = reading ? option.result : archived;
   const id = useLayer();
   const active = useUI((u) => u.layers.at(-1)?.id === id);
   const Icon = sourceIcon(s, l);
@@ -220,7 +234,17 @@ export function CitationDetails({
             <p className="pre">{s.quote}</p>
           </div>
         )}
-        <Callout tone="peach">{result.message}</Callout>
+        <Callout tone="peach">
+          {result.message}
+          {option && (
+            <p>在原时刻找到了同一句话。核对现在的页码不会改写原{origin?.response ? '作答' : '回答'}。</p>
+          )}
+        </Callout>
+        {option && (
+          <Btn tone="accent" icon={Icon} onClick={() => show(option.open())}>
+            核对现在的 P{option.source.page + 1}
+          </Btn>
+        )}
       </div>
     );
   const words = (text: string) => (
@@ -235,6 +259,19 @@ export function CitationDetails({
   return (
     <div className="stack citation-details">
       {metadata}
+      {reading && (
+        <div className="between wrap">
+          <small className="sub">
+            当时摘录在 P{saved.page + 1}，原{origin?.response ? '作答' : '回答'}未改。
+          </small>
+          <button type="button" className="link" onClick={() => show(undefined)}>
+            查看当时摘录
+          </button>
+        </div>
+      )}
+      {s.kind === '转写' && time && needsCheck(timeline(l)[s.page]) && (
+        <small className="sub">转写按句首定位，页码待核对（{originLabel(timeline(l)[s.page])}）。</small>
+      )}
       {found && (
         <div className="citation-context">
           {found.previous && neighbor(found.previous)}

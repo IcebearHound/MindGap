@@ -60,7 +60,7 @@ import {
 } from '../study/continue.ts';
 import { ArithmeticCheck } from '../arithmetic/ArithmeticCheck.tsx';
 import { AnnotatedAnswer, Citations, StudyAnswer } from './Citations.tsx';
-import { resolveCitation } from './citation.ts';
+import { resolveCitation, reviewedReference } from './citation.ts';
 import { claimLinks } from './claimLinks.ts';
 import { GapActions } from './GapActions.tsx';
 import { checkedSource, revisions } from '../core/corrections.ts';
@@ -160,7 +160,7 @@ export function QuestionReturn({
     lesson.page === origin.source.page &&
     target &&
     owner?.slides[target.page] &&
-    target.refs?.includes(origin.source) &&
+    (target.refs?.includes(origin.source) || reviewedReference(lesson, target.refs, origin.source)) &&
     resolveCitation(lesson, origin.source).state !== 'unavailable';
   useEffect(() => {
     if (!valid) setClosed(true);

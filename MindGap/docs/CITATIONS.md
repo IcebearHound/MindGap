@@ -43,6 +43,17 @@
 
 原页定位要求整段引文在这一页可选的文字中只出现一次。PDF 使用原有文字层；PPTX 还会核对幻灯片本身的文字，不把母版上碰巧相同的词当作依据。换字体、分段和换行都不会扩大标记范围。演讲者备注、只有识别结果的图片、原页有多处相同文字或校订后与原页不符时，只返回来源页，并提示点 **文字** 核对。
 
+## 校正录音后，原句换了页
+
+例如一条回答引用了 P3 的 00:26.345。把 P3 的开头改到 00:32.934 后，那句话现在归在 P2。打开回答的依据，先看到的仍是 **P3 和当时的摘录**。
+
+1. 点 **核对现在的 P2**，查看这句话在当前资料里的上下文。有录音时可从原时刻回听。标有「页码待核对」时，句首时间可以定位，页码仍是弱匹配或估算。
+2. 点 **回到转写** 或 **回到笔记**，在 P2 查看原位置。点 **回到提问** 或 **回到作答** 继续原来的讨论。若要就 P2 的内容另问，直接在核对窗口点 **追问这句**。
+
+这个入口只用于查阅，不修改旧回答、作答或其依据。再次作答时，需要重新选择有效的原文。
+
+仅当原课堂、原页仍在，原时刻的同一来源内能逐字找到唯一一处引文，且只有归属页不同时，才提供新页入口。转写按完整句首时间核对，不按界面显示的时间取整；句首有重叠发言时不猜。笔记、照片和批注还要有原记录 ID、相同来源种类和原时间，且当前仍随时间归页。锁页记录、课件、词条和没有引文的提示都不会改找另一页。
+
 ## 原句变了怎么办
 
 [核对逻辑](../studio/src/ui/citation.ts)只在引用指定的课堂和来源中查找。转写要核对起始秒和页码，笔记要核对 ID、种类、时间和页码。原句找不到、来源被删或有多处相同文字无法区分时，只显示回答时的摘录与原因，不高亮、不跳转，也不借用另一段录音。由页面概览生成的截短摘要单独标注。
@@ -54,11 +65,12 @@
 在 MindGap 目录执行 Node.js 单测；浏览器测试需要本机 Chrome、Python 和 Playwright，使用独立临时配置、合成课件和内置示例音频。
 
 ```powershell
-node --test tests/citations.test.mts
+node --test --test-concurrency=1 tests/citations.test.mts tests/citation-move.test.mts
 npm run dev -- --port 4183
 # 另开终端
 py -B -X utf8 tests/citations_smoke.py --port 4183 --output ../.work/citations
 py -B -X utf8 tests/citations_focus.py --port 4183 --output ../.work/citations
+py -B -X utf8 tests/citation_move_smoke.py --port 4183 --output ../.work/citation-move
 py -B -X utf8 tests/note_landing.py --port 4183 --output ../.work/note-landing/screens
 py -B -X utf8 tests/page_evidence.py --port 4183 --output ../.work/page-evidence
 py -B -X utf8 tests/return_smoke.py --port 4183 --output ../.work/return/screens
@@ -67,6 +79,8 @@ py -B -X utf8 tests/return_smoke.py --port 4183 --output ../.work/return/screens
 [浏览器用例](../tests/citations_smoke.py)覆盖电脑端长页定位、校订与笔记删除、深色大字触屏、查看释义、追问、提示遮挡和转写回听。也可对生产预览运行，改用对应端口。
 
 [返页专项用例](../tests/citations_focus.py)仅用于 Vite 开发服务。在临时课堂中写入固定引文，通过实际的「回到课件」按钮检查标题、正文和公式的截取边界、可见文字相同但原文标记不同的两处出处，以及翻页清除。
+
+[页码变化用例](../tests/citation_move_smoke.py)仅用于 Vite 开发服务。用示例录音实际校正页首，检查原声暂停、转写和笔记落点、原提问与作答返回、追问归属；另在窄屏无录音课堂检查估算页提示和空引文遮挡。
 
 [笔记定位用例](../tests/note_landing.py)仅用于 Vite 开发服务。桌面和深色大字、减少动态效果的窄屏分别检查同页同文记录、跨页返回、多次定位、长笔记、图片识别文字和编辑后的失效处理，并验证引文首行未被固定工具栏遮挡。
 
