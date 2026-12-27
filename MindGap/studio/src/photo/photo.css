@@ -18,6 +18,9 @@
   color: var(--sub);
   flex-wrap: wrap;
 }
+.pc-tools .btn:first-child {
+  min-width: calc(4.1em + 46px);
+}
 .pc-settings {
   justify-content: space-between;
   flex-wrap: wrap;
@@ -177,12 +180,16 @@
     width: min(100%, calc(var(--photo-aspect) * clamp(124px, 44dvh, 450px)));
   }
   .pc-tools {
+    display: grid;
+    grid-template-columns: 1.35fr repeat(4, 1fr);
     gap: 6px;
-    justify-content: space-between;
   }
   .pc-tools .btn.small {
-    padding-inline: 8px;
-    gap: 4px;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 48px;
+    padding: 5px 2px;
+    gap: 3px;
   }
   .pc-tools .grow {
     display: none;
@@ -204,10 +211,6 @@
 @media (max-width: 365px) {
   .pc-tools {
     gap: 4px;
-  }
-  .pc-tools .btn.small {
-    padding-inline: 5px;
-    gap: 3px;
   }
   .pc-actions .btn {
     font-size: 0.88rem;

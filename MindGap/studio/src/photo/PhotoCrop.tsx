@@ -8,13 +8,16 @@ import {
   LoaderCircle,
   RotateCcw,
   RotateCw,
+  ScanLine,
+  Undo2,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { Btn, ErrorLine, useLayer } from '../ui/common.tsx';
 import { close } from '../core/navigation.ts';
 import { Frame } from './Frame.tsx';
-import { frame, rotate, type Ratio, type Size } from './geometry.ts';
+import { frame, rotate, type Quad, type Ratio, type Size } from './geometry.ts';
+import { suggestFrame } from './autoFrame.ts';
 import type { Reply, Request } from './decode.ts';
 import './photo.css';
 
@@ -29,6 +32,8 @@ export function PhotoCrop({ file, onUse }: Props) {
   const [source, setSource] = useState<Source>();
   const [turn, setTurn] = useState(0);
   const [points, setPoints] = useState(() => frame());
+  const [previous, setPrevious] = useState<Quad>();
+  const [notice, setNotice] = useState('');
   const [drawing, setDrawing] = useState(false);
   const [message, setMessage] = useState('');
   const [options, setOptions] = useState(initial);
@@ -41,6 +46,8 @@ export function PhotoCrop({ file, onUse }: Props) {
 
   function reset() {
     setPoints(frame());
+    setPrevious(undefined);
+    setNotice('');
     setTurn(0);
     setDrawing(false);
     setOptions(initial);
@@ -95,6 +102,32 @@ export function PhotoCrop({ file, onUse }: Props) {
     [preview],
   );
 
+  function locate() {
+    if (!source || busy) return;
+    setMessage('');
+    if (previous) {
+      setPoints(previous);
+      setPrevious(undefined);
+      setDrawing(false);
+      setNotice('已恢复找框前的选区。');
+      return;
+    }
+    try {
+      const found = suggestFrame(source.image, turn);
+      if (found === 'several') {
+        setNotice('有多个边框，已保留原框。请手动框选。');
+      } else if (found === 'unclear') {
+        setNotice('边框不够清晰，已保留原框。请手动框选。');
+      } else {
+        setPrevious(points);
+        setPoints(found);
+        setDrawing(false);
+        setNotice('请核对边框，拖动四角可微调。');
+      }
+    } catch {
+      setNotice('找框失败，已保留原框。请手动框选。');
+    }
+  }
   function render(next = options) {
     if (!worker.current || busy || saving) return;
     setOptions(next);
@@ -140,6 +173,9 @@ export function PhotoCrop({ file, onUse }: Props) {
       {!preview ? (
         <>
           <div className="pc-tools" role="group" aria-label="调整选框">
+            <Btn small icon={previous ? Undo2 : ScanLine} tone="soft" disabled={busy} onClick={locate}>
+              {previous ? '撤销找框' : '找边框'}
+            </Btn>
             <Btn
               small
               icon={Crop}
@@ -148,6 +184,7 @@ export function PhotoCrop({ file, onUse }: Props) {
               aria-pressed={drawing}
               onClick={() => {
                 setDrawing(!drawing);
+                setNotice('');
                 setMessage('');
               }}
             >
@@ -160,6 +197,8 @@ export function PhotoCrop({ file, onUse }: Props) {
               onClick={() => {
                 setDrawing(false);
                 setPoints(frame(0));
+                setPrevious(undefined);
+                setNotice('');
                 setMessage('');
               }}
             >
@@ -171,6 +210,8 @@ export function PhotoCrop({ file, onUse }: Props) {
               disabled={busy}
               onClick={() => {
                 setPoints(rotate(points));
+                if (previous) setPrevious(rotate(previous));
+                setNotice('');
                 setTurn((turn + 1) % 4);
                 setDrawing(false);
                 setMessage('');
@@ -190,17 +231,20 @@ export function PhotoCrop({ file, onUse }: Props) {
               points={points}
               turn={turn}
               drawing={drawing}
-              update={setPoints}
+              update={(next) => {
+                setNotice('');
+                setPoints(next);
+              }}
               finish={(error) => {
+                if (drawing && !error) setPrevious(undefined);
                 setDrawing(!!error);
                 setMessage(error ?? '');
               }}
             />
           </div>
           <div className="pc-tip" role="status">
-            {drawing
-              ? '在照片上沿对角线拖出新选框，松手后微调四角。'
-              : '拖动四角对准板面边缘，拖动框内可整体移动。'}
+            {notice ||
+              (drawing ? '沿对角线拖出选框，松手后可微调四角。' : '拖动四角对准板面，拖动框内可整体移动。')}
           </div>
           <ErrorLine message={message} />
           <div className="between pc-actions">
