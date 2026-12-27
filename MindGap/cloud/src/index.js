@@ -1,4 +1,4 @@
-import { credentials, sessionAction } from './accounts.js';
+import { credentials, passwordSalt, sessionAction } from './accounts.js';
 import { bearer, burst } from './guard.js';
 import { json, key, Problem, requireThat, respond } from './http.js';
 import { pair } from './pair.js';
@@ -19,8 +19,13 @@ async function route(request, db, ctx) {
     requireThat(key(address[1]), 400, '无效的配对地址。');
     return pair(db, request, identity, address[1], address[2]);
   }
-  if (method === 'POST' && (path === '/v1/login' || path === '/v1/register')) {
-    return credentials(db, request, identity, path === '/v1/register');
+  if (method === 'POST') {
+    if (path === '/v1/password/salt') return passwordSalt(db, request, identity);
+    const password = /^\/v1\/password\/(login|register|upgrade|unlock|change)$/.exec(path);
+    if (password) return credentials(db, request, identity, password[1], true);
+    // Previously shipped clients keep their original protocol until upgrade.
+    if (path === '/v1/login' || path === '/v1/register')
+      return credentials(db, request, identity, path.slice(4));
   }
   if (
     (method === 'POST' && (path === '/v1/logout' || path === '/v1/revoke')) ||

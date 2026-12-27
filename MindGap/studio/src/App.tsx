@@ -77,6 +77,7 @@ import Digest from './screens/Digest.tsx';
 import Transfer, { shareLesson, importPack } from './screens/Transfer.tsx';
 import { LinkShortcut, openLink } from './link/Peer.tsx';
 import { transferPending, useLink } from './link/session.ts';
+import { AccountRow, accountManager } from './network/AccountUI.tsx';
 import { cloudEvents, useCloud } from './network/sync.ts';
 import { ContinuationBar } from './study/Bar.tsx';
 import { useVisibleViewport } from './ui/viewport.ts';
@@ -141,6 +142,7 @@ function sideMenu() {
         {name && <em>学习画像</em>}
         <ChevronRight size={18} />
       </button>
+      <AccountRow />
       <div className="space-shortcuts">
         {shortcuts.map(({ title, hint, icon: Icon, tone, action }) => (
           <button key={title} className={'tone-' + tone} aria-label={title} onClick={action}>
@@ -384,6 +386,7 @@ function Bottom({ screen }: { screen: Screen }) {
   );
 }
 function Header({ screen }: { screen: Screen }) {
+  const account = useCloud((s) => s.session?.name);
   const secondary = ['prefs', 'transfer', 'map', 'digest'].includes(screen);
   const w = useData(),
     name = w.prefs.name;
@@ -425,6 +428,15 @@ function Header({ screen }: { screen: Screen }) {
           <Bell size={20} />
           {alerts.length > 0 && <i />}
         </button>
+        <Btn
+          className="desktop-only header-account"
+          tone="soft"
+          small
+          onClick={accountManager}
+          title={account ? '管理账号 @' + account : '登录或创建知隙账号'}
+        >
+          <span className="cut">{account ? '@' + account : '登录知隙'}</span>
+        </Btn>
         <button
           type="button"
           className="user-profile desktop-only"

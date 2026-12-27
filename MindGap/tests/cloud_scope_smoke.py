@@ -168,7 +168,7 @@ class Device:
     def check_layout(self, name):
         self.p.wait_for_timeout(250)
         assert not self.errors, self.errors
-        assert not self.l("input[type=password],.login-confirm,.verify-pin,.code-data").count()
+        assert not self.l("input[type=password],.account-secret,.verify-pin,.code-data").count()
         assert self.p.evaluate("document.body.scrollWidth <= innerWidth+1")
         assert not self.dlg.evaluate("""d=>[...d.querySelectorAll('.sheet-content,.sync-preview,table,button,label')]
             .some(x=>x.clientWidth && x.scrollWidth>x.clientWidth+3)"""), name
@@ -194,33 +194,24 @@ class Device:
         self.l(".cover-title").wait_for(timeout=60000)
         self.transfer()
 
-    def credential(self, card):
-        # Never include the value, an input traceback, or a QR screenshot in diagnostics.
-        try:
-            self.dlg.locator("input[type=password]").fill(card)
-        except Exception:
-            raise RuntimeError("credential input unavailable") from None
-
-    def account(self, card=None):
-        label = "登录" if card else "创建账号"
+    def account(self, login=None):
+        label = "登录" if login else "创建账号"
         self.click(label, self.cloud)
-        if card:
-            self.credential(card)
-        else:
-            self.dlg.locator("input[data-focus]").fill("scope_" + secrets.token_hex(7))
-            self.click("生成账号密钥", self.dlg)
-            card = self.dlg.locator("textarea[readonly]").input_value()
-            self.dlg.locator(".login-confirm input").check()
+        name, password = login or ("scope_" + secrets.token_hex(7), secrets.token_urlsafe(24))
+        self.dlg.locator("[name=username]").fill(name)
+        self.dlg.locator("[name=password]").fill(password)
+        if not login:
+            self.dlg.locator("[name=repeat]").fill(password)
         self.dlg.locator("label.toggle").click()
         self.click(label, self.dlg.locator("footer"))
         self.cloud.get_by_role("button", name="管理账号").wait_for(timeout=45000)
-        return card
+        return name, password
 
-    def remove_account(self, card):
+    def remove_account(self, login):
         self.refresh()
         self.click("管理账号", self.cloud)
         self.dlg.get_by_role("button", name=re.compile("注销云端账号")).click()
-        self.credential(card)
+        self.dlg.locator("[name=confirm]").fill(login[1])
         self.click("永久注销", self.dlg.locator("footer"))
         expect(self.cloud).to_contain_text("未登录", timeout=30000)
 
@@ -313,7 +304,7 @@ class Device:
         return detail["lessons"]
 
 
-def baseline(a, b, card):
+def baseline(a, b, login):
     a.review()
     expect(a.preview).to_contain_text("尚无云端资料")
     a.check_layout("baseline-review")
@@ -323,14 +314,14 @@ def baseline(a, b, card):
     a.check_layout("baseline-blocked")
     a.refresh()
     a.verify(range(4), full=True)
-    b.account(card)
+    b.account(login)
     b.review()
     expect(b.preview).to_contain_text("尚无云端资料")
     assert not b.errors
     print("PASS baseline: 128 MiB + 2 B blocks all uploads, four lessons intact, cloud empty", flush=True)
 
 
-def scope(a, b, card):
+def scope(a, b, login):
     all_on = dict.fromkeys(LESSONS, True)
     desktop = {**all_on, BIG: False}
     phone = dict.fromkeys(LESSONS[1:], True)
@@ -359,7 +350,7 @@ def scope(a, b, card):
 
     # Pause a cloud-only lesson on a pristine device, then explicitly fetch it.
     # Neither operation should replace its original cloud copy.
-    b.account(card)
+    b.account(login)
     held = {**phone, EXTRA: False}
     b.review()
     b.select(phone, held, "phone-first")
@@ -454,15 +445,15 @@ def main():
         a.refresh()
         a.verify(range(4))
         b.transfer()
-        card = a.account()
+        login = a.account()
         print("Synthetic account registered", flush=True)
         try:
             if options.baseline:
-                baseline(a, b, card)
+                baseline(a, b, login)
             else:
-                scope(a, b, card)
+                scope(a, b, login)
         finally:
-            a.remove_account(card)
+            a.remove_account(login)
 
 
 if __name__ == "__main__":

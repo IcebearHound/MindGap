@@ -4,13 +4,13 @@ import {
   Cloud,
   CloudCheck,
   FolderSync,
-  KeyRound,
+  LockKeyhole,
+  LogIn,
   LogOut,
   RefreshCw,
   ShieldCheck,
   Smartphone,
   Trash2,
-  UserPlus,
 } from 'lucide-react';
 import { hasAnswerSources, readerNotice, type Workspace } from '../core/model.ts';
 import { sizeOf } from '../core/time.ts';
@@ -29,21 +29,11 @@ import {
   Toggle,
   useLayer,
 } from '../ui/common.tsx';
-import { ReadCode, Code } from './Code.tsx';
-import { authenticate, keyCard } from './account.ts';
+import { SignIn, ChangePassword } from './AccountForms.tsx';
 import { ChangeList, Conflicts, Overview } from './Review.tsx';
 import { comparison } from './changes.ts';
 import { reconcile, type Choice, type Decisions } from './reconcile.ts';
-import {
-  automate,
-  disconnectAccount,
-  perform,
-  peek,
-  scopeFor,
-  setAccount,
-  useCloud,
-  type Preview,
-} from './sync.ts';
+import { automate, disconnectAccount, perform, peek, scopeFor, useCloud, type Preview } from './sync.ts';
 import { ClassroomSelect } from './ClassroomSelect.tsx';
 import { attachmentSize } from './scope.ts';
 import { endpoint } from './api.ts';
@@ -57,121 +47,7 @@ const shortDate = (n: number) =>
     minute: '2-digit',
   });
 export function loginSheet(mode: 'login' | 'register' = 'login') {
-  sheet('知隙账号', <SignIn start={mode} />);
-}
-function SignIn({ start }: { start: 'login' | 'register' }) {
-  const [mode, switchTo] = useState(start);
-  const [card, setCard] = useState('');
-  const [name, setName] = useState(''),
-    [saved, approve] = useState(false),
-    [remember, setRemember] = useState(false);
-  const signup = mode === 'register';
-  function reset() {
-    setCard('');
-    approve(false);
-  }
-  return (
-    <Form
-      label={signup ? (card ? '创建账号' : '生成账号密钥') : '登录'}
-      icon={signup ? UserPlus : KeyRound}
-      disabled={signup && !!card && !saved}
-      onSubmit={async () => {
-        if (signup && !card) {
-          setCard(keyCard(name));
-          return false;
-        }
-        if (signup && !saved) throw Error('请先妥善保存账号密钥。');
-        const result = await authenticate(mode, card);
-        await setAccount(result, remember);
-        toast('已登录 ' + result.name + '。核对资料后再开始首次同步。', 'ok', {
-          label: '核对资料',
-          fn: syncPreview,
-        });
-      }}
-    >
-      <Segments
-        options={[
-          { id: 'login', label: '登录' },
-          { id: 'register', label: '创建账号' },
-        ]}
-        value={mode}
-        onChange={(v) => {
-          switchTo(v);
-          reset();
-        }}
-        label="知隙账号"
-      />
-      {signup ? (
-        <>
-          {!card ? (
-            <>
-              <Field label="账号名" hint="4–32 位字母、数字或下划线，不使用邮箱或学号。">
-                <input
-                  required
-                  value={name}
-                  data-focus
-                  onChange={(e) => setName(e.target.value)}
-                  maxLength={32}
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  placeholder="给学习空间取个名字"
-                />
-              </Field>
-              <Callout icon={KeyRound}>
-                知隙用一把随机密钥登录和解密。下一步会在本机生成，妥善保存后再创建账号。
-              </Callout>
-            </>
-          ) : (
-            <>
-              <div className="between">
-                <b className="cut">@{card.split('.')[1]}</b>
-                <Btn small tone="quiet" onClick={reset}>
-                  换个名字
-                </Btn>
-              </div>
-              <Code value={card} caption="账号密钥 · 仅展示这一次" secret />
-              <Callout icon={KeyRound} tone="peach">
-                新设备需要这把密钥。任何拿到它的人都能登录并读写你的云端资料。请保存在密码管理器中，勿分享或投屏；丢失后无法找回。
-              </Callout>
-              <label className="row login-confirm">
-                <input type="checkbox" checked={saved} onChange={(e) => approve(e.target.checked)} />
-                我已妥善保存账号密钥
-              </label>
-            </>
-          )}
-        </>
-      ) : (
-        <>
-          <Field label="账号密钥" hint="包含账号名与密钥，不需要另输密码。">
-            <input
-              type="password"
-              aria-label="账号密钥"
-              required
-              value={card}
-              onChange={(e) => setCard(e.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={200}
-              placeholder="MG1.账号名.…"
-            />
-          </Field>
-          <ReadCode accept={setCard} credential />
-        </>
-      )}
-      {(!signup || card) && (
-        <Toggle
-          title="信任这台设备"
-          checked={remember}
-          onChange={setRemember}
-          sub="在这台设备保留登录，最长 30 天。公用设备请关闭。"
-        />
-      )}
-      <small className="sub">
-        账号由 Cloudflare 提供存储。登录只发送账号名和验证凭据，不会自动上传课堂。退出仍保留本机的学习资料。
-      </small>
-    </Form>
-  );
+  sheet('知隙账号', <SignIn start={mode} review={syncPreview} />, 's');
 }
 export function accountManager() {
   if (!useCloud.getState().session) return loginSheet();
@@ -181,8 +57,8 @@ function AccountOptions() {
   const { session, auto, remember, receipt, busy } = useCloud();
   const id = useLayer();
   if (!session) return <Callout>已退出账号，仍可使用本机课堂。</Callout>;
-  async function quit(mode: 'logout' | 'revoke' | 'forget' | 'delete', key?: string) {
-    await disconnectAccount(mode, key);
+  async function quit(mode: 'logout' | 'revoke' | 'forget' | 'delete', password?: string) {
+    await disconnectAccount(mode, password);
     close(id);
     toast(
       mode === 'delete'
@@ -235,13 +111,25 @@ function AccountOptions() {
       </small>
       <div>
         <Row
+          icon={LockKeyhole}
+          title={session.passwordSalt ? '修改密码' : '升级旧版账号'}
+          sub={session.passwordSalt ? '修改后其他设备需要重新登录' : '设置密码，保留原来的云端资料'}
+          onClick={() =>
+            sheet(
+              session.passwordSalt ? '修改密码' : '升级旧版账号',
+              <ChangePassword session={session} />,
+              's',
+            )
+          }
+        />
+        <Row
           icon={LogOut}
           title="退出此设备"
           sub="保留本地课堂，撤销此端的登录"
           onClick={() =>
             confirmAction(
               '退出此设备？',
-              '先核对账号密钥是否保存在安全处。退出后本机仍可打开已下载的资料。',
+              '退出后本机仍可打开已下载的资料。',
               () => quit('logout'),
               '退出',
               false,
@@ -255,7 +143,7 @@ function AccountOptions() {
           onClick={() =>
             confirmAction(
               '退出所有登录？',
-              '其他设备将无法再同步，需重新使用账号密钥登录。已经下载的文件不会被远程删除。',
+              '所有设备都需要重新登录才能同步。已经下载的文件不会被远程删除。',
               () => quit('revoke'),
               '全部退出',
             )
@@ -264,16 +152,21 @@ function AccountOptions() {
         <Row
           icon={Trash2}
           title="注销云端账号"
-          sub="需再次输入账号密钥"
+          sub={session.passwordSalt ? '需再次输入密码' : '需提供旧版凭据'}
           onClick={() =>
             sheet(
               '永久注销云端账号',
-              <Form danger label="永久注销" onSubmit={(fd) => quit('delete', String(fd.get('key')))}>
+              <Form danger label="永久注销" onSubmit={(fd) => quit('delete', String(fd.get('confirm')))}>
                 <Callout tone="peach">
                   将立即移除 @{session.name} 的云端资料、账号与所有会话，无法撤销。本机资料不变。
                 </Callout>
-                <Field label="输入完整账号密钥确认">
-                  <input required name="key" type="password" autoComplete="off" />
+                <Field label={session.passwordSalt ? '输入当前密码确认' : '输入旧版账号凭据确认'}>
+                  <input
+                    required
+                    name="confirm"
+                    type="password"
+                    autoComplete={session.passwordSalt ? 'current-password' : 'off'}
+                  />
                 </Field>
               </Form>,
             )
@@ -456,7 +349,7 @@ export function AccountRow() {
   return (
     <Row
       icon={Cloud}
-      title={session ? '@' + session.name : '知隙账号与云同步'}
+      title={session ? '@' + session.name : '登录或创建知隙账号'}
       sub={
         session
           ? busy
@@ -480,7 +373,7 @@ export function CloudCard() {
         </span>
         <div className="item-text">
           <h2>云同步</h2>
-          <small className="cut">{session ? '@' + session.name : '知隙账号 · Cloudflare'}</small>
+          <small className="cut">{session ? '@' + session.name : '知隙账号'}</small>
         </div>
         {session ? <Badge tone="jade">{auto ? '自动' : '手动'}</Badge> : <Badge tone="gray">未登录</Badge>}
       </div>
@@ -519,7 +412,7 @@ export function CloudCard() {
           </>
         ) : (
           <>
-            <Btn icon={KeyRound} tone="soft" disabled={!endpoint} onClick={() => loginSheet()}>
+            <Btn icon={LogIn} tone="soft" disabled={!endpoint} onClick={() => loginSheet()}>
               登录
             </Btn>
             <Btn tone="quiet" disabled={!endpoint} onClick={() => loginSheet('register')}>

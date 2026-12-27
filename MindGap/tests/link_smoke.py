@@ -315,9 +315,9 @@ def cloud(a,b,folder):
     a.click('创建账号',a.l('.cloud-card'))
     name='try_'+secrets.token_hex(5)
     a.dlg.locator('input[data-focus]').fill(name)
-    a.click('生成账号密钥',a.dlg)
-    card=a.dlg.locator('textarea[readonly]').input_value()
-    a.dlg.locator('input[type=checkbox]:not([role=switch])').check()
+    password=secrets.token_urlsafe(24)
+    a.dlg.locator('[name=password]').fill(password)
+    a.dlg.locator('[name=repeat]').fill(password)
     a.click('创建账号',a.dlg.locator('footer'))
     a.l('.cloud-card .item-text').get_by_text('@'+name).wait_for(timeout=60000)
     print('PASS account registration',flush=True)
@@ -329,7 +329,8 @@ def cloud(a,b,folder):
         a.click('确认同步',a.dlg)
         expect(a.l('.cloud-card .good')).to_contain_text('版本 1',timeout=90000)
         b.click('登录',b.l('.cloud-card'))
-        b.dlg.locator('input[type=password]').fill(card)
+        b.dlg.locator('[name=username]').fill(name)
+        b.dlg.locator('[name=password]').fill(password)
         b.dlg.locator('label.toggle').click()
         b.click('登录',b.dlg.locator('footer'))
         b.l('.cloud-card .item-text').get_by_text('@'+name).wait_for(timeout=60000)
@@ -378,12 +379,13 @@ def cloud(a,b,folder):
         a.transfer()
         if a.l('.cloud-card').get_by_text('登录',exact=True).count():
             a.click('登录',a.l('.cloud-card'))
-            a.dlg.locator('input[type=password]').fill(card)
+            a.dlg.locator('[name=username]').fill(name)
+            a.dlg.locator('[name=password]').fill(password)
             a.click('登录',a.dlg.locator('footer'))
         a.l('.cloud-card .item-text').get_by_text('@'+name).wait_for(timeout=60000)
         a.click('管理账号')
         a.row('注销云端账号')
-        a.dlg.locator('input[type=password]').fill(card)
+        a.dlg.locator('[name=confirm]').fill(password)
         a.click('永久注销',a.dlg.locator('footer'))
         expect(a.l('.cloud-card:not(.direct-card)')).to_contain_text('未登录',timeout=60000)
         print('PASS synthetic account removed',flush=True)
@@ -411,7 +413,7 @@ def main():
             assert not a.errors and not b.errors,(a.errors,b.errors)
         except Exception:
             for sid,v in zip(('left','right'),(a,b)):
-                if not v.l('input[type=password], .login-confirm, .code-data, .verify-pin, [name=pair-code]').count():
+                if not v.l('input[type=password], .account-secret, .code-data, .verify-pin, [name=pair-code]').count():
                     print(sid,v.errors,v.l('body').inner_text()[-310:],flush=True)
             raise
         finally:
