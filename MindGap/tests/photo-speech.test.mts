@@ -338,3 +338,142 @@ test('长课末尾的同一句仍能否决推荐，不截断超长资料后假�
   assert.equal(photoSpeech(other('啊'.repeat(33000) + phrase), 0, phrase), undefined);
   assert.equal(photoSpeech(l, 0, phrase + '啊'.repeat(6200)), undefined);
 });
+
+// Every surrounding layout is applied to every line, including those with
+// their own units, signs and formulas. A bare footer is deliberately unclear.
+const boards: (Trial & { uncertain?: boolean })[] = [];
+for (const [speech, wrap] of [
+  ['水珠沿玻璃表面缓慢滑落', '水珠沿玻璃表\n面缓慢滑落'],
+  ['指针往返摆动后停在标线中央', '指针往返摆动\n后停在标线中央'],
+  ['气垫导轨宽度为30毫米', '气垫导轨宽度为\n30毫米'],
+  ['摆动周期的计算公式 T=2π√(l/g)', '摆动周期的计算公式\nT=2π√(l/g)'],
+]) {
+  for (const [name, photo] of [
+    ['干净正文', speech],
+    ['带编号标题和页脚', '第3讲 课堂观察\n' + speech + '\n第 1 页 / 共 8 页'],
+    ['独立读数', '环境温度：24℃\r\n' + speech + '\r\n器材编号：B-19'],
+    ['无关公式', 'A=πr²\n' + speech + '\n另题：y=mx+b'],
+    ['跨行正文', '第四章 实物观察\n' + wrap + '\n图例：比例1:20'],
+    ['有错字的正文', 'P. 1 / 8\n' + speech.slice(0, 3) + '末' + speech.slice(4)],
+  ])
+    boards.push({ name, speech, photo, quote: speech });
+  boards.push({ name: '无标记的页码', speech, photo: speech + '\n1', quote: speech, uncertain: true });
+}
+
+const line = '将测量支架固定在平台中央';
+const reading = '气垫导轨宽度为';
+const formula = '摆动周期的计算公式';
+boards.push(
+  { name: '同行数值冲突', photo: '第3讲\n' + reading + '35毫米\nP. 1', speech: reading + '30毫米' },
+  {
+    name: '长行末尾冲突',
+    photo: line + '，' + '检查支架是否完全固定，'.repeat(4) + '再移动3厘米\nP1',
+    speech: line + '再移动5厘米',
+  },
+  { name: '下行单位冲突', photo: reading + '\n30厘米\n第1页', speech: reading + '30毫米' },
+  { name: '复合单位冲突', photo: '木块底面面积为30平方毫米\nP1', speech: '木块底面面积为30平方厘米' },
+  { name: '不能借别行的数', photo: '标签尺寸：30毫米\n' + reading, speech: reading + '30毫米' },
+  { name: '裸数不是页码', photo: line + '\n30', speech: line },
+  { name: '前置数值条件', photo: '当气温超过35℃时\n' + line, speech: line },
+  { name: '前置文字条件', photo: '仅当导轨水平时\n' + line, speech: '仅当导轨倾斜时，' + line },
+  { name: '后置条件', photo: line + '\n仅限无风环境', speech: line },
+  { name: '转折', photo: line + '\n但不能拧紧旋钮', speech: line },
+  { name: '相反方向', photo: '第1节\n把托架向左移动到指定刻度', speech: '把托架向右移动到指定刻度' },
+  { name: '前行有否定', photo: '不要\n' + line, speech: line },
+  { name: '下一行改口', photo: line + '\n更正：应固定在平台边缘', speech: line },
+  { name: '数量换行', photo: reading + '\n35毫米', speech: reading + '30毫米' },
+  { name: '带标签的实测值', photo: reading + '30毫米\n导轨宽度：35毫米', speech: reading + '30毫米' },
+  { name: '公式换行', photo: formula + '\nT=2π√(g/l)', speech: formula + ' T=2π√(l/g)' },
+  { name: '同变量有两式', photo: formula + ' T=2π√(l/g)\nT=2π√(g/l)', speech: formula + ' T=2π√(l/g)' },
+  { name: '条件换行', photo: '首先检查边界条件\nx≤0', speech: '首先检查边界条件 x>0' },
+  { name: '同页重讲', photo: '第3章\n' + line, speech: line, first: line },
+  { name: '重复页面', photo: '第3章\n' + line, speech: line, repeat: true },
+  { name: '另一行也是一句', photo: phrase + '\n' + line + '\n第1页', speech: line, other: phrase },
+  {
+    name: '另一行有接近的候选',
+    photo: '滑轮绕线方式\n海湾盐度差\nP1',
+    speech: '滑轮绕线方式',
+    other: '海湾盐度差',
+  },
+);
+
+test('多行板书：全图找竞争者，条件按连续的完整行检查', () => {
+  const rows = boards.map((t) => {
+    const l = lecture(t);
+    const lines = t.photo.split(/\r?\n/);
+    const naive = lines.map((s) => photoSpeech(l, 0, s)).filter((m) => !!m);
+    const result = photoSpeech(l, 0, t.photo);
+    if (result) assert.equal(result.point.cue, l.cues[2]);
+    return {
+      name: t.name,
+      expected: t.quote ? again : undefined,
+      accept: t.uncertain ? undefined : t.quote,
+      whole: photoSpeech(l, 0, lines.join(' '))?.point.time,
+      single: naive.length === 1 ? naive[0].point.time : undefined,
+      board: result?.point.time,
+      excerpt: result?.excerpt,
+      speech: t.speech,
+    };
+  });
+  if (report) {
+    console.table(rows);
+    console.table(
+      (['whole', 'single', 'board'] as const).map((method) => {
+        const answered = rows.filter((r) => r[method] != null);
+        return {
+          method,
+          positive: rows.filter((r) => r.expected != null).length,
+          correct: answered.filter((r) => r.expected === r[method]).length,
+          negative: rows.filter((r) => r.expected == null).length,
+          falseSuggestion: answered.filter((r) => r.expected == null).length,
+        };
+      }),
+    );
+  }
+  for (const r of rows) {
+    assert.equal(r.board, r.accept ? r.expected : undefined, r.name + '：' + r.speech);
+    assert.equal(r.excerpt, r.accept, r.name + '：' + r.speech);
+  }
+});
+
+test('多行板书：节号须有标题佐证，前后附加条件和相关变量不能当作杂项裁掉', () => {
+  const l = lecture({ name: '', photo: '', speech: line });
+  assert.equal(photoSpeech(l, 0, '2.3 ' + header + '\n' + line)?.excerpt, line);
+  assert.equal(photoSpeech(l, 0, '2.3 毫米直径\n' + line), undefined);
+  for (const extra of [
+    '已知质量为20克',
+    '只在白天成立',
+    '必须满足：温度为10℃',
+    '禁止',
+    '范围限定：0到10',
+    '阈值：75',
+    '纠正：放在右侧',
+  ]) {
+    for (const text of [extra + '\n' + line, line + '\n' + extra]) {
+      assert.equal(photoSpeech(l, 0, '第3章\n' + text + '\n第1页'), undefined, text);
+    }
+  }
+  const equation = formula + ' T=2π√(l/g)';
+  const pendulum = lecture({ name: '', photo: '', speech: equation });
+  for (const relation of ['g=10', 'X=2T', 'T≤3']) {
+    assert.equal(photoSpeech(pendulum, 0, equation + '\n' + relation), undefined, relation);
+  }
+  const rate = '滑块前进的速度为8米每秒';
+  const speed = lecture({ name: '', photo: '', speech: rate });
+  assert.equal(photoSpeech(speed, 0, '第2讲\n滑块前进的速度为8\n米每分'), undefined);
+});
+
+test('两句都有句号，后续动作有自己的数量；复述同一读数、改口或补条件仍放弃', () => {
+  const speech = '旋转盘的刻度调到三。';
+  const l = lecture({ name: '', photo: '', speech });
+  const source = '仪器操作\n' + speech + '\n';
+  assert.equal(photoSpeech(l, 0, source + '沿着轨道往前走两步。\n能看清吗？')?.excerpt, speech.slice(0, -1));
+  for (const extra of [
+    '重新调整刻度到五。',
+    '该项实际为四。',
+    '仅在第三次取样时。',
+    '温度稳定后再改为二。',
+  ]) {
+    assert.equal(photoSpeech(l, 0, source + extra), undefined, extra);
+  }
+});
