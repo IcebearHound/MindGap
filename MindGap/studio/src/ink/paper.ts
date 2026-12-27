@@ -53,7 +53,11 @@ export async function compose(paper: Paper, ink: HTMLCanvasElement) {
 
 async function decode(src: string, signal: AbortSignal) {
   const image = new Image();
-  const cancel = () => image.removeAttribute('src');
+  // Replace the pending request rather than removing src: Chromium can
+  // otherwise retain a detached image after an interrupted decode.
+  const cancel = () => {
+    image.src = 'data:,';
+  };
   signal.throwIfAborted();
   signal.addEventListener('abort', cancel, { once: true });
   try {
@@ -72,7 +76,11 @@ export function release(p: Paper) {
   }
 }
 
-async function inlineSlide(page: Page, signal: AbortSignal) {
+export async function inlineSlide(
+  page: Page,
+  signal: AbortSignal,
+  output?: { width: number; height: number },
+) {
   // PPTX is a static HTML/SVG scene, unlike PDF's ready-made canvas. Copy
   // only that scene into an image document with no active content or links.
   const root = page.element.cloneNode(true) as HTMLElement;
@@ -84,6 +92,7 @@ async function inlineSlide(page: Page, signal: AbortSignal) {
   root.style.font = '16px Arial, "Microsoft YaHei", sans-serif';
   root.style.color = 'black';
   const images = new Map<string, string>();
+  const edge = output ? Math.max(output.width, output.height) : Infinity;
   let total = 0;
   function add(canvas: HTMLCanvasElement) {
     check(canvas.width * canvas.height <= 4_000_000, tooBig);
@@ -103,7 +112,7 @@ async function inlineSlide(page: Page, signal: AbortSignal) {
       const image = await decode(src, signal);
       const { naturalWidth: w, naturalHeight: h } = image;
       check(w && h);
-      const k = Math.min(1, 2400 / w, 3000 / h, Math.sqrt(3_200_000 / w / h));
+      const k = Math.min(1, 2400 / w, 3000 / h, Math.sqrt(3_200_000 / w / h), edge / Math.max(w, h));
       const ctx = canvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
       try {
         ctx.drawImage(image, 0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -147,7 +156,7 @@ async function inlineSlide(page: Page, signal: AbortSignal) {
 
   const markup = new XMLSerializer().serializeToString(root);
   check(markup.length < 16 * 1024 * 1024, tooBig);
-  const { width, height } = size(page.width, page.height);
+  const { width, height } = output ?? size(page.width, page.height);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${page.width} ${page.height}"><foreignObject width="100%" height="100%">${markup}</foreignObject></svg>`;
   // A fully self-contained data image keeps the result origin-clean in
   // Chromium. A blob: SVG containing foreignObject would taint the canvas.

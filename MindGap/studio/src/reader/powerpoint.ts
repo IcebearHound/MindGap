@@ -3,6 +3,8 @@ import {
   renderSlide,
   type PptxFiles,
   type MediaResolver,
+  type PresentationData,
+  type SlideData,
   type SlideRendererOptions,
 } from '@aiden0z/pptx-renderer';
 import { check, clean, MiB, ReaderError, sharedSource, type Page } from './common';
@@ -97,13 +99,26 @@ async function load(file: File, signal: AbortSignal) {
 }
 const lease = sharedSource<Awaited<ReturnType<typeof load>>>();
 
-function pageMedia(zip: Archive, signal: AbortSignal, failed: (e: unknown) => void): MediaResolver {
+// A visual search may restrict the reader's input further. Run these checks
+// before handing any media to the renderer, including master/layout media.
+type MediaLimits = {
+  targets: string[];
+  maxBytes: number;
+  prepare: (data: Uint8Array<ArrayBuffer>) => Promise<Uint8Array>;
+};
+function pageMedia(
+  zip: Archive,
+  signal: AbortSignal,
+  failed: (e: unknown) => void,
+  limits?: MediaLimits,
+): MediaResolver {
   const pending = new Map<string, Promise<Uint8Array>>();
   let total = 0;
   return {
     async resolve(target) {
       try {
         signal.throwIfAborted();
+        if (limits) check(limits.targets.includes(target), '无法确认本页的图片范围。');
         const m = target.match(/(?:^|\/)media\/(.+)$/);
         if (!m) return;
         const raw = 'ppt/media/' + m[1];
@@ -113,8 +128,12 @@ function pageMedia(zip: Archive, signal: AbortSignal, failed: (e: unknown) => vo
         let bytes = pending.get(mediaPath);
         if (!bytes) {
           total += entry.uncompressedSize;
-          check(total <= 96 * MiB, '单页媒体资源过大，请压缩演示文稿中的图片。');
-          bytes = zip.bytes(mediaPath, 32 * MiB, signal);
+          check(
+            total <= 96 * MiB && (!limits || total <= limits.maxBytes),
+            '单页媒体资源过大，请压缩演示文稿中的图片。',
+          );
+          const data = zip.bytes(mediaPath, 32 * MiB, signal);
+          bytes = limits ? data.then(limits.prepare) : data;
           pending.set(mediaPath, bytes);
         }
         return { mediaPath, data: await bytes };
@@ -131,6 +150,7 @@ export async function pptxPage(
   index: number,
   signal: AbortSignal,
   onText: (snippet: string) => void,
+  inspect?: (model: PresentationData, slide: SlideData, xml: string) => MediaLimits,
 ): Promise<Page> {
   const { model, zip, slides } = await lease(file, '', (lifetime) => load(file, lifetime), signal);
   signal.throwIfAborted();
@@ -140,7 +160,8 @@ export async function pptxPage(
   const fail = (e: unknown) => {
     failure ??= e;
   };
-  const mediaResolver = pageMedia(zip, signal, fail);
+  const xml = slides.get(slide.slidePath);
+  const mediaResolver = pageMedia(zip, signal, fail, inspect?.(model, slide, xml ?? ''));
   const chartInstances: NonNullable<SlideRendererOptions['chartInstances']> = new Set();
   // Shallow-copy the lazy node holder: the library materializes it in-place.
   // Previous pages' shapes can then be collected on a long phone session.
@@ -170,7 +191,6 @@ export async function pptxPage(
   try {
     const element = handle.element;
     element.classList.add('mg-reader-pptx');
-    const xml = slides.get(slide.slidePath);
     if (xml) slideBody.set(element, () => slideParagraphs(xml));
     measure.append(element);
     document.body.append(measure);
