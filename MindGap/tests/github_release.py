@@ -22,7 +22,7 @@ class Publication(unittest.TestCase):
         src = self.root / "sample.zip"
         src.write_bytes(b"fixture")
         self.files = {src.name: release.Asset(src, "样本")}
-        self.asset = dict(name=src.name, size=7, label="样本", state="uploaded")
+        self.asset = dict(name=src.name, size=7, label="样本", state="uploaded", digest=self.files[src.name].digest)
         self.head = "a" * 40
         self.page = "b" * 40
         self.tag = "v1.2.3"
@@ -93,7 +93,8 @@ class Publication(unittest.TestCase):
         self.assertEqual(self.changes, ["edit"])
 
     def test_refuse_existing_wrong_assets_even_in_draft(self):
-        for field, value in (("state", "starter"), ("size", 1), ("label", "其他"), ("name", "secret.zip")):
+        for field, value in (("state", "starter"), ("size", 1), ("label", "其他"),
+                             ("name", "secret.zip"), ("digest", "sha256:" + "a" * 64)):
             self.info["assets"] = [{**self.asset, field: value}]
             with self.assertRaises(ValueError):
                 self.publish()
@@ -123,6 +124,34 @@ class Publication(unittest.TestCase):
             for item in ("old", "long", "short"):
                 with self.assertRaises(ValueError):
                     release.compare(z, item, file)
+
+    def test_update_feed_is_bound_to_the_packaged_files(self):
+        folder = self.root / "native/android/app/src/main"
+        folder.mkdir(parents=True)
+        (folder / "AndroidManifest.xml").write_text(
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+            'android:versionName="1.2.3" android:versionCode="10203" />', encoding="utf-8")
+        notes = self.root / "docs/releases/1.2.3.md"
+        notes.parent.mkdir(parents=True)
+        notes.write_text("# 知隙 1.2.3 · 测试\n\n更新摘要。\n\n- 详情", encoding="utf-8")
+        apk = next(iter(self.files.values()))
+        portable = release.Asset(self.root / "client.zip", "解压版")
+        with ZipFile(portable.path, "w") as z:
+            z.writestr("MindGap/install-files.json", '{"version":"1.2.3","files":["MindGap.exe"]}')
+            z.writestr("MindGap/MindGap.exe", b"program")
+        with patch.object(release, "PROJECT", self.root):
+            entry = release.update_manifest("1.2.3", apk, portable, self.root)
+            self.assertEqual(entry.path.name, "MindGap-update.json")
+            feed = json.loads(entry.path.read_text("utf-8"))
+            self.assertEqual(feed["summary"], "更新摘要。")
+            self.assertEqual(feed["android"]["code"], 10203)
+            for key, file in [("android", apk), ("windows", portable)]:
+                self.assertEqual(feed[key]["size"], file.size)
+                self.assertEqual("sha256:" + feed[key]["sha256"], file.digest)
+            with ZipFile(portable.path, "a") as z:
+                z.writestr("MindGap/other", b"unlisted")
+            with self.assertRaises(ValueError):
+                release.update_manifest("1.2.3", apk, portable, self.root)
 
 
 if __name__ == "__main__":

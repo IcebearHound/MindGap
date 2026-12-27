@@ -2,11 +2,14 @@
 
 import argparse
 from dataclasses import dataclass
+from functools import cached_property
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
 import subprocess
 from tempfile import TemporaryDirectory
+import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -35,6 +38,39 @@ class Asset:
     @property
     def size(self):
         return self.path.stat().st_size
+
+    @cached_property
+    def digest(self):
+        checksum = sha256()
+        with self.path.open("rb") as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                checksum.update(chunk)
+        return "sha256:" + checksum.hexdigest()
+
+
+def update_manifest(version, apk, portable, stage):
+    manifest = ET.parse(PROJECT / "native/android/app/src/main/AndroidManifest.xml").getroot()
+    android = "{http://schemas.android.com/apk/res/android}"
+    require(manifest.attrib[android + "versionName"] == version, "APK 和更新清单版本不同。")
+    with ZipFile(portable.path) as archive:
+        inventory = json.loads(archive.read("MindGap/install-files.json"))
+        expected = ["MindGap/" + name for name in inventory["files"]] + ["MindGap/install-files.json"]
+        require(inventory["version"] == version and sorted(expected) == sorted(archive.namelist())
+                and len({name.casefold() for name in expected}) == len(expected),
+                "Windows 安装清单和解压版文件不一致。")
+    notes = (PROJECT / "docs/releases" / f"{version}.md").read_text("utf-8")
+    summary = notes.split("\n", 1)[1].strip().split("\n\n", 1)[0].strip()
+    require(0 < len(summary.encode("utf-16-le")) <= 1200, "请把发布说明首段控制在 600 字以内。")
+
+    def metadata(asset):
+        require(0 < asset.size <= 536870912, "超出更新包大小限制。")
+        return dict(size=asset.size, sha256=asset.digest.removeprefix("sha256:"))
+
+    feed = dict(schema=1, version=version, summary=summary, windows=metadata(portable),
+                android=dict(**metadata(apk), code=int(manifest.attrib[android + "versionCode"])))
+    path = stage / "MindGap-update.json"
+    path.write_text(json.dumps(feed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return Asset(path, "客户端更新清单 · 供知隙自动检查和校验")
 
 
 def compare(archive, member, original):
@@ -117,7 +153,11 @@ def prepare(version, stage):
         Asset(portable, "Windows x64 · 解压版"),
         Asset(demo, "完整演示包 · Windows 安装版、APK、指南、材料与问答实测"),
     ]
-    return build, {file.path.name: file for file in files}
+    assets = {file.path.name: file for file in files}
+    if tuple(map(int, version.split("."))) >= (0, 10, 0):
+        feed = update_manifest(version, assets[apk.name], assets[portable.name], stage)
+        assets[feed.path.name] = feed
+    return build, assets
 
 
 def notes(version, build):
@@ -148,6 +188,7 @@ def remote_asset_names(assets, files):
         require(
             item["state"] == "uploaded"
             and item["size"] == files[name].size
+            and item.get("digest") == files[name].digest
             and item["label"] == files[name].label,
             "请先核对远端附件：" + name,
         )

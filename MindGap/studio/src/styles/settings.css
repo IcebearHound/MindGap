@@ -101,6 +101,14 @@
 .engine-panel .item-row {
   align-items: flex-start;
 }
+.native-updates progress {
+  width: 100%;
+  accent-color: var(--brand);
+}
+.native-updates p {
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
 @media (max-width: 930px) {
   .preferences-grid {
     grid-template-columns: 1fr;

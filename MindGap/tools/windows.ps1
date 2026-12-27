@@ -71,6 +71,11 @@ try{
 组件许可见 Licenses 及 app\third-party.md。安装程序由 Inno Setup 制作，https://jrsoftware.org/。
 '@
   Set-Content -LiteralPath "$publish\使用说明.txt" -Value $brief -Encoding utf8BOM
+  $inventory = @(Get-ChildItem -LiteralPath $publish -File -Recurse | ForEach-Object {
+    [IO.Path]::GetRelativePath($publish,$_.FullName).Replace('\','/')
+  } | Sort-Object)
+  @{version=$version;files=$inventory} | ConvertTo-Json |
+    Set-Content -LiteralPath "$publish\install-files.json" -Encoding utf8NoBOM
   if(!$PortableOnly){
     & $Compiler '/Qp' "/DAppVersion=$version" "/DReleaseRoot=$publish" "/DPackageRoot=$bundle" "$project\native\windows\installer.iss"
     if($LASTEXITCODE){throw '安装程序构建失败。'}

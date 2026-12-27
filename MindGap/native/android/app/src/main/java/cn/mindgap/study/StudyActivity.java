@@ -44,6 +44,10 @@ public final class StudyActivity extends Activity {
     private FrameLayout frame;
     private WebView web;
     private MobileFiles files;
+    private final AppUpdates updates = new AppUpdates(this);
+    private boolean writing;
+
+    boolean canInstallUpdate() { return ready && resumed && !writing && !selectingFile; }
     private BlePeripheral ble;
     private boolean selectingFile, protectingTransfer;
     private long nextTransferPick;
@@ -252,6 +256,7 @@ public final class StudyActivity extends Activity {
 
     @Override protected void onDestroy() {
         ready = false;
+        updates.close();
         finishTransferPicker();
         if (ble != null) ble.close("已离开知隙。");
         if (files != null) files.close();
@@ -314,6 +319,7 @@ public final class StudyActivity extends Activity {
         try {
             switch (op) {
                 case "state":
+                    writing = data.optBoolean("writing", false);
                     boolean next = data.getBoolean("dark");
                     if (dark != next) {
                         applyTheme(next);
@@ -322,6 +328,13 @@ public final class StudyActivity extends Activity {
                     ready = true;
                     reply(id, json("platform", "android"));
                     while (!waiting.isEmpty()) send(waiting.removeFirst());
+                    return;
+                case "update.check":
+                case "update.open":
+                case "update.download":
+                case "update.cancel":
+                case "update.install":
+                    updates.command(id, op, data);
                     return;
                 case "background":
                     reply(id, json());

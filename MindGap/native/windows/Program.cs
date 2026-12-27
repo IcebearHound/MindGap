@@ -12,12 +12,21 @@ internal static class Program
     private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        if (args.FirstOrDefault()=="--apply-update")
+        {
+            try { UpdateFiles.Apply(args); }
+            catch (Exception) { MessageBox.Show("无法接管更新。请检查安装目录或手动升级。","知隙更新"); }
+            return;
+        }
+        var health=Array.IndexOf(args,"--updated");
+        if (health<0 && UpdateFiles.InProgress()) return;
+        if (health<0) _=Task.Run(UpdateFiles.Cleanup);
         bool portable = args.Contains("--portable",StringComparer.OrdinalIgnoreCase);
         string suffix = portable ? "Portable" : "Local";
         using var single = new Mutex(true, @"Local\MindGap.Study.0." + suffix, out var first);
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\MindGap.Study.Activate.0." + suffix);
         if (!first) { show.Set(); return; }
-        using var window = new StudyWindow(portable);
+        using var window = new StudyWindow(portable,health>=0 ? args.ElementAtOrDefault(health+1) : null);
         var handler = ThreadPool.RegisterWaitForSingleObject(show, (_,_) =>
         {
             if (window.IsHandleCreated && !window.IsDisposed) window.BeginInvoke(window.ShowWindow);
@@ -38,6 +47,9 @@ internal sealed class StudyWindow : Form
     // Receive and its continuations run on this window's UI thread.
     readonly Dictionary<Guid,CancellationTokenSource> chats = new();
     readonly BleCentral bluetooth;
+    readonly AppUpdates updates;
+    readonly bool portable;
+    readonly string? health;
     bool recording;
     bool writing;
     readonly HashSet<CoreWebView2DownloadOperation> exports = new();
@@ -50,8 +62,11 @@ internal sealed class StudyWindow : Form
 
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-    public StudyWindow(bool portable)
+    public StudyWindow(bool portable,string? health)
     {
+        this.portable=portable;
+        this.health=health;
+        updates=new AppUpdates(Send,lifetime.Token);
         bluetooth=new BleCentral(Send);
         data=portable ? Path.Combine(AppContext.BaseDirectory,"MindGapData") :
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MindGap","Study");
@@ -225,6 +240,7 @@ internal sealed class StudyWindow : Form
             switch(op)
             {
                 case "state":
+                    if (!appReady) UpdateFiles.Ready(health);
                     appReady=true;
                     recording=value.GetProperty("recording").GetBoolean();
                     writing=value.GetProperty("writing").GetBoolean();
@@ -239,6 +255,8 @@ internal sealed class StudyWindow : Form
                     if(closeCheck is not null && Guid.TryParse(value.GetProperty("token").GetString(),out var key) && key==closeRequest)
                         closeCheck.TrySetResult(value.GetProperty("state").GetString() ?? "failed");
                     break;
+                case "update.check" or "update.download" or "update.cancel" or "update.install" or "update.open":
+                    response=await updates.Run(op,value,InstallUpdate);break;
                 case "models": response=await LocalTutor.List(lifetime.Token);break;
                 case "chat":
                     using (var generation=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token))
@@ -288,6 +306,36 @@ internal sealed class StudyWindow : Form
             view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(packet));
     }
 
+    async Task InstallUpdate(string stage)
+    {
+        if (checkingClose || recording || !appReady || exports.Count!=0)
+            throw new InvalidOperationException("请先结束录音或导出，再安装更新。");
+        checkingClose=true;
+        try
+        {
+            view.Enabled=false;
+            if (await SaveBeforeClose(false)!="saved" || recording || exports.Count!=0)
+                throw new InvalidOperationException("请先保存编辑并完成当前任务，再安装更新。");
+            await UpdateFiles.HandOff(stage,portable);
+            permitClosing=true;
+            BeginInvoke(Close);
+        }
+        finally
+        {
+            if (!permitClosing && !IsDisposed) view.Enabled=true;
+            checkingClose=false;
+            closeCheck=null;
+        }
+    }
+
+    async Task<string> SaveBeforeClose(bool stop)
+    {
+        closeCheck=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        closeRequest=Guid.NewGuid();
+        Send(new { @event="closing", data=new {token=closeRequest,stop} });
+        return await closeCheck.Task.WaitAsync(TimeSpan.FromSeconds(stop||writing?60:8),lifetime.Token);
+    }
+
     // Let the renderer commit its current audio position and outstanding
     // IndexedDB transaction before destroying the WebView. Do not spin a
     // nested message loop from a WebView callback.
@@ -299,13 +347,10 @@ internal sealed class StudyWindow : Form
             bool stop=recording;
             if(stop && MessageBox.Show(this,"课堂录音尚未结束。现在停止录音、保存到本机并退出吗？\r\n选择「否」可回到课堂。",
                 "关闭知隙",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-            closeCheck=new(TaskCreationOptions.RunContinuationsAsynchronously);
-            closeRequest=Guid.NewGuid();
             string result;
             try
             {
-                Send(new { @event="closing", data=new {token=closeRequest,stop} });
-                result=await closeCheck.Task.WaitAsync(TimeSpan.FromSeconds(stop||writing?60:8),lifetime.Token);
+                result=await SaveBeforeClose(stop);
             }
             catch(OperationCanceledException){return;}
             catch(Exception ex) when(ex is TimeoutException or COMException or InvalidOperationException){result="failed";}

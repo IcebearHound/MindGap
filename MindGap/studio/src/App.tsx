@@ -76,9 +76,10 @@ import Preferences from './screens/Preferences.tsx';
 import Digest from './screens/Digest.tsx';
 import Transfer, { shareLesson, importPack } from './screens/Transfer.tsx';
 import { LinkShortcut, openLink } from './link/Peer.tsx';
-import { transferPending, useLink } from './link/session.ts';
 import { AccountRow, accountManager } from './network/AccountUI.tsx';
 import { cloudEvents, useCloud } from './network/sync.ts';
+import { saveBeforeExit } from './core/shutdown.ts';
+import { useDailyUpdate } from './ui/Updates.tsx';
 import { ContinuationBar } from './study/Bar.tsx';
 import { useVisibleViewport } from './ui/viewport.ts';
 import { ClientDownload } from './pwa/Downloads.tsx';
@@ -581,6 +582,7 @@ async function receive(incoming: ImportData) {
 }
 const system = matchMedia('(prefers-color-scheme:dark)');
 function useHost() {
+  useDailyUpdate();
   useEffect(cloudEvents, []);
   const w = useData(),
     { prefs } = w;
@@ -636,19 +638,7 @@ function useHost() {
         let state = 'failed';
         try {
           if (stop && ['live', 'paused'].includes(player().recording)) await finishTake();
-          if (!isBusy()) {
-            pause();
-            await flush();
-            if (useSpace.getState().save === 'idle' && !data().pending) {
-              const draft =
-                transferPending() ||
-                useLink.getState().photoDraft ||
-                useCloud.getState().busy ||
-                ui().layers.some((layer) => layer.dirty?.()) ||
-                document.querySelector('[data-unsaved="true"]');
-              state = draft ? 'draft' : 'saved';
-            }
-          }
+          state = await saveBeforeExit();
         } finally {
           await call('close.ready', { state, token });
         }

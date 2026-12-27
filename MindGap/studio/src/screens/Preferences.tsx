@@ -51,6 +51,7 @@ import { notificationSettings } from './Planner.tsx';
 import { AccountRow } from '../network/AccountUI.tsx';
 import { ClientDownload } from '../pwa/Downloads.tsx';
 import { WebOffline } from '../pwa/index.tsx';
+import { NativeUpdates } from '../ui/Updates.tsx';
 import '../styles/settings.css';
 
 declare const __MINDGAP_VERSION__: string;
@@ -243,6 +244,7 @@ function StorageCard() {
       <AccountRow />
       <ClientDownload row />
       <WebOffline />
+      <NativeUpdates />
       <Row
         icon={ArrowLeftRight}
         title="资料接力与备份"
