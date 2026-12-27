@@ -1,5 +1,6 @@
 import type { Lesson } from '../core/model.ts';
 import { recordingSource } from '../core/recordingSource.ts';
+import { readBoard } from '../photo/prepare.ts';
 import { readFile } from '../core/vault.ts';
 import { limit, tooLarge, type Plan } from './plan.ts';
 import type { Task } from './worker.ts';
@@ -81,12 +82,14 @@ export async function prepare(l: Lesson, plan: Plan, signal: AbortSignal, progre
   let action = '';
   try {
     check(signal);
-    for (const [key, ink] of plan.images) {
+    for (const [key, view] of plan.images) {
       check(signal);
       action = '第 ' + (done + 1) + ' 张图片';
-      const file = await readFile(key);
+      const raw = await readFile(typeof view === 'boolean' ? key : view.source);
+      // Never substitute an unframed photo if the saved view cannot be rendered.
+      const file = typeof view === 'boolean' ? raw : await readBoard(raw, view.points, signal);
       const url = await add(
-        { kind: 'image', file, ink },
+        { kind: 'image', file, ink: view === true },
         '重绘图片 ' + (done + 1) + ' / ' + plan.images.size,
       );
       media.photos.set(key, url);

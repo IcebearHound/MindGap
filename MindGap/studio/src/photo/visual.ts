@@ -212,7 +212,14 @@ export function pageSearch(query: Descriptor) {
     }
     return out;
   }
-  return { add, result };
+  // Showing choices costs little. Preselecting a page in a fresh draft
+  // needs a separated whole-page match, not a repeated diagram or a tile.
+  function distinctPage() {
+    const best = ranked[0];
+    if (!best || best.region || best.score < 0.86 || best.score - (ranked[1]?.score ?? 0) < 0.12) return;
+    return best.page;
+  }
+  return { add, result, distinctPage };
 }
 
 export function findPages(query: Descriptor, pages: readonly Reference[]): Matches {

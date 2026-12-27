@@ -20,6 +20,8 @@ import {
   Plus,
   Quote,
   ScanText,
+  ScanLine,
+  Images,
   Sparkles,
   Star,
   Trash2,
@@ -38,8 +40,11 @@ import { exportText, saveAs } from '../core/native.ts';
 import { recognizePhoto } from '../perception/index.ts';
 import { sameTimeline } from '../photo/anchors.ts';
 import { PhotoClock } from '../photo/PhotoClock.tsx';
+import { inspectBoard } from '../photo/BoardCompare.tsx';
+import { BoardDetail, BoardThumbnail, useBoard } from '../photo/BoardView.tsx';
 import { PhotoPreview } from '../photo/Preview.tsx';
-import { FindPage } from '../photo/FindPage.tsx';
+import { FindPage, canVerifyFrame, usePageCheck } from '../photo/FindPage.tsx';
+import { useBoardText } from '../photo/useBoardText.ts';
 import { MomentLink } from '../moment/Moment.tsx';
 import { PhotoCrop } from '../photo/index.ts';
 import { openHandout } from '../handout/index.ts';
@@ -188,15 +193,26 @@ function usePhotoFile(id?: string, file?: Blob) {
   }, [id, file]);
   return file ?? (id ? stored : undefined);
 }
-export function Photo({ id, file, alt }: { id?: string; file?: Blob; alt: string }) {
+export function Photo({
+  id,
+  file,
+  alt,
+  board,
+}: {
+  id?: string;
+  file?: Blob;
+  alt: string;
+  board?: Note['board'];
+}) {
   const source = usePhotoFile(id, file);
+  if (board) return <BoardThumbnail file={source} points={board} alt={alt} />;
   return <PhotoPreview file={source} alt={alt} />;
 }
-export function showPhoto(id: string, text: string) {
+export function showPhoto(id: string, text: string, board?: Note['board'], file?: File) {
   sheet(
-    '查看原图',
+    board || file ? '查看板面' : '查看原图',
     <div className="full-photo">
-      <Photo id={id} alt={text} />
+      <Photo id={id} file={file} board={board} alt={text} />
     </div>,
     'xl',
   );
@@ -219,17 +235,45 @@ function NoteForm({
   const [type, setType] = useState(kind);
   const incoming = n ? undefined : init.image;
   const original = usePhotoFile(n?.file, incoming);
-  const [originalOcr, setOriginalOcr] = useState(n?.ocr || '');
-  const [framed, frame] = useState<{ file: File; ocr: string }>();
+  const [originalOcr, setOriginalOcr] = useState(n?.ocr);
+  const [progress, setProgress] = useState(''),
+    [err, error] = useState('');
+  const touched = useRef(false);
+  const [full, showFull] = useState(n?.board === false);
+  const [framed, frame] = useState<{ file: File; ocr?: string }>();
+  const readFrom = useRef<File | undefined>(undefined);
   const chosen = framed?.file ?? incoming;
   const picture = chosen || n?.file;
   const photo = kind === 'photo' && !!picture;
   const copy = !!n && !!framed;
-  const image = framed?.file ?? original;
-  const ocr = framed?.ocr ?? originalOcr;
+  // The original is the only attachment unless the user asks to keep just
+  // the board. Save the normalized corners, not a second classroom photo.
+  const inspection = useBoard(
+    photo ? original : undefined,
+    n?.board || undefined,
+    photo && !n && !place.verifyPhoto && canVerifyFrame(l),
+  );
+  const found = inspection?.state === 'ready' ? inspection : undefined;
+  const trial = !framed && inspection?.state === 'candidate' ? inspection : undefined;
+  const pending = !framed && !full && inspection?.state === 'loading';
+  const source = !full && n?.board && !found ? undefined : original;
+  const query = framed?.file ?? (!full ? found?.file : undefined) ?? source;
+  const check = usePageCheck(l, photo && !pending && query ? query : undefined, place.page, trial?.file);
+  const suggestion = found ?? (trial && trial.file === check.cached?.source ? trial : undefined);
+  const board = !framed && !full ? suggestion : undefined;
+  const image = framed?.file ?? board?.file ?? source;
+  const selection = original && !framed && suggestion ? { original, points: suggestion.points } : undefined;
+  const edited = framed ? framed.ocr : originalOcr;
+  const auto = useBoardText(
+    !n && edited === undefined && !check.checking && !progress ? (framed?.file ?? board?.file) : undefined,
+  );
+  const ocr = edited ?? auto.result?.value ?? '';
   function setOcr(value: string) {
     if (framed) frame({ ...framed, ocr: value });
-    else setOriginalOcr(value);
+    else {
+      readFrom.current = board?.file;
+      setOriginalOcr(value);
+    }
   }
   const [caption, setText] = useState<string>();
   const title = n?.text || init.text || '';
@@ -238,6 +282,7 @@ function NoteForm({
   const [stamp, setStamp] = useState(defaultStamp);
   const [pickedTime, setPickedTime] = useState<{ source: Lesson; before: string; at: number }>();
   function manualTime(value: string) {
+    touched.current = true;
     setStamp(value);
     setPickedTime(undefined);
   }
@@ -252,29 +297,66 @@ function NoteForm({
       (isBusy() || pageAt(l, place.time) === place.page);
     return auto ? -1 : place.page;
   });
-  const [{ pin, previous, compared }, linkTo] = useState<{
+  const [{ pin, previous, compared, automatic }, linkTo] = useState<{
     pin: number;
+    automatic?: boolean;
     previous?: number;
     compared?: Lesson;
   }>({ pin: initialPin });
+  // Suggestions can fill a blank draft, never displace a live position,
+  // a paired capture, an old note, a timestamp, or a student's own choice.
+  useEffect(() => {
+    const target = check.pageHint;
+    if (
+      target == null ||
+      n ||
+      place.verifyPhoto ||
+      touched.current ||
+      isBusy() ||
+      l.audio ||
+      l.cues.length ||
+      l.projection ||
+      place.time !== 0 ||
+      initialPin < 0 ||
+      initialPin === target ||
+      !l.slides[target]
+    )
+      return;
+    linkTo({ pin: target, previous: initialPin, compared: l, automatic: true });
+  }, [check.pageHint, l, n, place, initialPin]);
   function setPin(pin: number) {
+    touched.current = true;
     linkTo({ pin });
   }
   function selectVisual(next: number) {
+    touched.current = true;
     linkTo({ pin: next, previous: next === pin ? previous : pin, compared: l });
   }
+  function switchView() {
+    touched.current = true;
+    if (automatic) setPin(initialPin);
+    if (auto.result?.value) setOcr(auto.result.value);
+    showFull(!full);
+    error('');
+  }
   const match = useMemo(() => (ocr.trim().length > 1 ? suggestPhoto(l.slides, ocr) : null), [ocr, l.slides]);
-  const [progress, setProgress] = useState(''),
-    [err, error] = useState('');
   const [favorite, star] = useState(n?.star || false);
   const ctl = useRef<AbortController | null>(null);
   useEffect(() => () => ctl.current?.abort(), []);
   function chooseImage(next?: File) {
     const choose = () => {
-      frame(next ? { file: next, ocr: '' } : undefined);
+      touched.current = true;
+      if (automatic && next !== board?.file) setPin(initialPin);
+      if (!next) showFull(true);
+      // Preserve a correction to this exact board. Never copy OCR of a
+      // wider view into a file meant to exclude the surroundings.
+      const same = next && next === board?.file;
+      const value = same ? (next === readFrom.current ? originalOcr : auto.result?.value) : '';
+      if (same && auto.result?.value) setOcr(auto.result.value);
+      frame(next ? { file: next, ocr: value } : undefined);
       error('');
     };
-    if (!framed?.ocr.trim()) return choose();
+    if (!framed?.ocr?.trim()) return choose();
     confirmAction(
       next ? '使用新的选区？' : '恢复原图？',
       '将放弃当前选区及其文字。原图和原图文字不变。',
@@ -283,6 +365,11 @@ function NoteForm({
     );
   }
   function scanOrConfirm() {
+    if (auto.result?.running) {
+      auto.stop();
+      setOcr('');
+      return;
+    }
     if (progress || !ocr.trim()) return scan();
     confirmAction(
       '重新提取图中文字？',
@@ -306,6 +393,9 @@ function NoteForm({
       return;
     }
     if (!image) return;
+    if (edited === undefined) setOcr(ocr);
+    auto.stop();
+    check.stop();
     error('');
     setProgress('准备识别…');
     const next = new AbortController();
@@ -330,13 +420,20 @@ function NoteForm({
       className={photo ? 'photo-editor' : 'note-editor'}
       protect
       dirty={
-        !!chosen || !!pickedTime || pin !== initialPin || favorite !== !!n?.star || ocr !== (n?.ocr || '')
+        !!chosen ||
+        !!pickedTime ||
+        pin !== initialPin ||
+        favorite !== !!n?.star ||
+        ocr !== (n?.ocr || '') ||
+        full !== (n?.board === false)
       }
       disabled={!!progress}
       label={copy ? '保存为校正版' : n ? '保存更改' : '保存笔记'}
       onSubmit={async () => {
         const value = text.trim() || (picture ? noteLabels[kind] : '');
         if (!value) throw Error('写下你的内容再保存。');
+        touched.current = true;
+        const corners = pending && !n ? await inspection.corners() : board?.points;
         const time = noteTime();
         const live = player().recording !== 'off';
         const actual = getLesson(id);
@@ -365,6 +462,7 @@ function NoteForm({
           sample: false,
           pinnedPage: pin === -1 ? undefined : pin,
           file: attachment?.id || n?.file,
+          board: photo ? (framed || full ? false : (corners ?? n?.board)) : undefined,
           ocr: ocr.trim() || undefined,
           refs: init.refs || n?.refs,
         };
@@ -422,9 +520,31 @@ function NoteForm({
         <div className="note-form-img">
           {photo && (
             <div className="between photo-position">
-              <Badge icon={framed ? Crop : ImageIcon} tone={framed ? 'jade' : 'gray'}>
-                {framed ? '校正版' : n ? '已存照片' : '原图'}
+              <Badge
+                icon={framed ? Crop : board || pending ? ScanLine : ImageIcon}
+                tone={framed || board ? 'jade' : 'gray'}
+              >
+                {framed
+                  ? '校正版'
+                  : board?.state === 'candidate'
+                    ? '已校正投影'
+                    : board
+                      ? 'AI 已校正'
+                      : pending
+                        ? '正在找板面…'
+                        : '原图'}
               </Badge>
+              {!framed && (suggestion || n?.board) && (
+                <button
+                  type="button"
+                  className="board-view"
+                  onClick={switchView}
+                  disabled={!!progress || pending}
+                >
+                  <Images size={16} />
+                  {full ? '用板面' : '用原图'}
+                </button>
+              )}
               {framed ? (
                 <Btn small icon={Undo2} disabled={!!progress} tone="quiet" onClick={() => chooseImage()}>
                   恢复原图
@@ -437,16 +557,57 @@ function NoteForm({
               )}
             </div>
           )}
-          <PhotoPreview file={image} alt="预览" />
+          {photo && image && !pending ? (
+            <button
+              type="button"
+              className="board-preview enlarge"
+              aria-label={selection ? '核对取景' : '放大照片'}
+              onClick={() => inspectBoard(selection && suggestion ? suggestion.file : image, selection, full)}
+            >
+              <PhotoPreview file={image} alt="预览" />
+              <Expand size={19} />
+            </button>
+          ) : (
+            <div className="board-preview">
+              {n?.board && !full && !framed && inspection?.state === 'failed' ? (
+                <span className="sub">板面暂时无法显示。</span>
+              ) : (
+                <PhotoPreview file={pending && n?.board ? undefined : image} alt="预览" />
+              )}
+            </div>
+          )}
+          {board && (
+            <div className="between board-storage">
+              <small className="sub">{n ? '只改显示范围，原图会保留。' : '保存和同步时会保留原图。'}</small>
+              <button
+                type="button"
+                className="link"
+                disabled={!!progress}
+                onClick={() => chooseImage(board.file)}
+              >
+                {n ? '另存板面' : '只存板面'}
+              </button>
+            </div>
+          )}
+          {!framed && inspection?.state === 'several' && (
+            <small className="sub">有多个板面，已保留原图。可点「框选矫正」选其中一个。</small>
+          )}
           <div className="actions">
             {photo && (
               <Btn
                 icon={Crop}
                 small
                 disabled={!!progress || !original}
-                onClick={() =>
-                  original && sheet('框选黑板', <PhotoCrop file={original} onUse={chooseImage} />, 'l')
-                }
+                onClick={() => {
+                  touched.current = true;
+                  check.stop();
+                  if (original)
+                    sheet(
+                      '框选黑板',
+                      <PhotoCrop file={original} start={suggestion?.points} onUse={chooseImage} />,
+                      'l',
+                    );
+                }}
               >
                 {framed ? '重新框选' : '框选矫正'}
               </Btn>
@@ -456,17 +617,31 @@ function NoteForm({
                 l={l}
                 image={image}
                 page={pin === -1 ? mapped : pin}
-                disabled={!!progress}
+                disabled={!!progress || pending}
+                checking={check.checking}
+                cached={check.cached}
+                onInspect={() => {
+                  touched.current = true;
+                  check.stop();
+                }}
                 choose={selectVisual}
               />
             )}
-            <Btn icon={progress ? X : ScanText} disabled={!image} small onClick={scanOrConfirm} tone="soft">
-              {progress ? '取消识别' : ocr.trim() ? '重新提取文字' : '识别图中文字'}
+            <Btn
+              icon={progress || auto.result?.running ? X : ScanText}
+              disabled={!image || pending}
+              small
+              onClick={scanOrConfirm}
+              tone="soft"
+            >
+              {progress || auto.result?.running ? '取消识别' : ocr.trim() ? '重新提取文字' : '识别图中文字'}
             </Btn>
           </div>
           {previous != null && (
             <div className="between photo-picked" role="status">
-              <b>按画面选了 P{pin + 1}</b>
+              <b>
+                {automatic ? '自动匹配到' : '按画面选了'} P{pin + 1}
+              </b>
               <Btn icon={Undo2} tone="quiet" small onClick={() => setPin(previous)}>
                 {previous === -1 ? '改回随时间轴' : '改回 P' + (previous + 1)}
               </Btn>
@@ -475,31 +650,44 @@ function NoteForm({
           {photo && (
             <PhotoClock
               l={l}
+              text={ocr}
+              onInspect={() => {
+                touched.current = true;
+              }}
               page={pin === -1 ? mapped : pin}
               time={at}
               disabled={!!progress}
               restore={pickedTime ? () => manualTime(pickedTime.before) : undefined}
               apply={({ time }) => {
+                touched.current = true;
                 setPickedTime({ source: l, before: pickedTime?.before ?? stamp, at: time });
                 setStamp(String(time));
               }}
             />
           )}
-          {progress && (
+          {(progress || auto.result?.status) && (
             <small className="brand-ink" role="status">
-              {progress}
+              {progress || auto.result?.status}
             </small>
           )}
           {err && <ErrorLine message={err} />}
           {framed && (
             <small className="sub" role="status">
               {copy ? '校正版将另存为新笔记，原笔记不变。' : '这条笔记将只保存矫正后的照片。'}
-              {originalOcr.trim() && !ocr.trim() && '未沿用原图文字，请重新识别或手动填写。'}
+              {originalOcr?.trim() && !ocr.trim() && '未沿用原图文字，请重新识别或手动填写。'}
             </small>
           )}
         </div>
       )}
-      <div className="note-fields">
+      <div
+        className="note-fields"
+        onFocusCapture={() => {
+          touched.current = true;
+        }}
+        onPointerDownCapture={() => {
+          touched.current = true;
+        }}
+      >
         {(picture || ocr) && (
           <Field label="图片文字（可校正）">
             <textarea
@@ -574,6 +762,18 @@ function NoteForm({
   );
 }
 
+function PhotoDetail({ note }: { note: Note }) {
+  const file = usePhotoFile(note.file);
+  return (
+    <BoardDetail
+      file={file}
+      alt={note.text}
+      choice={note.board}
+      enlarge={(view) => showPhoto(note.file!, note.text, undefined, view)}
+    />
+  );
+}
+
 export function showNote(l: Lesson, note: string) {
   if (!isBusy()) pause();
   sheet('课堂记录', <Details id={l.id} note={note} />);
@@ -634,12 +834,15 @@ function Details({ id, note }: { id: string; note: string }) {
         </div>
       </div>
       <MomentLink l={l} n={n} />
-      {n.file && (
-        <button className="enlarge" onClick={() => showPhoto(n.file!, n.text)}>
-          <Photo id={n.file} alt={n.text} />
-          <Expand size={19} />
-        </button>
-      )}
+      {n.file &&
+        (isPhoto ? (
+          <PhotoDetail key={n.file} note={n} />
+        ) : (
+          <button className="enlarge" onClick={() => showPhoto(n.file!, n.text)}>
+            <Photo id={n.file} alt={n.text} />
+            <Expand size={19} />
+          </button>
+        ))}
       {n.id === 'demo-n3' && <BoardDemo />}
       {audit ? (
         <div className="audit-excerpt">
@@ -920,7 +1123,7 @@ export function NoteItem({
         {n.response && !audit && <b className="clamp">{excerpt(n.response.question, 84)}</b>}
         {match && !ocr ? passage : <Rich text={excerpt(n.text, 340)} lesson={l} page={i} />}
         {ocr && passage}
-        {n.file && <Photo id={n.file} alt={n.text} />}
+        {n.file && <Photo id={n.file} alt={n.text} board={n.board} />}
         {n.id === 'demo-n3' && <BoardDemo />}
         {n.ocr && !ocr && (
           <span className="ocr-note clamp">

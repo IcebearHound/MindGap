@@ -46,6 +46,11 @@ function packaged() {
   );
 }
 const workerUrl = () => new URL('mindgap-sw.js', base()).href;
+// A camera capture alone is not consent to download the OCR runtime and
+// models. Native installations already contain them; a web install need not.
+export function modelsOnDevice() {
+  return platform !== 'web' || (!!useStatus.getState().info?.complete && !!controller());
+}
 function controller() {
   const active = registration?.active;
   return active?.scriptURL === workerUrl() && active.state === 'activated' ? active : undefined;

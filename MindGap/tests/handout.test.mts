@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { newLesson, type Lesson, type Note, type Attachment } from '../studio/src/core/model.ts';
+import {
+  blank,
+  newLesson,
+  parsePackage,
+  storedWorkspace,
+  type Lesson,
+  type Note,
+  type Attachment,
+} from '../studio/src/core/model.ts';
+import { frame } from '../studio/src/photo/geometry.ts';
 import { plan, limit, stamp, nameOf, type Choices } from '../studio/src/handout/plan.ts';
 import { wave, append, hz } from '../studio/src/handout/pcm.ts';
 
@@ -55,6 +64,24 @@ const chosen = (ids: string[], options: Partial<Choices> = {}): Choices => ({
   slides: false,
   title: '我的讲义',
   ...options,
+});
+
+test('board views survive a learning package; a shared original cannot replace a crop in a handout', () => {
+  const lesson = sample();
+  const points = frame(0.13);
+  lesson.notes[2].board = points;
+  lesson.notes.push({ ...lesson.notes[2], id: 'uncropped', board: false });
+  const packed = storedWorkspace({ ...blank(), active: lesson.id, lessons: [lesson] });
+  const copy = parsePackage(JSON.parse(JSON.stringify(packed))).lessons[0];
+  assert.deepEqual(copy.notes[2].board, points);
+  assert.equal(copy.notes[5].board, false);
+  assert.equal(copy.notes[0].board, undefined);
+  const paper = plan(copy, chosen(['c', 'uncropped'], { photos: true }));
+  assert.deepEqual(paper.images.get('c'), { source: 'picture', points });
+  assert.equal(paper.images.get('picture'), false);
+  const invalid = structuredClone(packed);
+  invalid.lessons[0].notes[2].board = frame(-0.03);
+  assert.throws(() => parsePackage(invalid), /不兼容/);
 });
 
 function correct(l: Lesson, old: Note, id: string, text: string) {

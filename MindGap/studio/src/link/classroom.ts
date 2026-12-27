@@ -3,6 +3,7 @@ import { current, newAttachment, uid, type Lesson } from '../core/model.ts';
 import { currentPlace, isBusy, player } from '../core/media.ts';
 import { today } from '../core/time.ts';
 import { makeMarker, type MarkerKind } from '../core/markers.ts';
+import { incomingBoard } from '../photo/prepare.ts';
 import type { Offer } from './files.ts';
 import { matchesSpot, spotAt, type Spot } from './photoInvite.ts';
 import { beforeExpiry, unchangedMark, type MarkTarget } from './markText.ts';
@@ -122,6 +123,7 @@ async function checkImage(file: File) {
   try {
     if (!image.width || !image.height || image.width * image.height > 50_000_000)
       throw Error('这张图片过大，请手动处理。');
+    return await incomingBoard(image);
   } finally {
     image.close();
   }
@@ -134,7 +136,7 @@ export async function placePhoto(
   spot: Spot,
   stillAllowed: () => boolean,
 ): Promise<KeptNote> {
-  await checkImage(file);
+  const board = await checkImage(file);
   const l = getLesson(spot.lesson);
   if (!stillAllowed() || !photoCurrent(spot)) throw Error('接收课堂已切换。');
   const { time } = spot;
@@ -150,6 +152,7 @@ export async function placePhoto(
         type: 'photo',
         text: '课堂照片',
         file: photo.id,
+        board,
         time,
         pinnedPage: spot.page,
         star: false,

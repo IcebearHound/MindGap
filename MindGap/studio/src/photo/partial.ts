@@ -172,5 +172,5 @@ export function projectionSearch(photo: Frame) {
     }
     search.add(page, reference, local);
   }
-  return { add, result: search.result };
+  return { add, result: search.result, distinctPage: search.distinctPage };
 }

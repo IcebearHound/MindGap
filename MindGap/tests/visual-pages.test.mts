@@ -137,6 +137,18 @@ test('重复页、相邻展开步骤不能强判为唯一页；候选按画面�
   );
   assert.deepEqual(findPages(query, [page(3, a), page(3, a)]), { status: 'single', pages: [3] });
 });
+test('自动填页比候选列表保守：重复的整页或只有局部证据时不能代选', () => {
+  const query = describe(slide(8));
+  const picked = pageSearch(query);
+  picked.add(0, query);
+  assert.equal(picked.distinctPage(), 0);
+  picked.add(6, query);
+  assert.equal(picked.distinctPage(), undefined);
+  const part = pageSearch(query);
+  part.add(4, describe(slide(5)), { score: 0.99, region: { left: 0, top: 0, right: 0.62, bottom: 1 } });
+  assert.equal(part.result().status, 'single');
+  assert.equal(part.distinctPage(), undefined);
+});
 
 test('暗底细线连图和白底微小字行，倾斜和裁边后仍可区分；流式比对不依赖之前的缩略图', () => {
   for (const draw of [network, article]) {

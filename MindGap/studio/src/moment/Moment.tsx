@@ -83,10 +83,10 @@ function Replay({ l, n, active }: { l: Lesson; n: Note; active: boolean }) {
         {n.file ? (
           <button
             className="moment-thumb"
-            aria-label="查看这条记录的原图"
-            onClick={() => showPhoto(n.file!, n.text)}
+            aria-label={n.board ? '查看这条记录的板面' : '查看这条记录的原图'}
+            onClick={() => showPhoto(n.file!, n.text, n.board)}
           >
-            <Photo id={n.file} alt={n.text} />
+            <Photo id={n.file} alt={n.text} board={n.board} />
           </button>
         ) : (
           <Flag size={18} />
@@ -161,10 +161,10 @@ function Replay({ l, n, active }: { l: Lesson; n: Note; active: boolean }) {
           {closest?.file && (
             <button
               className="moment-still"
-              aria-label={'查看原图 · ' + precise(closest.time)}
-              onClick={() => showPhoto(closest.file!, closest.text)}
+              aria-label={(closest.board ? '查看板面 · ' : '查看原图 · ') + precise(closest.time)}
+              onClick={() => showPhoto(closest.file!, closest.text, closest.board)}
             >
-              <Photo key={closest.file} id={closest.file} alt={closest.text} />
+              <Photo key={closest.file} id={closest.file} alt={closest.text} board={closest.board} />
               <span>
                 <ImageIcon size={14} /> {clock(closest.time)} · P{pageOf(l, closest) + 1}
               </span>
@@ -371,7 +371,7 @@ const MomentRow = memo(function MomentRow({
         {clock(e.at)}
       </button>
       <button className="moment-text" onClick={() => (n ? showNote(l, n.id) : seek(e.at))}>
-        {image && n?.file && <Photo id={n.file} alt={n.text} />}
+        {image && n?.file && <Photo id={n.file} alt={n.text} board={n.board} />}
         {(!c || c.origin === 'asr' || c.start < e.at) && (
           <small>
             <Icon size={14} />

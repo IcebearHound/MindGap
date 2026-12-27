@@ -1,6 +1,7 @@
 import { isDemoAudio, noteLabels, type Lesson, type Note } from '../core/model.ts';
 import { revisions } from '../core/corrections.ts';
 import { pageOf, segmentAt, segmentsOf } from '../core/timeline.ts';
+import type { Quad } from '../photo/geometry.ts';
 import { clock } from '../core/time.ts';
 
 export const mib = 1024 * 1024;
@@ -37,7 +38,7 @@ export type Plan = {
   title: string;
   chapters: Chapter[];
   total: number;
-  images: Map<string, boolean>;
+  images: Map<string, boolean | { source: string; points: Quad }>;
   clips: Interval[];
   duration: number;
   whole: boolean;
@@ -146,7 +147,7 @@ export function plan(l: Lesson, c: Choices): Plan {
     if (track.size > limit.audio) throw Error('录音超过 300 MB，请关闭原声或换一份小录音。');
   }
   const pages = new Map<number, Chapter>();
-  const images = new Map<string, boolean>();
+  const images: Plan['images'] = new Map();
   const entries: Entry[] = [];
   const describe = describeNotes(l, selected);
   let chars = 0;
@@ -176,8 +177,15 @@ export function plan(l: Lesson, c: Choices): Plan {
       const descriptor = local(l, n.file!, n.type === 'ink' ? 'ink' : 'photo');
       if (!descriptor || n.file === l.audio) throw Error('选中的图片没有可用附件，请核对图片或关闭配图。');
       if (descriptor.size > limit.photo) throw Error('单张原图超过 32 MB，请换用小图或关闭配图。');
-      entry.image = descriptor.id;
-      images.set(descriptor.id, n.type === 'ink');
+      // Two notes can refer to the same original with different framing.
+      // Keep each selection distinct, including one full and one cropped.
+      if (n.type === 'photo' && n.board) {
+        entry.image = n.id;
+        images.set(n.id, { source: descriptor.id, points: n.board });
+      } else {
+        entry.image = descriptor.id;
+        images.set(descriptor.id, n.type === 'ink');
+      }
       if (images.size > limit.photos) throw Error('一次最多带 16 张图片，请分批导出。');
     }
     if (c.audio) entry.clip = interval(l, n);

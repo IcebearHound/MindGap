@@ -193,14 +193,20 @@ def check(a, width, deck, picture, kind, folder):
     stamp.fill("8.625")
     form.locator("textarea").first.fill("这一行识别文字没有被替换")
     form.locator("textarea").last.fill("找出路径对应的原页")
+    if kind == "oblique":
+        expect(form).to_contain_text("已校正", timeout=30000)
+        expect(pin).to_have_value("0")  # editing before the match must win
     a.shot(f"find-{kind}-editor-{width}")
     a.tap("按画面找页", form)
     finder = a.l(".find-page")
     if kind == "oblique":
-        a.tap("框出投影", finder)
-        a.tap("找边框", a.top)
-        expect(a.b("撤销找框", a.top)).to_be_visible()
+        # The editor already supplies a rectified input to the finder.
+        expect(form).to_contain_text("已校正")
+        expect(a.b("固定到 P2", finder)).to_be_enabled(timeout=20000)
         a.shot(f"find-edges-{width}")
+        # Further local adjustments must not modify the saved photo.
+        a.tap("框出投影", finder)
+        a.tap("全图", a.top)
         a.tap("预览矫正", a.top)
         a.tap("使用这张", a.top)
         expect(finder.get_by_text("选区", exact=True)).to_be_visible()

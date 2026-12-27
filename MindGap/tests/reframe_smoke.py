@@ -93,6 +93,9 @@ def exercise(a, folder, image, corners):
     receive(a, folder, image)
     a.shot("photo-detail")
     a.tap("整理照片与识字", a.top)
+    # A paired photo arrives with the invited position and reversible board;
+    # use the full frame here specifically to test the outside lettering.
+    a.tap("用原图", a.top)
     a.tap("识别图中文字", a.top)
     ocr = a.top.locator("textarea").first
     expect(ocr).to_have_value(re.compile("通知"), timeout=90000)

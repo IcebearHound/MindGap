@@ -1,0 +1,279 @@
+"""Unattended camera analysis, reversible views and opt-in cropped-only storage."""
+import argparse
+from base64 import b64decode, b64encode
+from pathlib import Path
+import re
+from tempfile import TemporaryDirectory
+
+from auto_frame_smoke import fixture
+from client_smoke import App, expect, sync_playwright
+from find_page_smoke import oblique, slides
+
+
+def dimensions(img):
+    return img.evaluate("async e=>{await e.decode();return [e.naturalWidth,e.naturalHeight]}")
+
+
+def send(a, photo):
+    if a.page.viewport_size["width"] < 720:
+        a.tab("笔记")
+        a.pick("补照片", photo)
+    else:
+        a.pick("照片", photo)
+    return a.l(".photo-editor")
+
+
+def save(a, form, text):
+    form.locator("textarea").last.fill(text)
+    a.tap("保存笔记", form)
+    expect(form).to_have_count(0)
+    assert not a.failures, a.failures
+
+
+def detail(a, title):
+    a.l(".note-copy").filter(has_text=title).click()
+    expect(a.top).to_contain_text(title)
+    return a.top.locator(".enlarge img")
+
+
+def export_original(a, out):
+    with a.page.expect_download() as evt:
+        a.tap("导出原图", a.top)
+    evt.value.save_as(out)
+    return out.read_bytes()
+
+
+def compare(a, size, *, saved=False):
+    a.tap("放大板面" if saved else "核对取景", a.top)
+    panel = a.top.locator(".board-compare")
+    photo = panel.locator("img")
+    expect(photo).to_be_visible()
+    assert dimensions(photo) == size
+    a.tap("原图选区", panel)
+    expect(photo).to_have_js_property("naturalWidth", 1440)
+    assert dimensions(photo) == [1440, 960]
+    # The polygon must cover the image itself, not any letterbox around it.
+    for zoom in [False, True]:
+        if zoom:
+            before = photo.bounding_box()["width"]
+            a.tap("放大", panel)
+            expect(panel.locator(".zoomed")).to_be_visible()
+            assert abs(photo.bounding_box()["width"] - 2 * before) < 2
+            viewport = panel.locator(".board-compare-window")
+            at = viewport.bounding_box()
+            x,y = at["x"]+at["width"]/2,at["y"]+at["height"]/2
+            offset = viewport.evaluate("e=>e.scrollLeft")
+            assert offset > 30, offset
+            a.page.mouse.move(x,y)
+            a.page.mouse.down()
+            a.page.mouse.move(x+26,y,steps=4)
+            a.page.mouse.up()
+            assert viewport.evaluate("e=>e.scrollLeft") <= offset - 18
+        mask = panel.locator(".board-mask")
+        frame, box = mask.bounding_box(), photo.bounding_box()
+        assert all(abs(frame[k]-box[k]) < 1 for k in box), (frame, box)
+        assert abs(box["width"]/box["height"] - 1.5) < 0.01
+        assert mask.locator("polygon").first.evaluate("e=>e.points.length") == 4
+        assert panel.evaluate("e=>e.scrollWidth <= e.clientWidth + 1")
+        if not saved and not zoom:
+            a.shot("board-compare")
+    a.tap("适应",panel)
+    a.tap("校正后",panel)
+    expect(photo).to_have_js_property("naturalWidth",size[0])
+    expect(panel.locator(".board-mask")).to_have_count(0)
+    a.close()
+
+
+def board(a, deck, photo, folder):
+    a.enter(deck)
+    form = send(a, photo)
+    # No click, manual crop, page search, OCR request or change to the form.
+    expect(form).to_contain_text("已校正", timeout=35000)
+    expect(form.get_by_text("自动匹配到 P2")).to_be_visible(timeout=35000)
+    pin = form.get_by_label("关联课件页")
+    stamp = form.get_by_label(re.compile("课堂秒数"))
+    expect(pin).to_have_value("1")
+    expect(stamp).to_have_value("0")
+    img = form.locator(".board-preview img")
+    size = dimensions(img)
+    assert 1.62 < size[0] / size[1] < 1.94 and size[0] < 1400, size
+    a.shot("board-automatic")
+    compare(a, size)
+    expect(pin).to_have_value("1")
+    expect(stamp).to_have_value("0")
+    expect(a.b("用原图", form)).to_be_enabled()
+    a.tap("改回 P1", form)
+    expect(pin).to_have_value("0")
+    a.tap("用原图", form)
+    expect(form).not_to_contain_text("只存板面")
+    assert dimensions(img) == [1440, 960]
+    a.tap("用板面", form)
+    expect(a.b("按画面找页", form)).to_contain_text("核对 P2", timeout=30000)
+    expect(pin).to_have_value("0")
+    assert dimensions(img) == size
+    save(a, form, "只保存一份原件")
+    thumb = a.l(".note-copy").filter(has_text="只保存一份原件").locator("img")
+    expect(thumb).to_be_visible()
+    assert dimensions(thumb) == size
+    opened = detail(a, "只保存一份原件")
+    expect(a.b("看原图", a.top)).to_be_visible()
+    assert dimensions(opened) == size
+    a.shot("board-detail")
+    a.tap("看原图", a.top)
+    assert dimensions(opened) == [1440,960]
+    assert export_original(a, folder / "full.jpg") == photo.read_bytes()
+    a.tap("看板面", a.top)
+    assert dimensions(opened) == size
+    a.close()
+    a.page.reload()
+    a.l(".cover-title").click()
+    a.l(".lesson-head").wait_for()
+    if a.page.viewport_size["width"] < 720:
+        a.tab("笔记")
+    reopened = detail(a, "只保存一份原件")
+    expect(a.b("看原图", a.top)).to_be_visible()
+    assert dimensions(reopened) == size
+    compare(a, size, saved=True)
+    a.tap("整理照片与识字", a.top)
+    expect(a.b("用原图", form)).to_be_enabled()
+    expect(a.b("按画面找页", form)).to_contain_text("核对 P2", timeout=30000)
+    expect(pin).to_have_value("0")
+    a.tap("用原图", form)
+    a.tap("保存更改", form)
+    expect(form).to_have_count(0)
+    expect(a.b("看板面", a.top)).to_have_count(0)
+    assert dimensions(a.top.locator(".enlarge img")) == [1440,960]
+    a.close()
+    new = send(a, photo)
+    expect(a.b("只存板面", new)).to_be_enabled(timeout=25000)
+    new.locator("textarea").first.fill("我在板面上校对的术语")
+    a.tap("只存板面", new)
+    expect(new.locator("textarea").first).to_have_value("我在板面上校对的术语")
+    expect(new).to_contain_text("只保存矫正后的照片")
+    pin.select_option("0")
+    save(a, new, "只存板面测试")
+    shot = detail(a, "只存板面测试")
+    assert dimensions(shot) == size
+    expect(a.b("看原图", a.top)).to_have_count(0)
+    out = folder / "crop.jpg"
+    exported = export_original(a, out)
+    assert exported != photo.read_bytes()
+    assert shot.evaluate("""async (img, encoded) => {
+        const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer());
+        const raw = atob(encoded);
+        return bytes.length === raw.length && bytes.every((x,i) => x === raw.charCodeAt(i));
+    }""", b64encode(exported).decode())
+    print("PASS automatic perspective and full-page pin, undo, saved corners, raw export, reload, full-only and board-only", size)
+
+
+def timing(a, folder, picture):
+    lesson = folder / "时间核对.md"
+    lesson.write_text("# 物态变化\n在平面镜上观察水汽。", "utf-8")
+    a.enter(lesson)
+    a.page.evaluate("""async () => {
+      const {change, data} = await import('/src/core/vault.ts');
+      change(data().active, l => {
+        l.duration = 80;
+        l.cues = Array.from({length:29},(_,i) => ({start:2*i+.125,end:2*i+1.5,
+          text:i===24?'看，玻璃表面的水雾，逐渐消散。':'请大家看一下图表。'}));
+      })
+    }""")
+    form = send(a, picture)
+    ocr = form.locator("textarea").first
+    stamp = form.get_by_label(re.compile("课堂秒数"))
+    stamp.fill("8.625")
+    ocr.fill("玻 璃表面的水雾\n逐渐消散")
+    target = form.locator(".photo-speech")
+    expect(target).to_contain_text("水雾", timeout=15000)
+    expect(stamp).to_have_value("8.625")
+    a.shot("board-quote")
+    target.click()
+    expect(a.top.locator('.photo-point[aria-pressed="true"]')).to_contain_text("水雾")
+    expect(a.top.locator('.photo-point[aria-pressed="true"]')).to_be_in_viewport(ratio=0.98)
+    assert a.top.locator('.photo-point[aria-pressed="true"]').evaluate("""e=>{
+      const r=e.getBoundingClientRect();
+      return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }""")
+    a.shot("board-sentence")
+    a.top.get_by_role("button", name=re.compile("^对齐到 00:48")).click()
+    expect(stamp).to_have_value("48.125")
+    a.tap("还原时间", form)
+    expect(stamp).to_have_value("8.625")
+    ocr.fill("请大家看一下图表")
+    expect(target).to_have_count(0)
+    print("PASS one real matching cue in a later group, no silent retime, restore, repeated text abstains")
+
+
+def local_ocr(a, folder, picture):
+    # Dev-only bridge for the 'models already installed' signal. The JPG,
+    # rectifier, OCR runtime, Chinese models, editor and save path are real.
+    a.page.add_init_script("""Object.defineProperty(window.chrome,'webview',{value:{
+        addEventListener(_,f){this.listener=f},postMessage({id}) {
+          queueMicrotask(()=>this.listener({data:{id,ok:true,data:{}}}));
+        }
+    }});localStorage.setItem('mindgap.update.checked',String(Date.now()))""")
+    a.page.reload()
+    a.l(".cover-title").click()
+    a.l(".lesson-head").wait_for()
+    def take():
+        import base64
+        a.page.evaluate("""async raw => {
+          const {photoNote} = await import('/src/ui/Notes.tsx');
+          const {data,getLesson}=await import('/src/core/vault.ts');
+          const file=new File([Uint8Array.from(atob(raw),x=>x.charCodeAt(0))],'黑板.jpg',{type:'image/jpeg'});
+          photoNote(getLesson(data().active),file,false,{time:0,page:0});
+        }""",base64.b64encode(picture.read_bytes()).decode())
+        return a.l(".photo-editor")
+    form = take()
+    ocr = form.locator("textarea").first
+    expect(ocr).to_have_value(re.compile("二分查找"),timeout=120000)
+    assert "目标值" in ocr.input_value() and "通知" not in ocr.input_value(), ocr.input_value()
+    a.shot("board-automatic-ocr")
+    save(a, form, "无须点击识别")
+    take()
+    expect(a.b("取消识别", form)).to_be_visible(timeout=30000)
+    ocr.fill("我校正的术语")
+    expect(a.b("重新提取文字",form)).to_be_enabled()
+    a.page.wait_for_timeout(650)
+    expect(ocr).to_have_value("我校正的术语")
+    print("PASS automatic local OCR on board only, writing stops OCR and wins")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=4177)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--only", nargs="+", choices=["desktop","phone","speech","ocr"],default=["desktop","phone"])
+    args = parser.parse_args()
+    args.output.mkdir(exist_ok=True,parents=True)
+    with TemporaryDirectory() as d, sync_playwright() as pw:
+        folder = Path(d)
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=["--disable-gpu"])
+        if any(x in args.only for x in ["desktop","phone"]):
+            pdf, images, *_ = slides(browser,folder)
+            tilted = oblique(browser,folder,images[1])
+        if any(x in args.only for x in ["speech","ocr"]):
+            setup = browser.new_page(locale="zh-CN")
+            picture = folder/"教室.jpg"
+            picture.write_bytes(b64decode(fixture(setup,"clutter")[0]))
+            setup.context.close()
+        for case in args.only:
+            size = (360,760) if case in ("phone","speech") else (1280,832)
+            output = args.output / case
+            output.mkdir(exist_ok=True)
+            a = App(browser,args.port,output,*size)
+            try:
+                if case == "speech":
+                    timing(a,folder,picture)
+                elif case == "ocr":
+                    local_ocr(a,folder,picture)
+                else:
+                    board(a,pdf,tilted,folder)
+                assert not a.failures, a.failures
+            except Exception:
+                print(a.failures, a.l('body').inner_text()[-545:])
+                a.page.screenshot(path=output/"failure.png")
+                raise
+            finally:
+                a.exit()
+        browser.close()

@@ -5,7 +5,7 @@ import { describe, visualHeight, visualWidth, type Matches } from './visual.ts';
 
 export const reviewSize = 80;
 export type Review = { first: number; end: number };
-export type PageResult = Matches & { skipped: number[] };
+export type PageResult = Matches & { skipped: number[]; distinct?: number };
 
 // Keep raw pixels and document objects within one comparison. Both
 // reference and query are normalized to the same full-page rectangle.
@@ -139,12 +139,26 @@ export async function comparePhoto(
   signal: AbortSignal,
   update: (done: number) => void,
 ): Promise<PageResult> {
+  return (await compareViews(query, file, range, signal, update)).value;
+}
+
+// Only one rendering of each page, even if we are cross-checking an
+// uncertain frame against the uncropped photograph. Keep no page images.
+export async function compareViews(
+  query: Blob,
+  file: File,
+  range: Review,
+  signal: AbortSignal,
+  update: (done: number) => void,
+  candidate?: Blob,
+): Promise<{ source: Blob; value: PageResult }> {
   const stop = new AbortController();
   const abort = () => stop.abort();
   signal.throwIfAborted();
   signal.addEventListener('abort', abort, { once: true });
   try {
     const match = projectionSearch(await imageSamples(query, stop.signal));
+    const trial = candidate && projectionSearch(await imageSamples(candidate, stop.signal));
     const sample = await pageSamples(file, stop.signal);
     const skipped: number[] = [];
     let last = performance.now();
@@ -158,7 +172,11 @@ export async function comparePhoto(
         if (e instanceof ReaderError) skipped.push(page);
         else throw new ReaderError('暂时无法读取第 ' + (page + 1) + ' 页。请检查原件或重试。', { cause: e });
       }
-      if (data) match.add(page, describe(data.pixels), data.aspect);
+      if (data) {
+        const description = describe(data.pixels);
+        match.add(page, description, data.aspect);
+        trial?.add(page, description, data.aspect);
+      }
       if (performance.now() - last > 35 || page === range.end - 1) {
         update(page + 1 - range.first);
         await new Promise((r) => setTimeout(r, 0));
@@ -166,7 +184,12 @@ export async function comparePhoto(
       }
     }
     signal.throwIfAborted();
-    return { ...match.result(), skipped };
+    const result = match.result();
+    const proof = !skipped.length && !result.pages.length ? trial?.distinctPage() : undefined;
+    if (candidate && trial && proof != null)
+      return { source: candidate, value: { ...trial.result(), skipped, distinct: proof } };
+    const distinct = skipped.length ? undefined : match.distinctPage();
+    return { source: query, value: { ...result, skipped, ...(distinct == null ? {} : { distinct }) } };
   } finally {
     signal.removeEventListener('abort', abort);
     stop.abort();

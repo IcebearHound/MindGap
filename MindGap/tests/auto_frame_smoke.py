@@ -76,10 +76,15 @@ def open_photo(page, data):
     }""", data)
     editor = page.locator(".photo-editor")
     editor.locator("textarea").first.fill("原图文字")
+    expect(button(page, "重新提取文字")).to_be_enabled(timeout=35000)
+    if data not in ("two", "paper"):
+        expect(button(page, "用原图")).to_be_visible()
+        expect(editor).to_contain_text("AI 已校正")
+    else:
+        expect(editor).not_to_contain_text("AI 已校正")
     button(page, "框选矫正").click()
     page.locator(".pc-image").wait_for()
-    expect(button(page, "找边框")).to_be_visible()
-    assert points(page)[0] == [0.055, 0.055]
+    expect(button(page, "找边框" if data in ("two", "paper") else "撤销找框")).to_be_visible()
     return editor
 
 
@@ -98,6 +103,9 @@ def exercise(page, photos, target):
             d.scale = dark ? 'large' : 'normal'; d.theme = dark ? 'dark' : 'light';
         }""", name == "far")
         editor = open_photo(page, data)
+        print(name, "automatic corner error (camera px)", measure(page, truth))
+        button(page, "撤销找框").click()
+        assert points(page)[0] == [0.055, 0.055]
         original = editor.locator("img.note-image").get_attribute("src")
         ocr = editor.locator("textarea").first
         button(page, "左上角").press("Shift+ArrowRight")
@@ -159,6 +167,7 @@ def exercise(page, photos, target):
         close_photo(page)
     for tag, reason in [("two", "多个"), ("paper", "不够清晰")]:
         open_photo(page, tag)
+        assert points(page)[0] == [0.055, 0.055]
         button(page, "右下角").press("Shift+ArrowLeft")
         before = points(page)
         button(page, "找边框").tap()
@@ -211,7 +220,7 @@ def main():
             raise
         finally:
             browser.close()
-        print("PASS: explicit search, four corners, touch, undo, rotation, preview, use, restore and abstention")
+        print("PASS: automatic and explicit search, four corners, touch, undo, rotation, preview, use, restore and abstention")
 
 
 if __name__ == "__main__":

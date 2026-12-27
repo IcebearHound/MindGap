@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
-import { Clock3, Check, Undo2 } from 'lucide-react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Clock3, Check, Undo2, ChevronRight } from 'lucide-react';
 import type { Lesson } from '../core/model.ts';
 import { originLabel, segmentsOf } from '../core/timeline.ts';
 import { excerpt, precise } from '../core/time.ts';
@@ -9,22 +9,27 @@ import { isBusy } from '../core/media.ts';
 import { Btn, ErrorLine, useLayer } from '../ui/common.tsx';
 import { Excerpt } from '../ui/OriginalAudio.tsx';
 import { photoPoints, sameTimeline, type PhotoPoint } from './anchors.ts';
+import { photoSpeech } from './speech.ts';
 import './clock.css';
 
 type Options = { l: Lesson; page: number; time: number; apply: (point: PhotoPoint) => void };
-type Control = Options & { restore?: () => void; disabled: boolean };
-export function PhotoClock({ disabled, restore, ...options }: Control) {
+type Control = Options & { restore?: () => void; disabled: boolean; text: string; onInspect: () => void };
+export function PhotoClock({ disabled, restore, text, onInspect, ...options }: Control) {
   const { l, page, time } = options;
+  const settled = useDeferredValue(text);
+  const speech = useMemo(
+    () =>
+      !restore && settled.trim() && l.cues.length && !isBusy() ? photoSpeech(l, page, settled) : undefined,
+    [l, page, settled, !!restore],
+  );
   if (isBusy() || !(l.audio || l.cues.length || l.projection) || !segmentsOf(l, page).length) return null;
+  function inspect(suggested?: PhotoPoint) {
+    onInspect();
+    sheet('P' + (page + 1) + ' · 选择讲解时刻', <Clock {...options} suggested={suggested} />);
+  }
   return (
     <div className="photo-clock-entry" aria-live="polite">
-      <Btn
-        icon={Clock3}
-        small
-        tone="quiet"
-        disabled={disabled}
-        onClick={() => sheet('P' + (page + 1) + ' · 选择讲解时刻', <Clock {...options} />)}
-      >
+      <Btn icon={Clock3} small tone="quiet" disabled={disabled} onClick={() => inspect()}>
         {restore ? '已选时刻' : '对齐讲解'} · {precise(time)}
       </Btn>
       {restore && (
@@ -32,15 +37,32 @@ export function PhotoClock({ disabled, restore, ...options }: Control) {
           还原时间
         </Btn>
       )}
+      {speech && settled === text && speech.point.time !== time && (
+        <button
+          type="button"
+          className="photo-speech"
+          disabled={disabled}
+          onClick={() => inspect(speech.point)}
+        >
+          <span>
+            <b>图中文字与 {precise(speech.point.time)} 的讲解相近</b>
+            <span>“{excerpt(speech.excerpt, 62)}”</span>
+          </span>
+          <ChevronRight size={18} />
+        </button>
+      )}
     </div>
   );
 }
 
 const windowSize = 16;
-function Clock({ l, page, time, apply }: Options) {
+function Clock({ l, page, time, apply, suggested }: Options & { suggested?: PhotoPoint }) {
   const id = useLayer();
   const visits = segmentsOf(l, page);
   const points = useMemo(() => photoPoints(l, page), [l, page]);
+  const initial =
+    suggested &&
+    points.find((p) => p.time === suggested.time && p.visit === suggested.visit && p.cue === suggested.cue);
   const [filter, search] = useState('');
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -49,11 +71,23 @@ function Clock({ l, page, time, apply }: Options) {
       : points;
   }, [points, filter]);
   const [offset, from] = useState(() => {
+    if (initial) {
+      const index = points.indexOf(initial);
+      return index - (index % windowSize);
+    }
     let k = points.length - 1;
     while (k >= 0 && points[k].time > time) k--;
     return k >= 0 && time < visits[points[k].visit].end ? k - (k % windowSize) : 0;
   });
-  const [selected, choose] = useState<PhotoPoint>();
+  const [selected, choose] = useState<PhotoPoint | undefined>(initial);
+  const mark = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!initial) return;
+    // A child effect runs before its parent opens the dialog. Wait for
+    // the top layer so a late cue is visible above the action bar.
+    const raf = requestAnimationFrame(() => mark.current?.scrollIntoView({ block: 'center' }));
+    return () => cancelAnimationFrame(raf);
+  }, [initial]);
   const [error, warn] = useState('');
   const start = useRef<HTMLDivElement>(null);
   function move(offset: number) {
@@ -119,6 +153,7 @@ function Clock({ l, page, time, apply }: Options) {
               <button
                 type="button"
                 aria-pressed={selected === point}
+                ref={point === initial ? mark : undefined}
                 className="photo-point"
                 onClick={() => choose(point)}
               >

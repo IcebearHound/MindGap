@@ -21,12 +21,12 @@ import { suggestFrame } from './autoFrame.ts';
 import type { Reply, Request } from './decode.ts';
 import './photo.css';
 
-type Props = { file: Blob; onUse: (result: File) => void | Promise<void> };
+type Props = { file: Blob; start?: Quad | false; onUse: (result: File) => void | Promise<void> };
 type Source = { image: ImageBitmap; size: Size };
 type Result = { photo: Blob; size: Size; url: string };
 const initial = { ratio: 'auto' as Ratio, enhance: false };
 
-export function PhotoCrop({ file, onUse }: Props) {
+export function PhotoCrop({ file, start, onUse }: Props) {
   const id = useLayer();
   const worker = useRef<Worker | null>(null);
   const [source, setSource] = useState<Source>();
@@ -79,13 +79,21 @@ export function PhotoCrop({ file, onUse }: Props) {
           setPreview(undefined);
         } else if (data.kind === 'opened') {
           bitmap = data.image;
+          const suggested = start ?? data.suggestion;
+          if (Array.isArray(suggested)) {
+            setPrevious(frame());
+            setPoints(suggested);
+            setNotice('已自动框选。拖动四角可微调。');
+          } else if (suggested === 'several') {
+            setNotice('画面里有多个边框，请手动框选。');
+          }
           setSource(data);
-        } else {
+        } else if (data.kind === 'result') {
           setReady(false);
           setPreview({ ...data, url: URL.createObjectURL(data.photo) });
         }
       };
-      current.postMessage({ kind: 'open', file } satisfies Request);
+      current.postMessage({ kind: 'open', file, suggest: start === undefined } satisfies Request);
     } catch {
       fail();
     }
@@ -94,7 +102,7 @@ export function PhotoCrop({ file, onUse }: Props) {
       worker.current = null;
       bitmap?.close();
     };
-  }, [file]);
+  }, [file, start]);
   useEffect(
     () => () => {
       if (preview) URL.revokeObjectURL(preview.url);

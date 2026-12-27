@@ -15,28 +15,116 @@ import { PhotoCrop } from './PhotoCrop.tsx';
 import type { PageResult, Review } from './pageMatch.ts';
 import './find.css';
 
-type Input = { l: Lesson; image: Blob; page: number; choose: (index: number) => void };
-type Options = Input & { disabled: boolean };
+type Input = { l: Lesson; image: Blob; page: number; choose: (index: number) => void; cached?: Picked };
+type Options = Input & { disabled: boolean; onInspect: () => void; checking: boolean };
 
-export function FindPage({ disabled, ...input }: Options) {
-  const { l } = input;
+function visualDeck(l: Lesson) {
   const deck = l.files.find((f) => f.id === l.deck);
-  if (!deck || l.slides.length < 2 || !/\.(pdf|pptx|lens)$/i.test(deck.name) || isBusy()) return null;
+  if (!deck || l.slides.length < 2 || !/\.(pdf|pptx|lens)$/i.test(deck.name) || isBusy()) return;
+  return deck;
+}
+
+// Budget the background job separately from an explicit full search. No
+// page is preselected unless the entire deck was compared, without skips.
+export function canVerifyFrame(l: Lesson) {
+  const deck = visualDeck(l);
+  return !!deck && deck.size <= 40 * 1024 * 1024 && l.slides.length <= 80;
+}
+
+export function usePageCheck(l: Lesson, image: Blob | undefined, page: number, candidate?: Blob) {
+  const [finished, set] = useState<{
+    image: Blob;
+    candidate?: Blob;
+    deck: string;
+    slides: Lesson['slides'];
+    cached?: Picked;
+  }>();
+  const active = useRef<AbortController | null>(null);
+  const deck = visualDeck(l);
+  const eligible = deck && deck.size <= 40 * 1024 * 1024 && image;
+  const current =
+    finished &&
+    finished.image === eligible &&
+    finished.candidate === candidate &&
+    finished.deck === deck?.id &&
+    finished.slides === l.slides
+      ? finished
+      : undefined;
+  useEffect(() => {
+    if (!eligible || !deck) return;
+    const ctrl = new AbortController();
+    active.current = ctrl;
+    const key = { image: eligible, candidate, deck: deck.id, slides: l.slides };
+    const timer = setTimeout(async () => {
+      try {
+        ctrl.signal.throwIfAborted();
+        const [file, lib] = await Promise.all([originalFile(l, deck.id), import('./pageMatch.ts')]);
+        ctrl.signal.throwIfAborted();
+        const count = l.slides.length;
+        const first = count <= lib.reviewSize ? 0 : Math.max(0, Math.min(count - 18, page - 8));
+        const range = { first, end: count <= lib.reviewSize ? count : first + 18 };
+        const found = await lib.compareViews(
+          eligible,
+          file,
+          range,
+          ctrl.signal,
+          () => {},
+          range.end - range.first === count ? candidate : undefined,
+        );
+        if (!ctrl.signal.aborted) set({ ...key, cached: { range, ...found } });
+      } catch {
+        // Opening the full finder is still possible, including an explicit
+        // retry and a useful error when a source file is unavailable.
+        if (!ctrl.signal.aborted) set(key);
+      }
+    }, 180);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [eligible, candidate, deck?.id, l.slides, page]);
+  function stop() {
+    active.current?.abort();
+    if (eligible && deck && !current) set({ image: eligible, candidate, deck: deck.id, slides: l.slides });
+  }
+  const cached = current?.cached;
+  const pageHint =
+    cached && cached.range.first === 0 && cached.range.end === l.slides.length
+      ? cached.value.distinct
+      : undefined;
+  return { cached, pageHint, stop, checking: !!eligible && !current };
+}
+
+export function FindPage({ disabled, onInspect, checking, ...input }: Options) {
+  const { l } = input;
+  if (!visualDeck(l)) return null;
+  const matches = input.cached?.source === input.image ? input.cached.value.pages : undefined;
   return (
     <Btn
       icon={ScanSearch}
       small
+      aria-label="按画面找页"
+      tone={matches?.length ? 'soft' : 'outline'}
       disabled={disabled}
-      onClick={() => sheet('按画面找页', <Finder {...input} />, 'xl')}
+      onClick={() => {
+        onInspect();
+        sheet('按画面找页', <Finder {...input} />, 'xl');
+      }}
     >
-      按画面找页
+      {checking
+        ? '正在找页…'
+        : matches?.length === 1
+          ? '核对 P' + (matches[0] + 1)
+          : matches?.length
+            ? matches.length + ' 页相似'
+            : '按画面找页'}
     </Btn>
   );
 }
 
 type Ready = { file: File; ranges: Review[] };
 type Picked = { source: Blob; range: Review; value: PageResult };
-function Finder({ l, image, page, choose }: Input) {
+function Finder({ l, image, page, choose, cached }: Input) {
   const layer = useLayer();
   const [book, open] = useState<Ready>();
   const [block, change] = useState(0);
@@ -94,6 +182,15 @@ function Finder({ l, image, page, choose }: Input) {
     show(undefined);
     select(0);
     setPreview(undefined);
+    if (
+      !attempt &&
+      cached?.source === query &&
+      cached.range.first === group.first &&
+      cached.range.end === group.end
+    ) {
+      show({ source: query, range: group, value: cached.value });
+      return () => ctrl.abort();
+    }
     import('./pageMatch.ts')
       .then(({ comparePhoto }) =>
         comparePhoto(query, book.file, group, signal, (n) => {
@@ -107,7 +204,7 @@ function Finder({ l, image, page, choose }: Input) {
         if (!signal.aborted) warn(e instanceof Error ? e.message : '这次比对没有完成，请重试。');
       });
     return () => ctrl.abort();
-  }, [book, group, query, attempt]);
+  }, [book, group, query, attempt, cached]);
 
   function stop() {
     pending.current?.abort();

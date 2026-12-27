@@ -1,0 +1,172 @@
+.board-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  position: relative;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--wash);
+}
+.note-form-img .board-preview {
+  align-self: stretch;
+}
+.board-preview .image-loading,
+.board-thumbnail .image-loading {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 96px;
+  color: var(--sub);
+}
+.board-view,
+.board-detail-toggle > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.board-view {
+  min-height: 38px;
+  padding-inline: 12px;
+  border-radius: 11px;
+  font-size: 0.89rem;
+  font-weight: 550;
+  color: var(--brand-text);
+  background: var(--brand-soft);
+}
+.board-thumbnail {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 1px;
+}
+.board-thumbnail .note-image,
+.board-detail .note-image {
+  display: block;
+}
+.board-detail-toggle > span {
+  color: var(--sub);
+  font-size: 0.88rem;
+}
+.board-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.board-compare-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.board-compare-controls .segments {
+  margin-right: auto;
+}
+.board-compare-controls .segments button {
+  padding-inline: 10px;
+  min-height: 40px;
+}
+.board-compare-controls .btn {
+  min-height: 44px;
+}
+.board-compare-window {
+  --picture-limit: max(180px, min(64dvh, calc(var(--pane-height, 100dvh) - 222px)));
+  max-height: var(--picture-limit);
+  border-radius: 12px;
+  background: var(--wash);
+  overflow: auto;
+}
+.board-compare-image {
+  position: relative;
+  width: fit-content;
+  margin-inline: auto;
+}
+.board-compare-image .note-image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: var(--picture-limit);
+  margin: 0;
+  border-radius: 0;
+}
+.board-compare-image.zoomed {
+  user-select: none;
+  cursor: grab;
+}
+.board-compare-image.zoomed:active {
+  cursor: grabbing;
+}
+.board-compare-image.zoomed .note-image {
+  width: 100%;
+  max-height: none;
+}
+.board-mask {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.board-storage {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  row-gap: 0;
+  margin-block: -5px;
+}
+.board-storage small {
+  line-height: 1.5;
+}
+.board-storage .link {
+  min-height: 38px;
+  padding-inline: 6px;
+  font-size: 0.9rem;
+  flex: none;
+}
+.photo-speech {
+  flex-basis: 100%;
+  text-align: start;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 12px;
+  padding: 11px 13px;
+  color: var(--brand-text);
+  background: var(--brand-soft);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+.photo-speech > span {
+  display: grid;
+  gap: 1px;
+  overflow-wrap: anywhere;
+}
+.photo-speech svg {
+  flex: none;
+}
+.photo-speech > span > span {
+  color: var(--ink);
+}
+.photo-position:has(.board-view) {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.photo-position > small {
+  margin-inline-start: auto;
+}
+@media (max-width: 819px), (pointer: coarse) {
+  .board-storage .link,
+  .board-view,
+  .board-detail-toggle .btn {
+    min-height: 44px;
+  }
+}
+@media (max-width: 390px) {
+  .photo-position:has(.board-view) {
+    column-gap: 4px;
+  }
+  .board-view {
+    padding-inline: 8px;
+  }
+}

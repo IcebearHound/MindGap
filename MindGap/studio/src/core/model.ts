@@ -126,6 +126,10 @@ const source = z.object({
 });
 export type Source = z.infer<typeof source>;
 
+// A reversible display crop, never a second attachment. Older records have
+// no decision yet; false means the student specifically chose the full view.
+const fraction = z.number().min(0).max(1);
+const corner = z.object({ x: fraction, y: fraction });
 const note = z.object({
   id: key,
   type: z.enum(['note', 'photo', 'ink', 'question', 'ai', 'quote', 'recall']),
@@ -136,6 +140,7 @@ const note = z.object({
   star: z.boolean(),
   file: key.optional(),
   pinnedPage: pageNo.optional(),
+  board: z.union([z.literal(false), z.tuple([corner, corner, corner, corner])]).optional(),
   ocr: body.optional(),
   solved: z.boolean().optional(),
   refs: z.array(source).max(24).optional(),
