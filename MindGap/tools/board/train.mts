@@ -88,7 +88,7 @@ for (let i = 0; i <= 48; i++) {
   }
 }
 console.log('Learned terms', model.terms.length, 'margin threshold', model.threshold);
-for (const split of ['calibrate', 'check']) {
+for (const split of ['calibrate', 'check', 'audit']) {
   const pool = rows.filter((r) => r.split === split);
   console.log(split, 'family n geometry(correct wrong) guards(correct wrong) auto(correct wrong)');
   for (const name of [...kinds, 'total']) {

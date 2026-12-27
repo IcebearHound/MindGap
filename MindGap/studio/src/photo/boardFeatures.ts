@@ -140,14 +140,15 @@ export function boardFeatures(image: Raster, candidate: Candidate) {
       const d = Math.max(Math.abs(data[p] - r), Math.abs(data[p + 1] - g), Math.abs(data[p + 2] - b));
       colour[Math.floor(d)]++;
       strength[Math.max(difference(data, p, p + 4), difference(data, p, p + w * 4))]++;
-      if (d >= 34) {
+      const marked = d >= 34;
+      if (marked) {
         rows[j]++;
         cols[i]++;
         ink++;
       } else if (d >= 18) soft++;
       if (difference(data, p - 4, p + 4) > 32 || difference(data, p - 4 * w, p + 4 * w) > 32) details++;
-      if (d >= 34 !== prev) transitions++;
-      prev = d >= 34;
+      if (marked !== prev) transitions++;
+      prev = marked;
     }
   }
   let bands = 0,
@@ -169,17 +170,21 @@ export function boardFeatures(image: Raster, candidate: Candidate) {
   const strengthRatio = clamp(upper(strength, count * 0.01) / Math.max(30, upper(colour, count * 0.02)));
   const focusRatio = focus(image, corners);
   const tilt = Math.max(Math.abs(a.y - c.y), Math.abs(d.y - e.y), Math.abs(a.x - e.x), Math.abs(c.x - d.x));
+  const occupied = cols.filter((c) => c > 1).length / width;
+  const horizontal = Math.max(...rows) / width;
   return {
     bands: clamp(bands / 5),
     gaps: (spread - active) / height,
-    width: cols.filter((c) => c > 1).length / width,
+    width: occupied,
     vertical: clamp((Math.max(...cols) / height - 0.5) * 3),
-    horizontal: Math.max(...rows) / width,
+    horizontal,
     rails: clamp(rows.filter((c) => c > width * 0.89).length / 8),
     density: ink / count,
     detail: details / count,
     soft: soft / count,
-    strokes: clamp(transitions / (height * 12)),
+    // Repeated dot columns light up the same positions on every row.
+    // Dense handwriting also has many transitions, but shifts across rows.
+    lattice: (clamp(transitions / (height * 12)) * horizontal) / Math.max(horizontal, occupied, 0.01),
     sharpness: Math.max(focusRatio, strengthRatio),
     // Compare the strongest one-pixel stroke transitions with the local
     // range of foreground colours. This is insensitive to ink polarity.

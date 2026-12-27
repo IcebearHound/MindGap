@@ -4,14 +4,15 @@ import { boardFeatures } from '../../studio/src/photo/boardFeatures.ts';
 import type { Proposal } from '../../studio/src/photo/boardPolicy.ts';
 
 export type Row = {
-  split: 'fit' | 'calibrate' | 'check';
+  split: 'fit' | 'calibrate' | 'check' | 'audit';
   kind: Kind;
   target: boolean;
   correct: boolean;
   candidates: Proposal[];
 };
 function example(kind: Kind, seed: number, split: Row['split']): Row {
-  const image = scene(kind, seed, split === 'check');
+  const audit = split === 'audit';
+  const image = scene(kind, seed, split === 'check' || (audit && seed % 2 === 0), audit);
   const c = frameCandidates(image);
   const correct = !!(
     image.truth &&
@@ -34,6 +35,7 @@ export function* samples() {
     ['fit', 88, 483],
     ['calibrate', 28, 88231],
     ['check', 36, 322083],
+    ['audit', 48, 688403],
   ] as const) {
     for (let i = 0; i < count; i++) {
       for (const [j, kind] of kinds.entries()) {

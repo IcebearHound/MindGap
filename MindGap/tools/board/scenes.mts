@@ -22,7 +22,7 @@ type Color = [number, number, number];
 type Vertex = { x: number; y: number };
 type Panel = [Vertex, Vertex, Vertex, Vertex];
 
-export function scene(kind: Kind, seed: number, novel = false) {
+export function scene(kind: Kind, seed: number, novel = false, audit = false) {
   let state = seed;
   function rand() {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0;
@@ -32,8 +32,8 @@ export function scene(kind: Kind, seed: number, novel = false) {
   const pick = <T,>(values: T[]) => values[Math.floor(rand() * values.length)];
   const tone = (v: number, tint = 7): Color => [v + range(-tint, tint), v, v + range(-tint, tint)];
   const portrait = rand() < 0.22 && kind !== 'pair';
-  const width = portrait ? 232 : novel ? 392 : 336,
-    height = portrait ? 340 : novel ? 260 : 212;
+  const width = audit ? (portrait ? 262 : 410) : portrait ? 232 : novel ? 392 : 336,
+    height = audit ? (portrait ? 392 : 234) : portrait ? 340 : novel ? 260 : 212;
   const n = width * height;
   const data = new Uint8ClampedArray(4 * n);
   function paint(points: Vertex[], c: Color) {
