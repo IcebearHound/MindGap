@@ -40,7 +40,7 @@ class Publication(unittest.TestCase):
 
     def cli(self, command, *args):
         if command == "gh":
-            return "PRIVATE"
+            return "PUBLIC"
         self.assertEqual(command, "git")
         if args[0] == "remote":
             return "https://github.com/" + release.REPO + ".git"

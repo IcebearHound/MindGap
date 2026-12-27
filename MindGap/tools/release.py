@@ -170,7 +170,7 @@ def publish(version, build, files, title, body, stage):
         "发布目标不是知隙专用仓库。",
     )
     require(
-        run("gh", "repo", "view", REPO, "--json", "visibility", "--jq", ".visibility") == "PRIVATE",
+        run("gh", "repo", "view", REPO, "--json", "visibility", "--jq", ".visibility") == "PUBLIC",
         "请核对仓库权限。",
     )
     head, pages, old = refs(tag)
@@ -233,7 +233,7 @@ def publish(version, build, files, title, body, stage):
 
 def main():
     cmd = argparse.ArgumentParser(description=__doc__)
-    cmd.add_argument("--publish", action="store_true", help="向项目私有 GitHub 仓库发布")
+    cmd.add_argument("--publish", action="store_true", help="向知隙公开 GitHub 仓库发布")
     cmd.add_argument(
         "--version",
         default=json.loads((PROJECT / "package.json").read_text("utf-8"))["version"],

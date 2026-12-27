@@ -1,6 +1,8 @@
 # 知隙网页版：安装与离线使用
 
-打开[知隙 · MindGap](https://icebearhound.github.io/MindGap/)。首次请联网打开，在 **学习画像 → 资料与设备 → 安装与离线使用** 查看本机缓存和可用操作。
+打开[知隙 · MindGap](https://icebearhound.github.io/MindGap/)。要安装客户端，电脑点顶部 **下载客户端**，手机点右上角头像 → **下载客户端**。选 Windows 安装版（EXE）、解压版（ZIP）或 Android 安装包（APK）。如果列表加载失败，直接打开 [GitHub 最新版](https://github.com/IcebearHound/MindGap/releases/latest)。
+
+要继续使用网页版，首次请联网打开，在 **学习画像 → 资料与设备 → 安装与离线使用** 查看本机缓存和可用操作。
 
 - **安装**：电脑、安卓浏览器可点“安装知隙”，或从浏览器菜单安装。iPhone / iPad 可从“分享”选择“添加到主屏幕”。没有安装选项仍可在浏览器中使用。安装不会下载整套模型。不同系统和浏览器的安装方式见 [MDN 安装指南](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable)。
 - **离线学习**：默认保存网页入口和用到的资源。在宿舍联网时点“下载离线包”，即可提前备好内置识别、转写、语义检索和阅读器资源。按钮显示还需缓存的大小，按文件解码后的字节统计，不等于实际网络流量。保持页面开启；取消或中断后，已完成的文件可复用。账号同步仍需联网，另行导入的生成模型不在离线包内。
@@ -17,7 +19,7 @@
 
 ### 发布到 GitHub Pages
 
-仓库保留私有，Pages 来源是 `gh-pages` 分支根目录。源码分支与站点独立，**不把来源改成 main**。本机使用 Node 24、Git 和已授权的 GitHub CLI。先提交并推送通过验证的客户端源码，在 `MindGap` 下执行：
+Pages 来源是 `gh-pages` 分支根目录。源码分支与站点独立，**不把来源改成 main**。本机使用 Node 24、Git 和已授权的 GitHub CLI。先提交并推送通过验证的客户端源码，在 `MindGap` 下执行：
 
 ```powershell
 npm ci
@@ -30,6 +32,10 @@ gh run list --branch gh-pages --limit 1
 ```
 
 [发布脚本](../tools/pages.mjs)只从生产构建目录生成临时快照。它检查同步地址、内容安全策略、许可与资源白名单，在独立 Git 索引中原样保存文件和空的 `.nojekyll`。不切换工作目录、不合并源码历史、不强推。若发布分支在此期间更新，请核对新变化，不要覆盖他人的发布。GitHub 托管的 Pages 任务完成后，检查[公开站点](https://icebearhound.github.io/MindGap/)响应的 `meta[name="mindgap-release"]` 与脚本打印的版本相同，再用新浏览器配置实测。在 `MindGap` 下运行 `py -B -X utf8 tests/web_smoke.py --live --match-build`；加 `--full` 会下载完整离线包并核对离线重开、音频区间请求和笔记保存。需要回退时，在独立工作区将上一个已验证的静态树作为新的顺序提交，不改写历史。
+
+### 客户端下载
+
+只有打开「下载客户端」时，网页才匿名查询本仓库的 `releases/latest`，不发送账号凭据或课堂资料。发布 `vX.Y.Z` 时保留三个附件名：`MindGap-Windows-x64-X.Y.Z-Setup.exe`、`MindGap-Windows-x64-X.Y.Z.zip`、`MindGap-Android-X.Y.Z.apk`。标为最新版本后，网页按标签和文件名生成直链，不依赖网页构建版本。安装包不进 Pages 或离线缓存。
 
 ## 两个窗口同时打开时升级
 

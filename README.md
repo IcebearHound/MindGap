@@ -1,6 +1,6 @@
 # 知隙 · MindGap
 
-[打开网页端](https://icebearhound.github.io/MindGap/)　·　[下载 Windows / Android](https://github.com/IcebearHound/MindGap/releases/latest)　·　[安装与开发](MindGap/README.md)　·　[手机和电脑互传](MindGap/docs/CONNECT.md)　·　[从早期原型迁移](MindGap/docs/MIGRATION.md)
+[打开网页端](https://icebearhound.github.io/MindGap/)　·　[下载最新版（Windows / Android）](https://github.com/IcebearHound/MindGap/releases/latest)　·　[安装与开发](MindGap/README.md)　·　[手机和电脑互传](MindGap/docs/CONNECT.md)　·　[从早期原型迁移](MindGap/docs/MIGRATION.md)
 
 **把一道没弄懂的题，带回老师讲它的那一分钟。** 在课上点「没跟上」，留下一条带页码和时间的疑问。课后从这个问题回听、追问、做变式题。答对了，再看是独立完成还是用过提示。
 
@@ -60,4 +60,4 @@
 - **复习**：[闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
 - **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [照片隐私](MindGap/docs/PHOTO-PRIVACY.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [加密接力](MindGap/cloud/bridge/README.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
 
-当前是 0.10.0 参赛体验版。网页公开的是构建产物；源代码、测试、云端部署文件和客户端工程保存在本私有仓库。
+当前是 0.10.0 参赛体验版。Windows 用户选安装版 EXE 或解压版 ZIP，Android 用户选 APK。升级前请在「资料接力」导出备份。
