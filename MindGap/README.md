@@ -1,4 +1,4 @@
-# 知隙客户端 · 0.10.0
+# 知隙客户端 · 0.11.0
 
 [开始使用](../README.md) · [网页体验](https://icebearhound.github.io/MindGap/) · [互传与同步](docs/CONNECT.md) · [制作离线使用指南](tools/guide/README.md)
 
@@ -6,13 +6,15 @@
 
 从 [GitHub Releases](https://github.com/IcebearHound/MindGap/releases/latest) 下载最新版。也可以在网页端点「下载客户端」，手机在右上角头像里找这个入口。
 
-- **电脑**：Windows 10 1809 或更新版本、x64、Microsoft Edge WebView2 Evergreen。运行 `MindGap-Windows-x64-0.10.0-Setup.exe`，或完整解压同版 ZIP 后启动 `MindGap.exe`。体验版未做发行代码签名。两种启动方式默认共用 `%LOCALAPPDATA%\MindGap\Study`；若需独立资料库，在可写目录用 `MindGap.exe --portable`，不要转发含有 `MindGapData` 的文件夹。
+- **电脑**：Windows 10 1809 或更新版本、x64、Microsoft Edge WebView2 Evergreen。运行 `MindGap-Windows-x64-0.11.0-Setup.exe`，或完整解压同版 ZIP 后启动 `MindGap.exe`。体验版未做发行代码签名。两种启动方式默认共用 `%LOCALAPPDATA%\MindGap\Study`；若需独立资料库，在可写目录用 `MindGap.exe --portable`，不要转发含有 `MindGapData` 的文件夹。
 - **手机**：[Android 9+，WebView 110+](docs/ANDROID.md)。测试 APK 使用项目本地开发签名。换签名、卸载或清空应用前，先在「资料接力」导出可恢复的完整备份。
 - **网页**：首次联网打开 [GitHub Pages](https://icebearhound.github.io/MindGap/)。想完整离线使用，在「学习画像 → 安装与离线使用」提前下载离线包；安装和下载是两步。[离线与更新](docs/WEB.md)
 
 **在手机上听课。** 课件、笔记、转写和 AI 讲解在上方切换。左右滑动课件翻页，录音或闭卷复习期间请用翻页键。点底部「记一笔」保存当前页和时间。[手机操作](docs/ANDROID.md#单手记课)
 
-**拍黑板，找原话。** 在「笔记 → 补照片」打开相册。知隙会在本机[自动框选并拉正板面](docs/PHOTO.md)，再[按画面找页](docs/PHOTO-PAGES.md)。默认保留原图，也可选「只存板面」。有字幕时，点与图中文字相近的原话核对。手机里没有素材？从头像的「使用指南」试试半张投影。
+**拍黑板，找原话。** 在「笔记 → 补照片」打开相册。知隙会在本机[自动框选并拉正板面](docs/PHOTO.md)，再[按画面找页](docs/PHOTO-PAGES.md)。默认保留原图，也可选「只存板面」。有字幕时，点与图中文字相近的原话核对。多块板面入镜时，可以在「框选矫正」里点选虚线框。配对传图时，在手机上选[只发板面](docs/PHOTO-PRIVACY.md)可以先裁后传。手机里没有素材？从头像的「使用指南」试试半张投影。
+
+**把日报聊下去。** 手机从「今日 → AI 日报」、电脑从「知隙 AI」进入。先问「明天的日程和作业」，再追问「后天呢？」。点课堂里的原话回看课件、做题，或在消息里勾选作业。当天的聊天只留在窗口里，保存的作答和任务状态照常保留。[在 AI 日报里能做什么](docs/DIGEST.md)
 
 **听漏了一句？** 上课点「没跟上」，从首页的「继续解惑」打开原问题，在笔记里点「[回看这一刻](docs/MOMENT.md)」。看录音前后的课件、转写和照片，想从那里继续再点「打开课堂」。先[试录并回听](docs/RECORDING.md)，页码不对时可[校正课件与录音](docs/ANCHOR-EDITOR.md)。
 

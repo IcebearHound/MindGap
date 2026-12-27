@@ -23,7 +23,9 @@
 
 想试试[自动框选黑板](MindGap/docs/PHOTO.md)？同一入口选「斜拍黑板」。点校正后的照片，切到「原图选区」，看看旁边的通知是否在框外。识字后，点引文核对老师更正指针的那句话。
 
-用自己的照片时，进课堂点「笔记 → 补照片」。页码和时刻可以分开改。默认保留原图；如果不想把板面以外的人和物存入笔记，保存前点「只存板面」。若有多个候选或看不清四角，请自己核对取景。
+用自己的照片时，进课堂点「笔记 → 补照片」。页码和时刻可以分开改。默认保留原图；如果不想把板面以外的人和物存入笔记，保存前点「只存板面」。如果黑板和投影同时入镜，在「框选矫正」里点需要的虚线框。要先在手机裁掉画面外的人和物，配对后点「设备互联 → 只发板面」，看过预览再发。
+
+**明天要交什么？** 电脑点「知隙 AI」，手机点「今日 → AI 日报」。先问「明天的日程和作业」，再发「后天呢？」。勾掉已完成的作业，或从课堂消息回到那页课件，直接出一道题试试。[了解这条对话与归档日报的区别](MindGap/docs/DIGEST.md)。
 
 ## 老师改口了，笔记和复习卡怎么办？
 
@@ -62,4 +64,4 @@
 - **复习**：[闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
 - **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [照片隐私](MindGap/docs/PHOTO-PRIVACY.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [加密接力](MindGap/cloud/bridge/README.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
 
-当前是 0.10.0 参赛体验版。Windows 用户选安装版 EXE 或解压版 ZIP，Android 用户选 APK。升级前请在「资料接力」导出备份。
+当前是 0.11.0 参赛体验版。Windows 用户选安装版 EXE 或解压版 ZIP，Android 用户选 APK。升级前请在「资料接力」导出备份。
