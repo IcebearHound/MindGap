@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { type Bytes, utf8, stringOf, join } from '../network/codec.ts';
 import { maxClear } from './private.ts';
+import { lineFile, lineLimit, lineName } from './markText.ts';
 const key = z.uuid();
 const press = z.enum(['question', 'keypoint']);
 export type Press = z.infer<typeof press>;
 export const pressLabel = { question: '没跟上', keypoint: '记重点' } as const;
 const position = z.object({
+  textKey: z.uuidv4().optional(),
   page: z.number().int().min(0).max(20000),
   time: z
     .number()
@@ -38,7 +40,17 @@ const desc = z
     replyTo: key.optional(),
     photoFor: key.optional(),
     mark: press.optional(),
+    markFor: z.uuidv4().optional(),
   })
+  .refine(
+    (v) =>
+      !v.markFor ||
+      (!v.mark &&
+        v.kind === 'note' &&
+        v.name === lineName &&
+        v.type === 'text/plain' &&
+        v.size <= lineLimit * 3),
+  )
   .refine((v) => !v.photoFor || v.kind === 'photo')
   .refine((v) => {
     if (!v.mark) return true;
@@ -54,6 +66,7 @@ type Events = {
   change: (lane: Lane, info: FileState) => void;
   arrived: (meta: Offer, file: File) => void;
   mark?: (meta: Offer, kind: Press) => Promise<Receipt>;
+  added?: (id: string) => void;
   askPhoto: (id: string, anchored: boolean) => void;
   endPhoto?: (id: string, reason: 'declined' | 'cancelled' | 'failed') => void;
 };
@@ -71,6 +84,7 @@ const control = z.discriminatedUnion('op', [
   }),
   z.object({ op: z.literal('ack'), id: key, bytes: z.number().int().positive() }),
   z.object({ op: z.literal('done'), id: key, receipt: position.optional() }),
+  z.object({ op: z.literal('added'), id: key }),
 ]);
 const malformed = () => Error('接收的数据不是完整的传输消息。');
 const group = 32;
@@ -123,7 +137,7 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
   async function offer(
     source: File,
     kind: Offer['kind'],
-    extra: Pick<Offer, 'replyTo' | 'mark' | 'photoFor'>,
+    extra: Pick<Offer, 'replyTo' | 'mark' | 'markFor' | 'photoFor'>,
   ) {
     if (closed) throw Error('连接已断开，请重新配对。');
     if (tx) throw Error('请等待上一项传送完成。');
@@ -248,6 +262,10 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
     }
     if (data[0] !== 1 || data.length > 2800) throw malformed();
     const p = control.parse(JSON.parse(stringOf(data.subarray(1))));
+    if (p.op === 'added') {
+      events.added?.(p.id);
+      return;
+    }
     if (p.op === 'photo') {
       if (Date.now() - lastQuestion >= cameraGap) {
         lastQuestion = Date.now();
@@ -297,6 +315,8 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
     handle,
     offer: (source: File, kind: Offer['kind'], replyTo?: string) => offer(source, kind, { replyTo }),
     mark: (kind: Press) => offer(pressMemo(kind), 'note', { mark: kind }),
+    addLine: (text: string, markFor: string) => offer(lineFile(text), 'note', { markFor }),
+    added: (id: string) => send({ op: 'added', id }),
     replyPhoto: (source: File, photoFor: string) => offer(source, 'photo', { photoFor }),
     accept,
     stop,

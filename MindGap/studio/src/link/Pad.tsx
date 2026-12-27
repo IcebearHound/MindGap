@@ -4,6 +4,7 @@ import { clock } from '../core/time.ts';
 import { Callout } from '../ui/common.tsx';
 import { pressLabel, type FileState, type Press } from './files.ts';
 import { inFlight, link, pressLimit, useLink } from './session.ts';
+import { LastMark } from './MarkLine.tsx';
 
 export function markStatus(item: FileState) {
   const at = item.receipt;
@@ -54,16 +55,22 @@ export function Pad({ pairId }: { pairId: string }) {
           <small>星标笔记</small>
         </button>
       </div>
-      <div role="status" className={'press-feedback' + (last?.receipt ? ' sent' : '')}>
-        {last?.receipt && <CheckCircle2 size={18} />}
-        {last?.file.mark
-          ? pressLabel[last.file.mark] + ' · ' + markStatus(last)
-          : inFlight(s.to)
-            ? '请先完成正在传送的内容。'
-            : '这里只发送按键，不发送本机课堂内容。'}
-      </div>
+      {s.recentMark ? (
+        <LastMark key={s.recentMark.key} mark={s.recentMark} />
+      ) : (
+        <div role="status" className={'press-feedback' + (last?.receipt ? ' sent' : '')}>
+          {last?.receipt && <CheckCircle2 size={18} />}
+          {last?.file.mark
+            ? pressLabel[last.file.mark] + ' · ' + markStatus(last)
+            : inFlight(s.to)
+              ? '请先完成正在传送的内容。'
+              : '这里只发送按键，不发送本机课堂内容。'}
+        </div>
+      )}
       <small className="sub">
-        「没跟上」有录音时最多回退 4 秒，不越过本次翻页。连续使用时，可在另一端开启「标记直入本课」。
+        {s.recentMark && !s.recentMark.transfer
+          ? '只能给最近的标记补一次。请在 5 分钟内让对方确认保存。'
+          : '「没跟上」有录音时最多回退 4 秒，不越过本次翻页。连续标记可让对方开启「标记直入本课」。'}
         {left > 0 ? '本次连接还可请求 ' + left + ' 次。' : '本次次数已用完，请重新配对。'}
       </small>
     </div>

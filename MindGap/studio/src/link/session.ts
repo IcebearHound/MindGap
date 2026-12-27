@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { data, readFile } from '../core/vault.ts';
+import { change, data, flush, readFile, useSpace } from '../core/vault.ts';
 import {
   eligible,
   currentClass,
@@ -10,6 +10,8 @@ import {
   placePhoto,
   prepareMarker,
   placeMarker,
+  bindMarker,
+  markCurrent,
   type KeptNote,
   type PreparedMark,
 } from './classroom.ts';
@@ -32,6 +34,8 @@ import {
   pressLabel,
   type Mailbox,
   type FileState,
+  type Press,
+  type Receipt,
   type Offer,
   type Transport as Mode,
 } from './files.ts';
@@ -44,7 +48,17 @@ import {
   type Spot,
 } from './photoInvite.ts';
 import { labels, partnerKind } from '../partner/message.ts';
+import { beforeExpiry, lineLife, readLine, withLine, type MarkTarget } from './markText.ts';
 import type { Wire } from './wire.ts';
+
+export type RecentMark = {
+  key: string;
+  kind: Press;
+  at: Receipt;
+  expires: number;
+  transfer?: FileState;
+  saved?: string;
+};
 
 export type Inbox = {
   file: File;
@@ -73,10 +87,12 @@ type Link = {
   pressCount: number;
   resting?: boolean;
   pendingMark?: PreparedMark;
+  recentMark?: RecentMark;
+  markTargets: MarkTarget[];
   saved?: KeptNote;
   pairId?: string;
 };
-const empty: Link = { stage: 'idle', mode: 'wifi', status: '', inbox: [], pressCount: 0 };
+const empty: Link = { stage: 'idle', mode: 'wifi', status: '', inbox: [], pressCount: 0, markTargets: [] };
 export const pressLimit = 60;
 const pressGap = 800;
 export const useLink = create<Link>(() => empty);
@@ -106,6 +122,106 @@ export function setMarkTarget(id?: string) {
   if (id && state().stage === 'ready') releaseMarks = watchClass(id, () => setMarkTarget());
   set({ markTarget: releaseMarks ? id : undefined });
 }
+
+// An unclaimed receipt is replaced by the next mark. A received line can
+// still be reviewed in the inbox, but only against its own immutable note.
+let expiry: number | undefined;
+function pruneMarks() {
+  const { markTargets, from } = state();
+  if (!markTargets.length) return;
+  const valid = markTargets.filter(markCurrent);
+  if (valid.length === markTargets.length) return;
+  set({ markTargets: valid });
+  if (from?.file.markFor && inFlight(from) && !valid.some((m) => m.delivery === from.file.id))
+    void client?.stop('from', 'failed').catch(() => {});
+}
+useSpace.subscribe(pruneMarks);
+useLink.subscribe((s, before) => {
+  if (s.markTargets === before.markTargets) return;
+  clearTimeout(expiry);
+  if (s.markTargets.length) {
+    const end = Math.min(...s.markTargets.map((m) => m.expires));
+    expiry = window.setTimeout(pruneMarks, Math.max(0, end - Date.now()) + 1);
+  }
+});
+
+export async function sendLine(mark: RecentMark, text: string) {
+  if (state().recentMark !== mark || mark.transfer || !beforeExpiry(mark.expires))
+    throw Error('这次补充已失效，请回到随堂按键。');
+  await link().addLine(text, mark.key);
+}
+
+export async function cancelLine(mark: RecentMark) {
+  const s = state();
+  if (s.recentMark === mark && mark.transfer?.state === 'waiting' && s.to === mark.transfer)
+    await link().stop('to');
+}
+
+export function lineTarget(s: Link, file: Offer) {
+  return s.markTargets.find((m) => m.key === file.markFor && m.delivery === file.id);
+}
+
+export async function receiveLine(file: Offer) {
+  const s = state();
+  if (s.from?.file !== file || s.from.state !== 'waiting') throw Error('请求已变化，请重新核对。');
+  const target = lineTarget(s, file);
+  if (!target || !markCurrent(target)) {
+    await link().stop('from', 'failed');
+    throw Error('原标记已变化或过期，未接收补充。');
+  }
+  await link().accept(file.id);
+}
+
+export async function saveLine(item: Inbox, layer: string) {
+  const text = await readLine(item.file);
+  pruneMarks();
+  const s = state();
+  const target = lineTarget(s, item.offer);
+  if (
+    !target ||
+    !s.pairId ||
+    item.pairId !== s.pairId ||
+    !s.inbox.some((i) => i.file === item.file && i.offer === item.offer) ||
+    ui().layers.at(-1)?.id !== layer
+  )
+    throw Error('连接、课堂或原标记已变化，不能补入。');
+  const { spot, note } = target;
+  // After a storage error retry the same write, never append twice.
+  if (!target.written) {
+    const updated = withLine(note, text);
+    const index = currentClass()!.notes.indexOf(note);
+    target.written = updated;
+    try {
+      change(spot.lesson, (l) => {
+        l.notes[index] = updated;
+      });
+    } catch (e) {
+      target.written = undefined;
+      throw e;
+    }
+  }
+  await flush();
+  if (
+    !data()
+      .lessons.find((l) => l.id === spot.lesson)
+      ?.notes.includes(target.written)
+  )
+    throw Error('原标记又有变化，请核对笔记。');
+  if (state().pairId === item.pairId && state().inbox.some((i) => i.file === item.file)) {
+    const delivery = item.offer.id;
+    set((v) => ({
+      inbox: v.inbox.filter((i) => i.file !== item.file),
+      markTargets: v.markTargets.filter((m) => m !== target),
+      saved:
+        v.from?.file.id === delivery
+          ? { delivery, lesson: spot.lesson, note: note.id, time: spot.time, page: spot.page }
+          : v.saved,
+    }));
+    void client?.added(delivery).catch(() => {});
+  }
+  toast('已补到原标记 · P' + (spot.page + 1) + ' · ' + clock(spot.time));
+}
+
 function notify(text: string, important = false) {
   if (!important && ui().layers.at(-1)?.title === '设备互联') return;
   toast(text, 'info', { label: '查看', fn: () => showPanel() });
@@ -189,7 +305,7 @@ export function disconnect(message = '') {
   confirmCode = undefined;
   acceptManual = undefined;
   const { inbox: received, mode } = state();
-  const inbox = received.filter((item) => !partnerKind(item.offer));
+  const inbox = received.filter((item) => !item.offer.markFor && !partnerKind(item.offer));
   set(
     { ...empty, mode: message ? mode : 'wifi', stage: message ? 'error' : 'idle', status: message, inbox },
     true,
@@ -237,6 +353,11 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
                 ? { from: info, fromSpot: undefined, saved: undefined }
                 : { from: info },
             );
+            if (info.file.markFor && !inFlight(info) && info.state !== 'delivered') {
+              if (!state().inbox.some((i) => i.offer.id === info.file.id))
+                set((s) => ({ markTargets: s.markTargets.filter((m) => m.delivery !== info.file.id) }));
+              return;
+            }
             if (info.file.mark) {
               if (info.state !== 'waiting') {
                 if (info.state !== 'progress') set({ pendingMark: undefined });
@@ -256,7 +377,7 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
               }
               presses.add(info.file.id);
               lastPress = now;
-              set({ pendingMark: prepared });
+              set((s) => ({ pendingMark: prepared, markTargets: s.markTargets.filter((m) => m.delivery) }));
               markGrant = state().markTarget === prepared.lesson ? releaseMarks : undefined;
               if (markGrant) {
                 void client?.accept(info.file.id).catch(() => {
@@ -266,10 +387,31 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
               return;
             }
             if (info.state === 'waiting') {
+              if (info.file.markFor) {
+                const target = state().markTargets.find((m) => m.key === info.file.markFor);
+                if (!target || target.delivery || !markCurrent(target)) {
+                  void client?.stop('from', 'failed').catch(() => {});
+                  notify('原标记已变化、过期或补过，未接收补充。');
+                  return;
+                }
+                set((s) => ({
+                  markTargets: s.markTargets.map((m) =>
+                    m === target ? { ...m, delivery: info.file.id } : m,
+                  ),
+                }));
+              }
               const bytes = state().inbox.reduce((v, f) => v + f.file.size, 0);
               if (state().inbox.length >= 12 || info.file.size + bytes > 512 * 1024 * 1024) {
                 void client?.stop('from', 'failed').catch(() => {});
                 notify('收件箱空间不足，请先处理收到的内容。', true);
+                return;
+              }
+              // Supplementary text can never inherit a marker/photo grant or
+              // fall back to the current playhead, even on the same page.
+              if (info.file.markFor) {
+                spot = undefined;
+                auto = undefined;
+                notify('收到标记补充请求，请确认是否接收。');
                 return;
               }
               const target = photoTarget(
@@ -305,14 +447,30 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
                 );
             }
           } else if (info.file.mark && info.state === 'waiting') {
-            set((s) => ({ to: info, pressCount: s.pressCount + 1 }));
+            set((s) => ({ to: info, pressCount: s.pressCount + 1, recentMark: undefined }));
           } else if (info.file.mark && !inFlight(info)) {
             // Wait after the receipt, not just after sending: on a slow radio
             // two taps otherwise reach the other device almost simultaneously.
-            set({ to: info, resting: true });
+            const receipt = info.receipt;
+            const recentMark =
+              info.state === 'delivered' && receipt?.textKey
+                ? {
+                    key: receipt.textKey,
+                    kind: info.file.mark,
+                    at: receipt,
+                    expires: Math.min(Date.now() + lineLife, bridgeEnd ?? Infinity),
+                  }
+                : undefined;
+            set({ to: info, resting: true, recentMark });
             window.setTimeout(() => {
               if (currentOp === op) set({ resting: false });
             }, pressGap + 50);
+          } else if (info.file.markFor) {
+            const mark = state().recentMark;
+            set({
+              to: info,
+              recentMark: mark?.key === info.file.markFor ? { ...mark, transfer: info } : mark,
+            });
           } else {
             if (info.state === 'waiting' && info.file.photoFor && state().asked?.id === info.file.photoFor)
               forgetQuestion();
@@ -335,11 +493,18 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
             throw Error('本次标记授权已结束。');
           }
           const saved = await placeMarker(pendingMark, offer.id);
-          if (currentOp === op) {
-            set({ saved });
-            toast('已标记「' + pressLabel[kind] + '」· P' + (saved.page + 1) + ' · ' + clock(saved.time));
-          }
-          return { page: saved.page, time: Math.floor(saved.time) };
+          if (currentOp !== op || state().from?.file.id !== offer.id || state().from?.state !== 'progress')
+            throw Error('标记传送已结束。');
+          const target = bindMarker(pendingMark, Math.min(Date.now() + lineLife, bridgeEnd ?? Infinity));
+          set((s) => ({ saved, markTargets: target ? [...s.markTargets, target] : s.markTargets }));
+          toast('已标记「' + pressLabel[kind] + '」· P' + (saved.page + 1) + ' · ' + clock(saved.time));
+          return { page: saved.page, time: Math.floor(saved.time), textKey: target?.key };
+        },
+        added(id) {
+          const mark = state().recentMark;
+          if (currentOp !== op || mark?.transfer?.file.id !== id || mark.transfer.state !== 'delivered')
+            return;
+          set({ recentMark: { ...mark, saved: id } });
         },
         arrived(offer, file) {
           if (currentOp !== op) return;
@@ -374,7 +539,11 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
               });
           } else {
             const partner = partnerKind(offer);
-            notify('已收到 · ' + (partner ? labels[partner] : file.name));
+            notify(
+              offer.markFor
+                ? '补充已收到，请核对后存入原标记。'
+                : '已收到 · ' + (partner ? labels[partner] : file.name),
+            );
           }
         },
         askPhoto(id, anchored) {
@@ -519,6 +688,7 @@ export const seenInbox = (id: string) =>
 export const clearInbox = (id: string) =>
   set((s) => ({
     inbox: s.inbox.filter((f) => f.offer.id !== id),
+    markTargets: s.markTargets.filter((m) => m.delivery !== id),
     from: s.from?.file.id === id ? undefined : s.from,
   }));
 export async function sendCourse(

@@ -5,6 +5,7 @@ import { today } from '../core/time.ts';
 import { makeMarker, type MarkerKind } from '../core/markers.ts';
 import type { Offer } from './files.ts';
 import { matchesSpot, spotAt, type Spot } from './photoInvite.ts';
+import { beforeExpiry, unchangedMark, type MarkTarget } from './markText.ts';
 
 export type KeptNote = { delivery: string; lesson: string; note: string; page: number; time: number };
 export const currentClass = () => {
@@ -48,11 +49,35 @@ export function prepareMarker(kind: MarkerKind) {
     audio: lesson.audio,
     session: data().pending?.id,
     pageTitle: lesson.slides[at.page].title,
+    slide: lesson.slides[at.page],
     at,
     note,
   };
 }
 export type PreparedMark = NonNullable<ReturnType<typeof prepareMarker>>;
+export function markCurrent(target: MarkTarget) {
+  return (
+    beforeExpiry(target.expires) &&
+    unchangedMark(target, currentClass(), data().pending?.id) &&
+    photoCurrent(target.spot)
+  );
+}
+export function bindMarker(mark: PreparedMark, expires: number): MarkTarget | undefined {
+  const l = currentClass();
+  if (
+    !l ||
+    l.id !== mark.lesson ||
+    l.slides[mark.at.page] !== mark.slide ||
+    l.deck !== mark.deck ||
+    l.audio !== mark.audio
+  )
+    return;
+  // Use the persisted marker's rewind, not the playhead or rounded receipt.
+  const spot = spotAt(l, { page: mark.at.page, time: mark.note.time }, mark.session);
+  if (!spot) return;
+  const target = { key: crypto.randomUUID(), spot, note: mark.note, expires };
+  if (markCurrent(target)) return target;
+}
 export async function placeMarker(mark: PreparedMark, delivery: string): Promise<KeptNote> {
   const l = currentClass();
   const { note, at } = mark;

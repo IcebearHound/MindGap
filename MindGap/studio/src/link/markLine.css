@@ -1,0 +1,32 @@
+.mark-last {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.mark-last .row {
+  gap: 5px;
+  color: var(--success);
+  font-weight: 600;
+}
+.mark-last .btn {
+  flex: 1 0 auto;
+  min-height: 40px;
+}
+.mark-last small {
+  color: var(--fore);
+}
+.mark-arrived {
+  overflow-wrap: anywhere;
+}
+.mark-arrived > p {
+  background: var(--brand-soft);
+  line-height: 1.75;
+  padding: 10px 14px;
+  border-radius: 12px;
+  max-height: 28dvh;
+  overflow: auto;
+}

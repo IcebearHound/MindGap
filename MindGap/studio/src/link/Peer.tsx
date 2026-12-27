@@ -73,6 +73,8 @@ import {
   link,
   inFlight,
   clearInbox,
+  lineTarget,
+  receiveLine,
   cancelPhoto,
   ignorePhoto,
   requestPhoto,
@@ -88,6 +90,7 @@ import { beginExchange, inspectExchange } from './Exchange.tsx';
 import { wifiSupported } from './wifi/index.ts';
 import { pressLabel, type FileState, type Lane, type Offer } from './files.ts';
 import { Pad, markStatus } from './Pad.tsx';
+import { lineStatus, ReceivedLine } from './MarkLine.tsx';
 import { MemoEditor, ReceivedPosition } from './Memo.tsx';
 import { readMemo } from './position.ts';
 import { labels, partnerKind } from '../partner/message.ts';
@@ -503,7 +506,7 @@ function Connected() {
     if (transferPending())
       return confirmAction(
         '中止传送并断开？',
-        '正在传的文件和临时看题内容不会保留。已收完的普通文件仍在收件箱。',
+        '正在传的文件、临时看题和未保存的标记补充不会保留。已收完的普通文件仍在收件箱。',
         () => disconnect(),
         '断开',
       );
@@ -628,7 +631,8 @@ function Connected() {
               onChange={(yes) => setMarkTarget(yes ? target.id : undefined)}
               sub={
                 <>
-                  让对方用「随堂按键」在「{target.title}」记疑问或重点。仅回传页码和秒数，切课或断开即关闭。
+                  只在「{target.title}
+                  」自动记疑问或重点。回传位置，不含课名。补充文字需另行确认，切课或断开即关闭。
                 </>
               }
             />
@@ -636,7 +640,7 @@ function Connected() {
         </div>
       )}
       <small className="sub">
-        在课堂讲解中可「请对方看题」。未保存的看题内容断开即清除。请保持两端在前台。
+        在课堂讲解中可「请对方看题」。未保存的看题和标记补充断开即清除。请保持两端在前台。
         {bridge
           ? 'Cloudflare 只转发加密内容，每份最多 16 MB，双向合计 48 MB（含开销）。'
           : s.mode === 'bluetooth'
@@ -657,8 +661,11 @@ export async function askPhoto() {
 function Status({ item, lane }: { item: FileState; lane: Lane }) {
   const from = lane === 'from';
   const mark = item.file.mark;
+  const line = !!item.file.markFor;
   const partner = partnerKind(item.file);
   const photo = from && item.file.kind === 'photo';
+  const recent = useLink((s) => (!from && line ? s.recentMark : undefined));
+  const target = useLink((s) => (from && line ? lineTarget(s, item.file) : undefined));
   const spot = useLink((s) => (photo ? s.fromSpot : undefined));
   const pendingMark = useLink((s) => (from && mark ? s.pendingMark : undefined));
   const shot = useLink((s) =>
@@ -668,6 +675,7 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
     from && item.state === 'delivered' ? s.inbox.find((i) => i.offer.id === item.file.id) : undefined,
   );
   const exchange = delivery && (delivery.offer.kind === 'sync' || delivery.offer.kind === 'reply');
+  if (line && delivery) return <ReceivedLine item={delivery} key={delivery.offer.id} />;
   const names = {
     waiting: from ? (mark ? '请核对要标记的课堂' : '对方想发给你') : '等待对方接收',
     progress: from ? '正在接收' : '正在发送',
@@ -682,18 +690,26 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
         <span className="row-icon">{from ? <ArrowDownToLine size={18} /> : <Send size={17} />}</span>
         <div className="item-text">
           <b className="cut">
-            {mark ? '随堂按键 · ' + pressLabel[mark] : partner ? labels[partner] : item.file.name}
+            {line
+              ? '标记补充'
+              : mark
+                ? '随堂按键 · ' + pressLabel[mark]
+                : partner
+                  ? labels[partner]
+                  : item.file.name}
           </b>
           <small>
             {shot
-              ? '已存入课堂 · P' + (shot.page + 1) + ' · ' + clock(shot.time)
-              : mark
-                ? !from
-                  ? markStatus(item)
-                  : item.state === 'failed'
-                    ? '标记未确认，请核对课堂与连接'
-                    : names[item.state]
-                : names[item.state] + ' · ' + sizeOf(item.file.size)}
+              ? (line ? '已补到原标记' : '已存入课堂') + ' · P' + (shot.page + 1) + ' · ' + clock(shot.time)
+              : line && !from
+                ? lineStatus(item, recent)
+                : mark
+                  ? !from
+                    ? markStatus(item)
+                    : item.state === 'failed'
+                      ? '标记未确认，请核对课堂与连接'
+                      : names[item.state]
+                  : names[item.state] + ' · ' + sizeOf(item.file.size)}
           </small>
         </div>
         {shot ? (
@@ -746,6 +762,12 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
           ，向对方回传页码和秒数。
         </small>
       )}
+      {target && item.state === 'waiting' && (
+        <small className="sub">
+          「{target.spot.title}」P{target.spot.page + 1} · {clock(target.spot.time)}
+          。接收后先看文字，不会自动保存。
+        </small>
+      )}
       {from && partner && item.state === 'waiting' && (
         <small className="sub">
           仅接收文字。查看后再决定是否{partner === 'question' ? '答复' : '保存到问答'}。
@@ -755,9 +777,13 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
         <Btn
           icon={mark ? Flag : Download}
           tone="accent"
-          onClick={() => work(() => link().accept(item.file.id))}
+          onClick={() => work(() => (line ? receiveLine(item.file) : link().accept(item.file.id)))}
         >
-          {mark ? '确认标记' : '接收' + (partner ? labels[partner] : known[item.file.kind])}
+          {mark
+            ? '确认标记'
+            : line
+              ? '接收并查看补充'
+              : '接收' + (partner ? labels[partner] : known[item.file.kind])}
         </Btn>
       )}
     </div>
@@ -817,15 +843,19 @@ function Deliveries({ items }: { items: Delivery[] }) {
   return (
     <div>
       <Section title="收件箱" count={items.length} icon={Inbox} />
-      <small className="sub">看题内容仅在本次连接中保留。其他收件请在关闭应用前保存。</small>
+      <small className="sub">看题和标记补充仅在本次连接中保留。其他收件请在关闭应用前保存。</small>
       {items.map((item) => {
         const partner = partnerKind(item.offer);
         return (
           <Row
             key={item.offer.id}
-            title={<span className="cut">{partner ? labels[partner] : item.file.name}</span>}
+            title={
+              <span className="cut">
+                {item.offer.markFor ? '标记补充' : partner ? labels[partner] : item.file.name}
+              </span>
+            }
             sub={
-              (partner ? '临时文字' : known[item.offer.kind]) +
+              (partner || item.offer.markFor ? '临时文字' : known[item.offer.kind]) +
               ' · ' +
               sizeOf(item.file.size) +
               ' · ' +
@@ -860,6 +890,7 @@ export function viewReply(item: Delivery) {
 }
 function showItem(item: Delivery) {
   seenInbox(item.offer.id);
+  if (item.offer.markFor) return sheet('核对标记补充', <ReceivedLine item={item} standalone />);
   const partner = partnerKind(item.offer);
   if (partner) return sheet(labels[partner], <Received item={item} />);
   sheet('收到的' + known[item.offer.kind], <OpenItem item={item} />);
