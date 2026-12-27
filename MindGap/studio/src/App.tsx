@@ -74,7 +74,7 @@ import Preferences from './screens/Preferences.tsx';
 import Digest from './screens/Digest.tsx';
 import Transfer, { shareLesson, importPack } from './screens/Transfer.tsx';
 import { LinkShortcut, openLink } from './link/Peer.tsx';
-import { transferPending } from './link/session.ts';
+import { transferPending, useLink } from './link/session.ts';
 import { cloudEvents, useCloud } from './network/sync.ts';
 import { ContinuationBar } from './study/Bar.tsx';
 import './styles/frame.css';
@@ -567,6 +567,7 @@ function useHost() {
             if (useSpace.getState().save === 'idle' && !data().pending) {
               const draft =
                 transferPending() ||
+                useLink.getState().photoDraft ||
                 useCloud.getState().busy ||
                 ui().layers.some((layer) => layer.dirty?.()) ||
                 document.querySelector('[data-unsaved="true"]');

@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import { current, hasAnswerSources, readerNotice, type Lesson } from '../core/model.ts';
 import { useData, data, getLesson } from '../core/vault.ts';
-import { platform, isAndroid, saveAs } from '../core/native.ts';
+import { call, platform, isAndroid, saveAs } from '../core/native.ts';
 import { isBusy, player } from '../core/media.ts';
 import { sizeOf, clock } from '../core/time.ts';
 import { close, pick, sheet, toast, ui, work } from '../core/navigation.ts';
@@ -76,6 +76,7 @@ import {
   lineTarget,
   receiveLine,
   cancelPhoto,
+  discardPhoto,
   ignorePhoto,
   requestPhoto,
   sendCourse,
@@ -93,6 +94,7 @@ import { Pad, markStatus } from './Pad.tsx';
 import { lineStatus, ReceivedLine } from './MarkLine.tsx';
 import { MemoEditor, ReceivedPosition } from './Memo.tsx';
 import { readMemo } from './position.ts';
+import type { PhotoQuestion } from './photoInvite.ts';
 import { labels, partnerKind } from '../partner/message.ts';
 import { Received } from '../partner/Received.tsx';
 
@@ -112,7 +114,13 @@ export function openLink() {
 }
 panelOpener(openLink);
 function attention(s: ReturnType<typeof useLink.getState>) {
-  return !!s.asked || s.stage === 'confirm' || s.from?.state === 'waiting' || s.inbox.some((i) => !i.seen);
+  return (
+    s.photoDraft?.stage === 'held' ||
+    !!s.asked ||
+    s.stage === 'confirm' ||
+    s.from?.state === 'waiting' ||
+    s.inbox.some((i) => !i.seen)
+  );
 }
 export function LinkShortcut({ always = false }: { always?: boolean }) {
   const active = useLink((s) => s.stage !== 'idle' && s.stage !== 'error'),
@@ -195,6 +203,13 @@ function PairPanel() {
   const [showJoin, join] = useState(false);
   const busy = !['idle', 'error', 'ready'].includes(s.stage);
   useEffect(() => {
+    if (s.stage !== 'ready') return;
+    // A picker can return straight to the reconnect screen. Don't expose or
+    // offer to reuse the previous pairing code there.
+    setInput('');
+    join(false);
+  }, [s.stage]);
+  useEffect(() => {
     if (channel !== 'bluetooth') return;
     let live = true;
     const test = isAndroid
@@ -263,6 +278,7 @@ function PairPanel() {
         <Connected />
       ) : !busy ? (
         <>
+          <PhotoRecovery />
           <ErrorLine message={s.stage === 'error' ? s.status : undefined} />
           <Segments
             label="连接方式"
@@ -491,22 +507,145 @@ function recipient(pairId: string | undefined) {
   if (!pairId || pairId !== useLink.getState().pairId) throw Error('连接已改变。请重新选择接收设备。');
   return link();
 }
+function PhotoRecovery() {
+  const { photoDraft, pairId, asked, to, status } = useLink();
+  if (photoDraft?.stage !== 'held') return null;
+  const draft = photoDraft;
+  const { file, reason } = draft;
+  const label = {
+    unsent: '照片未发送',
+    declined: '对方已拒绝',
+    cancelled: '传送已取消',
+    unconfirmed: '未确认送达',
+  }[reason];
+  function resend(invitation?: PhotoQuestion) {
+    confirmAction(
+      '发给当前配对设备？',
+      <div className="stack">
+        <p>
+          {pairId !== draft.pairId && '连接已改变。'}
+          {status}。请确认接收方是刚才核对过六位数的设备，再发送「<bdi>{file.name}</bdi>」。
+        </p>
+        <p>
+          {invitation?.anchored
+            ? '回复当前邀请，按对方发出这次邀请时的位置对齐。'
+            : '作为普通照片发送，按对方收到请求时的位置对齐，不绑定邀请。'}
+          对方开启「照片直入本课」时可能自动入课。
+        </p>
+      </div>,
+      () => {
+        recipient(pairId);
+        work(() => sendPhoto(file, pairId, invitation, draft));
+      },
+      invitation?.anchored ? '确认回图' : '确认发送',
+      false,
+    );
+  }
+  return (
+    <div className="stack box link-status">
+      <div className="row" role="status">
+        <span className="row-icon">
+          <Image size={18} />
+        </span>
+        <div className="item-text">
+          <b>{label} · 原图已暂存</b>
+          <small>{sizeOf(file.size)} · 刷新或退出应用后丢失</small>
+        </div>
+      </div>
+      {reason === 'unconfirmed' && <small className="sub">重发前请查看对方收件箱和课堂，避免重复。</small>}
+      <div className="actions">
+        <Btn
+          small
+          icon={Download}
+          onClick={() =>
+            confirmAction(
+              '另存原图？',
+              '原图可能包含拍摄地点、时间和设备信息。请选用安全的保存位置。',
+              () => saveAs(file.name, file),
+              '另存原图',
+              false,
+            )
+          }
+        >
+          另存原图
+        </Btn>
+        <Btn
+          small
+          onClick={() =>
+            sheet(
+              '暂存的原图',
+              <div className="full-photo">
+                <Photo file={file} alt="暂存的原图" />
+              </div>,
+              'xl',
+            )
+          }
+        >
+          预览
+        </Btn>
+        <Btn
+          small
+          tone="quiet"
+          onClick={() =>
+            confirmAction(
+              '放弃暂存的原图？',
+              '放弃后无法从这里找回。不会删除相册或已另存的照片。',
+              () => discardPhoto(draft),
+              '确认放弃',
+            )
+          }
+        >
+          放弃
+        </Btn>
+      </div>
+      {pairId ? (
+        <div className="actions">
+          {asked && (
+            <Btn small tone="accent" disabled={inFlight(to)} onClick={() => resend(asked)}>
+              回复当前邀请
+            </Btn>
+          )}
+          <Btn small tone="soft" disabled={inFlight(to)} onClick={() => resend()}>
+            发普通照片
+          </Btn>
+        </div>
+      ) : (
+        <small className="sub">重新配对后可核对并发送，不会自动重发。</small>
+      )}
+    </div>
+  );
+}
 function Connected() {
   const s = useLink();
-  const { asked, invite } = s;
+  const { asked, invite, pairId, photoDraft } = s;
+  const [opening, setOpening] = useState(false);
   const bridge = s.mode === 'bridge';
-  const held = inFlight(s.to);
+  const held = inFlight(s.to) || photoDraft?.stage === 'preparing';
+  const photoBusy = opening || held || !!photoDraft;
   useData();
   const target = currentClass();
   const phone =
     isAndroid || (platform === 'web' && matchMedia('(pointer:coarse) and (max-width: 820px)').matches);
-  const photo = (f: File) => sendPhoto(f, s.pairId);
-  const reply = (camera: boolean) => pick('image/*', (f) => sendPhoto(f, s.pairId, asked), camera);
+  function choose(...args: Parameters<typeof pick>) {
+    work(async () => {
+      // Keep the original user activation in browsers and WebView2. Old
+      // Android clients can still pick without the short foreground service.
+      if (isAndroid) {
+        setOpening(true);
+        await call('link.pick', {}, 1500).catch(() => {});
+        setOpening(false);
+      }
+      pick(...args);
+    });
+  }
+  const photo = (camera: boolean, invitation?: PhotoQuestion) =>
+    choose('image/*', (f) => sendPhoto(f, pairId, invitation), camera);
   function end() {
     if (transferPending())
       return confirmAction(
         '中止传送并断开？',
-        '正在传的文件、临时看题和未保存的标记补充不会保留。已收完的普通文件仍在收件箱。',
+        (photoDraft?.stage === 'sending' ? '本机将暂存未确认送达的原图。' : '') +
+          '未传完的文件、临时看题和未保存的标记补充不会保留。已收完的普通文件仍在收件箱。',
         () => disconnect(),
         '断开',
       );
@@ -523,22 +662,27 @@ function Connected() {
           断开
         </Btn>
       </div>
+      <PhotoRecovery />
       {asked && (
         <Callout tone="jade" icon={Camera}>
           <div className="between wrap">
             <b>对方希望你拍张课堂照片</b>
             {asked.anchored && <CountDown until={asked.expires} label="剩余 " />}
           </div>
-          <p>
-            确认允许拍摄后再打开相机。
-            {asked.anchored && '在这里回一张，按对方邀请时的位置对齐。'}
-          </p>
+          {photoDraft?.stage === 'held' ? (
+            <p>点上方「回复当前邀请」可使用暂存照片。放弃暂存后可另拍或重选。</p>
+          ) : (
+            <p>
+              确认允许拍摄后再打开相机。
+              {asked.anchored && '在这里回一张，按对方邀请时的位置对齐。'}
+            </p>
+          )}
           <div className="actions">
-            <Btn tone="accent" small disabled={held} onClick={() => reply(true)}>
+            <Btn tone="accent" small disabled={photoBusy} onClick={() => photo(true, asked)}>
               拍照传送
             </Btn>
             {asked.anchored && (
-              <Btn small disabled={held} onClick={() => reply(false)}>
+              <Btn small disabled={photoBusy} onClick={() => photo(false, asked)}>
                 相册回图
               </Btn>
             )}
@@ -563,7 +707,7 @@ function Connected() {
       {s.from && <Status lane="from" item={s.from} />}
       <div className="peer-actions">
         {phone && !asked && (
-          <Btn icon={Camera} tone="soft" disabled={held} onClick={() => pick('image/*', photo, true)}>
+          <Btn icon={Camera} tone="soft" disabled={photoBusy} onClick={() => photo(true)}>
             拍照传送
           </Btn>
         )}
@@ -572,13 +716,13 @@ function Connected() {
             {invite ? '在此重新邀请' : '请手机拍照'}
           </Btn>
         )}
-        <Btn icon={Image} disabled={held} onClick={() => pick('image/*', photo)}>
+        <Btn icon={Image} disabled={photoBusy} onClick={() => photo(false)}>
           传送照片
         </Btn>
         <Btn
           icon={FileUp}
-          disabled={held}
-          onClick={() => pick('', (f) => recipient(s.pairId).offer(f, 'file'))}
+          disabled={held || opening}
+          onClick={() => choose('', (f) => recipient(pairId).offer(f, 'file'))}
         >
           发送文件
         </Btn>
@@ -597,7 +741,13 @@ function Connected() {
           双向同步
         </Btn>
       </div>
-      {s.to && <Status lane="to" item={s.to} />}
+      {photoDraft?.stage === 'preparing' ? (
+        <small role="status" className="sub">
+          正在移除照片的拍摄信息…
+        </small>
+      ) : s.to && !(s.to.file.kind === 'photo' && photoDraft?.stage === 'held') ? (
+        <Status lane="to" item={s.to} />
+      ) : null}
       {target && (
         <div className="peer-receiving">
           <div className="peer-direct">
@@ -678,7 +828,11 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
   if (line && delivery) return <ReceivedLine item={delivery} key={delivery.offer.id} />;
   const names = {
     waiting: from ? (mark ? '请核对要标记的课堂' : '对方想发给你') : '等待对方接收',
-    progress: from ? '正在接收' : '正在发送',
+    progress: from
+      ? '正在接收'
+      : item.file.kind === 'photo' && item.bytes === item.file.size
+        ? '等待送达确认'
+        : '正在发送',
     delivered: from ? '已放入收件箱' : '已送达对方收件箱',
     declined: '已拒绝',
     cancelled: '传送已取消',

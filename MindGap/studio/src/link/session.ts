@@ -40,6 +40,7 @@ import {
   type Transport as Mode,
 } from './files.ts';
 import { preparePhoto } from './photoPrivacy.ts';
+import { trackPhoto, type HeldPhoto, type PhotoDraft } from './photoDraft.ts';
 import {
   invitationLife,
   photoTarget,
@@ -78,6 +79,7 @@ type Link = {
   expires?: number;
   from?: FileState;
   to?: FileState;
+  photoDraft?: PhotoDraft;
   asked?: PhotoQuestion;
   invite?: PhotoInvite;
   fromSpot?: Spot;
@@ -304,10 +306,17 @@ export function disconnect(message = '') {
   endPair = undefined;
   confirmCode = undefined;
   acceptManual = undefined;
-  const { inbox: received, mode } = state();
+  const { inbox: received, mode, photoDraft } = state();
   const inbox = received.filter((item) => !item.offer.markFor && !partnerKind(item.offer));
   set(
-    { ...empty, mode: message ? mode : 'wifi', stage: message ? 'error' : 'idle', status: message, inbox },
+    {
+      ...empty,
+      mode: message ? mode : 'wifi',
+      stage: message ? 'error' : 'idle',
+      status: message,
+      inbox,
+      photoDraft: trackPhoto(photoDraft),
+    },
     true,
   );
 }
@@ -474,7 +483,10 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
           } else {
             if (info.state === 'waiting' && info.file.photoFor && state().asked?.id === info.file.photoFor)
               forgetQuestion();
-            set({ to: info });
+            const photoDraft = trackPhoto(state().photoDraft, info);
+            set({ to: info, photoDraft });
+            if (info.file.kind === 'photo' && photoDraft?.stage === 'held')
+              notify('照片未确认送达，原图暂存在「设备互联」。');
             const partner = partnerKind(info.file);
             if (partner && info.state === 'declined') notify('对方已拒绝接收' + labels[partner] + '。');
             if (partner && info.state === 'failed')
@@ -714,20 +726,41 @@ export async function sendCourse(
   });
   await connection.offer(file, id ? 'lesson' : 'library');
 }
-export async function sendPhoto(file: File, pairId = state().pairId, asked?: PhotoQuestion) {
-  const connection = link();
+export function discardPhoto(draft: HeldPhoto) {
+  if (state().photoDraft === draft) set({ photoDraft: undefined });
+}
+
+export async function sendPhoto(
+  file: File,
+  pairId = state().pairId,
+  asked?: PhotoQuestion,
+  retry?: HeldPhoto,
+) {
+  const connection = client;
   function check() {
-    if (pairId !== state().pairId || connection !== client) throw Error('连接已改变。请重新选择设备。');
+    if (!pairId || pairId !== state().pairId || connection !== client)
+      throw Error('连接已改变。请重新确认接收设备。');
     if (asked && (state().asked !== asked || (asked.anchored && Date.now() >= asked.expires)))
       throw Error('拍照邀请已失效，照片未发送。请让对方重新邀请。');
+    if (state().photoDraft !== draft) throw Error('请先处理暂存的照片。');
   }
-  check();
-  const photo = await preparePhoto(file, state().mode === 'bluetooth');
-  check();
-  if (asked?.anchored) return connection.replyPhoto(photo, asked.id);
-  const id = await connection.offer(photo, 'photo');
-  if (asked && state().asked === asked) forgetQuestion();
-  return id;
+  // Claim the original before checking the pair: the picker can return after
+  // disconnect. Never let an old confirmation replace a newer original.
+  const draft = { file, pairId, stage: 'preparing' } as const;
+  if (state().photoDraft === retry && (!retry || retry.file === file)) set({ photoDraft: draft });
+  try {
+    check();
+    const photo = await preparePhoto(file, state().mode === 'bluetooth');
+    check();
+    const recipient = link();
+    if (asked?.anchored) return await recipient.replyPhoto(photo, asked.id);
+    const id = await recipient.offer(photo, 'photo');
+    if (asked && state().asked === asked) forgetQuestion();
+    return id;
+  } catch (e) {
+    if (state().photoDraft === draft) set({ photoDraft: trackPhoto(draft) });
+    throw e;
+  }
 }
 export const inFlight = (s?: FileState) => s?.state === 'waiting' || s?.state === 'progress';
 export const transferPending = () => inFlight(state().to) || inFlight(state().from);

@@ -12,7 +12,8 @@ class Device(Side):
         self.p.on("filechooser", lambda event: self.choices.append(event))
         self.picture_file = {"name": "板书.png", "mimeType": "image/png", "buffer": png + b"CAMERA-MARK"}
         self.p.evaluate("""async () => {
-            const peer = await import('/src/link/session.ts');
+            const peer = await import(performance.getEntriesByType('resource')
+                .find(r => new URL(r.name).pathname === '/src/link/session.ts').name);
             test.peer = peer; test.state = peer.useLink.getState;
             test.offset = 0;
             const now = Date.now;
@@ -31,6 +32,12 @@ class Device(Side):
 
     def send(self, action):
         self.choose(action).set_files(self.picture_file)
+
+    def discard(self):
+        expect(self.dlg).to_contain_text("原图已暂存")
+        self.click("放弃")
+        self.click("确认放弃")
+        self.p.wait_for_function("!test.state().photoDraft")
 
     def seek(self, page, seconds):
         self.p.evaluate("([p,s]) => test.media.seek(s,p)", [page - 1, seconds])
@@ -142,6 +149,7 @@ def exercise(a, b):
     assert b.p.evaluate("test.state().asked.id === test.old")
     a.click("取消拍照邀请")
     b.p.wait_for_function("!test.state().asked")
+    b.discard()
     b.replay()
     invite(a, b)
     a.p.evaluate("test.offset += 181000")
@@ -155,6 +163,7 @@ def exercise(a, b):
     b.send("拍照传送")
     a.click("拒绝接收")
     expect(b.dlg).to_contain_text("已拒绝")
+    b.discard()
     b.replay()
     a.shots(saved)
     # Pause the real receiving decoder while the previous grant is revoked.
@@ -203,6 +212,7 @@ def exercise(a, b):
     expect(b.p.locator("body")).to_contain_text("连接已改变")
     assert not b.p.evaluate("!!test.state().to")
     assert not a.p.evaluate("!!test.state().from")
+    b.discard()
     print("PASS no forwarding to a new peer after reconnection", flush=True)
 
     a.click("关闭")

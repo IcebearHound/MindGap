@@ -107,6 +107,7 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
     tx: Outgoing | undefined,
     closed = false;
   let lastQuestion = -Infinity;
+  let photoReceipt: ReturnType<typeof setTimeout> | undefined;
   function emit(k: Lane, item: FileState) {
     if (!closed) events.change(k, publicState(item));
   }
@@ -124,6 +125,7 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
     } else if (lane === 'to' && tx) {
       const item = tx;
       tx = undefined;
+      clearTimeout(photoReceipt);
       item.run?.();
       emit('to', { ...item, state, reason });
     }
@@ -203,6 +205,12 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
         }
       }
     }
+    // All bytes sent is not proof of delivery. A missing final 'done' must
+    // not lock the sender's camera indefinitely on an otherwise open link.
+    if (tx === item && item.file.kind === 'photo')
+      photoReceipt = setTimeout(() => {
+        if (tx === item) void stop('to', 'failed').catch(() => {});
+      }, 60_000);
   }
   async function accept(id: string) {
     if (!rx || rx.file.id !== id || rx.state !== 'waiting') throw Error('这份邀请已失效。');
