@@ -73,7 +73,8 @@ class Local(BaseHTTPRequestHandler):
             self.reply({"capabilities": ["completion","thinking"]})
             return
         index = len(requests)
-        requests.append((data["stream"], data.get("think"), data["options"]["num_predict"]))
+        requests.append((data["stream"], data.get("think"), data["options"]["num_predict"],
+                         data["options"].get("num_ctx")))
         if index == 3:
             return self.send_error(500, "fixture-secret-path")
         if not data["stream"]:
@@ -153,13 +154,23 @@ def run(a):
     shot("native-answer")
     a.tap("新提问")
     expect(a.l(".read-options input")).not_to_be_checked()
+    a.l(".chat-input textarea").fill("快读对照本页的课程号。")
+    reading(a, a.page, quick=True)
+    shot("native-quick")
+    a.tap("发送问题")
+    expect(a.l(".answer-head")).to_contain_text("研读 · 快读", timeout=60000)
+    expect(a.l(".study-answer .claim-source")).to_have_count(1)
+    a.tap("新提问")
+    expect(a.l(".read-options input")).not_to_be_checked()
     a.l(".chat-input textarea").fill("再解释一下本页例子。")
     a.tap("发送问题")
     expect(a.l(".thread")).to_contain_text("普通问答正常。", timeout=60000)
     expect(a.l(".thread")).not_to_contain_text("fixture-discard")
-    assert requests == [(True, True, 7600)] * 5 + [(False, False, 900)], requests
+    assert requests == [(True, True, 7600, 12288)] * 5 + [
+        (True, False, 1300, 12288), (False, False, 900, None)
+    ], requests
     assert not a.failures, a.failures
-    print("PASS native cancel, length, EOF, safe 500, UTF8 fragments, phase-only progress, final no newline, ordinary answer")
+    print("PASS native cancel, length, EOF, safe 500, UTF8 fragments, phase-only progress, final no newline, quick reading, ordinary answer")
 
 
 if __name__ == "__main__":

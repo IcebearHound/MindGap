@@ -50,6 +50,7 @@ import { PartnerAsk } from '../partner/Ask.tsx';
 import { studyMode, plainAnswer, plainTurn } from '../study/marks.ts';
 import { untracedNumbers, withoutMarks } from '../study/facts.ts';
 import type { Scope } from '../study/packet.ts';
+import { Pace } from '../study/Pace.tsx';
 import {
   continueReading,
   generating,
@@ -344,6 +345,7 @@ export function Composer({
     [error, setError] = useState(options.previousFailure ?? ''),
     [done, setDone] = useState<string>();
   const [studyScope, readScope] = useState<Scope>();
+  const [quick, setQuick] = useState(false);
   const [hint, setHint] = useState(draft?.hint ?? !!options.hint);
   const [once, setOnce] = useState(draft?.once);
   const [retry, setRetry] = useState(options.reteach);
@@ -411,6 +413,7 @@ export function Composer({
     controller.current = null;
     setBusy(undefined);
     readScope(undefined);
+    setQuick(false);
     setQ('');
     setHint(false);
     setOnce(undefined);
@@ -463,6 +466,7 @@ export function Composer({
         note: options.note,
         checkNote: options.checkNote,
         read: allowReading ? studyScope : undefined,
+        quick: allowReading && !!studyScope && quick,
         hint,
         reteach: retry,
         material: options.material,
@@ -504,6 +508,7 @@ export function Composer({
       }
       settleQuestion(id, turn);
       readScope(undefined);
+      setQuick(false);
       setDone(turn.id);
       setQ('');
       setHint(false);
@@ -725,12 +730,13 @@ export function Composer({
                 title="这次跨页研读"
                 sub={
                   studyScope
-                    ? '本机 Ollama 会读课件、校订或导入的转写、选中内容、上一问和学习目标。长课只读选段，可能需要几分钟。'
+                    ? '本机 Ollama 会读课件、校订或导入的转写、选中内容、上一问和学习目标。长课只读选段。'
                     : '对照课件和转写，让模型在回答里标出可点击的出处。'
                 }
                 onChange={(on) => {
                   setError('');
                   readScope(on ? 'lesson' : undefined);
+                  setQuick(false);
                 }}
               />
               {studyScope &&
@@ -745,6 +751,7 @@ export function Composer({
                     }}
                   />
                 )}
+              {studyScope && <Pace quick={quick} change={setQuick} />}
             </div>
           )}
           {!q && (

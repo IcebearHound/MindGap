@@ -53,7 +53,7 @@ def prepare(a, folder):
     a.tab('AI 讲解')
 
 
-def send(a, n, notes=False):
+def send(a, n, notes=False, quick=False):
     a.l('.chat-input textarea').fill(question)
     toggle = a.l('.read-options .toggle')
     if not toggle.first.locator('input').is_checked():
@@ -61,6 +61,9 @@ def send(a, n, notes=False):
     if notes:
         toggle.last.click()
     expect(toggle.last.locator('input')).to_be_checked(checked=notes)
+    if quick:
+        a.tap('快读')
+    expect(a.b('快读' if quick else '细读')).to_have_attribute('aria-pressed', 'true')
     a.shot(f'scope-{n}')
     a.tap('发送问题')
     expect(a.l('.ai-wait')).to_contain_text('课堂原文', timeout=105000)
@@ -68,6 +71,7 @@ def send(a, n, notes=False):
     item = a.page.evaluate("inbox.at(-1).data")
     assert item['model'] == 'test:local' and item['reading'] and (note in item['question']) == notes
     assert question in item['question']
+    assert item.get('quick', False) == quick
     m = re.search(r'^\[E(\d+)\] P2课件：.*' + re.escape(second), item['question'], re.M)
     assert m, item['question']
     a.page.evaluate("inbox.at(-1).stage('reading')")
@@ -82,13 +86,13 @@ def run(a):
     a.page.evaluate("inbox[0].stage('writing'); inbox[0].finish('上次回答，不能保存。')")
     expect(a.l('.chat-input textarea')).to_have_value(question)
     expect(a.l('.answer-head')).to_have_count(0)
-    k = send(a, 2, True)
+    k = send(a, 2, notes=True, quick=True)
     a.page.evaluate("inbox.at(-1).stage('writing')")
     expect(a.l('.ai-wait')).to_contain_text('正在撰写')
     a.shot('writing')
     raw = f'**改用绿色**。[E{k}]\n周四下午 17:30 截止。[E99]\n\n12 + 2 = 15 cm [E{k}]\n另加 88 mm。'
     a.page.evaluate("v=>inbox.at(-1).finish(v)", raw)
-    expect(a.l('.answer-head')).to_contain_text('模型生成 · 研读')
+    expect(a.l('.answer-head')).to_contain_text('模型生成 · 研读 · 快读')
     body = a.l('.study-answer')
     expect(body).to_contain_text('待核对')
     expect(body).not_to_contain_text('17:30')
@@ -111,6 +115,7 @@ def run(a):
     expect(a.top.locator('.read-options input')).to_have_count(1)
     expect(a.top.locator('.read-options input')).not_to_be_checked()
     a.top.locator('.read-options .toggle').first.click()
+    expect(a.b('细读', a.top)).to_have_attribute('aria-pressed', 'true')
     a.tap('生成讲解', a.top)
     expect(a.top.locator('.ai-wait')).to_contain_text('课堂原文', timeout=105000)
     q = a.page.evaluate("inbox.at(-1).data.question")

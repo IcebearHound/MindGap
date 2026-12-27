@@ -9,9 +9,16 @@ export async function readLocal(
   book: Pick<Packet, 'text' | 'partial'>,
   signal: AbortSignal,
   progress?: (stage: 'reading' | 'writing') => void,
+  quick = false,
 ) {
   const payload = readingPrompt(input, book);
-  const raw = await call<string>('chat', { model, reading: true, ...payload }, 345000, signal, progress);
+  const raw = await call<string>(
+    'chat',
+    { model, reading: true, ...(quick && { quick }), ...payload },
+    345000,
+    signal,
+    progress,
+  );
   signal.throwIfAborted();
   if (typeof raw !== 'string' || raw.length > 24000 || !raw.trim())
     throw Error('没有收到完整的研读结果。请缩小问题后再试。');

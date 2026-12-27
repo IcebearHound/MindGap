@@ -7,6 +7,7 @@ import { useData } from '../core/vault.ts';
 import { inFlight, useLink, type Inbox } from '../link/session.ts';
 import { readAnswer } from '../study/marks.ts';
 import { draftBrief } from '../study/partner.ts';
+import { Pace } from '../study/Pace.tsx';
 import {
   Badge,
   Btn,
@@ -69,6 +70,7 @@ export function Reply({ item, invitation }: { item: Inbox; invitation: Invitatio
   const [text, edit] = useState('');
   const [error, problem] = useState('');
   const [drafting, setDrafting] = useState(false);
+  const [quick, setQuick] = useState(false);
   const active = useRef<AbortController | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   useDismissGuard(
@@ -106,7 +108,7 @@ export function Reply({ item, invitation }: { item: Inbox; invitation: Invitatio
     // Clearing, discarding or reopening a draft must never strip it.
     review.model = true;
     try {
-      const result = await draftBrief(brief, ctl.signal);
+      const result = await draftBrief(brief, ctl.signal, quick);
       ctl.signal.throwIfAborted();
       if (!result.trim() || result.length > maxAnswer) throw Error('模型草稿为空或过长，请改用手写答复。');
       edit(result.trim());
@@ -168,6 +170,7 @@ export function Reply({ item, invitation }: { item: Inbox; invitation: Invitatio
       {review.model && <small className="sub">本题已请求本机模型。手动修改后也会标注模型参与。</small>}
       {busy && <ErrorLine message={recording} />}
       <ErrorLine message={error} />
+      {local && !busy && !drafting && !text && <Pace quick={quick} change={setQuick} />}
       {drafting ? (
         <div className="partner-foot">
           <span className="ai-wait" role="status">

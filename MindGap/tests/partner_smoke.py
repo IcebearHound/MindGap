@@ -225,10 +225,12 @@ def run(a, b):
     assert b.p.evaluate("cancelledChats[0]===pendingChats[0].id")
     b.p.evaluate("pendingChats[0].reply('迟到的模型结果')")
     expect(b.dlg.locator("textarea")).to_have_value("")
+    assert b.p.evaluate("!pendingChats[0].data.quick")
+    b.click("快读")
     b.click("用本机模型起草")
     assert b.p.evaluate("""() => {
-      const {model,question,reading}=pendingChats[1].data;
-      return model==='fixture:tiny' && reading && question.includes('[E2]') &&
+      const {model,question,reading,quick}=pendingChats[1].data;
+      return model==='fixture:tiny' && reading && quick && question.includes('[E2]') &&
         !question.includes('私人姓名') && !question.includes('绝不发出的目标');
     }""")
     b.p.evaluate("pendingChats[1].reply('草稿 [E1]')")

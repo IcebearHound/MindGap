@@ -45,6 +45,7 @@ export type Prompt = {
   note?: string;
   checkNote?: boolean;
   read?: Scope;
+  quick?: boolean;
   hint?: boolean;
   reteach?: Reteach;
   material?: string;
@@ -348,6 +349,7 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
             running,
             (name) =>
               stage(name === 'reading' ? '本机模型正在对照课堂材料' : '正在撰写讲解，完成后核对出处编号'),
+            params.quick,
           );
         }
         stage('正在等待本机 Ollama 回复');
@@ -361,7 +363,14 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
       const linked = readAnswer(generated, book.evidence);
       answer = linked.answer;
       refs = linked.refs;
-      mode = ['模型生成', '研读', book.partial && '选段', linked.unknown && '部分编号无效', mode]
+      mode = [
+        '模型生成',
+        '研读',
+        params.quick && '快读',
+        book.partial && '选段',
+        linked.unknown && '部分编号无效',
+        mode,
+      ]
         .filter(Boolean)
         .join(' · ');
     } else {

@@ -143,14 +143,15 @@ internal static class LocalTutor
         // Extra context is an explicit, per-question choice. Keep the original
         // request contract for ordinary questions, diary entries and supplements.
         bool reading = data.TryGetProperty("reading",out var option) && option.ValueKind==JsonValueKind.True;
+        bool quick = reading && data.TryGetProperty("quick",out var pace) && pace.ValueKind==JsonValueKind.True;
         using var call=CancellationTokenSource.CreateLinkedTokenSource(token);
         call.CancelAfter(TimeSpan.FromSeconds(reading?330:100));
-        object? think=await Thinking(model,reading,call.Token);
+        object? think=await Thinking(model,reading && !quick,call.Token);
         bool deep=think is true or string;
         var payload=new Dictionary<string,object> {
             ["model"]=model, ["messages"]=messages, ["stream"]=reading,
             ["options"]=reading
-                ? new { temperature=0.35, num_ctx=deep?12288:8192, num_predict=deep?7600:1300, seed=1, presence_penalty=0.4 }
+                ? new { temperature=0.35, num_ctx=(quick || deep)?12288:8192, num_predict=deep?7600:1300, seed=1, presence_penalty=0.4 }
                 : new { temperature=0.3, num_predict=900 }
         };
         if(think!=null)payload["think"]=think;

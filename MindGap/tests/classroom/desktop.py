@@ -93,7 +93,7 @@ class Native(App):
         self.l(".cover-title").wait_for()
 
 
-def reading(a, ui):
+def reading(a, ui, quick=False):
     """Use exactly the available options; don't override a hint-only task."""
     toggles = ui.locator(".read-options .toggle")
     if not toggles.count():
@@ -103,6 +103,9 @@ def reading(a, ui):
     if toggles.count() == 2 and not toggles.last.locator("input").is_checked():
         toggles.last.click()
     expect(toggles.first.locator("input")).to_be_checked()
+    if quick:
+        a.tap("快读", ui)
+        expect(a.b("快读", ui)).to_have_attribute("aria-pressed", "true")
 
 
 def replay(args):
@@ -111,6 +114,11 @@ def replay(args):
     out.mkdir(exist_ok=False, parents=True)
     result = dict(build=args.build, started=now(), client="Windows", model=MODEL,
                   reading="when available; include text notes", materials=[], cases=[])
+    if args.quick:
+        result["pace"] = "quick"
+
+    def select_reading(app, ui):
+        reading(app, ui, args.quick)
 
     def save():
         (out / "observed.json").write_text(
@@ -137,7 +145,7 @@ def replay(args):
                 save()
                 for item in info["cases"]:
                     if item["material"] == m["id"]:
-                        ask(a, item, result["cases"], save, reading)
+                        ask(a, item, result["cases"], save, select_reading)
                         assert not a.failures, a.failures
         except Exception as err:
             shot(a, "failed")
@@ -162,4 +170,5 @@ if __name__ == "__main__":
     cli.add_argument("--source", type=Path, default=base / "studio-field")
     cli.add_argument("--out", type=Path, required=True)
     cli.add_argument("--only")
+    cli.add_argument("--quick", action="store_true", help="Select 快读 for this question when available")
     replay(cli.parse_args())

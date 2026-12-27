@@ -48,12 +48,19 @@ export async function prepareBrief(
 
 // Only a deliberate action by the recipient can come here. Construct the
 // instructions locally, without reading any of this device's lessons.
-export async function draftBrief(brief: Brief, signal: AbortSignal): Promise<string> {
+export async function draftBrief(brief: Brief, signal: AbortSignal, quick = false): Promise<string> {
   signal.throwIfAborted();
   const model = data().prefs.model;
   if (platform !== 'windows' || !model || model === '@qwen')
     throw Error('请先在这台电脑的讲解引擎中选择本机 Ollama 模型。');
   if (brief.style === '启发' || asksForHint(brief.question)) throw Error('本题只要提示，请手写回复。');
   const { page, title, question, style, depth, level, text, partial } = brief;
-  return readLocal(model, { page, title, question, style, depth, level }, { text, partial }, signal);
+  return readLocal(
+    model,
+    { page, title, question, style, depth, level },
+    { text, partial },
+    signal,
+    undefined,
+    quick,
+  );
 }
