@@ -8,15 +8,17 @@ import re
 from playwright.sync_api import sync_playwright
 
 
-def predict(root, port, destination):
+def predict(root, port, destination, *, hints=False):
     destination.mkdir(parents=True, exist_ok=True)
     targets = [destination / "predictions.json", destination / "baseline.json"]
+    if hints:
+        targets.append(destination / "hints.json")
     if any(path.exists() for path in targets):
         raise FileExistsError("A prediction file already exists. Use a new evaluation directory.")
     inputs = json.loads((root / "inputs.json").read_text("utf-8"))
     assert isinstance(inputs, list) and inputs and len(inputs) == len(set(inputs))
     assert all(Path(name).name == name and name.lower().endswith(".jpg") for name in inputs)
-    results = [{}, {}]
+    results = [{} for _ in targets]
     origin = f"http://127.0.0.1:{port}/"
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True)
@@ -27,9 +29,10 @@ def predict(root, port, destination):
         page.route(origin + "board-probe", lambda r: r.fulfill(content_type="text/html", body="<title>Probe</title>"))
         page.goto(origin + "board-probe")
         version = browser.version
-        page.evaluate("""async () => {
+        page.evaluate("""async withHints => {
             const {boardFrame} = await import('/src/photo/board.ts');
             const {suggestFrame} = await import('/src/photo/autoFrame.ts');
+            const editor = withHints ? await import('/src/photo/tapFrame.ts') : null;
             const normalize = p => {
               if (p === 'several' || p === 'unclear') return p;
               if (!Array.isArray(p) || p.length !== 4) throw Error('Missing prediction');
@@ -43,15 +46,18 @@ def predict(root, port, destination):
               const image = await createImageBitmap(new Blob([data], {type:'image/jpeg'}),
                                                     {imageOrientation:'from-image'});
               try {
-                return [normalize(boardFrame(image)),normalize(suggestFrame(image,0))];
+                const auto = normalize(boardFrame(image));
+                const pair = [auto, normalize(suggestFrame(image,0))];
+                if (editor) pair.push(Array.isArray(auto) ? [] : editor.editorHints(image).map(normalize));
+                return pair;
               } finally { image.close(); }
             };
-        }""")
+        }""", hints)
         for name in inputs:
             content = (root / "images" / name).read_bytes()
             assert content[:2] == bytes([255, 216])
             pair = page.evaluate("x => window.predict(x)", b64encode(content).decode())
-            assert len(pair) == 2
+            assert len(pair) == len(targets)
             for out, row in zip(results, pair):
                 out[name] = row
         browser.close()
@@ -67,5 +73,6 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=4177)
     parser.add_argument("--input", type=Path, help="directory with inputs.json and images/ (defaults to --output)")
     parser.add_argument("--output", type=Path, required=True, help="new predictions; existing files are never replaced")
+    parser.add_argument("--hints", action="store_true", help="also record explicit choices after abstention")
     args = parser.parse_args()
-    predict(args.input or args.output, args.port, args.output)
+    predict(args.input or args.output, args.port, args.output, hints=args.hints)

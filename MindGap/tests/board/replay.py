@@ -1,6 +1,7 @@
 """Recompute every archived report without photos, network access or third-party code."""
 from pathlib import Path
 from score import read, score
+from hints import report as choice_report
 
 ROOT = Path(__file__).resolve().parent
 
@@ -26,6 +27,9 @@ def replay(folder, models):
 
 
 if __name__ == "__main__":
-    replay(ROOT / "field", ["baseline", "v1", "predictions", "v3"])
-    replay(ROOT / "real", ["baseline", "predictions", "v3"])
-    replay(ROOT / "final", ["baseline", "predictions"])
+    replay(ROOT / "field", ["baseline", "v1", "predictions", "v3", "v4"])
+    replay(ROOT / "real", ["baseline", "predictions", "v3", "v4"])
+    replay(ROOT / "final", ["baseline", "predictions", "v4"])
+    for group in ("field", "real", "final"):
+        dataset = ROOT / group
+        print(group, choice_report(dataset, dataset, "v4"))
