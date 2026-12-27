@@ -49,6 +49,7 @@ public final class StudyActivity extends Activity {
 
     boolean canInstallUpdate() { return ready && resumed && !writing && !selectingFile; }
     private BlePeripheral ble;
+    private final ModelService models = new ModelService(this);
     private boolean selectingFile, protectingTransfer;
     private long nextTransferPick;
     private boolean ready, resumed, dark;
@@ -257,6 +258,7 @@ public final class StudyActivity extends Activity {
     @Override protected void onDestroy() {
         ready = false;
         updates.close();
+        models.close();
         finishTransferPicker();
         if (ble != null) ble.close("已离开知隙。");
         if (files != null) files.close();
@@ -318,6 +320,23 @@ public final class StudyActivity extends Activity {
         if (web == null || !LocalContent.PAGE.equals(web.getUrl())) return;
         try {
             switch (op) {
+                case "ai.targets":
+                    reply(id, PhoneAi.targets(this));
+                    return;
+                case "ai.handoff":
+                    if (!resumed || !ready) {
+                        fail(id, "请回到知隙再选择应用。");
+                        return;
+                    }
+                    PhoneAi.handoff(this, id, data);
+                    return;
+                case "model.post":
+                    models.post(id, data);
+                    return;
+                case "model.cancel":
+                    models.cancel(data.getString("request"));
+                    reply(id, json());
+                    return;
                 case "state":
                     writing = data.optBoolean("writing", false);
                     boolean next = data.getBoolean("dark");

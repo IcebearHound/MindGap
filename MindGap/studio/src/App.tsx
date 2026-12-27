@@ -64,6 +64,7 @@ import {
   Empty,
 } from './ui/common.tsx';
 import { ask } from './ui/Chat.tsx';
+import { phoneReplyOption } from './study/PhoneAi.tsx';
 import { noteEditor, photoNote } from './ui/Notes.tsx';
 import { importAudio, quickStart, importCourse, importCues, newClass, startASR } from './ui/Resources.tsx';
 import Today from './screens/Today.tsx';
@@ -567,6 +568,7 @@ async function receive(incoming: ImportData) {
       '收到分享的文字',
       <div>
         <p className="box clamp">{incoming.text}</p>
+        {isAndroid && phoneReplyOption(incoming.text)}
         {incoming.text.trim() && incoming.text.trim().length <= 1800 && (
           <Row
             icon={Sparkles}

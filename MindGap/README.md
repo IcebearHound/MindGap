@@ -22,6 +22,10 @@
 
 **电脑先看题，手机核对原话。** Windows 可选择已运行的本机 Ollama，或配置另行提供的[本机研读包](tools/reading-kit/README.md)。在「AI 讲解」开启[这次跨页研读](docs/GENERATION.md)。查原话可选「快读」，多步题保留「细读」。需要几分钟时可以收起等待，也能中途改用课堂导学。手机通过[请对方看题](docs/PARTNER.md)发送审核过的选段，电脑写好、核对后再发回。点答复里的时间、页码，回原文检查结论。
 
+**直接问手机里的 AI。** 安卓「AI 讲解 → [问手机 AI](docs/MODEL-SERVICE.md)」可把本题分享给同一台手机上的 ChatGPT、DeepSeek 等应用，再把回答分享或粘贴回来保存。不需要电脑或 API Key。
+
+**想让答复自动回到知隙？** Android 和 Windows 可接入 [LLM API 或 MCP](docs/MODEL-SERVICE.md)。Windows 还能「一键连接 Codex」。选段逐题确认，普通发送仍用本机引擎。
+
 ### 检查更新
 
 从 0.10.0 开始，手机和 Windows 在「学习画像 → [版本与更新](docs/UPDATES.md)」中检查和下载。核对摘要、下载大小后再更新。可跳过一版，也可关闭自动检查。

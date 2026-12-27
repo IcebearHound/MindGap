@@ -61,10 +61,24 @@ test('专用文件仅认固定文件名、MIME、通道、大小和类型；拒�
   }
 });
 
+test('逐题允许 Codex 时，邀请和答复都保留明确标记，不改变普通邀请', async () => {
+  const approved: Question = {
+    ...question,
+    brief: { ...question.brief, text: '[E1] P1课件：位移有方向。', allowCodex: true },
+  };
+  const draft: Answer = { ...answer, answer: '位移有方向。[E1]', codex: true };
+  for (const packet of [approved, draft, question, answer]) {
+    const file = makeFile(packet);
+    assert.deepEqual(await readFile(offer(file), file), packet);
+  }
+});
+
 test('收发两侧严格校验：不允许额外配置、画像字段、伪造来源、空值和编号缺口', async () => {
   const badBriefs = [
     { goal: '保密' },
     { model: '指定模型' },
+    { allowCodex: 'true' },
+    { allowCodex: true }, // this fixture contains a personal note
     { system: '自定义指令' },
     { style: '覆盖' },
     { depth: '' },
@@ -93,6 +107,7 @@ test('收发两侧严格校验：不允许额外配置、画像字段、伪造�
     { ...answer, refs: [] },
     { ...answer, answer: '\n' },
     { ...answer, model: undefined },
+    { ...answer, model: false, codex: true },
     { ...answer, answer: '字'.repeat(24001) },
     { ...answer, replyTo: 'bad' },
   ]) {

@@ -47,6 +47,7 @@ import { openLesson, openMap } from '../core/open.ts';
 import { exportText } from '../core/native.ts';
 import { Rich, SourceRow } from './Rich.tsx';
 import { PartnerAsk } from '../partner/Ask.tsx';
+import { ServiceButton } from '../study/ServicePanel.tsx';
 import { studyMode, plainAnswer, plainTurn } from '../study/marks.ts';
 import { untracedNumbers, withoutMarks } from '../study/facts.ts';
 import type { Scope } from '../study/packet.ts';
@@ -423,6 +424,14 @@ export function Composer({
     if (inline) drafts.delete(slide);
     else close(layer);
   }
+  function answered(id: string) {
+    readScope(undefined);
+    setQuick(false);
+    setDone(id);
+    setQ('');
+    setHint(false);
+    setOnce(undefined);
+  }
   const runTask = () => generate(false);
   async function generate(guideOnly: boolean) {
     if (busy || controller.current || !live.current) return;
@@ -509,12 +518,7 @@ export function Composer({
         return;
       }
       settleQuestion(id, turn);
-      readScope(undefined);
-      setQuick(false);
-      setDone(turn.id);
-      setQ('');
-      setHint(false);
-      setOnce(undefined);
+      answered(turn.id);
       if (warning) toast(warning, 'info');
     } catch (e) {
       if (!active()) return;
@@ -706,7 +710,7 @@ export function Composer({
                   void runTask();
               }}
             />
-            <div className="between">
+            <div className="between chat-buttons">
               <button
                 type="button"
                 className={'hint-btn ' + (hint ? 'on' : '')}
@@ -716,6 +720,24 @@ export function Composer({
                 <Lightbulb size={15} />
                 {hint ? '只给提示' : '提示模式'}
               </button>
+              {!onlyHint && !task && !options.checkNote && !options.material && (
+                <ServiceButton
+                  prepare={() => {
+                    const lesson = getLesson(id);
+                    const p = currentPlace(lesson);
+                    const time = options.time ?? (p.page === page ? p.time : timeline(lesson)[page].start);
+                    return {
+                      lesson,
+                      page,
+                      time,
+                      question,
+                      profile,
+                      parentId: options.parentId,
+                      onAnswer: answered,
+                    };
+                  }}
+                />
+              )}
               <button type="button" className="send" onClick={runTask} title="发送问题" aria-label="发送问题">
                 {compact && !q.trim() && <span>{onlyHint ? '给我提示' : '讲解本页'}</span>}
                 <ArrowUp size={21} />

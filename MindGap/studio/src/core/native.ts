@@ -66,9 +66,15 @@ export function call<T = unknown>(
     waiting.delete(id);
     clearTimeout(pending.timer);
     pending.reject(reason);
-    if (desktop && op === 'chat') {
+    if ((desktop && ['chat', 'codex.ask', 'codex.status'].includes(op)) || op === 'model.post') {
       try {
-        desktop.postMessage({ id: uid(), op: 'chat.cancel', data: { request: id } });
+        const message = {
+          id: uid(),
+          op: op === 'chat' ? 'chat.cancel' : 'model.cancel',
+          data: { request: id },
+        };
+        if (android) android.postMessage(JSON.stringify(message));
+        else desktop!.postMessage(message);
       } catch {
         // Closing or older hosts may not accept cancellation. Ignore any late reply.
       }
