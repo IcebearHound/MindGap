@@ -23,15 +23,16 @@ import type { Reply, Request } from './decode.ts';
 import './photo.css';
 
 type Props = { file: Blob; start?: Quad | false } & (
-  | { boardOnly?: false; onUse: (result: File) => void | Promise<void> }
-  | { boardOnly: true; onUse: (result: File, points: Quad) => void | Promise<void> }
+  | { boardOnly?: false; onRetake?: never; onUse: (result: File) => void | Promise<void> }
+  | { boardOnly: true; onRetake?: () => void; onUse: (result: File, points: Quad) => void | Promise<void> }
 );
 type Source = { image: ImageBitmap; size: Size; hints: Quad[] };
 type Result = { photo: Blob; size: Size; url: string; points?: Quad };
 const initial = { ratio: 'auto' as Ratio, enhance: false };
 
-export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
+export function PhotoCrop({ file, start, boardOnly, onUse, onRetake }: Props) {
   const id = useLayer();
+  const dismiss = () => (onRetake ? onRetake() : id && close(id));
   const worker = useRef<Worker | null>(null);
   const [source, setSource] = useState<Source>();
   const [turn, setTurn] = useState(0);
@@ -178,7 +179,8 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
         const quad = original(preview.points, turn);
         await onUse(result, [...quad.slice(turn), ...quad.slice(0, turn)] as Quad);
       } else await onUse(result);
-      if (id) close(id);
+      // An embedded selection returns to the send preview in the same sheet.
+      if (id && !onRetake) close(id);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : '未能采用这张照片，请重试。');
     } finally {
@@ -191,7 +193,7 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
         {message ? (
           <>
             <ErrorLine message={message} />
-            <Btn onClick={() => id && close(id)}>{boardOnly ? '返回' : '返回原图'}</Btn>
+            <Btn onClick={dismiss}>{onRetake ? '重新选图' : boardOnly ? '返回' : '返回原图'}</Btn>
           </>
         ) : (
           <>
@@ -291,8 +293,7 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
           </div>
           <div className="pc-tip" role="status">
             {hints.length
-              ? (notice || (hints.length > 1 ? '有多个边框。' : '边框待确认。')) +
-                '点要保留的虚线框，或拖动四角。'
+              ? notice + '点虚线框或编号，也可拖动四角。'
               : notice ||
                 (drawing
                   ? '沿对角线拖出选框，松手后可微调四角。'
@@ -302,8 +303,8 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
           </div>
           <ErrorLine message={message} />
           <div className="between pc-actions">
-            <Btn tone="quiet" onClick={() => id && close(id)}>
-              取消
+            <Btn tone="quiet" onClick={dismiss}>
+              {onRetake ? '重新选图' : '取消'}
             </Btn>
             <Btn tone="accent" spin={busy} disabled={!!unselected} onClick={() => render()}>
               {busy ? '正在矫正' : '预览矫正'}

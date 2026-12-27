@@ -128,20 +128,12 @@ function Review({
   const [loaded, setLoaded] = useState<string>();
   const [broken, setBroken] = useState<string>();
   const ready = !!preview && loaded === preview.url && broken !== preview.url;
+  function accept(next: File, points: Quad) {
+    if (!cropped(points)) throw Error('选区接近全图，请缩小到板面范围。');
+    setManual({ file: next, points });
+  }
   function adjust() {
-    sheet(
-      '调整板面',
-      <PhotoCrop
-        boardOnly
-        file={file}
-        start={board?.points ?? false}
-        onUse={(next, points) => {
-          if (!cropped(points)) throw Error('选区接近全图，请缩小到板面范围。');
-          setManual({ file: next, points });
-        }}
-      />,
-      'l',
-    );
+    sheet('调整板面', <PhotoCrop boardOnly file={file} start={board?.points ?? false} onUse={accept} />, 'l');
   }
   function confirm() {
     if (busy || !ready || !board || board.file === file || ui().layers.at(-1)?.id !== id) return;
@@ -157,20 +149,17 @@ function Review({
         <LoaderCircle size={20} className="spin" /> 正在本机框选板面…
       </div>
     );
+  // Ambiguous is a choice, not a failure. Open on the candidate outlines
+  // directly. Expiring an invitation unmounts the selector with the review.
+  if (result && result.state !== 'failed' && !board)
+    return <PhotoCrop boardOnly file={file} start={false} onRetake={reset} onUse={accept} />;
   if (!board || !preview || broken === preview.url)
     return (
       <>
-        <Callout tone="peach">
-          {result?.state === 'failed' || broken || preview === null
-            ? '无法生成板面预览，请换张照片。'
-            : result?.state === 'several'
-              ? '画面中有多个边框，请手动选定一块板面。'
-              : '没找到清晰的板面，请手动框选。'}
-          照片未发送。
-        </Callout>
+        <Callout tone="peach">无法生成板面预览，照片未发送。请重新选图。</Callout>
         <div className="peer-start">
           <Btn onClick={reset}>重新选图</Btn>
-          {result?.state !== 'failed' && (
+          {board && (
             <Btn icon={Crop} tone="accent" onClick={adjust}>
               手动框选
             </Btn>
