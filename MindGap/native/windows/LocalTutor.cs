@@ -55,6 +55,14 @@ internal static class LocalTutor
     }
 
     const string Failure="本地模型未能完成任务。请检查模型状态或切换到端侧导学。";
+    static void CheckResponse(HttpResponseMessage reply)
+    {
+        if(reply.IsSuccessStatusCode)return;
+        // Never forward raw server diagnostics, file names or request bodies.
+        throw new InvalidOperationException((int)reply.StatusCode>=500
+            ? "Ollama 已响应，但未能完成推理。请留出可用内存，检查模型所在路径是否含中文或特殊字符。"
+            : Failure);
+    }
     const string Incomplete="研读结果不完整。请缩小问题或切换到端侧导学。";
     const int MaxContent=24000;
 
@@ -65,7 +73,7 @@ internal static class LocalTutor
     {
         using var req=new HttpRequestMessage(HttpMethod.Post,"chat"){Content=JsonContent.Create(payload)};
         using var reply=await Client.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false);
-        if(!reply.IsSuccessStatusCode)throw new InvalidOperationException(Failure);
+        CheckResponse(reply);
         using var body=await reply.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
         var answer=new StringBuilder();
         var bytes=new byte[256*1024];
@@ -153,7 +161,7 @@ internal static class LocalTutor
             {throw new InvalidOperationException(Incomplete);}
         }
         using var reply=await Client.PostAsJsonAsync("chat",payload,call.Token);
-        if(!reply.IsSuccessStatusCode)throw new InvalidOperationException(Failure);
+        CheckResponse(reply);
         var result=await reply.Content.ReadFromJsonAsync<JsonObject>(cancellationToken:call.Token);
         return Answer(result?["message"]?["content"]?.GetValue<string>());
     }

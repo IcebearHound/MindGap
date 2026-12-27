@@ -118,15 +118,30 @@ def expand(panel):
         s.first.click()
 
 
-def ask(a, case, answers, save):
+def ask(a, case, answers, save, configure=None):
     id = case["id"]
     q = case["question"]
     parent = case.get("followUpTo")
+    def failed(reason, elapsed=0):
+        answers.append(dict(id=id, page=case["page"], question=q, mode="未生成",
+                            answer="", visible=reason, seconds=elapsed, citations=[], failed=True))
+        save()
+        shot(a, id + "-none")
+        print(id, "captured", "no answer", elapsed, flush=True)
+        if a.l("dialog[open]").count() and a.top.locator(".chat-input textarea").count():
+            a.top.locator(".chat-input textarea").first.fill("")
+        no_dialog(a)
+
     if parent:
         prev = next(x for x in answers if x["id"] == parent)
+        if prev.get("failed"):
+            failed("上一问未生成，无法继续该分支")
+            return
         panel = open_parent(a, prev)
-        a.tap("追问", panel)
+        a.tap("追问" if a.b("追问", panel).count() else "再问原题", panel)
         a.top.locator("textarea").first.fill(q)
+        if configure:
+            configure(a, a.top)
         t = time.monotonic()
         a.tap("生成讲解", a.top)
         panel = a.top
@@ -137,15 +152,29 @@ def ask(a, case, answers, save):
         if a.b("新提问").is_visible():
             a.tap("新提问")
         a.l(".chat-input textarea").fill(q)
+        if configure:
+            configure(a, a.page)
         t = time.monotonic()
         a.tap("发送问题")
         panel = a.l(".thread")
+    if configure:
+        failure = (a.top if parent else a.page).locator(".composer .error-line:visible")
+        panel.locator(".answer-head").or_(failure).first.wait_for(timeout=490000)
+        if failure.count() and not panel.locator(".answer-head").count():
+            failed(failure.first.inner_text(), round(time.monotonic()-t, 2))
+            # Discard only this synthetic draft if the screen retained it.
+            if not parent and a.l(".chat-input textarea").count():
+                a.l(".chat-input textarea").first.fill("")
+            return
     expect(panel.locator(".answer-head")).to_be_visible(timeout=190000)
     took = round(time.monotonic() - t, 2)
     expect(panel.locator(".prompt-box")).to_have_text(q)
     expand(panel)
     label = panel.locator(".answer-head").inner_text()
     answer = "\n".join(panel.locator(".rich.live").all_inner_texts())
+    if panel.locator(".study-answer").count():
+        # Preserve the actual paragraph flow and all inline reference labels.
+        answer = panel.locator(".study-answer").inner_text()
     cites = panel.locator(".citations .cite")
     rec = dict(
         id=id,
