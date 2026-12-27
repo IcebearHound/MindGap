@@ -39,6 +39,12 @@ def check(browser, width, height, args):
         pic("moment")
     expect(p.locator("#materials")).to_contain_text("带上录音和字幕")
     expect(p.locator("#materials")).to_contain_text("回到提问")
+    case = p.locator("#projection")
+    expect(case).to_contain_text("对齐讲解")
+    expect(case.locator("img")).to_have_js_property("naturalWidth", 390)
+    case.evaluate("e=>e.scrollIntoView({block:'center'})")
+    if width in (1366, 390):
+        pic("projection")
     experiment = p.locator(".chance")
     expect(experiment.locator("strong:visible")).to_have_text("18 ÷ (18 + 12) = 60%")
     experiment.get_by_text("已知下雨", exact=True).click()
@@ -122,9 +128,9 @@ def check(browser, width, height, args):
         p.locator(".shell > .more").last.evaluate("e => e.scrollIntoView({block:'center'})")
         pic("sources")
         with tempfile.TemporaryDirectory() as folder:
-            expect(p.locator("a[download]")).to_have_count(16)
+            expect(p.locator("a[download]")).to_have_count(18)
             files = set()
-            for i in range(16):
+            for i in range(18):
                 with p.expect_download(timeout=12000) as d:
                     p.locator("a[download]").nth(i).click()
                 file = d.value
@@ -133,7 +139,7 @@ def check(browser, width, height, args):
                 file.save_as(dest)
                 files.add(file.suggested_filename)
                 assert dest.read_bytes() == (args.release / "演示材料" / file.suggested_filename).read_bytes()
-            assert len(files) == 16 and "概率论课堂.md" in files
+            assert len(files) == 18 and {"概率论课堂.md","缓冲区·图解.pdf","投影局部.png"} <= files
             assert {"缓冲区.md", "缓冲区.srt", "采访收音.md", "采访收音.srt"} <= files
             assert {"剪辑入门.md", "看展须知.md", "行前说明.srt", "导视走查.md", "口述展签.md", "校时练习·越往后越慢.srt"} <= files
         # Decode the pixels of the static public QR, not its neighbouring link.
@@ -148,7 +154,7 @@ def check(browser, width, height, args):
             return module.exports(ctx.getImageData(0,0,c.width,c.height).data, c.width, c.height).data;
         }""")
         assert decoded == "https://icebearhound.github.io/MindGap/"
-        print("PASS all 16 downloads byte-for-byte and QR target")
+        print("PASS all 18 downloads byte-for-byte and QR target")
     p.locator('footer a[href="#top"]').click()
     assert p.evaluate("scrollY") < 1
     assert not errors, errors

@@ -1,14 +1,18 @@
-# 知隙客户端 · 0.9.9
+# 知隙客户端 · 0.10.0
 
 [开始使用](../README.md) · [网页体验](https://icebearhound.github.io/MindGap/) · [互传与同步](docs/CONNECT.md) · [制作离线使用指南](tools/guide/README.md)
 
 ## 安装
 
-- **电脑**：Windows 10 1809 或更新版本、x64、Microsoft Edge WebView2 Evergreen。运行 `MindGap-Windows-x64-0.9.9-Setup.exe`，或完整解压同版 ZIP 后启动 `MindGap.exe`。体验版未做发行代码签名。两种启动方式默认共用 `%LOCALAPPDATA%\MindGap\Study`；若需独立资料库，在可写目录用 `MindGap.exe --portable`，不要转发含有 `MindGapData` 的文件夹。
+从 [GitHub Releases](https://github.com/IcebearHound/MindGap/releases/latest) 下载最新版。仓库为私有，需先登录有访问权限的账号。只想试用可以直接打开公开网页。
+
+- **电脑**：Windows 10 1809 或更新版本、x64、Microsoft Edge WebView2 Evergreen。运行 `MindGap-Windows-x64-0.10.0-Setup.exe`，或完整解压同版 ZIP 后启动 `MindGap.exe`。体验版未做发行代码签名。两种启动方式默认共用 `%LOCALAPPDATA%\MindGap\Study`；若需独立资料库，在可写目录用 `MindGap.exe --portable`，不要转发含有 `MindGapData` 的文件夹。
 - **手机**：[Android 9+，WebView 110+](docs/ANDROID.md)。测试 APK 使用项目本地开发签名。换签名、卸载或清空应用前，先在「资料接力」导出可恢复的完整备份。
 - **网页**：首次联网打开 [GitHub Pages](https://icebearhound.github.io/MindGap/)。想完整离线使用，在「学习画像 → 安装与离线使用」提前下载离线包；安装和下载是两步。[离线与更新](docs/WEB.md)
 
 **在手机上听课。** 课件、笔记、转写和 AI 讲解在上方切换。左右滑动课件翻页，录音或闭卷复习期间请用翻页键。点底部「记一笔」保存当前页和时间。[手机操作](docs/ANDROID.md#单手记课)
+
+**课后补照片。** 在「笔记 → 补照片」打开相册。用[按画面找页](docs/PHOTO-PAGES.md)找投影所在的课件页，确认后再选一句讲解。手机里没有素材？从头像的「使用指南」试试半张投影。
 
 **听漏了一句？** 上课点「没跟上」，从首页的「继续解惑」打开原问题，在笔记里点「[回看这一刻](docs/MOMENT.md)」。看录音前后的课件、转写和照片，想从那里继续再点「打开课堂」。先[试录并回听](docs/RECORDING.md)，页码不对时可[校正课件与录音](docs/ANCHOR-EDITOR.md)。
 
@@ -16,7 +20,7 @@
 
 **电脑先看题，手机核对原话。** Windows 可选择已运行的本机 Ollama，或配置另行提供的[本机研读包](tools/reading-kit/README.md)。在「AI 讲解」开启[这次跨页研读](docs/GENERATION.md)。查原话可选「快读」，多步题保留「细读」。需要几分钟时可以收起等待，也能中途改用课堂导学。手机通过[请对方看题](docs/PARTNER.md)发送审核过的选段，电脑写好、核对后再发回。点答复里的时间、页码，回原文检查结论。
 
-### 从 0.9.0–0.9.8 升级
+### 从 0.9.0–0.9.9 升级
 
 先在「资料接力」备份，确认录音已保存后再关闭程序。Windows 安装版使用新安装包覆盖原安装目录；解压版请解压到新目录。使用 `--portable` 时，先复制旧目录下的 `MindGapData` 到新目录，再以相同参数启动。Android 使用同一签名的新 APK 直接更新，不要先卸载。网页版保存改动后，从「学习画像 → 安装与离线使用」检查更新。若曾下载过离线包，请在新版本中确认离线状态。
 
@@ -65,6 +69,8 @@ npm run preview
 ```
 
 不要将签名密钥、个人备份、真实二维码或安装包提交到源代码仓库。Android 正式签名说明见 [ANDROID.md](docs/ANDROID.md)。网页端按[静态分支发布流程](docs/WEB.md#发布到-github-pages)从本地构建，只向同一私有仓库的 `gh-pages` 分支上传检查后的网页资源。提交到 `main` 不会自动部署网页或 Worker；后端独立使用 [D1 迁移与 Worker 发布](docs/CLOUD-SERVER.md)和[跨网接力 Worker](cloud/bridge/README.md)。
+
+新版本在核验网页和客户端后，按[发布流程](docs/RELEASE.md)上传到 GitHub Releases。安装包作为版本附件，不进入 Git 历史。
 
 ### 回归验证
 

@@ -31,7 +31,7 @@ def picture(i, x=700):
       <p:spPr>{box(x,220,480,360)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>"""
 
 
-def fixture():
+def fixture(*, valid_notes=False):
     img = Image.new("RGB", (960, 720), "#ddf3ec")
     pen = ImageDraw.Draw(img)
     pen.rectangle((0, 0, 179, 719), "#ee1515")  # Must remain behind a foreground shape on page 1.
@@ -94,8 +94,12 @@ def fixture():
         put("ppt/media/broken.png", b"invalid image")
         put("ppt/media/wide.png", wide.getvalue())
         put("ppt/media/animated.png", animated.getvalue())
-        # Reading this note as a presentation part would trip safePart.
-        put("ppt/notesSlides/private.xml", '<!DOCTYPE notes><notes>仅讲者可见</notes>')
+        # The reader-only check traps any attempt to render speaker notes.
+        # Full course import also parses those notes for the separate text
+        # view, which correctly rejects a DOCTYPE before the UI can open.
+        note = (f'<p:notes {NS}><p:cSld><p:spTree>{text_shape("仅讲者可见")}</p:spTree></p:cSld></p:notes>'
+                if valid_notes else '<!DOCTYPE notes><notes>仅讲者可见</notes>')
+        put("ppt/notesSlides/private.xml", note)
         tree = '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
         for key, extra in [("base", ""), ("masked", crop), ("double", picture(6, 100))]:
             put(f"ppt/slideLayouts/{key}.xml",

@@ -84,6 +84,8 @@ figcaption {text-align:center;margin-top:15px}
 .alt .actions {margin:17px 0 0}
 .more {display:grid;grid-template-columns:1.1fr .9fr;gap:5%;margin-top:54px;border-top:1px solid var(--line);padding-top:36px}
 .more p {font-size:15px}
+#projection figure {max-width:230px;margin:auto}
+#projection img {display:block;width:100%;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 48px #352d6e14}
 .chance {min-width:0;border:1px solid var(--line);border-radius:18px;background:white;margin:0;padding:19px clamp(13px,2vw,26px);align-self:start;break-inside:avoid}
 .chance legend {font-weight:650;color:var(--ink);padding:0 6px}
 .chance input {position:absolute;width:1px;height:1px;opacity:0}
@@ -256,7 +258,7 @@ figcaption {text-align:center;margin-top:15px}
 </div></section>
 <section id="materials" class="alt"><div class="shell">
 <div class="topics" role="navigation" aria-label="按练习选材料">
-<a href="#explain">换个讲法</a><a href="#check">核对笔记</a><a href="#queue">循环队列</a><a href="#probability">条件概率</a><a href="#sound">对齐录音</a><a href="#plan">导入课表</a><a href="#sources">核对出处</a><a href="#cases">综合练习</a>
+<a href="#explain">换个讲法</a><a href="#check">核对笔记</a><a href="#queue">循环队列</a><a href="#projection">照片找页</a><a href="#probability">条件概率</a><a href="#sound">对齐录音</a><a href="#plan">导入课表</a><a href="#sources">核对出处</a><a href="#cases">综合练习</a>
 </div>
 <div class="grid">
 <div>
@@ -305,6 +307,20 @@ figcaption {text-align:center;margin-top:15px}
 <p>导入下方课件和字幕，在「AI 讲解」问「看投影判断题，改过以后队空还是队满？」。点转写核对，再点「换条件试一圈」，看看队空时指针在哪里。</p>
 <div class="actions"><a href="{{data:queue}}" download="{{file:queue}}">{{icon:Download}} 缓冲区 MD</a><a href="{{data:steps}}" download="{{file:steps}}">{{icon:Download}} 缓冲区 SRT</a></div>
 </div>
+</div>
+<div class="more" id="projection">
+<div>
+<h3>只拍到半张投影，能找回老师的更正吗？</h3>
+<p>在知隙里打开「使用指南 → 用半张投影找页」，手机从右上角「更多功能」进入。点「新建练习并打开照片」，就能用内置图解和模拟字幕试一次。</p>
+<ol>
+<li><b>看图找页。</b>点「按画面找页」，对照指针颜色与位置。框住的是照片和课件相似的部分。核对后点「固定到 P2」。</li>
+<li><b>找老师改口的那一句。</b>选页不会改时间。点「对齐讲解」，选「front 改为一，rear 还是零」，点「对齐到 00:13」，再保存。</li>
+<li><b>验证。</b>翻到 P2，点「笔记」，打开照片，核对 00:13 的转写。问上面的判断题，试试更正前后答案为什么不同。</li>
+</ol>
+<p>也可以自己导入下面的 PDF 和上方的「缓冲区 SRT」，在 P1 点「笔记 → 补照片」选投影局部。这里用的是原图截取的半页，实拍有倾斜或黑边时，点「框出投影 → 找边框」，核对四角再预览。</p>
+<div class="actions"><a href="{{data:illustration}}" download="{{file:illustration}}">{{icon:Download}} 图解 PDF</a><a href="{{data:projection}}" download="{{file:projection}}">{{icon:Download}} 投影局部 PNG</a></div>
+</div>
+<figure><img src="{{image:projection-match-390}}" loading="lazy" alt="手机上的照片和 P2 图解，框出相似的后半页"></figure>
 </div>
 <div class="more" id="probability">
 <div>

@@ -23,6 +23,7 @@ import {
   PenLine,
   Radio,
   RotateCcw,
+  ScanSearch,
   Search,
   Settings,
   Sparkles,
@@ -59,6 +60,7 @@ import {
   Section,
   confirmAction,
   explain,
+  task,
   Empty,
 } from './ui/common.tsx';
 import { ask } from './ui/Chat.tsx';
@@ -197,6 +199,19 @@ function guide() {
             onClick={() => importCourse()}
           />
         )}
+        <Row
+          icon={ScanSearch}
+          title="用半张投影找页"
+          sub="用图解课件和字幕试一次，找出老师改口的那句话"
+          onClick={() => {
+            if (isBusy()) return toast('请先保存本次录音，再试用练习。', 'info');
+            task(
+              '准备投影练习',
+              async (progress, signal) => (await import('./photo/Example.tsx')).prepare(progress, signal),
+              (show) => show(),
+            );
+          }}
+        />
         <Row
           icon={Mic}
           title="录下自己的第一节课"

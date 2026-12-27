@@ -6,6 +6,11 @@ from pathlib import Path
 import re
 from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 
+if __package__:
+    from .build import ILLUSTRATIONS
+else:
+    from build import ILLUSTRATIONS
+
 
 def main():
     parser = argparse.ArgumentParser(description="把已验收的安装包和演示材料打成一份 ZIP")
@@ -22,11 +27,15 @@ def main():
         raise ValueError("请先为当前版本制作离线指南。")
     # Never recurse into the release folder or include a non-demo file from disk.
     examples = re.findall(r'<a [^>]*href="data:[^"]+;base64,([A-Za-z0-9+/=]+)" download="([^"]+)"', guide)
-    if len(examples) != 16 or len({name for _, name in examples}) != 16:
-        raise ValueError("指南中需要十六份独立的演示材料。")
+    names = {name for _, name in examples}
+    if len(examples) != 18 or len(names) != 18 or not set(ILLUSTRATIONS) <= names:
+        raise ValueError("指南中需要十八份独立的演示材料，含两份投影练习。")
     files = [Path("使用指南.html")]
     for payload, name in examples:
-        if not re.fullmatch(r"[\w·、-]+\.(md|srt|wav|ics)", name):
+        if name in ILLUSTRATIONS:
+            if b64decode(payload, validate=True) != ILLUSTRATIONS[name].read_bytes():
+                raise ValueError("只接受与内置投影练习一致的 PDF 和图片。")
+        elif not re.fullmatch(r"[\w·、-]+\.(md|srt|wav|ics)", name):
             raise ValueError("指南中的下载名称不符合演示材料格式。")
         path = Path("演示材料") / name
         if (root / path).read_bytes() != b64decode(payload, validate=True):

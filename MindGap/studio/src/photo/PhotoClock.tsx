@@ -3,7 +3,7 @@ import { Clock3, Check, Undo2 } from 'lucide-react';
 import type { Lesson } from '../core/model.ts';
 import { originLabel, segmentsOf } from '../core/timeline.ts';
 import { excerpt, precise } from '../core/time.ts';
-import { close, sheet, toast } from '../core/navigation.ts';
+import { close, sheet } from '../core/navigation.ts';
 import { data } from '../core/vault.ts';
 import { isBusy } from '../core/media.ts';
 import { Btn, ErrorLine, useLayer } from '../ui/common.tsx';
@@ -17,7 +17,7 @@ export function PhotoClock({ disabled, restore, ...options }: Control) {
   const { l, page, time } = options;
   if (isBusy() || !(l.audio || l.cues.length || l.projection) || !segmentsOf(l, page).length) return null;
   return (
-    <div className="photo-clock-entry">
+    <div className="photo-clock-entry" aria-live="polite">
       <Btn
         icon={Clock3}
         small
@@ -70,7 +70,6 @@ function Clock({ l, page, time, apply }: Options) {
     }
     apply(selected);
     close(id);
-    toast('已选 ' + precise(selected.time) + '，保存后生效。');
   }
   const end =
     selected &&
@@ -82,8 +81,12 @@ function Clock({ l, page, time, apply }: Options) {
   return (
     <div className="photo-clock" ref={start}>
       <div className="sub">
-        当前照片在 {precise(time)}。
-        {l.audio ? '选中后可试听，采用片段的起点。' : '选择一句，把照片放在这句话的起点。'}
+        照片在 {precise(time)}。
+        {l.audio
+          ? '可先试听，再对齐到片段起点。'
+          : l.cues.length
+            ? '选一句，对齐到句首。'
+            : '选择本页的起点。'}
       </div>
       {points.length > windowSize && (
         <input

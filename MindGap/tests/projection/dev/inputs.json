@@ -1,0 +1,28 @@
+[
+  {
+    "id": "A",
+    "pdf": "A.pdf",
+    "images": [
+      "A-03f41e5532af1d.png",
+      "A-066ab31692923b.png",
+      "A-08afd19ea146fd.png",
+      "A-53d19d6eed3d5e.png",
+      "A-d4f1d9a59ee485.png",
+      "A-e31f66f1a13816.png",
+      "A-ecf6b29503087a.png"
+    ]
+  },
+  {
+    "id": "B",
+    "pdf": "B.pdf",
+    "images": [
+      "B-16803f8293edbb.png",
+      "B-a97cc818c3d6db.png",
+      "B-c72952b7064a63.png",
+      "B-ce429bebe01c4f.png",
+      "B-cef2d5fd8fe587.png",
+      "B-ecd633c388fc1e.png",
+      "B-f12f98045f7eb9.png"
+    ]
+  }
+]

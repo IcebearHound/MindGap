@@ -39,4 +39,19 @@ function visit(dir = '') {
   }
 }
 visit();
+for (const [base, ext] of [
+  ['queue-lesson', 'pdf'],
+  ['queue-projection', 'png'],
+]) {
+  const files = readdirSync(join(root, 'assets')).filter(
+    (file) => file.startsWith(base + '-') && file.endsWith('.' + ext),
+  );
+  const source = join(root, '../assets', base + '.' + ext);
+  if (
+    files.length !== 1 ||
+    !lstatSync(source).isFile() ||
+    !readFileSync(join(root, 'assets', files[0])).equals(readFileSync(source))
+  )
+    throw Error('投影练习资源与随应用提供的原件不一致：' + base);
+}
 console.log('发行检查通过：' + count + ' 个公开客户端资源。');

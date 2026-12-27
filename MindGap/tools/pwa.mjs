@@ -49,6 +49,10 @@ const perception = new Set([
 // deployment directory looking for user files, API responses or extra pages.
 export function publicAsset(path) {
   if (['index.html', 'logo.svg', 'touch.png', 'third-party.md', ...generated].includes(path)) return true;
+  // These two original illustrations are bundled with the user's guide.
+  // The publish check also compares them to their exact source files.
+  if (/^assets\/(?:queue-lesson-[A-Za-z0-9_-]{8}\.pdf|queue-projection-[A-Za-z0-9_-]{8}\.png)$/.test(path))
+    return true;
   if (/^assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(?:css|js|woff2?|ttf|wav|wasm)$/.test(path)) return true;
   if (/^ort\/ort-wasm-simd-threaded\.(?:wasm|mjs)$/.test(path)) return true;
   if (/^models\/bge\/(?:model_quantized\.onnx|tokenizer_config\.json|vocab\.txt)$/.test(path)) return true;

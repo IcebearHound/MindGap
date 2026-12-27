@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<title>打印机的循环缓冲区</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource-variable/noto-sans-sc/index.css">
+<style>
+  @page { size: 1280px 720px; margin:0; }
+  *{box-sizing:border-box}
+  body{margin:0;font: 500 30px/1.65 'Noto Sans SC Variable',sans-serif;color:#202545;-webkit-print-color-adjust:exact;}
+  section{width:1280px;height:720px;display:flex;background:#f9f8f2;break-after:page}
+  section:last-of-type{break-after:auto}
+  article{width:640px;padding:61px 23px 46px 64px;display:flex;flex-direction:column}
+  header,footer{display:flex;align-items:center;gap:16px;font-size:21px;font-weight:600;color:#595a79;letter-spacing:.04em}
+  header::before{content:'';height:18px;width:18px;border:5px solid #5850d6;border-radius:50%}
+  footer{margin-top:auto;font-size:18px;font-variant-numeric:tabular-nums;color:#5850d6}
+  footer::after{content:'';height:2px;flex:1;background:#dedde9;margin-right:38px}
+  h1{font-size:52px;line-height:1.24;margin:68px 0 30px;letter-spacing:-.025em;white-space:nowrap}
+  p{margin:0 0 17px;text-wrap:pretty}
+  .lead{color:#5045bc;font-weight:690}
+  canvas{width:640px;height:720px;display:block}
+</style>
+<section>
+  <article>
+    <header>数据结构　/　循环队列</header>
+    <h1>打印机的循环缓冲区</h1>
+    <p>用八个格子保存待打印任务，<br>下标 0 至 7。</p>
+    <p>front 指向队首，rear 指向下一个空位。<br>front == rear 表示队空。</p>
+    <p class="lead">预留一个空格，最多存七项。</p>
+    <footer>01　/　03</footer>
+  </article>
+  <canvas width="1280" height="1440" aria-label="顺时针排布的八个位置，七个已用，最后一个空着。"></canvas>
+</section>
+<section>
+  <article>
+    <header>数据结构　/　循环队列</header>
+    <h1>投影 · 判断题</h1>
+    <p>当 (rear + 1) % 8 == front 时队满。</p>
+    <p class="lead">题面为 rear = 0，front = 0。</p>
+    <p>请判断队列状态。</p>
+    <footer>02　/　03</footer>
+  </article>
+  <canvas width="1280" height="1440" aria-label="两支指针都指向 0 号格，请判断队列状态。"></canvas>
+</section>
+<section>
+  <article>
+    <header>数据结构　/　循环队列</header>
+    <h1>板书 · 等待打印的任务</h1>
+    <p>初始状态为 rear = 7，front = 5。</p>
+    <p class="lead">R2 在 6 号格，R1 在 5 号格。</p>
+    <p>入队后 rear 加一，出队后 front 加一；下标从 7 再往前走就回到 0。</p>
+    <footer>03　/　03</footer>
+  </article>
+  <canvas width="1280" height="1440" aria-label="队首 R1 位于 5 号格，其后是 6 号格的 R2，指针 rear 指向 7 号格。"></canvas>
+</section>
+<script>
+  function draw(canvas,index) {
+    const ink='#24254d', white='#fff', mint='#79ebc9', violet='#5c51df', amber='#ffc477';
+    const c=canvas.getContext('2d');
+    c.scale(2,2);
+    c.fillStyle=[violet,ink,'#03574f'][index]; c.fillRect(0,0,640,720);
+    const line=(x,y,u,v,color,width=4)=>{
+      c.lineWidth=width;c.strokeStyle=color;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()
+    };
+    const arrow=(x,y,u,v,color)=>{
+      line(x,y,u,v,color,4);
+      const t=Math.atan2(v-y,u-x);
+      c.fillStyle=color;c.beginPath();c.moveTo(u,v);
+      for(const d of [.47,-.47]) c.lineTo(u-18*Math.cos(t+d),v-18*Math.sin(t+d));
+      c.fill();
+    };
+    const text=(s,x,y,size,color,weight=650)=>{
+      c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;
+      c.font=weight+' '+size+'px "Noto Sans SC Variable"';c.fillText(s,x,y);
+    };
+    const point=(n,r=203)=>[320+r*Math.sin(n*Math.PI/4),374-r*Math.cos(n*Math.PI/4)];
+    c.lineCap='round';c.strokeStyle='#ffffff42';c.lineWidth=3;
+    c.beginPath();c.arc(320,374,203,0,2*Math.PI);c.stroke();
+    for(let j=0;j<8;j++){
+      const [x,y]=point(j);
+      const active=index===0? j!==7 : index===1 ? j===0 : (j===5||j===6);
+      const color=index===0 ? mint : index===1 ? white : (j===5?amber:mint);
+      c.fillStyle=active ? color : index===1?'#393c6b':'#ffffff10';
+      c.lineWidth=active?2:2.5;
+      c.strokeStyle=active?color:'#fff9';
+      if(!active&&index!==1)c.setLineDash([7,7]);
+      c.beginPath();c.arc(x,y,47,0,2*Math.PI);c.fill();c.stroke();c.setLineDash([]);
+      if(index===2&&active){
+        text('R'+(j===5?'1':'2'),x,y-11,30,ink);
+        text(String(j),x,y+20,19,ink);
+      }else text(String(j),x,y,34,active?ink:white);
+    }
+    if(index===0){
+      text('7 / 8',320,359,65,white,780);
+      text('已用格数',320,425,25,white,500);
+      text('预留',90,136,25,white);
+      arrow(118,156,151,184,white);
+    } else if(index===1){
+      text('front',170,77,32,mint);text('rear',470,77,32,amber);
+      arrow(215,96,276,142,mint);arrow(425,96,364,142,amber);
+      text('队空',320,327,43,white);
+      text('还是',320,381,22,'#b8bbef',500);
+      text('队满？',334,436,43,white);
+    } else {
+      text('front',87,623,29,amber);arrow(109,591,145,559,amber);
+      text('rear',82,136,29,mint);arrow(112,155,145,185,mint);
+      text('打印顺序',320,349,26,white,500);
+      text('R1 → R2',320,404,38,white);
+    }
+  }
+  window.ready=(async()=>{
+    for(const weight of [500,650,780])await document.fonts.load(weight+' 34px "Noto Sans SC Variable"','01234567预留已用格数frontrear队空还是满？打印顺序R1→R2');
+    await document.fonts.ready;
+    document.querySelectorAll('canvas').forEach(draw);
+  })()
+</script></html>

@@ -6,11 +6,6 @@
   border-radius: 12px;
   flex-wrap: wrap;
 }
-@media (pointer: coarse), (max-width: 819px) {
-  .photo-editor .note-form-img .btn {
-    min-height: 44px;
-  }
-}
 .find-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -47,7 +42,6 @@
   gap: 6px;
 }
 .find-intro,
-.find-title span,
 .find-missed {
   color: var(--sub);
   font-size: 0.88rem;
@@ -156,10 +150,6 @@
   box-shadow: var(--shade);
 }
 .find-title {
-  display: grid;
-  gap: 4px;
-}
-.find-title b {
   font-size: 1rem;
 }
 .find-missed summary {
@@ -280,6 +270,15 @@
   .find-end small {
     text-align: left;
     line-height: 1.38;
+  }
+}
+@media (max-width: 360px) and (max-height: 680px) {
+  .find-page,
+  .find-pair {
+    gap: 8px;
+  }
+  .find-picture .note-image {
+    max-height: 18dvh;
   }
 }
 @media (max-width: 356px) {

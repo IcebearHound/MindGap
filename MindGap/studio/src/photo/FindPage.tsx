@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, Check, Crop, Images, ScanSearch, SearchX, Undo2 } from 'lucide-react';
 import type { Lesson } from '../core/model.ts';
 import { isBusy } from '../core/media.ts';
-import { close, sheet, toast } from '../core/navigation.ts';
+import { close, sheet } from '../core/navigation.ts';
 import { excerpt } from '../core/time.ts';
 import { data, originalFile } from '../core/vault.ts';
 import { termAt } from '../grounding/definitions.ts';
@@ -123,7 +123,6 @@ function Finder({ l, image, page, choose }: Input) {
     }
     choose(target);
     close(layer);
-    toast('已选 P' + (target + 1) + '，保存后生效。');
   }
   const missing = result?.skipped.length ?? 0;
   function switchPage(index: number) {
@@ -246,20 +245,9 @@ function Finder({ l, image, page, choose }: Input) {
         </div>
       </div>
       {target != null && !error && (
-        <div className="find-title">
-          <b>
-            P{target + 1} · {excerpt(l.slides[target].title, 74)}
-          </b>
-          <span>
-            {preview === 'error'
-              ? '无法打开原页，请返回检查课件。'
-              : region
-                ? '框内和照片局部相似。请核对细节，放大可隐藏标框。'
-                : result?.status === 'several'
-                  ? '有多页相似，切换页码核对图中细节。'
-                  : '核对图形和文字的位置，再选择页码。'}
-          </span>
-        </div>
+        <b className="find-title">
+          P{target + 1} · {excerpt(l.slides[target].title, 74)}
+        </b>
       )}
       {result && !empty && missing > 0 && (
         <details className="find-missed">
@@ -276,13 +264,13 @@ function Finder({ l, image, page, choose }: Input) {
         <small className="sub" aria-live="polite">
           {target != null && !error
             ? preview === 'error'
-              ? '请先核对课件原页。'
+              ? '无法打开原页，请返回检查课件。'
               : preview !== 'ready'
                 ? '正在打开原页…'
                 : result?.status === 'several'
-                  ? '多页相似，请切换页码核对。'
+                  ? '有多页相似，点页码切换核对。'
                   : region
-                    ? '只匹配到框内区域，核对后再选。'
+                    ? '框内与照片相似，放大可隐藏标框。'
                     : '选页不会更改照片和时间。'
             : cropped
               ? '选区只用于比对，不替换照片。'

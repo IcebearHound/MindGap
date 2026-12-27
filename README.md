@@ -1,6 +1,6 @@
 # 知隙 · MindGap
 
-[打开网页端](https://icebearhound.github.io/MindGap/)　·　[安装与开发](MindGap/README.md)　·　[手机和电脑互传](MindGap/docs/CONNECT.md)　·　[从早期原型迁移](MindGap/docs/MIGRATION.md)
+[打开网页端](https://icebearhound.github.io/MindGap/)　·　[下载 Windows / Android](https://github.com/IcebearHound/MindGap/releases/latest)　·　[安装与开发](MindGap/README.md)　·　[手机和电脑互传](MindGap/docs/CONNECT.md)　·　[从早期原型迁移](MindGap/docs/MIGRATION.md)
 
 **把一道没弄懂的题，带回老师讲它的那一分钟。** 在课上点「没跟上」，留下一条带页码和时间的疑问。课后从这个问题回听、追问、做变式题。答对了，再看是独立完成还是用过提示。
 
@@ -16,6 +16,12 @@
 内置三节可移除示例课，数据库课含约 75 秒合成语音。示例记录不计入个人学习表现。也可以直接从课件、空白课堂或录音开始。
 
 想换资料试试？[生成演示材料](MindGap/tools/demo/README.md)，从「导入课件 → 带上录音和字幕」开始，[展开原稿，逐页试听](MindGap/docs/COMBINED.md)，或用物理短课测试「没看懂 → 换个讲法」。
+
+## 只拍到半张投影，怎么找到老师改口的那一句？
+
+在「使用指南」点 **[用半张投影找页](MindGap/docs/PHOTO-PAGES.md)**。新建练习后点「按画面找页」。比对的是照片里的指针和课件图形，不需要先做文字识别。核对后固定在第 2 页，再从「对齐讲解」选 00:13，保存照片。问「看投影判断题，改过以后队空还是队满？」点引文，检查老师究竟改了哪个数。
+
+也可以用自己的照片：进课堂，点「笔记 → 补照片」。页码和时刻可以分开改；相似页多时先对照，线索不足就手动选页。
 
 ## 老师改口了，笔记和复习卡怎么办？
 
@@ -54,4 +60,4 @@
 - **复习**：[闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
 - **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [照片隐私](MindGap/docs/PHOTO-PRIVACY.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [加密接力](MindGap/cloud/bridge/README.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
 
-当前是 0.9.9 参赛体验版。网页公开的是构建产物；源代码、测试、云端部署文件和客户端工程保存在本私有仓库。
+当前是 0.10.0 参赛体验版。网页公开的是构建产物；源代码、测试、云端部署文件和客户端工程保存在本私有仓库。

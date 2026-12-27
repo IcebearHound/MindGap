@@ -16,6 +16,10 @@ PHYSICS = "大学物理·速度与速率"
 CALENDAR = "学习日程·课程、实验与考试.ics"
 CLOCK = "校时练习·越往后越慢.srt"
 AUDIO = APP / "assets" / "lecture.wav"
+ILLUSTRATIONS = {
+    "缓冲区·图解.pdf": APP / "assets" / "queue-lesson.pdf",
+    "投影局部.png": APP / "assets" / "queue-projection.png",
+}
 
 
 def database():
@@ -113,8 +117,10 @@ def main():
              APP / "tests/ring/缓冲区.md", APP / "tests/ring/缓冲区.srt"]
     for source in other:
         shutil.copyfile(source, OUT / source.name)
+    for name, source in ILLUSTRATIONS.items():
+        shutil.copyfile(source, OUT / name)
     print(f"日程基准日：{base}（北京时间）\n{OUT}")
-    for name in [*files, SQL + ".wav", *(source.name for source in other)]:
+    for name in [*files, SQL + ".wav", *(source.name for source in other), *ILLUSTRATIONS]:
         print(f"  {name}  {(OUT / name).stat().st_size:,} B")
 
 

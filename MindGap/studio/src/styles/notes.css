@@ -148,6 +148,12 @@
   min-height: 40px;
   flex: 1 0 auto;
 }
+@media (pointer: coarse), (max-width: 819px) {
+  .photo-editor .note-form-img .btn,
+  .photo-editor .note-form-img .actions .btn {
+    min-height: 44px;
+  }
+}
 .photo-editor .callout p {
   font-size: inherit;
   margin: 2px 0;
