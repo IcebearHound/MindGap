@@ -1,10 +1,16 @@
+.chat-input:has(.service-button) {
+  container: prompt / inline-size;
+}
 .chat-input .chat-buttons:has(.service-button) {
   gap: 3px;
   flex-wrap: wrap;
 }
+.chat-buttons:has(.service-button) .send {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
 .chat-buttons .service-button {
   color: var(--brand-text);
-  margin-right: auto;
   white-space: nowrap;
 }
 .chat-buttons .phone-ai-button {
@@ -33,6 +39,26 @@
   }
   .chat-buttons:has(.phone-ai-button) .hint-btn {
     padding-inline: 5px;
+  }
+}
+/* Let the input's available width decide, including sheets and safe areas.
+   Keep the three labels and the main send target in the same reading order. */
+@container prompt (max-width: 18rem) {
+  .chat-buttons:has(.phone-ai-button) .hint-btn {
+    padding-inline: 3px;
+  }
+  .chat-buttons:has(.phone-ai-button) .hint-btn svg,
+  .chat-buttons:has(.phone-ai-button) .send span {
+    display: none;
+  }
+}
+@container prompt (max-width: 14rem) {
+  .chat-input .chat-buttons:has(.phone-ai-button) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .chat-buttons:has(.phone-ai-button) .hint-btn {
+    white-space: normal;
   }
 }
 .service-receiver {

@@ -45,6 +45,32 @@ window.chrome.webview = {addEventListener(_,fn){this.finish=fn;},
 """
 
 
+def phone_controls(a, field):
+    """Keep the primary action at the end of the row even with enlarged text."""
+    p = a.page
+    previous = p.evaluate("() => [document.documentElement.dataset.theme, document.documentElement.dataset.scale]")
+    for width, height, large in [(320, 568, False), (320, 568, True), (640, 360, True)]:
+        p.set_viewport_size(dict(width=width, height=height))
+        p.evaluate("""dark => Object.assign(document.documentElement.dataset,
+                       {theme: dark ? 'dark':'light', scale: dark ? 'large':'normal'})""", large)
+        for text in ['', '请讲一下分组条件。']:
+            field.fill(text)
+            bar = a.l('.chat-input .chat-buttons')
+            expect(bar.locator('button')).to_have_count(4)
+            bounds = bar.evaluate("""bar => [bar,...bar.querySelectorAll('button')].map(e=>{
+              const r=e.getBoundingClientRect();return [r.left,r.right,r.top,r.bottom,e.scrollWidth-e.clientWidth];
+            })""")
+            row, *buttons = bounds
+            assert all(abs(box[2]-row[2]) < 1 and box[3]-box[2] >= 44 and box[4] <= 1 for box in buttons), bounds
+            assert all(left[1] <= right[0] for left,right in zip(buttons,buttons[1:])), bounds
+            assert abs(buttons[-1][1]-row[1]) < 1 and row[4] <= 1, bounds
+        if width == 320 and large:
+            a.shot('android-controls-320')
+    p.set_viewport_size(dict(width=360, height=760))
+    p.evaluate("([theme,scale]) => Object.assign(document.documentElement.dataset,{theme,scale})", previous)
+    assert p.evaluate("!handoffs.length && !posts.length")
+
+
 def phone_apps(a, field):
     p = a.page
     question = '重修时学分怎么算？'
@@ -125,6 +151,7 @@ def run(a, mobile):
     expect(a.b(service)).to_have_count(0)
     expect(a.b('问手机 AI')).to_have_count(0)
     if mobile:
+        phone_controls(a, field)
         phone_apps(a, field)
     q = '课程号重复时怎样计数？'
     field.fill(q)
