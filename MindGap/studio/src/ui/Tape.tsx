@@ -5,7 +5,6 @@ import {
   Camera,
   Check,
   ChevronRight,
-  Clock3,
   FileAudio,
   FileText,
   Flag,
@@ -27,13 +26,11 @@ import {
   SlidersHorizontal,
   Square,
   Target,
-  Unlink,
 } from 'lucide-react';
 import { type Lesson, type Cue, type Note, noteLabels } from '../core/model.ts';
 import { change, getLesson } from '../core/vault.ts';
 import { clock, parseTime, clamp, excerpt, precise } from '../core/time.ts';
 import {
-  anchorAt,
   timeline,
   originLabel,
   pageOf,
@@ -78,128 +75,12 @@ import { Rich } from './Rich.tsx';
 import { noteEditor, jumpTime, stampDoubt, photoNote, drawNote, showNote } from './Notes.tsx';
 import '../styles/tape.css';
 import { visitEditor } from './Visits.tsx';
+import { AnchorEditor } from '../anchor/AnchorEditor.tsx';
 export function setAnchor(l: Lesson, i: number) {
   if (isBusy()) return toast('请在录音结束后校正页码。', 'info');
   if (l.projection) return visitEditor(l, i);
   pause();
-  sheet('校正课件与录音', <AnchorEditor id={l.id} page={i} />);
-}
-function AnchorEditor({ id, page }: { id: string; page: number }) {
-  const l = getLesson(id),
-    [selected, select] = useState(page);
-  const row = timeline(l)[selected];
-  const [value, set] = useState(precise(timeline(l)[page].start));
-  const fixed = l.anchors[selected] != null;
-  const p = player();
-  const current = p.id === id ? p.time : l.pos;
-  const before = Object.entries(l.anchors)
-    .filter(([n]) => +n < selected)
-    .at(-1);
-  const later = Object.entries(l.anchors).find(([n]) => +n > selected);
-  function apply(t?: number) {
-    const anchors = anchorAt(l, selected, t);
-    change(id, (x) => {
-      x.anchors = anchors;
-    });
-    const result = getLesson(id);
-    if (p.id === id) {
-      seek(timeline(result)[selected].start, selected);
-      persistPlayhead();
-    }
-    toast('P' + (selected + 1) + (t == null ? ' 已恢复自动对齐。' : ' 起点已固定。'));
-  }
-  return (
-    <Form
-      label="固定本页起点"
-      icon={Target}
-      onSubmit={() => apply(parseTime(value))}
-      extra={
-        fixed ? (
-          <Btn
-            tone="quiet"
-            icon={Unlink}
-            small
-            onClick={() =>
-              work(() => {
-                apply();
-                close();
-              })
-            }
-          >
-            取消固定
-          </Btn>
-        ) : null
-      }
-    >
-      <Field label="选择课件页">
-        <select
-          value={selected}
-          onChange={(e) => {
-            const n = +e.target.value;
-            select(n);
-            set(precise(timeline(l)[n].start));
-          }}
-        >
-          {l.slides.map((s, index) => (
-            <option value={index} key={index}>
-              P{index + 1}　{excerpt(s.title, 34)}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Callout tone={row.method === 'estimate' || row.confidence < 0.55 ? 'peach' : 'iris'} icon={AudioLines}>
-        <b>
-          {originLabel(row)} · {clock(row.start)} – {clock(row.end)}
-        </b>
-        <p>{row.reason}</p>
-        {row.evidenceAt != null && l.audio && (
-          <button className="link" type="button" onClick={() => jumpTime(l, row.evidenceAt!)}>
-            回听匹配位置 · {clock(row.evidenceAt)} <Play size={13} />
-          </button>
-        )}
-      </Callout>
-      <Field
-        label="本页从何时开始"
-        hint={
-          (before ? '晚于 P' + (+before[0] + 1) + ' 的 ' + precise(before[1]) + '，' : '') +
-          (later
-            ? '早于 P' + (+later[0] + 1) + ' 的 ' + precise(later[1])
-            : '早于录音末尾 ' + precise(l.duration))
-        }
-      >
-        <input required value={value} placeholder="分:秒或秒数" onChange={(e) => set(e.target.value)} />
-      </Field>
-      <div className="actions">
-        <Btn small icon={Clock3} onClick={() => set(precise(current))}>
-          使用当前时刻 · {clock(current)}
-        </Btn>
-        {[-1, 1].map((delta) => (
-          <Btn
-            small
-            key={delta}
-            onClick={() => work(() => set(precise(clamp(parseTime(value) + delta, 0, l.duration))))}
-          >
-            {delta > 0 ? '+1 秒' : '−1 秒'}
-          </Btn>
-        ))}
-      </div>
-      <small className="sub">
-        未固定的页面会重新匹配。保留每条记录的原始时间，只有未锁定页码的记录随对齐结果换页。
-      </small>
-      {l.audio && l.slides.length > 1 && (
-        <Btn
-          icon={History}
-          tone="soft"
-          onClick={() => {
-            close();
-            visitEditor(l, selected);
-          }}
-        >
-          老师跳页或回讲？编辑翻页轨迹
-        </Btn>
-      )}
-    </Form>
-  );
+  sheet('校正课件与录音', <AnchorEditor l={getLesson(l.id)} page={i} reopen={setAnchor} />, 'l');
 }
 export function editCue(l: Lesson, index?: number) {
   if (isBusy()) return toast('请先保存录音。', 'info');

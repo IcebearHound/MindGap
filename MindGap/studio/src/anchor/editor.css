@@ -1,0 +1,141 @@
+.anchor-editor {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.anchor-editor .link {
+  min-height: 34px;
+}
+.anchor-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  column-gap: 14px;
+  margin-bottom: 10px;
+}
+.anchor-target select {
+  flex: 1 0 min(15rem, 100%);
+  text-overflow: ellipsis;
+}
+.anchor-origin,
+.anchor-nav {
+  display: flex;
+  align-items: center;
+  color: var(--sub);
+  font-size: 0.87rem;
+}
+.anchor-origin {
+  flex-wrap: wrap;
+  gap: 5px 9px;
+  margin-bottom: 11px;
+}
+.anchor-origin b {
+  color: var(--fore);
+}
+.anchor-columns {
+  display: grid;
+  gap: 15px 20px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 736px) {
+  .anchor-columns {
+    grid-template-columns: 1.06fr 1fr;
+    grid-template-rows: max-content 1fr;
+  }
+  .anchor-columns .anchor-choices {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+}
+.anchor-nav {
+  gap: 2px;
+}
+.anchor-nav button {
+  color: var(--brand-text);
+}
+.anchor-cues {
+  display: grid;
+  gap: 5px;
+  margin-top: 6px;
+}
+.anchor-cues button {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 57px;
+  padding: 8px;
+  gap: 10px;
+  line-height: 1.55;
+  font-size: 0.94rem;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: var(--surface);
+}
+.anchor-cues button > span:first-child {
+  flex: none;
+  display: grid;
+  min-width: 3.2rem;
+  color: var(--sub);
+  font-size: 0.86rem;
+}
+.anchor-cues button time {
+  color: var(--ink);
+  font-weight: 650;
+}
+.anchor-cues button[aria-pressed='false'] > span + span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.anchor-cues button:hover {
+  background: var(--hover);
+}
+.anchor-cues button[aria-pressed='true'] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.anchor-cues button[aria-pressed='true'] :is(time, svg) {
+  color: var(--brand-text);
+}
+.anchor-cues button svg {
+  margin-left: auto;
+}
+.anchor-choices .mg-form {
+  gap: 10px;
+}
+.anchor-listen {
+  min-height: 92px;
+  margin-bottom: 9px;
+}
+.anchor-listen .excerpt-controls time {
+  flex: none;
+}
+.anchor-choices .actions {
+  gap: 6px;
+}
+.anchor-choices .actions .btn {
+  padding-inline: 8px;
+}
+.anchor-impact {
+  display: grid;
+  gap: 4px;
+  padding: 11px 13px;
+  border-radius: var(--small-r);
+  background: var(--surface);
+  font-size: 0.92rem;
+}
+.anchor-impact > div {
+  border-top: 1px solid var(--border);
+  padding-block: 6px;
+}
+.anchor-impact > div b {
+  color: var(--brand-text);
+}
+.anchor-impact small {
+  color: var(--sub);
+}
+.anchor-track {
+  justify-self: start;
+  align-self: start;
+}
