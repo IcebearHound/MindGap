@@ -1,8 +1,9 @@
 import { fit, rotate, valid, type Point, type Quad } from './geometry.ts';
 
-type Raster = Pick<ImageData, 'width' | 'height' | 'data'>;
-type Candidate = { points: Quad; score: number };
-type Suggestion = Quad | 'unclear' | 'several';
+export type Raster = Pick<ImageData, 'width' | 'height' | 'data'>;
+type Outline = { points: Quad; area: number };
+export type Candidate = Outline & { score: number; ratio: number; enclosed?: boolean };
+export type Suggestion = Quad | 'unclear' | 'several';
 const span = 512;
 const budget = 160000;
 const minArea = 0.04,
@@ -188,7 +189,7 @@ function continues({ width: w, height: h, data }: Raster, from: Point, to: Point
   return true;
 }
 
-function candidate(image: Raster, region: Int32Array): Candidate | undefined {
+function candidate(image: Raster, region: Int32Array, outlines: Outline[]): Candidate | undefined {
   const { width: w, height: h } = image;
   const seed = outline(region, w);
   if (!seed) return;
@@ -221,7 +222,11 @@ function candidate(image: Raster, region: Int32Array): Candidate | undefined {
   const [p, q, s, u] = points;
   const area = ((s.x - p.x) * (u.y - q.y) - (s.y - p.y) * (u.x - q.x)) / 2;
   const count = area * w * h;
-  if (area < minArea || region.length < count * minFill) return;
+  if (area < minArea) return;
+  // Even when the middle is cut out, remember the outer edge as evidence
+  // that a nested panel may be an illustration within a larger page.
+  outlines.push({ points, area });
+  if (region.length < count * minFill) return;
   // A wide border can itself be a large connected patch. It must also
   // reach into the middle of the proposed board, not just surround it.
   const cx = ((p.x + q.x + s.x + u.x) * w) / 4;
@@ -238,10 +243,10 @@ function candidate(image: Raster, region: Int32Array): Candidate | undefined {
   if (contrast < 34) return;
   // Favour extent and contrast together. A poster larger than a distant
   // board need not win, and very high contrast is capped per sample.
-  return { points, score: Math.sqrt(area) * contrast };
+  return { points, score: Math.sqrt(area) * contrast, area, ratio };
 }
 
-export function findFrame(image: Raster, turn = 0): Suggestion {
+export function frameCandidates(image: Raster): Candidate[] {
   const { width: w, height: h, data } = image;
   const n = w * h;
   if (
@@ -252,10 +257,11 @@ export function findFrame(image: Raster, turn = 0): Suggestion {
     n > budget ||
     data.length !== n * 4
   )
-    return 'unclear';
+    return [];
   const mask = barriers(image);
   const queue = new Int32Array(n);
   const candidates: Candidate[] = [];
+  const outlines: Outline[] = [];
   let tail = 0;
   function visit(k: number) {
     if (!mask[k]) {
@@ -277,10 +283,24 @@ export function findFrame(image: Raster, turn = 0): Suggestion {
       visit(k + w);
     }
     if (touchesEdge || tail < minArea * minFill * n) continue;
-    const found = candidate(image, queue.subarray(0, tail));
+    const found = candidate(image, queue.subarray(0, tail), outlines);
     if (found) candidates.push(found);
   }
-  candidates.sort((a, b) => b.score - a.score);
+  for (const c of candidates) {
+    c.enclosed = outlines.some(
+      ({ points, area }) =>
+        area > c.area * 1.35 &&
+        points.every((a, i) => {
+          const b = points[(i + 1) % 4];
+          return c.points.every((p) => (b.x - a.x) * (p.y - a.y) > (b.y - a.y) * (p.x - a.x));
+        }),
+    );
+  }
+  return candidates.sort((a, b) => b.score - a.score);
+}
+
+export function findFrame(image: Raster, turn = 0): Suggestion {
+  const candidates = frameCandidates(image);
   if (!candidates.length) return 'unclear';
   if (candidates[1] && candidates[1].score >= candidates[0].score * 0.65) return 'several';
   let points = candidates[0].points;
@@ -288,16 +308,21 @@ export function findFrame(image: Raster, turn = 0): Suggestion {
   return points;
 }
 
-export function suggestFrame(image: ImageBitmap, turn: number): Suggestion {
+export function frameThumbnail(image: ImageBitmap): Raster | undefined {
   const { width, height } = fit(image.width, image.height, span, budget);
   const canvas = new OffscreenCanvas(width, height);
   try {
     const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
-    if (!ctx) return 'unclear';
+    if (!ctx) return;
     ctx.imageSmoothingQuality = 'medium';
     ctx.drawImage(image, 0, 0, width, height);
-    return findFrame(ctx.getImageData(0, 0, width, height), turn);
+    return ctx.getImageData(0, 0, width, height);
   } finally {
     canvas.width = canvas.height = 1;
   }
+}
+
+export function suggestFrame(image: ImageBitmap, turn: number): Suggestion {
+  const sample = frameThumbnail(image);
+  return sample ? findFrame(sample, turn) : 'unclear';
 }
