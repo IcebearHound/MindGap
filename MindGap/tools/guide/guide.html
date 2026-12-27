@@ -85,6 +85,14 @@ figcaption {text-align:center;margin-top:15px}
 .more {display:grid;grid-template-columns:1.1fr .9fr;gap:5%;margin-top:54px;border-top:1px solid var(--line);padding-top:36px}
 .more p {font-size:15px}
 #projection figure {max-width:230px;margin:auto}
+.crop-check {min-width:0;align-self:center;justify-self:center;width:min(100%,278px);padding:0;margin:0;border:none;display:grid;grid-template-columns:1fr 1fr;gap:12px 4px}
+.crop-check input,.crop-check legend {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.crop-check label {text-align:center;cursor:pointer;color:var(--body);border-radius:10px;padding:8px 4px;min-height:44px;font-size:15px;font-weight:600}
+.crop-check input:focus-visible+label {outline:3px solid #735df2;outline-offset:2px}
+.crop-check input:checked+label {background:var(--light);color:var(--purple)}
+.crop-check img {grid-column:1/-1;display:none;border-radius:18px;border:1px solid var(--line);box-shadow:0 12px 48px #352d6e14}
+#chalk-raw:checked~.chalk-frame,#chalk-text:checked~.chalk-result {display:block}
+#chalk>div {align-self:center}
 #projection img {display:block;width:100%;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 48px #352d6e14}
 .chance {min-width:0;border:1px solid var(--line);border-radius:18px;background:white;margin:0;padding:19px clamp(13px,2vw,26px);align-self:start;break-inside:avoid}
 .chance legend {font-weight:650;color:var(--ink);padding:0 6px}
@@ -223,7 +231,7 @@ figcaption {text-align:center;margin-top:15px}
 <div class="devices"><img src="{{image:test-home}}" width="1400" height="940" alt="今日学习：回到上次的课件位置、查看日程和待复习问题"><img src="{{image:test-mobile-class}}" width="390" height="844" alt="手机课堂：第 3 页课件、底部播放条和没跟上按钮"></div>
 </div></section>
 <section class="setup"><div class="shell">
-<div><h3>{{icon:Monitor}} Windows 电脑</h3><p>运行 <b>{{version}}-Setup.exe</b> 结尾的安装包，或完整解压同版 Windows ZIP 后运行 MindGap.exe。需要 x64、Windows 10 1809 以上和 WebView2。安装包尚未做发行签名。</p></div>
+<div><h3>{{icon:Monitor}} Windows 电脑</h3><p>从网页版「下载客户端」获取安装包，运行 <b>{{version}}-Setup.exe</b>，或完整解压 Windows ZIP 后运行 MindGap.exe。需要 x64、Windows 10 1809 以上和 WebView2。安装包尚未做发行签名。</p></div>
 <div><h3>{{icon:Smartphone}} Android 手机</h3><p>把 <b>{{version}}.apk</b> 结尾的文件复制到手机安装，更新时无需先卸载。需要 Android 9+ 和 WebView 110+。体验版使用项目开发签名。换签或卸载前，请导出备份。</p></div>
 <div><h3>{{icon:Globe}} 浏览器</h3><p>首次联网打开。到「学习画像 → 安装与离线使用」下载完整离线包，再断网试用。安装图标不会自动下载模型。<a href="#scan">扫码打开网页</a></p></div>
 </div></section>
@@ -266,7 +274,7 @@ figcaption {text-align:center;margin-top:15px}
 <h2>两段定义，能不能换个讲法？</h2>
 <p>下载下方短讲义，从「今日学习 → 导入课件」打开，保留默认课程名，点「进入课堂」。点正文里的「平均速率」，先看定义和出处。关掉释义，在「AI 讲解」输入：</p>
 <p><b>平均速率和平均速度怎么区分？</b></p>
-<p>使用默认的语义导学。发送前点输入框下的讲解偏好，选「只改本次 → 类比 → 应用到本次」。收到回答后，点两条 P1 引用，分别核对「路程」与「位移」。再点「没看懂 → 换个讲法」，选「推导」和「详细」，生成后点「对照原讲解」。</p>
+<p>语义导学会参考你在这个知识点上的作答和反馈，自动调整讲解起点和详略。想换个角度，发送前点输入框下的讲解偏好，选「只改本次 → 类比 → 应用到本次」。收到回答后，点两条 P1 引用，分别核对「路程」与「位移」。再点「没看懂 → 换个讲法」，选「推导」和「详细」，生成后点「对照原讲解」。</p>
 <a class="file" href="{{data:physics}}" download="{{file:physics}}">{{icon:FileText}} {{file:physics}} {{icon:Download}}</a>
 </div>
 <figure><img class="preview" src="{{image:desktop-comparison}}" loading="lazy" alt="同一问题的两版讲解：左边比较定义，右边分式推导"><figcaption>遮住讲解，只看两个分子，再说一次区别。</figcaption></figure>
@@ -311,16 +319,36 @@ figcaption {text-align:center;margin-top:15px}
 <div class="more" id="projection">
 <div>
 <h3>只拍到半张投影，能找回老师的更正吗？</h3>
-<p>在知隙里打开「使用指南 → 用半张投影找页」，手机从右上角「更多功能」进入。点「新建练习并打开照片」，就能用内置图解和模拟字幕试一次。</p>
+<p>点手机右上角头像或电脑上的问号，打开「使用指南 → 用半张投影找页」。点「新建练习并打开照片」，用内置图解和模拟字幕试一次。</p>
 <ol>
-<li><b>看图找页。</b>点「按画面找页」，对照指针颜色与位置。框住的是照片和课件相似的部分。核对后点「固定到 P2」。</li>
+<li><b>看图找页。</b>照片会自动比对。点「核对 P2」或「按画面找页」，对照指针颜色与位置。框住的是照片和课件相似的部分。核对后点「固定到 P2」。</li>
 <li><b>找老师改口的那一句。</b>选页不会改时间。点「对齐讲解」，选「front 改为一，rear 还是零」，点「对齐到 00:13」，再保存。</li>
 <li><b>验证。</b>翻到 P2，点「笔记」，打开照片，核对 00:13 的转写。问上面的判断题，试试更正前后答案为什么不同。</li>
 </ol>
-<p>也可以自己导入下面的 PDF 和上方的「缓冲区 SRT」，在 P1 点「笔记 → 补照片」选投影局部。这里用的是原图截取的半页，实拍有倾斜或黑边时，点「框出投影 → 找边框」，核对四角再预览。</p>
+<p>也可以自己导入下面的 PDF 和上方的「缓冲区 SRT」，在 P1 点「笔记 → 补照片」选投影局部。</p>
 <div class="actions"><a href="{{data:illustration}}" download="{{file:illustration}}">{{icon:Download}} 图解 PDF</a><a href="{{data:projection}}" download="{{file:projection}}">{{icon:Download}} 投影局部 PNG</a></div>
 </div>
 <figure><img src="{{image:projection-match-390}}" loading="lazy" alt="手机上的照片和 P2 图解，框出相似的后半页"></figure>
+</div>
+<div class="more" id="chalk">
+<div>
+<h3>拍歪了，能只留下板书吗？</h3>
+<p>先切换两张截图：看看黑板旁的通知有没有进框，校正后还能读出哪几行字。</p>
+<ol>
+<li><b>斜拍黑板。</b>在同一练习里选「斜拍黑板」，再点「新建练习并打开照片」。你也可以在自己的课堂里点「笔记 → 补照片」，打开下方示意图。</li>
+<li><b>核对四角。</b>点照片，对照「原图选区」和「校正后」。四角不全、有多块板或边缘不清时，点「框选矫正」手动调整。</li>
+<li><b>找回原话。</b>已安装识字模型时会自动读板书。网页上也可点「识别图中文字」。核对数字，再点引文，确认老师在 00:13 更正了哪个指针。</li>
+</ol>
+<p>默认会保留原图，同步时也会带上四周的画面。若只想保存框内画面，在首次保存前点<b>「只存板面」</b>，再核对图片和文字。</p>
+<div class="actions"><a href="{{data:chalk}}" download="{{file:chalk}}">{{icon:Download}} 斜拍黑板 JPG</a></div>
+</div>
+<fieldset class="crop-check">
+<legend>对照手机操作截图</legend>
+<input type="radio" name="chalk" id="chalk-raw" checked><label for="chalk-raw">原图选区</label>
+<input type="radio" name="chalk" id="chalk-text"><label for="chalk-text">校正与识字</label>
+<img class="chalk-frame" src="{{image:chalk-compare}}" width="390" height="844" alt="课堂示意图中，黑板旁的通知被排除在四角连线外">
+<img class="chalk-result" src="{{image:chalk-read}}" width="390" height="844" alt="校正后的循环队列板书，识别文字匹配到 00:13 的原话">
+</fieldset>
 </div>
 <div class="more" id="probability">
 <div>
@@ -444,11 +472,12 @@ figcaption {text-align:center;margin-top:15px}
 <div class="label"><span>04</span> 账号与备份</div>
 <h2>换一台设备，接着学。</h2>
 <p>一时不方便同时打开两台设备？在「资料接力 → 云同步」创建账号，输入账号名和两次密码。先做本地备份，再点「立即同步」核对变更。另一端用同一账号名和密码登录，确认后就能同步。</p>
-<p>要带走个人作答和卡背来源，两端都请升级到 0.9.6 或更高版本。旧版遇到含新字段的学习包会提示版本不兼容。</p>
+<p>要保留可还原的板面，收发两端都需 0.10.0 或更高版本。个人作答和卡背来源需要 0.9.6 或以上。旧版遇到含新字段的学习包会提示版本不兼容。</p>
 <details open><summary>怎样修改密码或升级旧账号？</summary><p>在「管理账号 → 修改密码」验证当前密码，设置新密码后其他设备需重新登录。密码可用 15–128 个字符的长句，请用密码管理器保存。忘记密码无法重置，先备份本机资料。</p><p>旧用户点「登录 → 旧版账号升级」，用旧版保存的 MG1. 凭据验证一次，设置密码后原资料仍在。设备配对码只用来临时连接两端。</p></details>
 <details><summary>同步会带走什么？</summary><p>课件、笔记、照片、录音、问答、练习、画像、日程和归档日报都可同步。默认手动，首次成功后可在「管理账号」打开自动同步。每份云端快照最多 128 MiB，试用池总容量有限。大文件优先同网直传。同步不保留历史版本；定期在「资料接力」备份全部。</p></details>
 <details><summary>录音太大，能先同步其他课吗？</summary><p>在「立即同步 → 选择课堂」取消勾选这节课，点「保存选择」。它的课堂资料、关联日程和引用该课的归档日报会暂停同步。先核对其余变更，再点「确认同步」。本机原件不动，已有云端副本仍占空间。</p><p>选择只对这台设备上的当前账号有效。恢复时重新勾选，保留「合并两端」，核对各自新增的内容。更改选择后先手动同步一次，再按需开启自动同步。</p></details>
 <details><summary>哪些资料可能被别人看到？</summary><p>拍照传送会移除支持格式的拍摄信息，但仍保留画面与文件名。「发送文件」保留原件及其元数据。退出账号不会清除本机学习库，网页的同域站点也共享存储边界。敏感材料优先用个人设备上的独立客户端。录音和拍照前要取得许可。</p></details>
+<details><summary>怎样保留资料升级？</summary><p>重要课堂先从「资料接力」备份。从 0.9.9 或更早的版本升级，先到网页版「下载客户端」手动安装一次。Windows 安装版选原目录，Android 直接覆盖同签名版本，无需卸载。之后在「学习画像 → 版本与更新」检查和下载，保存笔记、结束录音后再安装。网页版到「安装与离线使用」更新。</p></details>
 <details><summary>需要另装大模型吗？</summary><p>不用。内置语义导学能查找课堂原句、复算部分题型。记得课件里的原词又赶时间？等待时点「本次改用关键词」，速度更快，但可能漏掉近义说法。下一问恢复语义查找。</p>
 <p>想尝试本机生成，可在「学习画像 → 讲解引擎」导入另行提供的 Qwen3-0.6B-Q4_K_M.gguf（约 378 MiB，演示包不含此文件）。低配置设备可能等几分钟。等不及时点「改用课堂导学」，只影响这次提问。模型可能答错，请对照引文和独立复算结果。模型文件本身不同步。</p></details>
 <details id="study"><summary>Windows 上怎么让模型对照不同页？</summary>

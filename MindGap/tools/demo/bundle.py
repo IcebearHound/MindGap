@@ -1,15 +1,30 @@
 """Collect only the two installers, the offline guide and its verified examples."""
 import argparse
 from base64 import b64decode
+from datetime import datetime
 import json
 from pathlib import Path
 import re
 from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 
 if __package__:
-    from .build import ILLUSTRATIONS
+    from .build import CALENDAR, example_files
 else:
-    from build import ILLUSTRATIONS
+    from build import CALENDAR, example_files
+
+
+def guide_examples(guide):
+    """Verify even a correctly named file against its public, repository-owned source."""
+    links = re.findall(r'<a [^>]*href="data:[^"]+;base64,([A-Za-z0-9+/=]+)" download="([^"]+)"', guide)
+    examples = {name: b64decode(payload, validate=True) for payload, name in links}
+    stamp = re.search(rb"(?m)^DTSTAMP:(\d{8})T000000Z\r?$", examples.get(CALENDAR, b""))
+    if not stamp or len(examples) != len(links):
+        raise ValueError("指南中的演示日程无效，或有重复材料。")
+    base = datetime.strptime(stamp[1].decode("ascii"), "%Y%m%d").date()
+    # Rebuild using the original edition date, also when a draft resumes another day.
+    if examples != example_files(base):
+        raise ValueError("指南中的材料名或内容与本版自制示例不一致。")
+    return examples
 
 
 def main():
@@ -26,19 +41,10 @@ def main():
     if f"<span>{version}</span> 知隙使用指南" not in guide:
         raise ValueError("请先为当前版本制作离线指南。")
     # Never recurse into the release folder or include a non-demo file from disk.
-    examples = re.findall(r'<a [^>]*href="data:[^"]+;base64,([A-Za-z0-9+/=]+)" download="([^"]+)"', guide)
-    names = {name for _, name in examples}
-    if len(examples) != 18 or len(names) != 18 or not set(ILLUSTRATIONS) <= names:
-        raise ValueError("指南中需要十八份独立的演示材料，含两份投影练习。")
     files = [Path("使用指南.html")]
-    for payload, name in examples:
-        if name in ILLUSTRATIONS:
-            if b64decode(payload, validate=True) != ILLUSTRATIONS[name].read_bytes():
-                raise ValueError("只接受与内置投影练习一致的 PDF 和图片。")
-        elif not re.fullmatch(r"[\w·、-]+\.(md|srt|wav|ics)", name):
-            raise ValueError("指南中的下载名称不符合演示材料格式。")
+    for name, payload in guide_examples(guide).items():
         path = Path("演示材料") / name
-        if (root / path).read_bytes() != b64decode(payload, validate=True):
+        if (root / path).read_bytes() != payload:
             raise ValueError("指南与独立文件内容不一致：" + name)
         files.append(path)
     if args.include_qa:

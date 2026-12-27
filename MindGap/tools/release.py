@@ -82,6 +82,19 @@ def compare(archive, member, original):
                 break
 
 
+def check_examples(archive, base, members, guide):
+    if __package__:
+        from .demo.bundle import guide_examples
+    else:
+        from demo.bundle import guide_examples
+    examples = guide_examples(guide)
+    expected = {base + "演示材料/" + name: content for name, content in examples.items()}
+    require(set(expected) == members, "演示包中有未授权或缺失的材料。")
+    for entry, content in expected.items():
+        require(archive.getinfo(entry).file_size == len(content) and archive.read(entry) == content,
+                f"演示包与指南的 {Path(entry).name} 不一致。")
+
+
 def prepare(version, stage):
     def local(name):
         path = OUT / name
@@ -113,10 +126,10 @@ def prepare(version, stage):
     demo.hardlink_to(local(prefix + "演示包.zip"))
     with ZipFile(trial) as z:
         base = f"知隙课堂试用 {version}/"
+        allowed = ["先读我.txt", "试用记录.html", "同材阅读器.html",
+                   *("课堂材料/数据库系统·聚合与分组" + ext for ext in (".md", ".srt", ".wav"))]
         require(
-            len(z.namelist()) == 6
-            and all(name.startswith(base) for name in z.namelist())
-            and base + "试用记录.html" in z.namelist(),
+            sorted(z.namelist()) == sorted(base + f for f in allowed),
             "课堂试用包与版本不符。",
         )
     with ZipFile(demo) as z:
@@ -133,16 +146,13 @@ def prepare(version, stage):
         extras = set(z.namelist()) - {
             base + name for name in ("使用指南.html", "问答实测.html", apk.name, setup.name)
         }
-        require(
-            extras
-            and len(extras) + 4 == len(z.namelist())
-            and all(
-                name == base + "演示材料/" + Path(name).name
-                and Path(name).suffix in (".md", ".srt", ".wav", ".ics", ".pdf", ".png")
-                for name in extras
-            ),
-            "演示包中有重复项或非演示材料。",
-        )
+        require(extras and len(extras) + 4 == len(z.namelist()), "演示包中有重复项或缺少演示材料。")
+        if tuple(map(int, version.split("."))) >= (0, 10, 0):
+            check_examples(z, base, extras, guide.read_text("utf-8"))
+        else:
+            require(all(name == base + "演示材料/" + Path(name).name
+                        and Path(name).suffix in (".md", ".srt", ".wav", ".ics", ".pdf", ".png")
+                        for name in extras), "演示包中有非演示材料。")
 
     files = [
         Asset(guide, "使用指南与示例材料 · 下载后离线打开"),

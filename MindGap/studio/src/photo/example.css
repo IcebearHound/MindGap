@@ -9,6 +9,17 @@
   border-radius: 14px;
   display: block;
 }
+.projection-question.with-board {
+  grid-template-columns: minmax(108px, 42%) minmax(0, 1fr);
+}
+.projection-question.with-board img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+.projection-example .segments button {
+  min-height: 44px;
+}
 .projection-question h3 {
   font-size: 1.18rem;
   line-height: 1.55;

@@ -84,6 +84,17 @@ def check(browser, width, height, args):
     dial.evaluate("e=>e.scrollIntoView({block:'center'})")
     if width in (1366, 390):
         pic("check")
+    chalk = p.locator(".crop-check")
+    expect(chalk.locator(".chalk-frame")).to_be_visible()
+    expect(chalk.locator(".chalk-result")).not_to_be_visible()
+    for name in ("chalk-text","chalk-raw"):
+        chalk.locator(f'label[for="{name}"]').click()
+        expect(chalk.locator("img:visible")).to_have_js_property("naturalWidth",390)
+        expect(chalk.locator(".chalk-result" if name=="chalk-text" else ".chalk-frame")).to_be_visible()
+        assert p.evaluate("document.body.scrollWidth<=innerWidth")
+    if width in (1366,390):
+        chalk.evaluate("e=>e.scrollIntoView({block:'center'})")
+        pic("chalk")
     for title, term in [
         ("已经用错笔记做过复习卡怎么办？", "暂停自评"),
         ("课件后来改过，哪里能核实？", "点回答中的 00:29"),
@@ -128,9 +139,9 @@ def check(browser, width, height, args):
         p.locator(".shell > .more").last.evaluate("e => e.scrollIntoView({block:'center'})")
         pic("sources")
         with tempfile.TemporaryDirectory() as folder:
-            expect(p.locator("a[download]")).to_have_count(18)
+            expect(p.locator("a[download]")).to_have_count(19)
             files = set()
-            for i in range(18):
+            for i in range(19):
                 with p.expect_download(timeout=12000) as d:
                     p.locator("a[download]").nth(i).click()
                 file = d.value
@@ -139,7 +150,7 @@ def check(browser, width, height, args):
                 file.save_as(dest)
                 files.add(file.suggested_filename)
                 assert dest.read_bytes() == (args.release / "演示材料" / file.suggested_filename).read_bytes()
-            assert len(files) == 18 and {"概率论课堂.md","缓冲区·图解.pdf","投影局部.png"} <= files
+            assert len(files) == 19 and {"概率论课堂.md","缓冲区·图解.pdf","投影局部.png","斜拍黑板.jpg"} <= files
             assert {"缓冲区.md", "缓冲区.srt", "采访收音.md", "采访收音.srt"} <= files
             assert {"剪辑入门.md", "看展须知.md", "行前说明.srt", "导视走查.md", "口述展签.md", "校时练习·越往后越慢.srt"} <= files
         # Decode the pixels of the static public QR, not its neighbouring link.
@@ -154,7 +165,7 @@ def check(browser, width, height, args):
             return module.exports(ctx.getImageData(0,0,c.width,c.height).data, c.width, c.height).data;
         }""")
         assert decoded == "https://icebearhound.github.io/MindGap/"
-        print("PASS all 18 downloads byte-for-byte and QR target")
+        print("PASS all 19 downloads byte-for-byte and QR target")
     p.locator('footer a[href="#top"]').click()
     assert p.evaluate("scrollY") < 1
     assert not errors, errors

@@ -5,7 +5,6 @@ from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
 import re
-import shutil
 import wave
 
 
@@ -19,6 +18,7 @@ AUDIO = APP / "assets" / "lecture.wav"
 ILLUSTRATIONS = {
     "缓冲区·图解.pdf": APP / "assets" / "queue-lesson.pdf",
     "投影局部.png": APP / "assets" / "queue-projection.png",
+    "斜拍黑板.jpg": APP / "assets" / "queue-chalk.jpg",
 }
 
 
@@ -92,12 +92,8 @@ def calendar(day):
     return "\r\n".join(lines + ["END:VCALENDAR", ""])
 
 
-def main():
-    parser = argparse.ArgumentParser(description="生成知隙演示材料")
-    parser.add_argument("--date", type=date.fromisoformat,
-                        default=datetime.now(timezone(timedelta(hours=8))).date(),
-                        help="日程基准日 YYYY-MM-DD，默认北京时间今天")
-    base = parser.parse_args().date
+def example_files(base):
+    """Compute the exact public examples without looking in the release directory."""
     files = {
         SQL + ".md": database(),
         SQL + ".srt": captions(),
@@ -105,23 +101,32 @@ def main():
         PHYSICS + ".md": "# 速度与速率\n\n平均速度是位移与时间的比值。平均速率是路程与时间的比值。\n",
         CALENDAR: calendar(base),
     }
-    OUT.mkdir(parents=True, exist_ok=True)
-    for name, text in files.items():
-        (OUT / name).write_bytes(text.encode("utf-8"))
-    shutil.copyfile(AUDIO, OUT / (SQL + ".wav"))
     # Keep the demos and the regression fixtures byte-for-byte identical.
     other = [APP / "tests/holdout/inputs/剪辑入门.md", APP / "tests/versions/看展须知.md",
              APP / "tests/versions/行前说明.srt", APP / "tests/firstlook/导视走查.md",
              APP / "tests/firstlook/口述展签.md", APP / "tests/conditional/概率论课堂.md",
              APP / "tests/corrections/采访收音.md", APP / "tests/corrections/采访收音.srt",
              APP / "tests/ring/缓冲区.md", APP / "tests/ring/缓冲区.srt"]
-    for source in other:
-        shutil.copyfile(source, OUT / source.name)
-    for name, source in ILLUSTRATIONS.items():
-        shutil.copyfile(source, OUT / name)
+    return {
+        **{name: text.encode("utf-8") for name, text in files.items()},
+        SQL + ".wav": AUDIO.read_bytes(),
+        **{source.name: source.read_bytes() for source in other},
+        **{name: source.read_bytes() for name, source in ILLUSTRATIONS.items()},
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description="生成知隙演示材料")
+    parser.add_argument("--date", type=date.fromisoformat,
+                        default=datetime.now(timezone(timedelta(hours=8))).date(),
+                        help="日程基准日 YYYY-MM-DD，默认北京时间今天")
+    base = parser.parse_args().date
+    files = example_files(base)
+    OUT.mkdir(parents=True, exist_ok=True)
     print(f"日程基准日：{base}（北京时间）\n{OUT}")
-    for name in [*files, SQL + ".wav", *(source.name for source in other), *ILLUSTRATIONS]:
-        print(f"  {name}  {(OUT / name).stat().st_size:,} B")
+    for name, payload in files.items():
+        (OUT / name).write_bytes(payload)
+        print(f"  {name}  {len(payload):,} B")
 
 
 if __name__ == "__main__":

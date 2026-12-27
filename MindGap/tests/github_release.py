@@ -1,6 +1,8 @@
 """Exercise retry / refusal behavior without contacting GitHub or touching project packages."""
 
 import io
+from base64 import b64encode
+from datetime import date
 import json
 import sys
 import unittest
@@ -12,6 +14,8 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import release
+from demo.build import example_files
+from demo.bundle import guide_examples
 
 
 class Publication(unittest.TestCase):
@@ -124,6 +128,37 @@ class Publication(unittest.TestCase):
             for item in ("old", "long", "short"):
                 with self.assertRaises(ValueError):
                     release.compare(z, item, file)
+
+    def test_public_examples_must_match_the_guide_and_repository_not_just_an_extension(self):
+        samples = example_files(date(2024, 2, 29))
+        self.assertEqual(len(samples), 19)
+        self.assertIn("斜拍黑板.jpg", samples)
+
+        def links(files):
+            return "".join(
+                f'<a href="data:application/octet-stream;base64,{b64encode(data).decode()}" download="{name}"></a>'
+                for name, data in files.items()
+            )
+
+        name = "剪辑入门.md"
+        replaced = {**samples, name: b"test replacement"}
+        with self.assertRaises(ValueError):
+            guide_examples(links(replaced))
+        with self.assertRaises(ValueError):
+            guide_examples(links(samples) + links({name: samples[name]}))
+
+        guide = links(samples)
+        base = "demo/"
+        for files, accepted in [(samples, True), (replaced, False), ({**samples, "extra.md": b"x"}, False)]:
+            with ZipFile(self.root / "check.zip", "w") as z:
+                for item, data in files.items():
+                    z.writestr(base + "演示材料/" + item, data)
+            with ZipFile(self.root / "check.zip") as z:
+                if accepted:
+                    release.check_examples(z, base, set(z.namelist()), guide)
+                else:
+                    with self.assertRaises(ValueError):
+                        release.check_examples(z, base, set(z.namelist()), guide)
 
     def test_update_feed_is_bound_to_the_packaged_files(self):
         folder = self.root / "native/android/app/src/main"

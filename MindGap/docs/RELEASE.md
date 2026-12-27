@@ -30,7 +30,9 @@ py -B -X utf8 tools/release.py --publish
 
 打开脚本返回的发布页，核对 `v版本号`、更新说明和附件。重新打开公开网页上的「下载客户端」，检查三个下载链接均指向新标签，能匿名访问。未登录时打开[最新清单](https://github.com/IcebearHound/MindGap/releases/latest/download/MindGap-update.json)，确认对应这版正式附件。按[应用内更新](UPDATES.md)在两端检查更新。分享这一版的链接，不分享草稿或临时下载地址。
 
-发布工具的离线测试：`py -B -X utf8 tests/github_release.py`。它用临时样本和模拟的草稿验证续传、不覆盖已有文件，以及上传期间远端分支变化时停止发布。
+保持本版 `dist`，运行 `py -B -X utf8 tests/release_live.py --output ../.work/release-live`。它用全新 Chrome 分别从手机与桌面入口读取真实发布信息，核对公开页面构建号和版本，以匿名请求读取三个安装包的开头，并将最新更新清单中的版本代码、包大小和摘要与本地版本及公开附件记录核对。需要 Playwright 和 curl。
+
+发布工具的离线测试：`py -B -X utf8 tests/github_release.py`。它用临时样本和模拟的草稿验证续传、不覆盖已有文件，以及上传期间远端分支变化时停止发布。从 0.10.0 起，打包时按指南中的示例日期重建材料，发布前再检查一次。只有名称和内容都与仓库中的公开示例一致，才能随指南和演示包发布。课堂试用包只接受指定的六个文件。
 
 ## 中断后继续
 

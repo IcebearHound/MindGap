@@ -1,0 +1,89 @@
+"""Try the slanted board through the public web UI with a real local OCR model."""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from client_smoke import App
+
+
+def exercise(a):
+    a.tap("更多功能")
+    a.tap("使用指南", a.top)
+    a.top.get_by_role("button", name=re.compile("^用半张投影找页")).click()
+    setup = a.l(".projection-example")
+    expect(setup).to_contain_text("8 句模拟字幕", timeout=30000)
+    a.tap("斜拍黑板", setup)
+    expect(setup.locator("img")).to_have_js_property("naturalWidth", 1440)
+    a.shot("chalk-start")
+    a.tap("新建练习并打开照片", setup)
+    form = a.l(".photo-editor")
+    stamp = form.get_by_label(re.compile("课堂秒数"))
+    start = stamp.input_value()
+    expect(form).to_contain_text("P2")
+    expect(form).to_contain_text("AI 已校正", timeout=35000)
+    a.shot("chalk-ready")
+    img = form.locator(".board-preview img")
+    corrected = img.evaluate("async e => {await e.decode();return [e.naturalWidth,e.naturalHeight]}")
+    assert corrected[0] > 800 and corrected[1] > 390, corrected
+    a.tap("核对取景", form)
+    a.tap("原图选区", a.top)
+    expect(a.top.locator(".board-mask")).to_be_visible()
+    expect(a.top.locator("img")).to_have_js_property("naturalWidth",1440)
+    a.shot("chalk-compare")
+    a.close()
+    a.tap("用原图", form)
+    expect(img).to_have_js_property("naturalWidth", 1440)
+    a.shot("chalk-original")
+    a.tap("用板面", form)
+    expect(img).to_have_js_property("naturalWidth", corrected[0])
+    # A web profile without an offline pack must wait for consent.
+    text = form.locator("textarea").first
+    expect(text).to_have_value("")
+    a.tap("识别图中文字", form)
+    expect(text).to_have_value(re.compile("循环队列"), timeout=125000)
+    actual = text.input_value()
+    print("OCR", repr(actual), "page start", start, "px", corrected, flush=True)
+    assert "通知" not in actual and "招新" not in actual and "队首" in actual
+    expect(stamp).to_have_value(start)
+    a.shot("chalk-read")
+    quote = form.locator(".photo-speech")
+    expect(quote).to_contain_text("00:13")
+    quote.click()
+    expect(a.top.locator('.photo-point[aria-pressed="true"]')).to_contain_text("front 改为一")
+    a.tap("对齐到 00:13", a.top)
+    expect(stamp).to_have_value("13")
+    a.tap("保存笔记", form)
+    expect(form).to_have_count(0)
+    expect(a.l(".note-copy")).to_contain_text("队首")
+    a.tap("笔记详情", a.l(".type-photo"))
+    expect(a.top).to_contain_text("00:13")
+    expect(a.top).to_contain_text("front 改为一")
+    expect(a.b("看原图", a.top)).to_be_visible()
+    a.shot("chalk-note")
+    print("PASS board example, actual recognition, OCR, no outside notice, quote at 00:13")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=4177)
+    parser.add_argument("--output", type=Path, required=True)
+    opt = parser.parse_args()
+    opt.output.mkdir(exist_ok=True, parents=True)
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(channel="chrome", headless=True, args=["--disable-gpu"])
+        app = App(b, opt.port, opt.output, 390, 844)
+        try:
+            exercise(app)
+            assert not app.failures, app.failures
+        except Exception:
+            print(app.failures[:3], app.l("body").inner_text()[-610:])
+            app.page.screenshot(path=opt.output / "chalk-failure.png")
+            raise
+        finally:
+            app.exit()
+            b.close()

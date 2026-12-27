@@ -21,6 +21,8 @@ const pictures = new Set([
   'test-mobile-bridge',
   'moment-1366',
   'projection-match-390',
+  'chalk-compare',
+  'chalk-read',
 ]);
 const examples = {
   deck: '数据库系统·聚合与分组.md',
@@ -41,6 +43,7 @@ const examples = {
   steps: '缓冲区.srt',
   illustration: '缓冲区·图解.pdf',
   projection: '投影局部.png',
+  chalk: '斜拍黑板.jpg',
 };
 const dates = Array.from(
   read(output, '演示材料', examples.schedule)

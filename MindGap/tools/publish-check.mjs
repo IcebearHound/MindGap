@@ -43,6 +43,7 @@ visit();
 for (const [base, ext] of [
   ['queue-lesson', 'pdf'],
   ['queue-projection', 'png'],
+  ['queue-chalk', 'jpg'],
 ]) {
   const files = readdirSync(join(root, 'assets')).filter(
     (file) => file.startsWith(base + '-') && file.endsWith('.' + ext),
