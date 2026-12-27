@@ -26,6 +26,7 @@ import { Excerpt, type ClipControl } from '../ui/OriginalAudio.tsx';
 import { explore, Rich } from '../ui/Rich.tsx';
 import { displayText } from '../ui/slideText.ts';
 import { around, frameAt, placement, type Scene, type SceneWindow } from './window.ts';
+import { usePhoneLayout } from '../ui/viewport.ts';
 import './moment.css';
 
 export function MomentLink({ l, n }: { l: Lesson; n: Note }) {
@@ -179,6 +180,7 @@ function Replay({ l, n, active }: { l: Lesson; n: Note; active: boolean }) {
 // Keep a single reader across visits; rendering a new page cancels any
 // pending render. Text notes still work when the original isn't on disk.
 const Snapshot = memo(function Snapshot({ l, page }: { l: Lesson; page: number }) {
+  const phone = usePhoneLayout();
   const id = l.deck;
   const visual = id && l.files.some((f) => f.id === id && /\.(pptx|pdf|lens)$/i.test(f.name));
   const [file, load] = useState<{ id: string; raw?: File }>();
@@ -214,9 +216,23 @@ const Snapshot = memo(function Snapshot({ l, page }: { l: Lesson; page: number }
       )}
       {visual && !show && <small className="sub">打开原页…</small>}
       {show && (!raw || failed === page) && <small className="sub">原页暂不可用</small>}
-      {(!visual || (show && (!raw || failed === page))) && text && (
-        <Rich text={text.length > 720 ? excerpt(text, 720) : text} lesson={l} page={page} />
-      )}
+      {(!visual || (show && (!raw || failed === page))) &&
+        text &&
+        (phone ? (
+          <button
+            className="moment-glance"
+            type="button"
+            aria-label={'展开第 ' + (page + 1) + ' 页原文与释义'}
+            onClick={() =>
+              sheet('P' + (page + 1) + ' · 课件原文', <Rich text={text} lesson={l} page={page} />)
+            }
+          >
+            <Rich text={excerpt(text, 140)} lesson={l} page={page} as="span" clickable={false} />
+            <BookOpenText size={17} />
+          </button>
+        ) : (
+          <Rich text={text.length > 720 ? excerpt(text, 720) : text} lesson={l} page={page} />
+        ))}
     </div>
   );
 });

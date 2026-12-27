@@ -63,6 +63,7 @@ import type { Citation } from './citation.ts';
 import { QuestionTrace } from './Questions.tsx';
 import { SourceRow, Rich } from './Rich.tsx';
 import { Sketch } from '../ink/Sketch.tsx';
+import { usePhoneLayout } from './viewport.ts';
 import '../styles/notes.css';
 
 type Place = { page: number; time: number; verifyPhoto?: () => boolean };
@@ -233,6 +234,7 @@ function NoteForm({
   kind: Note['type'];
 }) {
   const l = getLesson(id);
+  const phone = usePhoneLayout();
   const [type, setType] = useState(kind);
   const incoming = n ? undefined : init.image;
   const original = usePhotoFile(n?.file, incoming);
@@ -328,7 +330,7 @@ function NoteForm({
   }
   return (
     <Form
-      className={photo ? 'photo-editor' : ''}
+      className={photo ? 'photo-editor' : 'note-editor'}
       protect
       dirty={!!chosen || pin !== initialPin || favorite !== !!n?.star || ocr !== (n?.ocr || '')}
       disabled={!!progress}
@@ -501,7 +503,15 @@ function NoteForm({
             onChange={(e) => setText(e.target.value)}
             maxLength={32000}
             required={!picture}
-            placeholder="写下重点，Ctrl + Enter 保存…"
+            placeholder={
+              phone
+                ? picture
+                  ? '这张图里，最重要的是什么？'
+                  : type === 'question'
+                    ? '记下没跟上的地方…'
+                    : '写下课堂重点…'
+                : '写下重点，Ctrl + Enter 保存…'
+            }
             onKeyDown={(e) => {
               if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') e.currentTarget.form?.requestSubmit();
             }}

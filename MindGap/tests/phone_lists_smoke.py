@@ -92,6 +92,15 @@ def exercise(page, url, width, output):
 
     tap("日程" if phone else "学习日程", nav)
     check("planner")
+    if phone:
+        for tool, target in [("日程互通", "导入 iCalendar"), ("提醒设置", "学习日程提醒")]:
+            tap("日程工具", header)
+            if tool == "日程互通":
+                check("planner-tools")
+            dialog.get_by_role("button", name=tool).click()
+            expect(dialog).to_contain_text(target)
+            tap("关闭", dialog)
+            expect(page.locator("dialog[open]")).to_have_count(0)
     expect(page.locator(".agenda-item")).to_have_count(3)
     tap("下一周", page.locator(".calendar-controls"))
     expect(page.locator(".agenda-item")).to_have_count(0)

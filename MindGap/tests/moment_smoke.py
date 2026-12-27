@@ -45,6 +45,29 @@ def listen(a, width, picture):
     expect(active_cue).to_contain_text('如果某位学生')
     expect(active_cue).to_be_in_viewport(ratio=0.92)
     a.shot(f'moment-{width}')
+    if width < 740:
+        def fit():
+            expect(active_cue).to_be_in_viewport(ratio=.92)
+            expect(m.locator('.excerpt-controls')).to_be_in_viewport(ratio=.96)
+            assert a.top.locator('.sheet-content').evaluate(
+                "s=>s.scrollHeight<=s.clientHeight+2"), 'The timeline should own the vertical scroll'
+            assert m.evaluate("""m=>{
+              const r=m.querySelector('.moment-sequence').getBoundingClientRect()
+              const c=m.querySelector('.excerpt-controls').getBoundingClientRect()
+              return r.right<=c.left+1 || r.left>=c.right-1 || r.bottom<=c.top+1
+            }""")
+        fit()
+        m.locator('.moment-glance').tap()
+        expect(a.top).to_contain_text('COUNT(*)')
+        a.close()
+        if width == 360:
+            a.page.set_viewport_size({'width':844,'height':390})
+            a.page.wait_for_timeout(300)
+            fit()
+            a.shot('moment-landscape')
+            a.page.set_viewport_size({'width':360,'height':734})
+            a.page.wait_for_timeout(300)
+            fit()
     pic = m.locator('.moment-row').filter(has_text='两条选课记录，课程号')
     if width==1366:
         m.locator('.moment-still').click()

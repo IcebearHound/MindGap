@@ -388,8 +388,14 @@ function Layer({ layer, active }: { layer: ReturnType<typeof ui>['layers'][numbe
     const el = root.current!;
     el.showModal();
     const input = el.querySelector<HTMLElement>('[data-focus]');
-    if (input && innerWidth > 735) requestAnimationFrame(() => input.focus());
-    return () => el.close();
+    const focus =
+      input && matchMedia('(min-width: 741px) and (pointer: fine)').matches
+        ? requestAnimationFrame(() => input.focus())
+        : 0;
+    return () => {
+      cancelAnimationFrame(focus);
+      el.close();
+    };
   }, []);
   return (
     <LayerId.Provider value={layer.id}>

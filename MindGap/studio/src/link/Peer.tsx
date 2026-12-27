@@ -315,7 +315,7 @@ function PairPanel() {
               {crossing ? (
                 <Callout icon={ShieldCheck}>
                   {!showJoin && <b>两台设备不在同一网络？</b>}
-                  <p>资料在本机加密，由 Cloudflare 临时转发，不存入账号。两端需在线，配对时核对六位数。</p>
+                  <p>两端需联网。资料在本机加密，由 Cloudflare 临时转发，不存入账号。请核对六位码。</p>
                 </Callout>
               ) : (
                 !showJoin && (
@@ -324,18 +324,18 @@ function PairPanel() {
                       <div className="pair-steps">
                         <span>
                           <Laptop />
-                          <b>一端发起</b>
+                          <b>电脑发起</b>
                         </span>
                         <i />
                         <QrCode />
                         <i />
                         <span>
                           <Smartphone />
-                          <b>另一端加入</b>
+                          <b>手机扫码</b>
                         </span>
                       </div>
                     )}
-                    <p>两端连接同一个 Wi-Fi 或局域网。</p>
+                    <p>在同一 Wi-Fi 或局域网内，也可以由手机发起。</p>
                   </>
                 )
               )}

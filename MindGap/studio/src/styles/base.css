@@ -37,6 +37,13 @@
   --head: 72px;
   --aside: 226px;
   --bottom: 0px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --view-top: 0px;
+  --view-end: 0px;
+  --pane-height: calc(100vh - var(--view-top) - var(--view-end) - var(--safe-top));
   font-family: Manrope, 'Noto Sans SC Variable', 'Microsoft YaHei UI', system-ui, sans-serif;
   font-size: 15px;
   font-weight: 450;
@@ -79,11 +86,26 @@
   box-sizing: border-box;
   min-width: 0;
 }
+@supports (height: 100dvh) {
+  :root {
+    --pane-height: calc(100dvh - var(--view-top) - var(--view-end) - var(--safe-top));
+  }
+}
+:root[data-keyboard] {
+  --bottom: 0px;
+  --safe-bottom: 0px;
+}
 html,
-body,
-#root {
+body {
   height: 100%;
   margin: 0;
+}
+#root {
+  position: fixed;
+  top: calc(var(--view-top) + var(--safe-top));
+  left: var(--safe-left);
+  right: var(--safe-right);
+  height: var(--pane-height);
 }
 body {
   background: var(--base);
@@ -790,7 +812,9 @@ hr {
   overflow: visible;
   margin: auto;
   border: 0;
-  max-width: calc(100vw - 44px);
+  inset: calc(var(--view-top) + var(--safe-top)) var(--safe-right) calc(var(--view-end) + var(--safe-bottom))
+    var(--safe-left);
+  max-width: calc(100vw - 44px - var(--safe-right) - var(--safe-left));
   max-height: none;
   padding: 0;
   width: 544px;
@@ -832,7 +856,7 @@ hr {
 .sheet-in {
   display: flex;
   flex-direction: column;
-  max-height: min(88dvh, 940px);
+  max-height: min(calc(var(--pane-height) * 0.88 - var(--safe-bottom)), 940px);
   border-radius: 22px;
   background: var(--paper);
   box-shadow: var(--floating);
@@ -841,6 +865,7 @@ hr {
 }
 .sheet-in > header {
   padding: 17px 20px 15px 24px;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -887,7 +912,7 @@ hr {
 }
 .toast {
   position: fixed;
-  bottom: calc(26px + var(--bottom));
+  bottom: calc(26px + var(--view-end) + max(var(--safe-bottom), var(--bottom)));
   left: 50%;
   transform: translateX(-50%);
   max-width: min(92vw, 640px);
@@ -929,7 +954,7 @@ hr {
 }
 .sheet .toast {
   bottom: auto;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(var(--view-top) + max(12px, var(--safe-top)));
   max-width: min(86vw, 620px);
 }
 .task {
@@ -1051,10 +1076,10 @@ progress::-webkit-progress-value {
 @media (max-width: 740px) {
   :root {
     --aside: 0px;
-    --gutter: 17px;
+    --gutter: 16px;
     --gap: 16px;
-    --head: 59px;
-    --bottom: calc(68px + env(safe-area-inset-bottom));
+    --head: 60px;
+    --bottom: calc(68px + var(--safe-bottom));
     --r: 18px;
   }
   :root[data-scale='large'] {
@@ -1085,7 +1110,7 @@ progress::-webkit-progress-value {
     gap: 7px;
   }
   .heading-actions .btn {
-    min-height: 38px;
+    min-height: 44px;
     padding: 8px 12px;
     font-size: 0.9rem;
   }
@@ -1093,14 +1118,15 @@ progress::-webkit-progress-value {
     padding: 17px;
   }
   .ico-btn {
-    width: 39px;
-    height: 39px;
+    width: 40px;
+    height: 40px;
   }
   .btn {
-    min-height: 43px;
+    min-height: 44px;
+    max-width: 100%;
   }
   .btn.small {
-    min-height: 37px;
+    min-height: 40px;
   }
   .section-title {
     margin-bottom: 12px;
@@ -1120,20 +1146,33 @@ progress::-webkit-progress-value {
     padding-block: 9px;
   }
   .sheet {
-    width: 100%;
+    width: calc(100% - var(--safe-left) - var(--safe-right));
     max-width: 100%;
+    bottom: var(--view-end);
     margin: auto auto 0;
   }
   .sheet-in {
-    max-height: 93dvh;
-    border-radius: 24px 24px 0 0;
+    max-height: calc(var(--pane-height) - clamp(8px, 4vh, 36px));
+    border-radius: 22px 22px 0 0;
     animation: slide-in 0.22s ease;
   }
   .sheet-in > header {
-    padding: 13px 14px 11px 20px;
+    padding: 8px 10px 8px 20px;
+    gap: 8px;
+  }
+  .sheet-in > header .ico-btn {
+    width: 44px;
+    height: 44px;
+    color: var(--fore);
+  }
+  .sheet-in > header h2 {
+    font-size: 1.155rem;
   }
   .sheet-content {
-    padding: 16px 19px calc(22px + env(safe-area-inset-bottom));
+    padding: 16px 18px calc(20px + var(--safe-bottom));
+    min-height: 0;
+    overflow-wrap: anywhere;
+    scroll-padding-block: 12px 18px;
   }
   .mg-form {
     gap: 15px;
@@ -1150,7 +1189,7 @@ progress::-webkit-progress-value {
   }
   .toast {
     font-size: 0.9rem;
-    bottom: calc(14px + var(--bottom));
+    bottom: calc(12px + var(--view-end) + max(var(--bottom), var(--safe-bottom)));
     max-width: 94vw;
     gap: 7px;
   }
@@ -1162,7 +1201,7 @@ progress::-webkit-progress-value {
 }
 @media (max-width: 368px) {
   :root {
-    --gutter: 13px;
+    --gutter: 12px;
   }
   .pad {
     padding: 14px;
@@ -1172,6 +1211,42 @@ progress::-webkit-progress-value {
   }
   .btn {
     padding-inline: 12px;
+  }
+}
+@media (pointer: coarse), (max-width: 740px) {
+  :is(input, select, textarea):where(:not([type='checkbox'], [type='radio'], [type='range'], [type='file'])) {
+    font-size: max(16px, 1rem);
+  }
+  .sheet-content .form-actions > .btn {
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .sheet-content .item-row {
+    min-height: 48px;
+  }
+}
+@media (max-height: 490px) and (max-width: 980px) {
+  .sheet-in {
+    max-height: calc(var(--pane-height) - 10px - var(--safe-bottom));
+  }
+  .sheet-in > header {
+    padding: 3px 9px 3px 16px;
+  }
+}
+@media (max-width: 980px) {
+  :root[data-keyboard] .sheet-in {
+    max-height: calc(var(--pane-height) - 6px);
+    border-radius: 16px;
+  }
+  :root[data-keyboard] .sheet-in > header {
+    padding: 2px 8px 2px 16px;
+  }
+}
+@media (max-width: 740px) {
+  :root[data-keyboard] .sheet-in {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

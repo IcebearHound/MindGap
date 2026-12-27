@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { readIcs, extractNotice } from '../agenda/index.ts';
 import { prepareExam } from '../agenda/ExamReview.tsx';
 import { TimetableView } from '../agenda/TimetableView.tsx';
@@ -19,6 +19,7 @@ import {
   Calendar,
   CalendarDays,
   CheckCircle,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -72,6 +73,7 @@ import {
   task,
 } from '../ui/common.tsx';
 import { practice } from './Practice.tsx';
+import { usePhoneLayout } from '../ui/viewport.ts';
 import { typeTone } from '../core/model.ts';
 import '../styles/list-page.css';
 import '../styles/calendar.css';
@@ -684,6 +686,18 @@ function DayClock({ event, day }: { event: Activity; day: string }) {
     </span>
   );
 }
+function agendaStatus(e: Activity, first: boolean, now: number) {
+  if (e.completed)
+    return (
+      <span className="good agenda-done">
+        <CheckCircle size={16} /> 已完成
+      </span>
+    );
+  if (eventEnd(e) <= now) return <small className="agenda-next">时段已过</small>;
+  if (eventStart(e) <= now) return <small className="agenda-next">进行中</small>;
+  if (first) return <small className="agenda-next">下一项</small>;
+  return <ChevronRight size={16} className="dim" />;
+}
 export function EventList({
   day,
   limit,
@@ -695,6 +709,18 @@ export function EventList({
 }) {
   const w = useData(),
     events = onDay(w.events, day);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!upcoming || !events.length) return;
+    const refresh = () => setNow(Date.now());
+    refresh();
+    const timer = window.setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [upcoming, events.length]);
   if (!events.length)
     return (
       <Empty title="这天还没有安排" icon={CalendarDays}>
@@ -703,7 +729,6 @@ export function EventList({
         </Btn>
       </Empty>
     );
-  const now = Date.now();
   const pending = (e: Activity) => !e.completed && eventEnd(e) > now;
   // onDay returns a fresh chronological list. Keep that order within both groups.
   if (upcoming) events.sort((a, b) => +pending(b) - +pending(a));
@@ -711,7 +736,11 @@ export function EventList({
     <div className={'agenda ' + (limit ? 'compact' : '')}>
       {events.slice(0, limit).map((e, i) => (
         <button
-          className={'agenda-item tone-' + typeTone[e.kind] + (e.completed ? ' finished' : '')}
+          className={
+            'agenda-item tone-' +
+            typeTone[e.kind] +
+            (e.completed ? ' finished' : upcoming && !pending(e) ? ' past' : '')
+          }
           key={e.id}
           onClick={() => eventInfo(e.id)}
         >
@@ -727,10 +756,9 @@ export function EventList({
             </small>
           </span>
           {!limit && <Badge tone={typeTone[e.kind]}>{e.kind}</Badge>}
-          {upcoming && !i && pending(e) && (
-            <small className="agenda-next">{eventStart(e) <= now ? '进行中' : '下一项'}</small>
-          )}
-          {e.completed ? (
+          {upcoming ? (
+            agendaStatus(e, i === 0, now)
+          ) : e.completed ? (
             <CheckCircle className="good" size={17} />
           ) : (
             <ChevronRight size={16} className="dim" />
@@ -785,7 +813,41 @@ export function notificationSettings() {
     's',
   );
 }
+function scheduleTools() {
+  const tools = [
+    {
+      icon: ScanLine,
+      title: '识别日程通知',
+      sub: '从通知文字、截图或照片中提取安排',
+      open: () => noticeEditor(),
+    },
+    { icon: Bell, title: '提醒设置', sub: '选择是否提醒以及提前多久', open: notificationSettings },
+    {
+      icon: ArrowLeftRight,
+      title: '日程互通',
+      sub: '导入日历，与 TimeScheduler 交换日程',
+      open: openScheduleTransfer,
+    },
+  ];
+  sheet(
+    '日程工具',
+    <div>
+      {tools.map(({ open, ...item }) => (
+        <Row
+          key={item.title}
+          {...item}
+          onClick={() => {
+            close();
+            open();
+          }}
+        />
+      ))}
+    </div>,
+    's',
+  );
+}
 export default function Planner() {
+  const phone = usePhoneLayout();
   const w = useData(),
     ref = useUI((s) => s.route.day);
   const upcoming = sortEvents(w.events).filter((e) => !e.completed && eventEnd(e) > Date.now());
@@ -838,15 +900,21 @@ export default function Planner() {
         title="学习日程"
         sub={table ? '点日期看全天，点空档添加日程' : '课程、考试、实验和独立复测'}
       >
-        <IconBtn icon={ScanLine} label="识别日程通知" className="square" onClick={() => noticeEditor()} />
-        <IconBtn icon={Bell} label="提醒设置" className="square" onClick={notificationSettings} />
-        <Btn icon={ArrowLeftRight} title="日程互通" aria-label="日程互通" onClick={openScheduleTransfer}>
-          <span className="desktop-only">日程互通</span>
-        </Btn>
+        {phone ? (
+          <Btn tone="quiet" aria-label="日程工具" aria-haspopup="dialog" onClick={scheduleTools}>
+            工具 <ChevronDown size={16} />
+          </Btn>
+        ) : (
+          <>
+            <IconBtn icon={ScanLine} label="识别日程通知" className="square" onClick={() => noticeEditor()} />
+            <IconBtn icon={Bell} label="提醒设置" className="square" onClick={notificationSettings} />
+            <Btn icon={ArrowLeftRight} title="日程互通" aria-label="日程互通" onClick={openScheduleTransfer}>
+              日程互通
+            </Btn>
+          </>
+        )}
         <Btn aria-label="添加日程" icon={Plus} tone="accent" onClick={() => editEvent({ date: day })}>
-          <span>
-            添加<span className="desktop-only">日程</span>
-          </span>
+          {phone ? '添加' : '添加日程'}
         </Btn>
       </PageHeader>
       {table ? (

@@ -3,6 +3,7 @@ import {
   ArrowRight,
   BookOpen,
   CircleCheck,
+  CalendarDays,
   FileUp,
   Flag,
   Mic,
@@ -30,6 +31,7 @@ import { ask } from '../ui/Chat.tsx';
 import { quickStart, importCourse, newClass } from '../ui/Resources.tsx';
 import { Btn, PageHeader, Section, More, Empty } from '../ui/common.tsx';
 import { ReadingArt } from '../ui/icons.tsx';
+import { usePhoneLayout } from '../ui/viewport.ts';
 import '../styles/today.css';
 
 function Cover({ l }: { l?: Lesson }) {
@@ -51,15 +53,15 @@ function Cover({ l }: { l?: Lesson }) {
             <span className="cut">{courseLabel(l) || dateLabel(l.date)}</span>
             {l.sample && <small>示例</small>}
           </div>
-          <button type="button" className="cover-title" onClick={() => openLesson(l)}>
-            <h2 className="clamp">{l.title}</h2>
+          <button type="button" className="cover-open" onClick={() => openLesson(l)}>
+            <h2 className="cover-title clamp">{l.title}</h2>
+            {pos.title.trim() !== l.title.trim() && (
+              <span className="last-known" title={pos.title}>
+                <strong>P{l.page + 1}</strong>
+                <span className="cut">{pos.title}</span>
+              </span>
+            )}
           </button>
-          {pos.title.trim() !== l.title.trim() && (
-            <button type="button" className="last-known" title={pos.title} onClick={() => openLesson(l)}>
-              <strong>P{l.page + 1}</strong>
-              <span className="cut">{pos.title}</span>
-            </button>
-          )}
           {!busy && (
             <button
               className="cover-meter"
@@ -154,7 +156,7 @@ function Shortcuts({ l }: { l?: Lesson }) {
     </div>
   );
 }
-function DayStory({ today: date }: { today: string }) {
+function DayStory({ today: date, inline }: { today: string; inline?: boolean }) {
   const w = useData(),
     facts = dailyFacts(w, date);
   const result = w.journals.find((j) => j.day === date) || digest(w, date);
@@ -168,10 +170,12 @@ function DayStory({ today: date }: { today: string }) {
       : undefined);
   return (
     <section className="day-story surface pad">
-      <Section title="学习日报" icon={Sunrise}>
-        <More onClick={() => go('digest')}>查看日报</More>
-      </Section>
-      <div className="story-rule" />
+      {!inline && (
+        <Section title="学习日报" icon={Sunrise}>
+          <More onClick={() => go('digest')}>查看日报</More>
+        </Section>
+      )}
+      {!inline && <div className="story-rule" />}
       <button type="button" onClick={() => go('digest')} className="story-main">
         <b className="clamp">{empty && issue?.n.sample ? '从这个问题开始复盘' : result.title}</b>
         <span className="clamp">{empty && issue?.n.sample ? '示例 · ' + issue.n.text : result.text}</span>
@@ -190,10 +194,16 @@ function DayStory({ today: date }: { today: string }) {
     </section>
   );
 }
+const panels = { plan: '今日日程', review: '待复习', story: '日报' } as const;
+type Panel = keyof typeof panels;
+
 export default function Today() {
   const w = useData(),
     date = today();
   const [selected, setDay] = useState(date);
+  const phone = usePhoneLayout();
+  const [week, setWeek] = useState(false);
+  const [panel, showPanel] = useState<Panel>('plan');
   const l = (w.pending ? w.lessons.find((l) => l.id === w.pending?.lesson) : null) ?? current(w);
   const due = dueCards(w.lessons, date);
   const recent = w.lessons
@@ -201,49 +211,87 @@ export default function Today() {
     .sort((a, b) => b.updated - a.updated)
     .slice(0, 3);
   const events = onDay(w.events, selected);
+  const count = phone ? 3 : 4;
+  const showWeek = week || selected !== date;
+  const weekLabel = selected !== date ? '返回今天' : week ? '收起本周' : '查看本周';
   return (
     <div className="page today">
-      <PageHeader
-        title={
-          <span className="today-title">
-            今日学习<span>{dateLabel(date, true)}</span>
-          </span>
-        }
-      >
-        <Btn tone="accent" icon={Mic} onClick={quickStart}>
-          {w.pending ? '返回录音' : '开始记课'}
-        </Btn>
-      </PageHeader>
+      {phone ? (
+        <h1 className="visually-hidden">今日学习</h1>
+      ) : (
+        <PageHeader
+          title={
+            <span className="today-title">
+              今日学习<span>{dateLabel(date, true)}</span>
+            </span>
+          }
+        >
+          <Btn tone="accent" icon={Mic} onClick={quickStart}>
+            {w.pending ? '返回录音' : '开始记课'}
+          </Btn>
+        </PageHeader>
+      )}
       <div className="today-grid">
         <div className="today-l">
           <Cover l={l} />
           <Shortcuts l={l} />
-          <section className="surface pad today-review">
-            <Section title="待复习" count={due.length}>
-              <More onClick={() => go('review')}>全部复习</More>
-            </Section>
-            {due.length ? (
-              <ReviewList limit={3} />
-            ) : l && !l.sample && !w.lessons.some((x) => x.cards.some((c) => !c.sample)) ? (
-              <Empty
-                title="还没有自己的复习卡"
-                icon={BookOpen}
-                detail={'从「' + excerpt(l.title, 30) + '」里挑一道题。'}
-              >
-                <Btn small onClick={() => proposals(l)}>
-                  从课件出题
-                </Btn>
-              </Empty>
-            ) : (
-              <Empty title="今天的复习已清空" icon={CircleCheck} detail="下次到期的卡片会自动出现在这里。">
-                {l && (
-                  <Btn small onClick={() => openLesson(l, { study: true })}>
-                    {l.sample ? '回忆一页示例课' : '回忆一页课件'}
+          {phone && (
+            <div className="day-tabs" role="group" aria-label="今天的学习">
+              {(Object.keys(panels) as Panel[]).map((key) => (
+                <button key={key} type="button" aria-pressed={key === panel} onClick={() => showPanel(key)}>
+                  {key === 'plan' && selected !== date ? '本周日程' : panels[key]}
+                  {key === 'review' && due.length > 0 && <span>{due.length > 99 ? '99+' : due.length}</span>}
+                </button>
+              ))}
+              {panel === 'plan' && (
+                <button
+                  type="button"
+                  className="week-toggle"
+                  aria-label={weekLabel}
+                  title={weekLabel}
+                  aria-expanded={showWeek}
+                  onClick={() => {
+                    setDay(date);
+                    setWeek(!showWeek);
+                  }}
+                >
+                  <CalendarDays size={19} />
+                  <b>{selected !== date ? '今天' : week ? '收起' : '本周'}</b>
+                </button>
+              )}
+            </div>
+          )}
+          {(!phone || panel === 'review') && (
+            <section className="surface pad today-review">
+              {!phone && (
+                <Section title="待复习" count={due.length}>
+                  <More onClick={() => go('review')}>全部复习</More>
+                </Section>
+              )}
+              {due.length ? (
+                <ReviewList limit={3} />
+              ) : l && !l.sample && !w.lessons.some((x) => x.cards.some((c) => !c.sample)) ? (
+                <Empty
+                  title="还没有自己的复习卡"
+                  icon={BookOpen}
+                  detail={'从「' + excerpt(l.title, 30) + '」里挑一道题。'}
+                >
+                  <Btn small onClick={() => proposals(l)}>
+                    从课件出题
                   </Btn>
-                )}
-              </Empty>
-            )}
-          </section>
+                </Empty>
+              ) : (
+                <Empty title="今天的复习已清空" icon={CircleCheck} detail="下次到期的卡片会自动出现在这里。">
+                  {l && (
+                    <Btn small onClick={() => openLesson(l, { study: true })}>
+                      {l.sample ? '回忆一页示例课' : '回忆一页课件'}
+                    </Btn>
+                  )}
+                </Empty>
+              )}
+              {phone && <More onClick={() => go('review')}>全部复习</More>}
+            </section>
+          )}
           {recent.length > 0 && (
             <section className="surface pad today-recent">
               <Section title="最近课堂">
@@ -256,27 +304,37 @@ export default function Today() {
           )}
         </div>
         <div className="today-r">
-          <section className="surface pad today-agenda">
-            <Section title={selected === date ? '今日日程' : relativeDay(selected) + '日程'}>
-              <More onClick={() => go({ screen: 'schedule', day: selected })}>日程表</More>
-            </Section>
-            <WeekStrip day={selected} select={setDay} events={w.events} />
-            <EventList day={selected} limit={4} />
-            {events.length > 0 && (
-              <div className="today-agenda-foot">
-                <button type="button" onClick={() => editEvent({ date: selected })}>
-                  <Plus size={16} />
-                  添加日程
-                </button>
-                {events.length > 4 && (
-                  <More onClick={() => go({ screen: 'schedule', day: selected })}>
-                    还有 {events.length - 4} 项
-                  </More>
-                )}
-              </div>
-            )}
-          </section>
-          <DayStory today={date} />
+          {(!phone || panel === 'plan') && (
+            <section className="surface pad today-agenda">
+              {!phone && (
+                <Section title={selected === date ? '今日日程' : relativeDay(selected) + '日程'}>
+                  <More onClick={() => go({ screen: 'schedule', day: selected })}>日程表</More>
+                </Section>
+              )}
+              {(!phone || showWeek) && <WeekStrip day={selected} select={setDay} events={w.events} />}
+              <EventList day={selected} limit={count} upcoming={phone && selected === date} />
+              {(phone || events.length > 0) && (
+                <div className="today-agenda-foot">
+                  {events.length > 0 && (
+                    <button
+                      className="add-agenda"
+                      type="button"
+                      onClick={() => editEvent({ date: selected })}
+                    >
+                      <Plus size={16} />
+                      添加日程
+                    </button>
+                  )}
+                  {(phone || events.length > count) && (
+                    <More onClick={() => go({ screen: 'schedule', day: selected })}>
+                      {events.length > count ? '还有 ' + (events.length - count) + ' 项' : '日程表'}
+                    </More>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+          {(!phone || panel === 'story') && <DayStory today={date} inline={phone} />}
         </div>
       </div>
     </div>

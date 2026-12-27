@@ -218,7 +218,7 @@ figcaption {text-align:center;margin-top:15px}
 <div class="actions"><a class="btn" href="{{url}}" target="_blank" rel="noopener noreferrer">打开网页版 {{icon:ArrowUpRight}}</a><a class="btn secondary" href="#try">{{icon:Play}} 90 秒体验</a></div>
 <small class="app">无需注册。先用内置示例，不用打开麦克风。</small>
 </div>
-<div class="devices"><img src="{{image:test-home}}" width="1400" height="940" alt="今日学习：回到上次的课件位置、查看日程和待复习问题"><img src="{{image:test-mobile-class}}" width="390" height="844" alt="手机课堂：第 3 页课件、录音波形和没跟上按钮"></div>
+<div class="devices"><img src="{{image:test-home}}" width="1400" height="940" alt="今日学习：回到上次的课件位置、查看日程和待复习问题"><img src="{{image:test-mobile-class}}" width="390" height="844" alt="手机课堂：第 3 页课件、底部播放条和没跟上按钮"></div>
 </div></section>
 <section class="setup"><div class="shell">
 <div><h3>{{icon:Monitor}} Windows 电脑</h3><p>运行 <b>{{version}}-Setup.exe</b> 结尾的安装包，或完整解压同版 Windows ZIP 后运行 MindGap.exe。需要 x64、Windows 10 1809 以上和 WebView2。安装包尚未做发行签名。</p></div>
@@ -231,9 +231,9 @@ figcaption {text-align:center;margin-top:15px}
 <h2>选了两次，是几门课？</h2>
 <ol>
 <li><b>看见差别。</b> 打开《聚合与分组》第 3 页，把春学期的 DB01 改成 NULL。看三种计数，只有一项从 2 变成了 1。</li>
-<li><b>留下疑问。</b> 播放示例，在 00:32 左右点「没跟上」。点笔记时间戳直接回放，或打开疑问，点「回看这一刻」对照前后两页。</li>
+<li><b>留下疑问。</b> 播放示例，在 00:32 左右点「没跟上」。手机上方切到「笔记」，点时间戳直接回放，或打开疑问，点「回看这一刻」对照前后两页。</li>
 <li><b>试着改题。</b> 到「AI 讲解」粘贴这组数据，发送后点「换条件验证」，追加一个空值。先猜哪一项增加。<p><code>course_id=[DB01, DB01, NULL, OS02]，三种 COUNT 各是多少？</code></p></li>
-<li><b>合上课件。</b> 翻到第 4 页，点「闭卷复习」。写下没选课时为什么能数出一行，再点「对照原文」。</li>
+<li><b>合上课件。</b> 到第 4 页，点「闭卷复习」。手机上可左滑课件翻页，再点右上角的「复习」。写下没选课时为什么能数出一行，再点「对照原文」。</li>
 </ol>
 </div>
 <div class="math">
@@ -351,7 +351,7 @@ figcaption {text-align:center;margin-top:15px}
 </div>
 <div>
 <h3 id="plan">把课、实验和考试排进一周</h3>
-<p>到「学习日程 → 日程互通 → 导入 iCalendar」。示例日期是 {{dates}}（北京时间）。先预览三项，确定需要再导入。保留两份课件的默认课程名，方便关联。</p>
+<p>电脑上点「学习日程 → 日程互通 → 导入 iCalendar」。手机上先点「日程 → 工具」，再选「日程互通」。示例日期是 {{dates}}（北京时间）。先预览三项，确定需要再导入。保留两份课件的默认课程名，方便关联。</p>
 <p>没有日历文件？在「添加日程」里点「按教学周排课」，填校历第一周的周一和上下课时间，选单双周，核对日期后跳过放假周。</p>
 <div class="actions"><a href="{{data:schedule}}" download="{{file:schedule}}">{{icon:Download}} 示例课表 ICS</a></div>
 </div>

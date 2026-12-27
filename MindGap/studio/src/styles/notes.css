@@ -180,18 +180,40 @@
   }
 }
 @media (max-width: 819px) {
-  .sheet-content:has(> .photo-editor) {
+  .sheet-content:has(> :is(.photo-editor, .note-editor)) {
     padding-bottom: 0;
-    scroll-padding-bottom: calc(86px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(76px + var(--safe-bottom));
   }
-  .photo-editor .form-actions {
+  :is(.photo-editor, .note-editor) .form-actions {
     position: sticky;
+    z-index: 1;
+    border-top: 1px solid var(--line);
     bottom: 0;
     background: var(--paper);
-    padding-block: 12px calc(15px + env(safe-area-inset-bottom));
+    padding-block: 10px calc(10px + var(--safe-bottom));
+  }
+  :is(.photo-editor, .note-editor) .form-actions > button {
+    min-height: 44px;
+  }
+  :root[data-keyboard] :is(.photo-editor, .note-editor) .form-actions {
+    padding-block: 6px;
+  }
+  :root[data-keyboard] :is(.photo-editor, .note-editor) .note-fields textarea {
+    max-height: clamp(64px, calc(var(--pane-height) * 0.32), 160px);
   }
   .photo-editor .note-fields .field:first-child textarea {
     height: 122px;
+  }
+}
+@media (max-height: 250px) and (max-width: 819px) {
+  :root[data-keyboard] .note-fields .field {
+    gap: 4px;
+  }
+  :root[data-keyboard] :is(.photo-editor, .note-editor) .form-actions {
+    position: static;
+  }
+  :root[data-keyboard] .sheet-content:has(> :is(.photo-editor, .note-editor)) {
+    scroll-padding-bottom: 8px;
   }
 }
 @media (max-width: 480px) {

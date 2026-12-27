@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState, useRef, type DragEvent } from 'react';
 import {
+  ArrowLeft,
   ArrowLeftRight,
   ArrowUpRight,
   Bell,
@@ -20,7 +21,6 @@ import {
   MonitorSmartphone,
   NotebookPen,
   PenLine,
-  Plus,
   Radio,
   RotateCcw,
   Search,
@@ -47,7 +47,7 @@ import {
   clearPlayer,
   finishTake,
 } from './core/media.ts';
-import { clock, today, eventStart, onDay } from './core/time.ts';
+import { clock, today, eventStart, onDay, dateLabel } from './core/time.ts';
 import { notifyState, isAndroid, call, setAlarms, type ImportData } from './core/native.ts';
 import {
   Btn,
@@ -77,6 +77,7 @@ import { LinkShortcut, openLink } from './link/Peer.tsx';
 import { transferPending, useLink } from './link/session.ts';
 import { cloudEvents, useCloud } from './network/sync.ts';
 import { ContinuationBar } from './study/Bar.tsx';
+import { useVisibleViewport } from './ui/viewport.ts';
 import './styles/frame.css';
 
 const nav = [
@@ -100,30 +101,54 @@ const views = {
   prefs: Preferences,
   transfer: Transfer,
 };
-function brand() {
+function brand(date?: string) {
   return (
     <button className="brand" onClick={() => go('today')} aria-label="知隙首页">
       <img src="./logo.svg" alt="" />
       <span>
         <b>知隙</b>
-        <small>MindGap</small>
+        <small className={date ? 'phone-date' : ''}>{date || 'MindGap'}</small>
       </span>
     </button>
   );
 }
 function sideMenu() {
+  const { name, level, style, depth } = data().prefs;
+  const shortcuts = [
+    { title: '学习日报', hint: '回顾今天', icon: Sunrise, tone: 'peach', action: () => go('digest') },
+    { title: '对话地图', hint: '沿着问题探索', icon: Waypoints, tone: 'iris', action: () => go('map') },
+    {
+      title: '资料接力',
+      hint: '账号同步与备份',
+      icon: ArrowLeftRight,
+      tone: 'sky',
+      action: () => go('transfer'),
+    },
+    { title: '设备互联', hint: '拍照传电脑', icon: MonitorSmartphone, tone: 'jade', action: openLink },
+  ];
   sheet(
     '学习空间',
-    <div>
-      {nav.map(({ screen, title, icon }) => (
-        <Row
-          key={screen}
-          title={title}
-          icon={icon}
-          active={screen === ui().route.screen}
-          onClick={() => go(screen)}
-        />
-      ))}
+    <div className="phone-space">
+      <button className="space-profile" aria-label="学习画像" onClick={() => go('prefs')}>
+        <Avatar name={name} />
+        <span>
+          <b className="cut">{name || '学习画像'}</b>
+          <small>
+            {level} · {style}讲解 · {depth}
+          </small>
+        </span>
+        {name && <em>学习画像</em>}
+        <ChevronRight size={18} />
+      </button>
+      <div className="space-shortcuts">
+        {shortcuts.map(({ title, hint, icon: Icon, tone, action }) => (
+          <button key={title} className={'tone-' + tone} aria-label={title} onClick={action}>
+            <Icon size={22} />
+            <b>{title}</b>
+            <small>{hint}</small>
+          </button>
+        ))}
+      </div>
       <Row title="使用指南" icon={CircleHelp} onClick={guide} />
     </div>,
     's',
@@ -212,7 +237,7 @@ function guide() {
         />
       </div>
       {!isAndroid && (
-        <div className="stack">
+        <div className="stack desktop-only">
           <Section title="键盘操作" />
           <div className="key-ledger">
             {[
@@ -321,23 +346,30 @@ function Sidebar({ screen }: { screen: Screen }) {
   );
 }
 function Bottom({ screen }: { screen: Screen }) {
+  const w = useData();
+  const due = dueCards(w.lessons).length;
   return (
     <nav className="bottom-nav" aria-label="底部导航">
       {nav.slice(0, 4).map(({ screen: target, short, icon: Icon }) => (
         <button key={target} aria-current={target === screen ? 'page' : undefined} onClick={() => go(target)}>
-          <Icon size={21} />
+          <span className="nav-symbol">
+            <Icon size={22} />
+            {target === 'review' && due > 0 && <i aria-hidden="true">{due > 99 ? '99+' : due}</i>}
+          </span>
           <span>{short}</span>
         </button>
       ))}
       <button className="quick-create" onClick={quickStart} aria-label="新建或录音">
         <span>
-          <Plus size={27} />
+          <Mic size={21} />
+          <b>{w.pending ? '录音' : '记课'}</b>
         </span>
       </button>
     </nav>
   );
 }
-function Header() {
+function Header({ screen }: { screen: Screen }) {
+  const secondary = ['prefs', 'transfer', 'map', 'digest'].includes(screen);
   const w = useData(),
     name = w.prefs.name;
   const alerts = onDay(w.events, today()).filter(
@@ -345,7 +377,16 @@ function Header() {
   );
   return (
     <header className="titlebar">
-      <div className="brand-phone">{brand()}</div>
+      <div className="brand-phone">
+        {secondary ? (
+          <button className="back-phone" onClick={back}>
+            <ArrowLeft size={20} />
+            返回
+          </button>
+        ) : (
+          brand(screen === 'today' ? dateLabel(today(), true) : undefined)
+        )}
+      </div>
       <button type="button" className="command" onClick={() => findInLibrary()} aria-label="搜索全部资料">
         <Search size={18} />
         <span>搜索课程、笔记、知识点…</span>
@@ -378,7 +419,13 @@ function Header() {
           {name && <b className="cut">{name}</b>}
           <ChevronDown size={14} />
         </button>
-        <button type="button" className="phone-menu" aria-label="更多功能" onClick={sideMenu}>
+        <button
+          type="button"
+          className="phone-menu"
+          aria-label="更多功能"
+          aria-haspopup="dialog"
+          onClick={sideMenu}
+        >
           <Avatar name={name} />
         </button>
       </div>
@@ -644,6 +691,7 @@ function useHost() {
   return date;
 }
 function Frame() {
+  useVisibleViewport();
   const screen = useUI((s) => s.route.screen),
     focus = useUI((s) => s.focus),
     routeKey = useUI((s) => s.route.key);
@@ -686,7 +734,7 @@ function Frame() {
     >
       {!hidden && <Sidebar screen={screen} />}
       <div className="workspace">
-        {!hidden && <Header />}
+        {!hidden && <Header screen={screen} />}
         {problem && (
           <div className="save-warning">
             <span>{problem}</span>

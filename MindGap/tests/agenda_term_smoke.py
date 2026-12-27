@@ -38,7 +38,11 @@ def exercise(browser, url, folder, width):
         page.get_by_role("button", name="添加日程", exact=True).first.click()
 
     def notice():
-        page.get_by_role("button", name="识别日程通知", exact=True).first.click()
+        if phone:
+            page.get_by_role("button", name="日程工具", exact=True).click()
+            dialog.get_by_role("button", name="识别日程通知").click()
+        else:
+            page.get_by_role("button", name="识别日程通知", exact=True).click()
         dialog.locator("textarea").fill("课程：计算机网络\n第2–16周（双周） 周二第3、4节\n地点：明德楼 A203")
         click("识别并核对")
         expect(field("标题")).to_have_value("计算机网络")
