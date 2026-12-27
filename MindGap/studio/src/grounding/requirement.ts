@@ -14,7 +14,7 @@ export type Need = {
 };
 const number = /(?:[+-]?\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万亿]+(?:点[零一二三四五六七八九]+)?)/;
 const unit =
-  /^(?:摄氏度|小时|分钟|毫秒|微秒|天|周|个月|月|年|秒|米|厘米|毫米|千米|公里|千克|公斤|克|毫升|升|元|度|次|个人|人|位|名|个|份|台|层|组|张|件|页|项|条|门|字节|字|拍|题|圈|套|段|遍|行|块|步|节|分贝|分|像素|帧|赫兹|千赫兹|兆赫兹|(?:[kmgt]?(?:hz|b|w)|[cmk]?m|px|fps|dpi|ppi|db|ms|kg|ml)(?![a-z])|°c?|%)/i;
+  /^(?:摄氏度|小时|分钟|毫秒|微秒|天|周|个月|月|年|秒|米|厘米|毫米|千米|公里|千克|公斤|克|毫升|升|元|度|次|个人|个?单词|个?字符|人|位|名|个|份|台|层|组|张|件|页|项|条|门|字节|字|拍|题|圈|套|段|遍|行|块|步|节|分贝|分|像素|帧|赫兹|千赫兹|兆赫兹|(?:[kmgt]?(?:hz|b|w)|[cmk]?m|px|fps|dpi|ppi|db|ms|kg|ml)(?![a-z])|°c?|%)/i;
 const properties = [
   /间隔|间距|距离|相距|间空|隔开|每隔|隔多|隔为|间的?距离/,
   /边长|宽度|长度|长为|宽为|高为|高度|直径|半径|厚度/,
@@ -32,6 +32,11 @@ const measures: Record<string, RegExp> = {
   度: /^(?:°|度|摄氏度)/,
   摄氏度: /^(?:°c|度|摄氏度)/,
   '%': /^%/,
+  单词: /^个?单词/,
+  个单词: /^个?单词/,
+  字符: /^个?字符/,
+  个字符: /^个?字符/,
+  字: /^字(?!节|符|母)/,
 };
 for (const names of [
   '毫米 mm',
@@ -94,6 +99,17 @@ function schedule(q: string): Need | undefined {
   };
 }
 
+// A classifier like “个” is not a quantity name. Keep the kind of count
+// rather than making a partial subject ("…最高个要求") look like a rule.
+function boundLabel(unit: string, lower: boolean, subject?: string) {
+  if (unit === '像素' || unit === 'px') return (subject ?? '') + (lower ? '最低' : '最高') + '像素要求';
+  const limit = lower ? '下限' : '上限';
+  if (/^(?:人|个人|位|名)$/.test(unit)) return '人数' + limit;
+  if (/^(?:个|份|台|层|组|张|件|页|项|条|门|字|字节|拍|题|圈|套|段|遍|行|块|步|节|帧|次|个?单词|个?字符)$/.test(unit))
+    return unit.replace(/^个(?=单词|字符)/, '') + '数' + limit;
+  return '所问的' + limit + '（' + unit + '）';
+}
+
 export function namedAmount(question: string): Need | undefined {
   const q = key(question);
   const when = schedule(q);
@@ -128,7 +144,7 @@ export function namedAmount(question: string): Need | undefined {
     origin && u
       ? '距「' + origin + '」的直接数值（' + u + '）'
       : bound && u
-        ? (attached ?? '') + (lower ? '最低' : '最高') + u + '要求'
+        ? boundLabel(u, lower, attached)
         : period
           ? '每' + period + '的具体数量' + (u ? '（' + u + '）' : '')
           : u && ['位', '名', '人', '个人'].includes(u)

@@ -218,6 +218,19 @@ test('区分交付的日、时和上下文；保留真实日期和独立可答�
     /11月3日/,
   );
 });
+test('写作篇幅应核实单词数，不能把无关的“个”当成限制', () => {
+  const q = '摘要最多写多少个单词？';
+  const a = '摘要最多写 160 个单词。';
+  const limit = '摘要最多写 160 单词。';
+  assert.equal(verifyRequirements(a, q, [limit]), a);
+  const misread = verifyRequirements('摘要最多 2 个单词。', q, ['摘要最多含 2 个例子和 160 个单词。']);
+  assert.match(misread, /已省略/);
+  for (const answer of [limit, a, '最多 160 个。']) {
+    const unsupported = verifyRequirements(answer, q, ['摘要最多配 160 个示例。']);
+    assert.doesNotMatch(unsupported, /160/);
+    assert.match(unsupported, /单词数上限/);
+  }
+});
 test('不能将示例尺寸充当硬性下限；仅检查被问到的界限', () => {
   const q = '封面最低要多少像素？';
   assert.ok(checkRequired(q));

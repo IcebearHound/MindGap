@@ -52,15 +52,21 @@ function clocks(s: string) {
     t.replace(/^(?:下午|傍晚|晚上)(?=1[3-9]|2[0-3])/, '').replace(/^0(?=\d:)/, ''),
   );
 }
-function imposed(s: string, unit: string) {
+function imposed(s: string, unit: string, draft = false) {
   // No dynamic regex from user input. Capture only the number attached
   // to the named unit, never an example page number or a neighbouring amount.
   const hits: string[] = [];
+  const kind = /^个?(单词|字符)$/.exec(unit)?.[1];
   for (const m of s.matchAll(
     /[+-]?(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万]+(?:点[零〇一二三四五六七八九]+)?)/g,
   )) {
     const tail = s.slice(m.index + m[0].length);
-    if (tail.startsWith(unit)) hits.push(m[0]);
+    // “160 单词” and “160 个单词” are the same count. Keep a bare
+    // classifier in a draft subject to review, but never as source proof.
+    const matches = kind
+      ? tail.startsWith(kind) || tail.startsWith('个' + kind) || (draft && tail.startsWith('个'))
+      : tail.startsWith(unit);
+    if (matches) hits.push(m[0]);
   }
   return hits;
 }
@@ -100,7 +106,7 @@ export function verifyRequirements(answer: string, question: string, sources: st
       if (!s) continue;
       let ok = true;
       if (unit) {
-        const values = imposed(s, unit);
+        const values = imposed(s, unit, true);
         if (values.length && (limit.test(s) || need.supports(s) || s.length <= unit.length + 8)) {
           ok = full.some((p) => values.every((v) => imposed(p, unit).includes(v)));
         } else if (!values.length && need.supports(s)) ok = !!full.length;

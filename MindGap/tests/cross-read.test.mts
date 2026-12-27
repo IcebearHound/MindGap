@@ -249,6 +249,20 @@ test('不同单位、未确认保留项、二次改口、假设和自动转写�
     if (l === silent) assert.ok(!r!.refs.some((s) => s.quote.includes('十二点六伏')));
   }
 });
+test('计数限制按量的种类表达；不能拿字节数、月份或配图数回答写作篇幅', () => {
+  const words = namedAmount('摘要最多能写多少个单词？')!;
+  assert.equal(words.label, '单词数上限');
+  assert.ok(words.supports('摘要最多写 250 单词。'));
+  assert.ok(!words.supports('摘要最多配 2 个示例。'));
+  assert.ok(!words.supports('摘要最多保留 3 个月。'));
+  const text = namedAmount('引言至少写多少字？')!;
+  assert.equal(text.label, '字数下限');
+  assert.ok(text.supports('引言最少 30 字。'));
+  assert.ok(!text.supports('引言至少 60 字节。'));
+  assert.equal(namedAmount('每班至多坐几个人？')!.label, '人数上限');
+  assert.equal(namedAmount('最多拍几张照片？')!.label, '张数上限');
+  assert.equal(namedAmount('至少要几分钟？')!.label, '所问的下限（分钟）');
+});
 test('数值和时点查同一属性，不拿其他作业、示例、日期栏和时长代替', () => {
   const min = namedAmount('封面最低要多少像素？')!;
   assert.equal(min.boundUnit, '像素');
