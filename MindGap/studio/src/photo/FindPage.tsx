@@ -236,7 +236,7 @@ function Finder({ l, image, page, choose }: Input) {
                 <span>
                   {empty
                     ? pptx
-                      ? '多图或带文字的幻灯片，请先从原稿导出 PDF。'
+                      ? '无法确认幻灯片的可见画面，请从原稿导出 PDF。'
                       : '请检查课件是否包含原始 PDF 页面。'
                     : '让投影铺满选框再试。拍的是手写板书？可以回去识别文字。'}
                 </span>
@@ -268,7 +268,7 @@ function Finder({ l, image, page, choose }: Input) {
           </summary>
           <p>
             {result.skipped.map((i) => 'P' + (i + 1)).join('、')}。
-            {pptx ? '只比对单张完整图片构成的幻灯片。' : '这些页没有可供比对的原图。'}
+            {pptx ? '隐藏、动画或排版复杂的页可能无法比对，可从原稿导出 PDF。' : '这些页没有可供比对的原图。'}
           </p>
         </details>
       )}

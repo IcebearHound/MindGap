@@ -104,10 +104,24 @@ export async function pageSamples(file: File, signal: AbortSignal): Promise<Samp
       // Never compare a hidden original graphic with a student's photo.
       const { openSlideImages } = await import('../scans/pptx.ts');
       const image = await openSlideImages(file, signal);
-      return async (page) => imageSamples((await image(page)).preview, signal);
+      // A static composition can also be a reference. Only use the local
+      // reader's visible scene, not individual pictures or text from a slide.
+      const scene = raster(async (page) => {
+        const { pptxProjection } = await import('../reader/projection.ts');
+        return pptxProjection(file, page, signal);
+      });
+      return async (page) => {
+        try {
+          return await imageSamples((await image(page)).preview, signal);
+        } catch (e) {
+          signal.throwIfAborted();
+          if (!(e instanceof ReaderError)) throw e;
+          return scene(page);
+        }
+      };
     }
     default:
-      throw new ReaderError('需要 PDF、图片版 PPTX 或含原页的课程包。');
+      throw new ReaderError('需要 PDF、PPTX 或含原页的课程包。');
   }
 }
 
