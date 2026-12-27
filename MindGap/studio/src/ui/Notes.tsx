@@ -784,6 +784,15 @@ function PhotoDetail({ note }: { note: Note }) {
   );
 }
 
+export function explainNote(l: Lesson, n: Note) {
+  const question = n.type === 'question';
+  ask(l, pageOf(l, n), (question ? '' : '解释这条课堂笔记：') + n.text, {
+    note: n.id,
+    time: n.time,
+    material: question ? undefined : (n.ocr || n.text).slice(0, 600),
+  });
+}
+
 export function showNote(l: Lesson, note: string) {
   if (!isBusy()) pause();
   sheet('课堂记录', <Details id={l.id} note={note} />);
@@ -923,17 +932,7 @@ function Details({ id, note }: { id: string; note: string }) {
             <small className="sub">原提问已移除</small>
           )
         ) : (
-          <Btn
-            tone={checkable ? undefined : 'accent'}
-            icon={Sparkles}
-            onClick={() =>
-              ask(l, i, (isQuestion ? '' : '解释这条课堂笔记：') + n.text, {
-                note: n.id,
-                time: n.time,
-                material: isQuestion ? undefined : (n.ocr || n.text).slice(0, 600),
-              })
-            }
-          >
+          <Btn tone={checkable ? undefined : 'accent'} icon={Sparkles} onClick={() => explainNote(l, n)}>
             结合课件讲解
           </Btn>
         )}

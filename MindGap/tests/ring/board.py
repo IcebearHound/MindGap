@@ -76,7 +76,46 @@ def exercise(a):
     expect(photos).to_contain_text("循环队列")
     expect(photos).to_contain_text("P2 · 00:13")
     assert not photos.locator('img').count()
+    a.tap("看图", photos)
+    readout = photos.locator(".brief-photo-read")
+    expect(readout.locator("img")).to_have_js_property("naturalWidth", corrected[0], timeout=24000)
+    expect(readout.locator(".moment-caption")).to_contain_text("00:13")
+    expect(readout.locator(".moment-caption")).to_contain_text("front 改为一")
+    assert a.page.evaluate("document.body.scrollWidth<=innerWidth")
     a.shot("chalk-message")
+
+    # The OCR excerpt, the timestamp, and the caption are independent tap
+    # targets. Keep all three readable with the phone's large-text theme.
+    theme = a.page.evaluate("""() => {
+        const root = document.documentElement.dataset;
+        const state = [root.theme, root.scale];
+        Object.assign(root, {theme:'dark', scale:'large'});
+        return state;
+    }""")
+    a.page.set_viewport_size({"width": 320, "height": 568})
+    readout.evaluate("el=>el.scrollIntoView({block:'end'})")
+    a.shot("chalk-message-small")
+    widths = photos.locator(".brief-photo, .brief-photo-links, .moment-caption").evaluate_all(
+        "els => els.map(e => [e.className, e.clientWidth, e.scrollWidth])"
+    )
+    assert len(widths) == 3 and all(s <= w+1 for _, w, s in widths), widths
+    assert photos.locator(".brief-photo-links button").evaluate_all(
+        "els => els.every(e => e.getBoundingClientRect().height >= 44)"
+    )
+    a.page.evaluate("([theme,scale])=>Object.assign(document.documentElement.dataset,{theme,scale})", theme)
+    a.page.set_viewport_size({"width":390,"height":844})
+    a.tap("放大板面", readout)
+    expect(a.top.locator("img")).to_have_js_property("naturalWidth", corrected[0], timeout=24000)
+    a.close()
+    readout.locator(".moment-caption").click()
+    expect(a.top.locator(".moment")).to_contain_text("front 改为一")
+    a.close()
+    a.tap("结合课件讲解", readout)
+    expect(a.top).to_contain_text("课堂讲解")
+    expect(a.top.locator("textarea").first).to_have_value(re.compile("解释这条课堂笔记"))
+    a.close()
+    a.tap("收起", photos)
+    expect(photos.locator('img')).to_have_count(0)
     photos.locator(".brief-photo > button").first.click()
     expect(a.top).to_contain_text("00:13")
     expect(a.top).to_contain_text("front 改为一")

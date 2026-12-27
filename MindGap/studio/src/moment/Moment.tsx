@@ -29,14 +29,25 @@ import { around, frameAt, placement, type Scene, type SceneWindow } from './wind
 import { usePhoneLayout } from '../ui/viewport.ts';
 import './moment.css';
 
-export function MomentLink({ l, n }: { l: Lesson; n: Note }) {
+export function MomentLink({ l, n, transcript }: { l: Lesson; n: Note; transcript?: boolean }) {
   const busy = usePlayer((p) => p.recording !== 'off');
   if (busy || (!l.audio && !l.cues.length)) return null;
+  const open = () => sheet('回看这一刻', <Moment id={l.id} note={n.id} />, 'xl');
+  // A photo may be pinned to a different slide. Nearby captions sometimes
+  // describe the next problem. Quote only a line active at the saved instant.
+  const cue = transcript && l.cues.find((c) => c.start <= n.time && n.time < c.end && c.text.trim());
+  if (cue)
+    return (
+      <button type="button" className="moment-caption" onClick={open}>
+        <small>
+          {clock(n.time)} · {cue.origin === 'asr' ? '自动转写' : '课堂字幕'}
+          <ArrowUpRight size={13} />
+        </small>
+        <span>{excerpt(cue.text, 90)}</span>
+      </button>
+    );
   return (
-    <button
-      className="moment-link"
-      onClick={() => sheet('回看这一刻', <Moment id={l.id} note={n.id} />, 'xl')}
-    >
+    <button className="moment-link" onClick={open}>
       <GalleryVerticalEnd size={18} />
       <b>回看这一刻</b>
       <time>{clock(n.time)}</time>

@@ -1,8 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   CalendarDays,
   Camera,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  Expand,
+  MessageCircle,
   BookOpen,
   Plus,
   Check,
@@ -14,8 +18,9 @@ import {
   ListChecks,
   Undo2,
 } from 'lucide-react';
-import { type Activity, type Lesson, typeTone, noteLabels } from '../core/model.ts';
-import { showNote } from '../ui/Notes.tsx';
+import { type Activity, type Lesson, type Note, typeTone, noteLabels } from '../core/model.ts';
+import { explainNote, Photo, showNote, showPhoto } from '../ui/Notes.tsx';
+import { MomentLink } from '../moment/Moment.tsx';
 import { pageOf } from '../core/timeline.ts';
 import {
   dateLabel,
@@ -269,7 +274,36 @@ export function Resume({ l, explain }: { l: Lesson; explain: () => void }) {
   );
 }
 
+function PhotoReadout({ l, n }: { l: Lesson; n: Note }) {
+  const area = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    area.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
+  if (!n.file) return null;
+  return (
+    <div className="brief-photo-read" ref={area}>
+      <button
+        type="button"
+        className="brief-photo-view"
+        aria-label={n.board ? '放大板面' : '放大照片'}
+        onClick={() => showPhoto(n.file!, n.text, n.board)}
+      >
+        <Photo id={n.file} board={n.board} alt={n.text} />
+        <Expand size={16} />
+      </button>
+      <MomentLink l={l} n={n} transcript />
+      {(n.ocr?.trim() || (n.text.trim() && n.text !== noteLabels.photo)) && (
+        <button type="button" className="brief-more" onClick={() => explainNote(l, n)}>
+          <MessageCircle size={15} />
+          结合课件讲解
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function BoardNotes({ d }: { d: Daily }) {
+  const [focus, toggle] = useState<string>();
   const photos = d.photos ?? [];
   const [limit, more] = useState(3);
   const lesson = d.selected;
@@ -280,8 +314,10 @@ export function BoardNotes({ d }: { d: Daily }) {
         const title = n.text.trim();
         const ocr = n.ocr?.trim();
         const label = title && title !== noteLabels.photo ? title : ocr || title || noteLabels.photo;
+        const key = l.id + ':' + n.id;
+        const expanded = key === focus;
         return (
-          <div className="brief-photo" key={l.id + ':' + n.id}>
+          <div className="brief-photo" key={key}>
             <button type="button" onClick={() => showNote(l, n.id)}>
               <span className="brief-copy">
                 <small className="cut">
@@ -292,15 +328,27 @@ export function BoardNotes({ d }: { d: Daily }) {
               </span>
               <ChevronRight size={17} className="dim" />
             </button>
-            <button
-              type="button"
-              className="brief-more"
-              onClick={() => openLesson(l, { page, time: n.time, node: l.audio ? 'autoplay' : undefined })}
-            >
-              {l.audio ? <Play size={14} /> : <BookOpen size={15} />}
-              {l.audio ? '回听' : '回到'} P{page + 1}
-              {l.audio || l.cues.length ? ' · ' + clock(n.time) : ''}
-            </button>
+            <div className="brief-photo-links">
+              <button
+                type="button"
+                className="brief-more"
+                onClick={() => openLesson(l, { page, time: n.time, node: l.audio ? 'autoplay' : undefined })}
+              >
+                {l.audio ? <Play size={14} /> : <BookOpen size={15} />}
+                {l.audio ? '回听' : '回到'} P{page + 1}
+                {l.audio || l.cues.length ? ' · ' + clock(n.time) : ''}
+              </button>
+              <button
+                type="button"
+                className="brief-more"
+                aria-expanded={expanded}
+                onClick={() => toggle(expanded ? undefined : key)}
+              >
+                {expanded ? '收起' : '看图'}
+                {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </button>
+            </div>
+            {expanded && <PhotoReadout l={l} n={n} />}
           </div>
         );
       })}
