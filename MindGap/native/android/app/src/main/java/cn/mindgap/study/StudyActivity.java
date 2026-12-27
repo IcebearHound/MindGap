@@ -13,6 +13,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
@@ -44,7 +45,8 @@ public final class StudyActivity extends Activity {
     private WebView web;
     private MobileFiles files;
     private BlePeripheral ble;
-    private boolean selectingFile;
+    private boolean selectingFile, protectingTransfer;
+    private long nextTransferPick;
     private boolean ready, resumed, dark;
     private String permissionRequest;
     private JSONObject permissionData;
@@ -147,12 +149,14 @@ public final class StudyActivity extends Activity {
         web.setWebViewClient(new LocalContent(this) {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 ready = false;
+                finishTransferPicker();
                 ble.close("页面已刷新，蓝牙连接已关闭。");
             }
 
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 // The foreground service and pending audio survive renderer memory pressure.
                 ready = false;
+                finishTransferPicker();
                 ble.close("页面已关闭。");
                 frame.removeView(view);
                 view.destroy();
@@ -169,13 +173,33 @@ public final class StudyActivity extends Activity {
                     return true;
                 }
                 selectingFile = true;
+                beginTransferPicker();
                 return files.choose(value -> {
                     selectingFile = false;
+                    finishTransferPicker();
                     result.onReceiveValue(value);
                 }, params);
             }
         });
         web.addJavascriptInterface(new Bridge(), "MindGapNative");
+    }
+
+    private void beginTransferPicker() {
+        long until = nextTransferPick;
+        nextTransferPick = 0;
+        if (Build.VERSION.SDK_INT < 34 || !resumed || !ready || until <= SystemClock.elapsedRealtime()) return;
+        try {
+            protectingTransfer = startForegroundService(new Intent(this, TransferPickerService.class)) != null;
+        } catch (RuntimeException unavailable) {
+            protectingTransfer = false;
+        }
+    }
+
+    private void finishTransferPicker() {
+        nextTransferPick = 0;
+        if (!protectingTransfer) return;
+        protectingTransfer = false;
+        stopService(new Intent(this, TransferPickerService.class));
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
@@ -210,6 +234,7 @@ public final class StudyActivity extends Activity {
 
     @Override protected void onPause() {
         resumed = false;
+        nextTransferPick = 0;
         if (ble != null) ble.pause();
         if (web != null) web.onPause();
         super.onPause();
@@ -227,6 +252,7 @@ public final class StudyActivity extends Activity {
 
     @Override protected void onDestroy() {
         ready = false;
+        finishTransferPicker();
         if (ble != null) ble.close("已离开知隙。");
         if (files != null) files.close();
         if (web != null) {
@@ -300,6 +326,14 @@ public final class StudyActivity extends Activity {
                 case "background":
                     reply(id, json());
                     moveTaskToBack(true);
+                    return;
+                case "link.pick":
+                    // This only arms the next actual chooser from the packaged UI.
+                    // Pairing itself and regular lesson imports never start a service.
+                    if (resumed && ready && !selectingFile) {
+                        nextTransferPick = SystemClock.elapsedRealtime() + 3000;
+                    }
+                    reply(id, json());
                     return;
                 case "ble.supported":
                 case "ble.start":
