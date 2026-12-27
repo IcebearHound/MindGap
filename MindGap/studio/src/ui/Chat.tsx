@@ -324,12 +324,14 @@ export function Composer({
   page,
   start = '',
   inline = false,
+  compact = false,
   options = {},
 }: {
   id: string;
   page: number;
   start?: string;
   inline?: boolean;
+  compact?: boolean;
   options?: AskOptions;
 }) {
   const w = useData(),
@@ -691,7 +693,7 @@ export function Composer({
               aria-label="你的问题"
               data-focus={!inline && !noteToCheck ? true : undefined}
               rows={inline ? 3 : 4}
-              placeholder="这一步为什么成立？也可以留空，直接讲解本页…"
+              placeholder={compact ? '对这页有什么疑问？' : '这一步为什么成立？也可以留空，直接讲解本页…'}
               value={q}
               onFocus={pause}
               onChange={(e) => {
@@ -715,6 +717,7 @@ export function Composer({
                 {hint ? '只给提示' : '提示模式'}
               </button>
               <button type="button" className="send" onClick={runTask} title="发送问题" aria-label="发送问题">
+                {compact && !q.trim() && <span>{onlyHint ? '给我提示' : '讲解本页'}</span>}
                 <ArrowUp size={21} />
               </button>
             </div>

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { SquareDashed } from 'lucide-react';
 import { openMasks, hasOriginal, RecallCheck } from '../ui/Memory.tsx';
 import {
@@ -82,6 +82,13 @@ const tabs = [
   { key: 'chat', title: 'AI 讲解', icon: Sparkles },
   { key: 'links', title: '关联', icon: Link2 },
 ] as const;
+// Match the single reading column, including short landscape phones. Keep
+// the slide and notebook mounted when rotating; only the toolbars move.
+const narrow = matchMedia('(max-width: 850px), (max-width: 960px) and (max-height: 520px)');
+function watchLayout(update: () => void) {
+  narrow.addEventListener('change', update);
+  return () => narrow.removeEventListener('change', update);
+}
 type At = { l: Course; i: number };
 function notes(l: Course) {
   pause();
@@ -106,7 +113,7 @@ function PageNotes({ l, i, landing }: At & { landing?: NoteLanding }) {
           detail={busy ? '录音继续，笔记会自动定位到当前时刻。' : '记录一个疑问，或让 AI 对照本页整理要点。'}
           icon={NotebookPen}
         >
-          <Btn tone="soft" icon={Plus} small onClick={() => noteEditor(l)}>
+          <Btn tone="soft" icon={Plus} small className="empty-note-action" onClick={() => noteEditor(l)}>
             记一笔
           </Btn>
         </Empty>
@@ -315,27 +322,46 @@ function lessonMenu(l: Course, i: number) {
     </div>,
   );
 }
+function PageRocker({ l, i }: At) {
+  const n = l.slides.length;
+  return (
+    <div className={'page-rocker' + (n > 99 ? ' many-pages' : '')}>
+      <IconBtn icon={ChevronLeft} label="上一页" disabled={i === 0} onClick={() => goPage(i - 1)} />
+      <button
+        aria-label={'第 ' + (i + 1) + ' 页，共 ' + n + ' 页'}
+        title="课件目录"
+        onClick={() => pagePicker(l, i)}
+      >
+        <b>{i + 1}</b>
+        <span>/ {n}</span>
+      </button>
+      <IconBtn icon={ChevronRight} label="下一页" disabled={i === n - 1} onClick={() => goPage(i + 1)} />
+    </div>
+  );
+}
 function PageControls({
   l,
   i,
+  compact,
   plain,
   setPlain,
 }: {
   l: Course;
   i: number;
+  compact: boolean;
   plain: boolean;
   setPlain: (x: boolean) => void;
 }) {
   const busy = usePlayer((p) => p.recording !== 'off');
-  const row = timeline(l)[i],
-    n = l.slides.length;
+  const row = timeline(l)[i];
+  const canFocus = useUI((s) => !s.route.study && !s.focus);
   const original = hasOriginal(l),
     alternate = l.sample || original;
   const count = l.masks?.[i]?.length ?? 0;
   return (
     <div className="page-controls">
       <div className="page-start">
-        <button className="open-index" onClick={() => pagePicker(l, i)}>
+        <button className="open-index" aria-label="目录" onClick={() => pagePicker(l, i)}>
           <List size={17} />
           <span>目录</span>
         </button>
@@ -352,27 +378,18 @@ function PageControls({
           </button>
         )}
       </div>
-      <span className="grow" />
-      <div className="page-rocker">
-        <IconBtn icon={ChevronLeft} label="上一页" disabled={i === 0} onClick={() => goPage(i - 1)} />
-        <button aria-label={'第 ' + (i + 1) + ' 页，共 ' + n + ' 页'} onClick={() => pagePicker(l, i)}>
-          <b>{i + 1}</b>
-          <span>/ {n}</span>
-        </button>
-        <IconBtn icon={ChevronRight} label="下一页" disabled={i === n - 1} onClick={() => goPage(i + 1)} />
-      </div>
-      <span className="grow" />
+      {!compact && <PageRocker l={l} i={i} />}
       <div className="slide-options">
         {!busy && (l.audio || l.cues.length > 0) && (
           <button
             type="button"
-            aria-label={'页码定位：' + originLabel(row)}
-            title={originLabel(row)}
+            aria-label={compact && l.audio ? '校正课件与录音' : '页码定位：' + originLabel(row)}
+            title={'页码定位：' + originLabel(row)}
             className="anchor-label"
             onClick={() => setAnchor(l, i)}
           >
             <Link2 size={15} />
-            <span>{originLabel(row)}</span>
+            <span>{compact ? '校正' : originLabel(row)}</span>
           </button>
         )}
         {alternate && (
@@ -380,6 +397,9 @@ function PageControls({
             {plain ? <Presentation size={16} /> : <Type size={16} />}
             {plain ? (l.sample ? '交互' : '原页') : '文字'}
           </button>
+        )}
+        {compact && canFocus && !busy && (
+          <IconBtn label="专注模式" icon={Maximize} onClick={() => focusMode(true)} />
         )}
       </div>
     </div>
@@ -555,21 +575,21 @@ function LessonRoom({ id }: { id: string }) {
     panel = useRef<HTMLDivElement>(null),
     body = useRef<HTMLDivElement>(null);
   const selected = useRef<HTMLDivElement>(null);
-  // On a narrow screen the slide and notebook share one scroller. Remember
-  // what the learner was reading *before* the next page changes its height.
-  const previousPage = useRef(i);
-  const readingPanel = useRef(false);
+  // Keep one scroll surface on phones. The tabs jump into that same surface,
+  // and the active section follows both touch scrolling and citation jumps.
+  const compact = useSyncExternalStore(watchLayout, () => narrow.matches);
+  const [readingPanel, setReadingPanel] = useState(!!r.tab && tab !== 'notes');
   function trackReading() {
     const scroll = body.current,
       book = selected.current;
-    if (!scroll || !book || innerWidth > 850) return;
-    readingPanel.current =
-      scroll.scrollTop > 0 && book.offsetTop - scroll.scrollTop < scroll.clientHeight / 2;
+    if (!compact || !scroll || !book || study) return;
+    setReadingPanel(scroll.scrollTop > 0 && book.offsetTop - scroll.scrollTop < scroll.clientHeight * 0.4);
   }
-  function tabTo(next: Tab) {
-    useUI.setState({ route: { ...r, tab: next } });
-    if (innerWidth <= 850)
-      requestAnimationFrame(() => selected.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  function tabTo(next: Tab | 'slide') {
+    if (next !== 'slide') useUI.setState({ route: { ...r, tab: next } });
+    if (!compact) return;
+    setReadingPanel(next !== 'slide');
+    body.current?.scrollTo(0, next === 'slide' ? 0 : (selected.current?.offsetTop ?? 0));
   }
   function toggle() {
     pause();
@@ -599,13 +619,32 @@ function LessonRoom({ id }: { id: string }) {
   useLayoutEffect(() => {
     stage.current?.scrollTo(0, 0);
     panel.current?.scrollTo(0, 0);
-    const changed = i !== previousPage.current;
-    previousPage.current = i;
-    if (study || (changed && innerWidth <= 850)) {
-      const toNotebook = !study && readingPanel.current && selected.current;
+    if (compact) {
+      const toNotebook = !study && !focus && readingPanel && selected.current;
       body.current?.scrollTo(0, toNotebook ? toNotebook.offsetTop : 0);
+      if (study || focus) setReadingPanel(false);
     }
-  }, [i, study, tab, hidden]);
+  }, [i, study, tab, hidden, focus, compact]);
+  useEffect(() => {
+    const scroll = body.current;
+    if (!compact || !scroll) return;
+    // The keyboard can shrink the app after focus. Keep the send button and
+    // caret together, without locking the reader in place during scrolling.
+    function revealInput() {
+      const field = document.activeElement;
+      if (field instanceof HTMLTextAreaElement && scroll?.contains(field)) {
+        const box = field.closest('.chat-input') ?? field;
+        (box.clientHeight <= scroll.clientHeight ? box : field).scrollIntoView({ block: 'nearest' });
+      }
+    }
+    const observer = new ResizeObserver(revealInput);
+    observer.observe(scroll);
+    scroll.addEventListener('focusin', revealInput);
+    return () => {
+      observer.disconnect();
+      scroll.removeEventListener('focusin', revealInput);
+    };
+  }, [compact]);
   // A landing belongs to one navigation and one revision of the note. Going
   // back to the same tab or page later must not replay the old selection.
   const atNote =
@@ -622,7 +661,7 @@ function LessonRoom({ id }: { id: string }) {
     const frame = requestAnimationFrame(() => {
       const note = panel.current?.querySelector<HTMLElement>('.highlight-note');
       if (!note || !panel.current || !body.current) return;
-      // On phones the outer lesson scrolls, with sticky capture and tab bars.
+      // The phone scroller already excludes the tab strip and capture dock.
       const height = Math.min(panel.current.clientHeight, body.current.clientHeight);
       const available = height - parseFloat(getComputedStyle(note).scrollMarginTop) - 12;
       const target = note.offsetHeight > available ? note.querySelector('mark') || note : note;
@@ -673,70 +712,96 @@ function LessonRoom({ id }: { id: string }) {
     };
   }, [id, study, busy]);
   const mask = { l, i, answer, write };
-  return (
-    <div className={'lesson-room' + (study ? ' studying' : '') + (focus ? ' focused' : '')}>
-      <header className="lesson-head">
-        <IconBtn
-          icon={ArrowLeft}
-          label="返回"
-          className="back-lesson"
-          onClick={() => {
-            if (!isBusy()) pause();
-            back();
-          }}
-        />
-        <CourseIcon lesson={l} size={39} />
-        <button className="lesson-name" type="button" onClick={() => lessonMenu(l, i)}>
-          <small className="cut">
-            {courseLabel(l) || dateLabel(l.date)}
-            {l.sample ? ' · 示例' : ''}
-          </small>
-          <b className="cut">{l.title}</b>
+  const toolbar = (
+    <div className="note-tabs" role="tablist" aria-label={compact ? '课堂内容' : '课堂侧栏'}>
+      {compact && (
+        <button type="button" role="tab" aria-selected={!readingPanel} onClick={() => tabTo('slide')}>
+          课件
         </button>
-        <span className="grow" />
-        {!study && !busy && (
-          <>
-            <Btn icon={Paperclip} tone="quiet" className="lesson-attach" onClick={() => attach(l)}>
-              关联资料
-            </Btn>
-            <Btn
-              icon={l.audio ? Sparkles : Mic}
-              tone="soft"
-              className="lesson-explain"
-              onClick={() => (l.audio ? ask(l, i) : confirmRecord(l))}
-            >
-              {l.audio ? '讲解本页' : '开始录音'}
-            </Btn>
-          </>
-        )}
-        {!busy && (
-          <Btn
-            icon={study ? BookOpen : GraduationCap}
-            tone={study ? 'soft' : 'accent'}
-            className="review-toggle"
-            onClick={toggle}
-          >
-            {study ? '回到课堂' : '闭卷复习'}
-          </Btn>
-        )}
-        {!busy && !study && (
+      )}
+      {tabs.map((x) => (
+        <button
+          key={x.key}
+          type="button"
+          role="tab"
+          aria-selected={(!compact || readingPanel) && x.key === tab}
+          onClick={() => tabTo(x.key)}
+        >
+          {(!compact || x.key === 'chat') && <x.icon size={16} />}
+          {x.title}
+        </button>
+      ))}
+    </div>
+  );
+  const rocker = <PageRocker l={l} i={i} />;
+  return (
+    <div
+      className={
+        'lesson-room' + (compact ? ' compact' : '') + (study ? ' studying' : '') + (focus ? ' focused' : '')
+      }
+    >
+      <div className="lesson-top">
+        <header className="lesson-head">
           <IconBtn
-            icon={focus ? Minimize : Maximize}
-            label={focus ? '退出专注' : '专注模式'}
-            onClick={() => focusMode(!focus)}
+            icon={ArrowLeft}
+            label="返回"
+            className="back-lesson"
+            onClick={() => {
+              if (!isBusy()) pause();
+              back();
+            }}
           />
-        )}
-        <LinkShortcut />
-        <IconBtn icon={MoreHorizontal} label="课堂工具" onClick={() => lessonMenu(l, i)} />
-      </header>
+          <CourseIcon lesson={l} size={39} />
+          <button className="lesson-name" type="button" title={l.title} onClick={() => lessonMenu(l, i)}>
+            <small className="cut">
+              {compact && readingPanel
+                ? 'P' + (i + 1) + ' · ' + l.slides[i].title
+                : (courseLabel(l) || dateLabel(l.date)) + (l.sample ? ' · 示例' : '')}
+            </small>
+            <b className="cut">{l.title}</b>
+          </button>
+          <span className="grow" />
+          {!study && !busy && (
+            <>
+              <Btn icon={Paperclip} tone="quiet" className="lesson-attach" onClick={() => attach(l)}>
+                关联资料
+              </Btn>
+              <Btn
+                icon={l.audio ? Sparkles : Mic}
+                tone="soft"
+                className="lesson-explain"
+                onClick={() => (l.audio ? ask(l, i) : confirmRecord(l))}
+              >
+                {l.audio ? '讲解本页' : '开始录音'}
+              </Btn>
+            </>
+          )}
+          {!busy && (
+            <Btn
+              icon={study ? BookOpen : GraduationCap}
+              tone={study || compact ? 'soft' : 'accent'}
+              className="review-toggle"
+              aria-label={study ? '回到课堂' : '闭卷复习'}
+              onClick={toggle}
+            >
+              {study ? '回到课堂' : compact ? '复习' : '闭卷复习'}
+            </Btn>
+          )}
+          {!busy && !study && (!compact || focus) && (
+            <IconBtn
+              icon={focus ? Minimize : Maximize}
+              label={focus ? '退出专注' : '专注模式'}
+              onClick={() => focusMode(!focus)}
+            />
+          )}
+          <LinkShortcut />
+          <IconBtn icon={MoreHorizontal} label="课堂工具" onClick={() => lessonMenu(l, i)} />
+        </header>
+        {compact && !focus && !study && toolbar}
+      </div>
       {r.fromQuestion && <QuestionReturn origin={r.fromQuestion} lesson={l} inactive={study || busy} />}
       <div className="lesson-body" ref={body} onScroll={trackReading}>
-        <div
-          className="stage-column"
-          onPointerDown={() => {
-            readingPanel.current = false;
-          }}
-        >
+        <div className="stage-column">
           <div className="desk" ref={stage}>
             <div className="sheet-stage">
               {hidden ? (
@@ -747,8 +812,8 @@ function LessonRoom({ id }: { id: string }) {
             </div>
           </div>
           <div className="stage-foot">
-            <PageControls l={l} i={i} plain={plain} setPlain={reading} />
-            {!study && <Playback l={l} page={i} />}
+            <PageControls l={l} i={i} compact={compact} plain={plain} setPlain={reading} />
+            {!compact && !study && <Playback l={l} page={i} />}
           </div>
         </div>
         {!focus && (
@@ -777,21 +842,12 @@ function LessonRoom({ id }: { id: string }) {
               )
             ) : (
               <>
-                <div className="note-tabs" role="tablist" aria-label="课堂侧栏">
-                  {tabs.map((x) => (
-                    <button
-                      key={x.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={x.key === tab}
-                      onClick={() => tabTo(x.key)}
-                    >
-                      <x.icon size={16} />
-                      {x.title}
-                    </button>
-                  ))}
-                </div>
-                <CaptureBar l={l} />
+                {!compact && (
+                  <>
+                    {toolbar}
+                    <CaptureBar l={l} />
+                  </>
+                )}
                 <div className="notebook-content" ref={panel} role="tabpanel">
                   {tab === 'notes' ? (
                     <PageNotes l={l} i={i} landing={landing} />
@@ -806,7 +862,7 @@ function LessonRoom({ id }: { id: string }) {
                       <Transcript key={i} l={l} page={i} />
                     )
                   ) : tab === 'chat' ? (
-                    <Composer key={i} id={id} inline page={i} />
+                    <Composer key={i} id={id} inline compact={compact} page={i} />
                   ) : (
                     <Connections l={l} i={i} />
                   )}
@@ -816,6 +872,18 @@ function LessonRoom({ id }: { id: string }) {
           </aside>
         )}
       </div>
+      {compact && (
+        <div className="class-dock">
+          {study ? (
+            rocker
+          ) : (
+            <Playback l={l} page={i}>
+              {rocker}
+            </Playback>
+          )}
+          {!study && !focus && <CaptureBar l={l} />}
+        </div>
+      )}
     </div>
   );
 }

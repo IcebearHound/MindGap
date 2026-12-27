@@ -125,9 +125,6 @@
   border-top: 1px solid var(--line);
   min-height: 51px;
 }
-.page-controls .grow {
-  display: none;
-}
 .page-start {
   display: flex;
   align-items: center;
@@ -154,12 +151,9 @@
   .page-start {
     gap: 0;
   }
-  .page-start:has(.open-masks) .open-index span {
-    display: none;
-  }
 }
-@media (max-width: 383px) {
-  .open-masks span {
+@media (max-width: 350px) {
+  .page-start:has(.open-masks) .open-index span {
     display: none;
   }
 }
@@ -479,209 +473,328 @@
     --panel: 333px;
   }
 }
-@media (max-width: 850px) {
-  .lesson-room {
-    --bar-height: 58px;
-  }
-  .lesson-head {
-    gap: 7px;
-    padding: 6px 9px;
-  }
-  .lesson-head .course-icon,
-  .lesson-head .lesson-explain {
+.lesson-top {
+  display: contents;
+}
+/* A single scroll surface between the section switcher and the thumb dock.
+   Neither toolbar covers text, even after a deep link or a keyboard resize. */
+.lesson-room.compact {
+  container: classroom / size;
+  --lesson-pad: 16px;
+  --bar-height: 56px;
+}
+.compact .lesson-top {
+  display: block;
+  background: var(--paper);
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.compact .lesson-head {
+  gap: 3px;
+  padding: 5px calc(var(--lesson-pad) - 10px);
+  border-bottom: 0;
+}
+.compact .lesson-head :is(.course-icon, .lesson-attach, .lesson-explain, .grow) {
+  display: none;
+}
+.compact .lesson-head .ico-btn,
+.compact .question-return .ico-btn,
+.compact .page-controls .ico-btn {
+  width: 44px;
+  height: 44px;
+}
+.compact .lesson-head .back-lesson {
+  margin-right: 0;
+  color: var(--ink);
+}
+.compact .lesson-name {
+  max-width: none;
+  flex: 1;
+  padding-right: 5px;
+  line-height: 1.4;
+  min-height: 44px;
+}
+.compact .lesson-name b {
+  font-size: 1.06rem;
+}
+.compact .lesson-name small {
+  font-size: 0.8rem;
+}
+.compact .review-toggle {
+  padding: 6px 11px;
+  min-height: 44px;
+  gap: 5px;
+  font-size: 0.9rem;
+}
+.compact .note-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1.45fr 1fr;
+  padding: 0 calc(var(--lesson-pad) - 6px);
+  height: 46px;
+  gap: 0;
+  border: 0;
+}
+.compact .note-tabs button {
+  font-size: 0.95rem;
+  gap: 4px;
+  font-weight: 560;
+}
+.compact .note-tabs button[aria-selected='true'] {
+  font-weight: 700;
+}
+.compact .note-tabs button[aria-selected='true']:after {
+  margin: auto;
+  width: 1.75em;
+}
+.compact .question-return > button:first-child {
+  justify-content: flex-start;
+  min-height: 44px;
+}
+.compact .lesson-body {
+  display: block;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
+}
+.compact .stage-column {
+  display: block;
+  padding: 14px var(--lesson-pad);
+}
+.compact.focused .stage-column:has(.mg-reader) {
+  padding: 6px 0;
+}
+.compact.focused .sheet-stage:has(.mg-reader),
+.compact.focused .stage-column:has(.mg-reader) .stage-foot {
+  max-width: none;
+}
+.compact .desk {
+  padding: 0;
+  background: none;
+  overflow: visible;
+}
+.compact .sheet-stage,
+.compact .stage-foot {
+  max-width: 720px;
+  margin-inline: auto;
+}
+.compact .stage-foot {
+  border-radius: 0 0 15px 15px;
+  box-shadow: var(--shade);
+}
+.compact .sheet-stage :is(.mg-reader, .example-slide, .paper-slide, .recall-mask) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: none;
+}
+.compact .page-controls {
+  display: flex;
+  min-height: 48px;
+  justify-content: space-between;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-top: none;
+  border-radius: inherit;
+}
+.compact .page-controls button {
+  min-width: 44px;
+  min-height: 44px;
+  gap: 5px;
+  font-size: 0.9rem;
+  padding: 5px 9px;
+  white-space: nowrap;
+}
+.compact .page-controls button svg {
+  width: 17px;
+  height: 17px;
+  color: inherit;
+}
+.compact .anchor-label span {
+  display: inline;
+}
+.compact .notebook {
+  width: 100%;
+  display: block;
+  border: none;
+  border-top: 1px solid var(--line);
+  min-height: 100%;
+}
+.compact .empty-note-action {
+  display: none;
+}
+.compact .page-notes .empty {
+  padding-block: 14px;
+}
+.compact .notebook-content {
+  padding: 12px var(--lesson-pad) 24px;
+  overflow: visible;
+}
+.compact .notebook-content :is(.btn, .more, .link, .notes-link, .add-supplement),
+.compact .page-notes :is(.note-top .ico-btn, .star-btn, .stamp) {
+  min-height: 44px;
+}
+.compact .page-notes :is(.note-top .ico-btn, .star-btn) {
+  min-width: 44px;
+}
+.compact .page-notes > .between {
+  margin-bottom: 0;
+}
+.compact .page-notes .note-item {
+  padding-block: 9px 15px;
+  gap: 6px;
+}
+.compact .note-top {
+  gap: 5px;
+}
+.compact .note-copy .rich {
+  font-size: 1rem;
+}
+.compact.studying .study-aside {
+  padding: 15px var(--lesson-pad);
+}
+.compact .study-aside :is(p, h3),
+.compact .study-aside > svg {
+  display: none;
+}
+.compact.studying .notebook {
+  min-height: 0;
+}
+.compact .recall-mask {
+  gap: 16px;
+  padding: 20px 16px;
+}
+.compact .mask-symbol {
+  height: 46px;
+  width: 46px;
+}
+.compact .recall-mask :is(.actions, .btn) {
+  justify-content: center;
+}
+.compact .recall-mask .btn {
+  padding: 8px 10px;
+  font-size: 0.9rem;
+  min-height: 44px;
+}
+.compact .lesson-body textarea {
+  font-size: max(1rem, 16px);
+  scroll-margin-block: 14px;
+}
+.class-dock {
+  flex: none;
+  padding-bottom: var(--safe-bottom, env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  box-shadow: 0 -4px 15px #17173e06;
+  border-top: 1px solid var(--line);
+  max-height: 60%;
+  overflow-y: auto;
+}
+.class-dock .page-rocker {
+  flex: none;
+  gap: 0;
+}
+.class-dock > .page-rocker {
+  justify-content: center;
+  padding: 5px var(--lesson-pad);
+}
+.class-dock .page-rocker button {
+  height: 44px;
+  min-width: 44px;
+}
+.class-dock .page-rocker button:not(.ico-btn) {
+  padding: 5px 9px;
+  font-size: 0.91rem;
+  gap: 4px;
+}
+.class-dock .page-rocker.many-pages button:not(.ico-btn) {
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px 5px;
+  line-height: 1.1;
+}
+.class-dock .page-rocker.many-pages button span {
+  font-size: 0.84em;
+}
+.class-dock .page-rocker:has(:first-child:disabled):has(:last-child:disabled) .ico-btn {
+  display: none;
+}
+@container classroom (max-width: 410px) {
+  .lesson-head:has(.peer-quick) .review-toggle svg {
     display: none;
   }
-  .lesson-head .ico-btn {
-    width: 34px;
-    height: 39px;
+  .compact .page-controls button {
+    padding-inline: 7px;
   }
-  .lesson-head .back-lesson {
-    margin-right: 0;
-  }
-  .lesson-name {
-    max-width: none;
-    flex: 1;
-  }
-  .lesson-name b {
-    font-size: 1rem;
-  }
-  .lesson-name small {
-    font-size: 0.755rem;
-  }
-  .lesson-head .grow {
+  .compact .page-controls:has(.open-masks) .anchor-label span {
     display: none;
   }
-  .lesson-head .btn {
-    padding: 7px 11px;
-    min-height: 36px;
-    font-size: 0.85rem;
-    gap: 6px;
+  .compact .page-controls .anchor-label {
+    min-width: 44px;
   }
-  .lesson-head .btn svg {
-    width: 16px;
-    height: 16px;
+}
+@container classroom (max-width: 359px) {
+  .lesson-head .review-toggle {
+    padding-inline: 8px;
   }
-  .lesson-body {
-    display: block;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: auto;
-    scrollbar-width: none;
+  .lesson-head .review-toggle svg,
+  .compact .anchor-label span,
+  .compact .note-tabs svg {
+    display: none;
   }
-  .stage-column {
-    display: block;
-    position: relative;
-    min-height: auto;
+  .compact .note-top {
+    gap: 2px;
   }
-  .desk {
-    display: flex;
-    min-height: 0;
-    padding: 12px 13px;
-    overflow: visible;
+  .compact .page-controls button {
+    padding-inline: 6px;
   }
-  .sheet-stage {
-    max-width: 650px;
+  .class-dock .page-rocker button:not(.ico-btn) {
+    padding-inline: 6px;
   }
-  .page-controls {
-    padding: 3px 11px;
-    min-height: 44px;
+}
+@media (max-width: 359px) {
+  .lesson-room.compact {
+    --lesson-pad: 12px;
   }
-  .page-rocker {
-    gap: 1px;
+}
+@container classroom (max-height: 510px) {
+  .compact .lesson-head {
+    padding-block: 0;
+    min-height: 46px;
   }
-  .page-rocker button:not(.ico-btn) {
-    padding: 5px 10px;
-    min-height: 31px;
-    font-size: 0.89rem;
+  .compact .lesson-name small {
+    display: none;
   }
-  .page-rocker .ico-btn {
-    width: 36px;
-    height: 36px;
+  .compact .stage-column {
+    padding-block: 8px;
   }
-  .open-index,
-  .display-mode,
-  .anchor-label {
-    font-size: 0.846rem;
-    gap: 4px;
-    padding: 6px 7px;
-  }
-  .notebook {
-    width: 100%;
-    border: 0;
-    border-top: 1px solid var(--line);
-    border-radius: 0;
-    display: block;
-    min-height: 360px;
-  }
-  .notebook-content {
-    padding: 15px 18px max(34px, env(safe-area-inset-bottom));
-    overflow: visible;
-  }
-  .focused .stage-column {
-    display: flex;
-    min-height: 100%;
-  }
-  .focused .stage-foot {
-    position: sticky;
-    bottom: 0;
-  }
-  .focused .desk {
-    flex: 1;
-  }
-  .note-tabs {
-    height: 47px;
-    padding: 0 19px;
+  .compact .recall-mask {
     gap: 10px;
-    background: var(--paper);
   }
-  .note-tabs button {
-    font-size: 0.9rem;
+  .compact .mask-symbol {
+    display: none;
   }
-  .notebook:has(.capture-bar) {
+  .compact .recall-mask h2 {
+    font-size: 1.2rem;
+    margin: 8px 0;
+  }
+  .compact:has(textarea:focus, .chat-input:focus-within) .class-dock:not(:has(.on-air)),
+  .compact:has(textarea:focus, .chat-input:focus-within) .capture-bar {
+    display: none;
+  }
+}
+@container classroom (max-height: 510px) and (min-width: 620px) {
+  .compact .lesson-top {
     display: flex;
-    flex-direction: column;
+    align-items: center;
   }
-  .notebook .capture-bar {
-    order: -1;
-    border-bottom: 0;
-    border-top: 1px solid var(--line);
-    position: sticky;
-    top: 0;
-    background: var(--paper);
-    z-index: 4;
+  .compact .lesson-head {
+    flex: 1;
   }
-  .notebook .note-tabs {
-    position: sticky;
-    top: 54px;
-    z-index: 4;
-  }
-  .highlight-note,
-  .highlight-note mark {
-    scroll-margin-top: calc(54px + 47px + 12px);
-  }
-  .lesson-room.studying .study-aside {
-    padding: 15px 20px;
-  }
-  .study-aside p,
-  .study-aside h3,
-  .study-aside > svg {
-    display: none;
-  }
-  .studying .notebook {
-    min-height: 0;
-  }
-  .recall-mask {
-    gap: 15px;
-    padding: 22px 16px;
-  }
-  .mask-symbol {
-    height: 48px;
-    width: 48px;
-  }
-  .recall-mask .actions > .btn {
-    min-height: 40px;
-    font-size: 0.86rem;
-    padding: 8px 11px;
+  .compact .note-tabs {
+    width: 53%;
   }
 }
-@media (max-width: 415px) {
-  .lesson-head {
-    gap: 3px;
-    padding-inline: 7px;
-  }
-  .lesson-head .btn {
-    padding-inline: 10px;
-  }
-  .lesson-head .review-toggle > svg {
+@container classroom (max-height: 290px) {
+  .compact:has(textarea:focus, .chat-input:focus-within) .lesson-top {
     display: none;
-  }
-  .page-controls {
-    padding-inline: 7px;
-  }
-  .anchor-label {
-    padding-inline: 5px;
-  }
-  .display-mode {
-    padding-inline: 4px;
-  }
-  .desk {
-    padding: 9px;
-  }
-  .note-tabs {
-    padding: 0 13px;
-  }
-}
-@media (max-width: 350px) {
-  .anchor-label {
-    display: none;
-  }
-  .note-tabs button {
-    gap: 3px;
-  }
-  .note-tabs {
-    gap: 5px;
-  }
-  .notebook-content {
-    padding-inline: 12px;
   }
 }

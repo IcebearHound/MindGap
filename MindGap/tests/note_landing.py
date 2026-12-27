@@ -86,8 +86,13 @@ def land(a, index, target, quote, phone):
         const mark = document.querySelector('.highlight-note mark');
         const first = mark.getClientRects()[0], rect = mark.getBoundingClientRect();
         const box = s => document.querySelector(s).getBoundingClientRect();
-        const top = Math.max(box('.note-tabs').bottom, box('.capture-bar').bottom);
-        const bottom = Math.min(box('.notebook-content').bottom,box('.lesson-body').bottom);
+        const tools = box('.capture-bar'), body = box('.lesson-body');
+        // Desktop tools sit above the notes. On a phone the capture dock is
+        // below the reading surface; neither placement may cover a citation.
+        const dock = document.querySelector('.class-dock');
+        const top = Math.max(box('.note-tabs').bottom, dock ? body.top : tools.bottom);
+        const bottom = Math.min(box('.notebook-content').bottom, body.bottom,
+                                dock ? dock.getBoundingClientRect().top : Infinity);
         return first.top >= top && first.bottom <= bottom &&
           (rect.height > bottom - top || rect.bottom <= bottom) &&
           mark.contains(document.elementFromPoint(first.x+3, first.y+first.height/2)) &&

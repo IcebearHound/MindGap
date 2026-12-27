@@ -504,6 +504,70 @@
     min-height: 39px;
   }
 }
+.compact .example-by span:nth-child(2),
+.compact .paper-slide .small-text {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.compact .example-by span:last-child {
+  white-space: nowrap;
+  flex: none;
+}
+.compact .paper-slide .ico-btn,
+.compact .sheet-stage .mg-reader-reset {
+  min-width: 44px;
+  min-height: 44px;
+}
+.compact .paper-slide .empty {
+  padding: 14px 0;
+}
+.compact .paper-slide .empty .actions {
+  justify-content: center;
+}
+.compact
+  .sheet-stage
+  :is(
+    .sql-metrics button,
+    .join-values button,
+    .dataset-rows select,
+    .slope-controls button,
+    .slope-controls input,
+    .binary-demo .link,
+    .example-feedback button
+  ) {
+  min-height: 44px;
+}
+.compact .example-feedback {
+  font-size: 0.87rem;
+}
+.compact .binary-result {
+  flex-wrap: wrap;
+}
+.compact .binary-result span {
+  flex: 1 0 9em;
+}
+@container (max-width: 360px) {
+  .compact :is(.paper-slide, .example-slide) {
+    padding: 14px;
+  }
+  .compact .dataset-rows {
+    grid-template-columns: 1fr 1fr 1fr minmax(4.9em, 1.3fr);
+  }
+  .compact .dataset-rows select {
+    font-size: 1em;
+  }
+  .compact .sql-metrics button {
+    padding-inline: 7px;
+  }
+  .compact .slope-demo {
+    flex-direction: column;
+  }
+  .compact .slope-demo > svg,
+  .compact .slope-controls {
+    width: 100%;
+  }
+}
 .deck-match {
   display: grid;
   gap: 12px;

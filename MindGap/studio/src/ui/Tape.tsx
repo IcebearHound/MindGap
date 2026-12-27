@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, useState, type CSSProperties } from 'react';
+import { memo, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   AudioLines,
   AudioWaveform,
@@ -450,7 +450,11 @@ function MicCheck() {
     </>
   );
 }
-export function Playback({ l, page }: { l: Lesson; page: number }) {
+export function Playback({ l, page, children }: { l: Lesson; page: number; children?: ReactNode }) {
+  // The phone dock shares a row with page turning. Only expand the waveform
+  // and precision controls on demand, leaving that row in its usual place.
+  const compact = !!children;
+  const [expanded, expand] = useState(false);
   const { recording, level, quiet, writeIssue, time, rate, playing, ready, failure, loop } = usePlayer();
   const on = recording !== 'off';
   const live = recording === 'live',
@@ -511,11 +515,12 @@ export function Playback({ l, page }: { l: Lesson; page: number }) {
               <Btn
                 tone="warning"
                 small
+                aria-label="结束录音"
                 icon={writeIssue ? undefined : Square}
                 disabled={writeIssue === 'retrying'}
                 onClick={() => work(() => finishTake())}
               >
-                结束录音
+                {compact ? '结束' : '结束录音'}
               </Btn>
             </>
           ) : recording === 'recover' ? (
@@ -525,6 +530,7 @@ export function Playback({ l, page }: { l: Lesson; page: number }) {
           ) : (
             <LoaderCircle className="spin" />
           )}
+          {children}
         </div>
         <ErrorLine message={failure} />
       </div>
@@ -539,20 +545,22 @@ export function Playback({ l, page }: { l: Lesson; page: number }) {
           small
           tone="quiet"
           icon={FileAudio}
+          aria-label="关联录音"
           onClick={() => pick(audioTypes, (f) => importAudio(l.id, f))}
         >
-          关联录音
+          <span>关联录音</span>
         </Btn>
         <span className="grow" />
-        <Btn small tone="quiet" icon={Paperclip} onClick={() => attach(l)}>
-          资料
+        <Btn small tone="quiet" icon={Paperclip} aria-label="资料" onClick={() => attach(l)}>
+          <span>资料</span>
         </Btn>
+        {children}
       </div>
     );
   const retry = !!failure && !ready;
   const action = retry ? '重新载入录音' : playing ? '暂停' : '播放';
   return (
-    <div className="playback">
+    <div className={'playback' + (expanded ? ' expanded' : '')}>
       <Bar l={l} />
       <div className="transport">
         <button
@@ -589,7 +597,9 @@ export function Playback({ l, page }: { l: Lesson; page: number }) {
         </div>
         <button
           type="button"
-          className="play-clock"
+          className={'play-clock' + (l.duration >= 3600 ? ' long' : '')}
+          title="跳到指定时刻"
+          aria-label={'跳到指定时刻 · ' + clock(time) + ' / ' + clock(l.duration)}
           onClick={() =>
             sheet(
               '跳到指定时刻',
@@ -612,7 +622,25 @@ export function Playback({ l, page }: { l: Lesson; page: number }) {
         >
           <b>{clock(time)}</b>
           <span> / {clock(l.duration)}</span>
+          {compact && (
+            <i
+              aria-hidden="true"
+              style={{ '--pos': clamp(time / l.duration, 0, 1) * 100 + '%' } as CSSProperties}
+            />
+          )}
         </button>
+        {compact && (
+          <button
+            className="expand-tape"
+            aria-label={expanded ? '收起播放控制' : '展开播放控制'}
+            aria-expanded={expanded}
+            onClick={() => expand(!expanded)}
+          >
+            <AudioLines size={19} />
+            <ChevronDown size={13} />
+          </button>
+        )}
+        {children}
         <span className="grow" />
         {l.sample === 'sql' && l.audio === 'demo' && (
           <button
@@ -638,7 +666,9 @@ export function Playback({ l, page }: { l: Lesson; page: number }) {
           size={19}
           onClick={loopPage}
         />
-        <IconBtn label="校正课件与录音" icon={SlidersHorizontal} onClick={() => setAnchor(l, page)} />
+        {!compact && (
+          <IconBtn label="校正课件与录音" icon={SlidersHorizontal} onClick={() => setAnchor(l, page)} />
+        )}
       </div>
       <ErrorLine message={failure} />
     </div>

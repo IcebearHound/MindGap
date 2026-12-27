@@ -332,95 +332,290 @@
     height: 37px;
   }
 }
-@media (max-width: 850px) {
-  .playback {
-    gap: 3px;
-    padding: 4px 13px 7px;
-    border: 0;
-  }
-  .audio-bar {
-    height: 46px;
-    margin: 0 6px;
-  }
-  .track-drawing {
-    height: 28px;
-  }
-  .transport {
-    gap: 1px;
-  }
-  .skip-kit button {
-    width: 34px;
-    height: 39px;
-  }
-  .play-primary {
-    width: 36px;
-    height: 36px;
-    margin-right: 4px;
-  }
-  .play-clock {
-    font-size: 0.803rem;
-    gap: 3px;
-    margin-left: 3px;
-  }
-  .rate {
-    font-size: 0.82rem;
-    padding-inline: 6px;
-  }
-  .transport .ico-btn {
-    width: 34px;
-  }
-  .on-air,
-  .empty-tape {
-    padding: 5px 13px;
-    border: 0;
-  }
-  .vu i:nth-of-type(n + 10) {
+.class-dock :is(.playback, .on-air, .empty-tape) {
+  padding: 7px var(--lesson-pad);
+  border: 0;
+}
+.expand-tape {
+  width: 44px;
+  min-height: 44px;
+  flex: none;
+  color: var(--sub);
+  gap: 2px;
+  border-radius: 10px;
+}
+.expand-tape[aria-expanded='false'] svg:last-child {
+  transform: rotate(180deg);
+}
+.expand-tape[aria-expanded='true'] {
+  color: var(--brand-text);
+  background: var(--brand-soft);
+}
+.class-dock .transport {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px auto;
+  gap: 4px;
+  align-items: center;
+}
+.class-dock .transport > :is(.grow, .record-info),
+.class-dock .playback:not(.expanded) :is(.audio-bar, .skip-kit, .rate, .transport > .ico-btn) {
+  display: none;
+}
+.class-dock .expanded .skip-kit {
+  grid-column: 1 / 3;
+  grid-row: 1;
+  justify-content: space-evenly;
+}
+.class-dock .expanded .rate {
+  grid-column: 3;
+  grid-row: 1;
+}
+.class-dock .transport > .ico-btn {
+  grid-column: 4;
+  grid-row: 1;
+  justify-self: center;
+}
+.class-dock .audio-bar {
+  height: 63px;
+}
+.class-dock .audio-bar input {
+  height: 44px;
+  top: 19px;
+}
+.class-dock .tape-mark {
+  height: 27px;
+  width: 25px;
+  margin-left: -12px;
+}
+.class-dock .transport :is(.play-primary, .skip-kit button, .ico-btn, .rate) {
+  width: 44px;
+  height: 44px;
+}
+.class-dock .play-clock {
+  container: counter / inline-size;
+  position: relative;
+  gap: 3px;
+  font-size: 0.87rem;
+  color: var(--sub);
+  min-height: 44px;
+  padding-bottom: 7px;
+}
+.class-dock .play-clock b {
+  color: var(--ink);
+}
+.class-dock .play-clock i {
+  position: absolute;
+  width: min(100%, 10em);
+  height: 3px;
+  border-radius: 2px;
+  bottom: 7px;
+  background: linear-gradient(to right, var(--brand) var(--pos), var(--line) var(--pos));
+}
+.class-dock .expanded .play-clock {
+  padding: 0;
+}
+.class-dock .expanded .play-clock i {
+  display: none;
+}
+.class-dock .capture-bar {
+  display: grid;
+  grid-template-columns: 1.28fr 1.24fr 1fr 1fr;
+  gap: 5px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 7px var(--lesson-pad) 9px;
+}
+.class-dock .capture-bar button {
+  height: 44px;
+  font-size: 0.94rem;
+  gap: 5px;
+  padding: 0;
+  font-weight: 585;
+}
+.class-dock .capture-bar .add-doubt {
+  color: #a94d14;
+}
+[data-theme='dark'] .class-dock .capture-bar .add-doubt {
+  color: #ffbd81;
+}
+.class-dock :is(.empty-tape, .record-panel) {
+  gap: 4px;
+}
+.class-dock :is(.empty-tape, .record-panel) :is(.ico-btn, .btn) {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 9px;
+}
+.class-dock .empty-tape .btn-quiet {
+  padding-inline: 5px;
+}
+.class-dock .record-panel {
+  padding: 0;
+}
+.class-dock .record-panel .page-rocker {
+  margin-left: auto;
+}
+.class-dock .record-clock {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 1px 7px;
+  line-height: 1.26;
+  font-size: 0.8rem;
+}
+.class-dock .record-clock i {
+  grid-row: 1 / 3;
+  height: 7px;
+  width: 7px;
+}
+.class-dock .record-clock b {
+  font-size: 0.93rem;
+}
+.class-dock .vu i:nth-of-type(n + 10) {
+  display: none;
+}
+.compact .cue {
+  padding-block: 7px 13px;
+}
+.compact .cue .rich {
+  font-size: 1rem;
+  margin-top: 3px;
+}
+.compact .cue :is(.stamp, .ico-btn) {
+  min-height: 44px;
+  min-width: 44px;
+}
+@container classroom (max-width: 560px) {
+  .class-dock .empty-tape .btn-quiet span,
+  .class-dock .vu {
     display: none;
-  }
-  .vu {
-    margin-left: 4px;
-  }
-  .capture-bar {
-    padding: 7px 12px;
-    gap: 4px;
-    border-top: 1px solid var(--line);
-  }
-  .capture-bar button {
-    height: 39px;
   }
 }
-@media (max-width: 379px) {
-  .play-clock span {
+@container classroom (max-width: 475px) {
+  .class-dock .empty-tape .grow {
     display: none;
   }
-  .capture-bar {
-    padding: 7px 6px;
+  .class-dock .empty-tape {
+    justify-content: space-between;
   }
-  .capture-bar button {
-    font-size: 0.815rem;
-    gap: 3px;
+  .class-dock .empty-tape .btn-soft {
+    flex: 1;
   }
-  .record-panel {
-    gap: 3px;
+}
+@container classroom (max-width: 390px) {
+  .class-dock .transport {
+    column-gap: 2px;
   }
-  .vu {
+  .class-dock :is(.empty-tape, .record-panel) {
+    gap: 0;
+  }
+  .class-dock .empty-tape .btn-soft {
+    padding-inline: 3px;
+    gap: 4px;
+  }
+  .class-dock .capture-bar button {
+    gap: 4px;
+  }
+}
+@container classroom (max-width: 350px) {
+  .class-dock .capture-bar {
+    gap: 1px;
+  }
+  .class-dock .capture-bar button {
+    font-size: 0.88rem;
+  }
+  .class-dock .record-panel .btn-warning svg,
+  .class-dock .empty-tape .btn-soft svg {
     display: none;
   }
-  .empty-tape {
-    gap: 3px;
+}
+@container classroom (min-width: 620px) and (max-height: 510px) {
+  .class-dock:has(.capture-bar):not(:has(.mic-hint, .error-line)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+    align-items: center;
   }
-  .empty-tape .btn {
-    padding-inline: 7px;
+  /* Extra playback controls and the waveform share the row above the dock.
+     Expanding does not move play/pause or page turning under the user's thumb. */
+  .class-dock:has(.capture-bar) .playback.expanded:not(:has(.error-line)) {
+    display: contents;
+  }
+  .class-dock:has(.capture-bar) .expanded:not(:has(.error-line)) .audio-bar {
+    grid-column: 2;
+    grid-row: 1;
+    margin-right: var(--lesson-pad);
+  }
+  .class-dock:has(.capture-bar) .expanded:not(:has(.error-line)) .transport {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    grid-template-rows: 63px 61px;
+    row-gap: 0;
+    padding-inline: var(--lesson-pad) 6px;
+  }
+  .class-dock .capture-bar {
+    padding-inline: 6px var(--lesson-pad);
+    border: 0;
+  }
+  .class-dock :is(.playback, .empty-tape, .on-air) {
+    padding-right: 6px;
+  }
+  .class-dock .empty-tape .btn-quiet span,
+  .class-dock .vu {
+    display: none;
+  }
+  .class-dock .empty-tape {
+    justify-content: space-between;
+  }
+  .class-dock .empty-tape .grow {
+    display: none;
+  }
+}
+@container classroom (min-width: 620px) and (max-width: 724px) and (max-height: 510px) {
+  .class-dock .capture-bar button {
+    font-size: 0.87rem;
+    gap: 4px;
+  }
+  .class-dock .empty-tape {
+    gap: 0;
+  }
+  .class-dock .empty-tape .btn-soft {
+    padding-inline: 3px;
+  }
+  .class-dock .empty-tape .btn-soft svg {
+    display: none;
+  }
+}
+@container counter (max-width: 7.4em) {
+  .class-dock .play-clock span {
+    display: none;
+  }
+}
+@container counter (max-width: 10.5em) {
+  .class-dock .play-clock.long span {
+    display: none;
   }
 }
 body:has(.lesson-room) > .toast {
   top: 78px;
   bottom: auto;
 }
-@media (max-width: 850px) {
-  body:has(.lesson-room) > .toast {
-    top: 66px;
+body:has(.lesson-room.compact) > .toast {
+  top: auto;
+  bottom: calc(132px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+}
+body:has(.lesson-room.compact .playback.expanded) > .toast {
+  bottom: calc(248px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+}
+@media (min-width: 620px) and (max-height: 510px) {
+  body:has(.lesson-room.compact) > .toast {
+    bottom: calc(72px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
   }
+  body:has(.lesson-room.compact .playback.expanded) > .toast {
+    bottom: calc(136px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+}
+/* A previous save confirmation must not mask the next draft or its send button. */
+body:has(.lesson-room.compact textarea:focus) > .toast-ok {
+  visibility: hidden;
 }
 .visit-rows {
   scrollbar-gutter: stable;
