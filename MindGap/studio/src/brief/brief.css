@@ -182,6 +182,30 @@
 .brief-foot span {
   flex: 1;
 }
+.brief-photo + .brief-photo {
+  border-top: 1px solid var(--line);
+}
+.brief-photo > button:first-child {
+  justify-content: space-between;
+  width: 100%;
+  text-align: start;
+  min-height: 56px;
+  padding-block: 8px;
+  gap: 8px;
+}
+.brief-photo .brief-copy {
+  min-width: 0;
+}
+.brief-photo > button:first-child svg {
+  flex: none;
+}
+.brief-photo .brief-more {
+  min-height: 42px;
+  gap: 6px;
+  padding-inline: 6px;
+  margin-inline-start: -6px;
+  font-variant-numeric: tabular-nums;
+}
 .brief-course > button:first-child,
 .brief-task > button:last-child {
   flex: 1;

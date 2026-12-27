@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   CalendarDays,
+  Camera,
   ChevronRight,
   BookOpen,
   Plus,
@@ -13,8 +14,19 @@ import {
   ListChecks,
   Undo2,
 } from 'lucide-react';
-import { type Activity, type Lesson, typeTone } from '../core/model.ts';
-import { dateLabel, eventEnd, eventStart, clock, relativeDay, weekdays, asDate } from '../core/time.ts';
+import { type Activity, type Lesson, typeTone, noteLabels } from '../core/model.ts';
+import { showNote } from '../ui/Notes.tsx';
+import { pageOf } from '../core/timeline.ts';
+import {
+  dateLabel,
+  excerpt,
+  eventEnd,
+  eventStart,
+  clock,
+  relativeDay,
+  weekdays,
+  asDate,
+} from '../core/time.ts';
 import { go, toast, work } from '../core/navigation.ts';
 import { openLesson } from '../core/open.ts';
 import { update } from '../core/vault.ts';
@@ -254,6 +266,61 @@ export function Resume({ l, explain }: { l: Lesson; explain: () => void }) {
         </button>
       </div>
     </section>
+  );
+}
+
+export function BoardNotes({ d }: { d: Daily }) {
+  const photos = d.photos ?? [];
+  const [limit, more] = useState(3);
+  const lesson = d.selected;
+  return (
+    <Panel name="photos" title="板书与课堂照片" icon={<Camera />}>
+      {photos.slice(0, limit).map(({ l, n }) => {
+        const page = pageOf(l, n);
+        const title = n.text.trim();
+        const ocr = n.ocr?.trim();
+        const label = title && title !== noteLabels.photo ? title : ocr || title || noteLabels.photo;
+        return (
+          <div className="brief-photo" key={l.id + ':' + n.id}>
+            <button type="button" onClick={() => showNote(l, n.id)}>
+              <span className="brief-copy">
+                <small className="cut">
+                  {relativeDay(n.created)}存入 · {l.title}
+                </small>
+                <b>{excerpt(label, 52)}</b>
+                {ocr && label !== ocr && <small className="cut">{excerpt(ocr, 48)}</small>}
+              </span>
+              <ChevronRight size={17} className="dim" />
+            </button>
+            <button
+              type="button"
+              className="brief-more"
+              onClick={() => openLesson(l, { page, time: n.time, node: l.audio ? 'autoplay' : undefined })}
+            >
+              {l.audio ? <Play size={14} /> : <BookOpen size={15} />}
+              {l.audio ? '回听' : '回到'} P{page + 1}
+              {l.audio || l.cues.length ? ' · ' + clock(n.time) : ''}
+            </button>
+          </div>
+        );
+      })}
+      {limit < photos.length && (
+        <button className="brief-foot" onClick={() => more(limit + 6)}>
+          再看几张
+          <ChevronRight size={16} />
+        </button>
+      )}
+      {!photos.length &&
+        (lesson ? (
+          <Btn small tone="soft" onClick={() => openLesson(lesson, { tab: 'notes' })}>
+            去课堂笔记
+          </Btn>
+        ) : (
+          <Btn small tone="soft" onClick={() => importCourse()}>
+            导入课件
+          </Btn>
+        ))}
+    </Panel>
   );
 }
 

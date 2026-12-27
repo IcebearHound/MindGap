@@ -45,6 +45,48 @@ test('一条请求可以组合模块；跨年、跨周和追问保留课程，�
   assert.deepEqual(requestFor('这道作业题怎么解', w.lessons).panels, []);
   assert.deepEqual(requestFor('复习和掌握情况', w.lessons).panels, ['review', 'mastery']);
 });
+test('找板书按存入日、课堂和照片类型筛选；改动旧照片不把它挪到今天', () => {
+  const { l, w } = setup();
+  const base = {
+    id: 'shot',
+    type: 'photo' as const,
+    text: '斜拍',
+    ocr: '导数',
+    file: 'image',
+    created: date,
+    updated: now,
+    time: 13,
+    star: false,
+  };
+  l.notes.push(
+    base,
+    { ...base, id: 'other', created: '2027-01-02', updated: now + 120000 },
+    { ...base, id: 'sample', sample: true },
+    { ...base, id: 'no-file', file: undefined },
+    { ...base, id: 'hand', type: 'ink' },
+  );
+  const extra = newLesson('英语', '阅读', [{ title: 'A', text: 'B' }], 'iris', date);
+  extra.notes.push({ ...base, id: 'read', file: 'reading' });
+  w.lessons.push(extra);
+  const first = requestFor('帮我找今天的高数板书', w.lessons);
+  assert.deepEqual(first.panels, ['classes']);
+  assert.equal(first.course, '高等数学');
+  assert.deepEqual(
+    dataset(w, now, first).photos?.map((x) => x.n.id),
+    ['shot'],
+  );
+  const previous = requestFor('那昨天呢？', w.lessons, first);
+  assert.equal(previous.course, first.course);
+  assert.deepEqual(
+    dataset(w, now, previous).photos?.map((x) => x.n.id),
+    ['other'],
+  );
+  assert.equal(dataset(w, now, requestFor('全部课堂照片', w.lessons, previous)).photos?.length, 3);
+  assert.deepEqual(dataset(w, now, requestFor('明天的板书', w.lessons)).photos, []);
+  assert.deepEqual(requestFor('明天作业呢？', w.lessons, first).panels, ['homework']);
+  assert.equal(requestFor('这道板书题怎么解', w.lessons, first).photos, undefined);
+  assert.equal(requestFor('打开班级相册以外的课堂', w.lessons).photos, undefined);
+});
 test('跨日任务按截止时间筛选，优先将到期的个人任务，不把过去时段当完成', () => {
   const { w } = setup();
   const overnight = { ...task, id: 'overnight', end: '01:00', endDate: '2027-01-04' };

@@ -21,6 +21,7 @@ export type Request = {
   lesson?: string;
   create?: boolean;
   pendingOnly?: boolean;
+  photos?: true;
 };
 const intents: Record<Module, RegExp> = {
   agenda:
@@ -65,6 +66,12 @@ export function requestFor(text: string, lessons: Lesson[], previous?: Request):
   if (!period && /明早|明晚/.test(q)) period = '明天';
   let panels = modules.filter((k) => intents[k].test(q));
   const create = /添加|新增|新建|帮我记|记一条|创建|登记|帮我安排/.test(q);
+  // Looking up a classroom photo is local. Don't ask the tutor to
+  // retrieve a stored image, or submit the note to an external model.
+  const photo = /板书|黑板照|上课拍|拍的(?:图|投影|黑板)|拍下的投影|照片/.test(q);
+  const followPhoto = previous?.photos && period && !panels.length && q.length < 10;
+  if ((photo && !create && !/原理|解释|为什么|怎么解|讲解|帮我做/.test(q)) || followPhoto)
+    return { panels: ['classes'], photos: true, period, ...subject };
   if (
     /(为什么|怎么|解释|如何|讲解|解答|原理|区别)/.test(q) &&
     /作业题|第.{1,4}题|这[道个]题|这页|这段|这句话/.test(q) &&
@@ -102,6 +109,23 @@ export function rangeFor(today: string, p: Period | undefined) {
 }
 export const byDeadline = (a: Activity, b: Activity) =>
   Number(!!a.completed) - Number(!!b.completed) || eventEnd(a) - eventEnd(b);
+export function storedPhotos(lessons: Lesson[], from?: string, to?: string) {
+  return lessons
+    .flatMap((l) =>
+      l.notes
+        .filter(
+          (n) =>
+            n.type === 'photo' &&
+            n.file &&
+            !n.sample &&
+            (!from || n.created >= from) &&
+            (!to || n.created <= to),
+        )
+        .map((n) => ({ l, n })),
+    )
+    .sort((a, b) => b.n.created.localeCompare(a.n.created) || b.n.updated - a.n.updated);
+}
+
 export function dataset(w: Workspace, now: number, req?: Request) {
   const day = dayOf(new Date(now));
   const [from, to] = rangeFor(day, req?.period);
@@ -165,6 +189,9 @@ export function dataset(w: Workspace, now: number, req?: Request) {
     urgent,
     next,
     lessons,
+    photos: req?.photos
+      ? storedPhotos(lessons, req.period ? from : undefined, req.period ? to : undefined)
+      : undefined,
     selected,
     topic,
     due,

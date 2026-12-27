@@ -32,7 +32,7 @@ import { Btn, IconBtn, confirmAction, useLayer } from '../ui/common.tsx';
 import { showTurn } from '../ui/Chat.tsx';
 import { Rich } from '../ui/Rich.tsx';
 import { noticeEditor } from '../screens/Planner.tsx';
-import { Agenda, Classes, Homework, Mastery, Review, Panel, Resume } from './Panels.tsx';
+import { Agenda, BoardNotes, Classes, Homework, Mastery, Review, Panel, Resume } from './Panels.tsx';
 import { Quiz } from './Quiz.tsx';
 import { Orbit } from './Orbit.tsx';
 import { dataset, modules, priority, titles, type Module, type Daily } from './plan.ts';
@@ -288,7 +288,7 @@ function Attachment({ name, d, now }: { name: Module; d: Daily; now: number }) {
     case 'mastery':
       return <Mastery d={d} />;
     case 'classes':
-      return <Classes d={d} />;
+      return d.photos ? <BoardNotes d={d} /> : <Classes d={d} />;
     case 'quiz':
       return <Quiz d={d} />;
   }
@@ -465,7 +465,13 @@ function Response({ reply, now, follow }: { reply: Reply; now: number; follow: (
   return (
     <div className="msg-group">
       {reply.warning && <p className="msg-bubble">{reply.warning}</p>}
-      {!dated && first && !reply.warning && first !== 'quiz' && (
+      {d.photos && (
+        <p className="msg-bubble">
+          {req.period ? date + '，' : '最近的记录里，'}
+          {d.photos.length ? '找到 ' + d.photos.length + ' 张课堂照片。' : '没有找到已保存的课堂照片。'}
+        </p>
+      )}
+      {!dated && !d.photos && first && !reply.warning && first !== 'quiz' && (
         <p className="msg-bubble">{summary(first, d, now)}</p>
       )}
       {dated && (
@@ -496,12 +502,17 @@ function Response({ reply, now, follow }: { reply: Reply; now: number; follow: (
   );
 }
 
-function suggestions(last?: Reply) {
+function suggestions(last: Reply | undefined, hasPhotos: boolean) {
+  if (last?.request.photos)
+    return [
+      last.request.period === '昨天' ? '今天呢？' : '昨天呢？',
+      last.request.period ? '全部板书' : '本周的板书',
+    ];
   if (last?.answer) return ['再举个例子', '这节课考我一道题'];
   if (last?.request.panels.some((m) => m === 'agenda' || m === 'homework'))
     return [last.request.period === '明天' ? '后天呢？' : '明天呢？', '今天复习什么？'];
   if (last?.request.panels.includes('quiz')) return ['我的掌握情况', '今天复习什么？'];
-  return ['明天的安排', '待交作业', '考我一道题'];
+  return hasPhotos ? ['今天的板书', '明天的安排', '待交作业'] : ['明天的安排', '待交作业', '考我一道题'];
 }
 
 export default function Brief() {
@@ -524,6 +535,14 @@ function Conversation({ day, now }: { day: string; now: number }) {
   const d = useMemo(() => dataset(w, now), [w, now]);
   const focus = useUI((s) => s.route.node === 'ask');
   const [order, setOrder] = useState(preferences);
+  const hasPhotos = useMemo(
+    () =>
+      order.includes('classes') &&
+      d.lessons.some((l) =>
+        l.notes.some((n) => n.type === 'photo' && n.file && !n.sample && n.created === day),
+      ),
+    [d.lessons, day, order],
+  );
   const [session, setSession] = useState(() => (recent.day === day ? recent : empty(day)));
   const { items, draft, expanded } = session;
   const [quote, setQuote] = useState<Reply>();
@@ -789,7 +808,7 @@ function Conversation({ day, now }: { day: string; now: number }) {
         )}
         {!stage && !draft && !quote && (
           <div className="msg-suggest">
-            {suggestions(last).map((q) => (
+            {suggestions(last, hasPhotos).map((q) => (
               <button key={q} onClick={() => send(q)}>
                 {q}
               </button>
