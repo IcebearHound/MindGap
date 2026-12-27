@@ -1,4 +1,5 @@
-import type { Source } from '../core/model.ts';
+import type { Source, Turn } from '../core/model.ts';
+import { precise } from '../core/time.ts';
 
 export const studyMode = (mode: string) => /^(?:模型生成 · 研读 · |同伴答复 · 对端)/.test(mode);
 
@@ -60,4 +61,26 @@ export function citationLinks(answer: string, refs: Source[]) {
   }
   if (end < answer.length) parts.push(answer.slice(end));
   return parts;
+}
+
+// A copied answer can outlive its turn. Keep the location, without adding
+// the quoted text (which can include a private note) to an exported path.
+export function plainAnswer(h: Turn): string {
+  if (!studyMode(h.mode)) return h.answer;
+  const locations = h.refs.map(
+    (s) => s.kind + ' P' + (s.page + 1) + (s.kind === '转写' || s.note ? ' · ' + precise(s.time) : ''),
+  );
+  return citationLinks(h.answer, h.refs)
+    .map((part) => {
+      if (typeof part === 'string') return part;
+      const where = locations[part.index];
+      const repeated = locations.indexOf(where) !== locations.lastIndexOf(where);
+      return '〔' + where + (repeated ? ' · 引文 ' + (part.index + 1) : '') + '〕';
+    })
+    .join('');
+}
+
+export function plainTurn(h: Turn): Turn {
+  const answer = plainAnswer(h);
+  return answer === h.answer ? h : { ...h, answer };
 }

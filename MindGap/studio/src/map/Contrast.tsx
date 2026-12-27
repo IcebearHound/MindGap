@@ -15,9 +15,11 @@ import type { Lesson, Source, Turn } from '../core/model.ts';
 import type { Pair } from '../core/graph.ts';
 import { useData } from '../core/vault.ts';
 import { openSource, openLesson } from '../core/open.ts';
-import { clock } from '../core/time.ts';
+import { precise } from '../core/time.ts';
 import { sheet } from '../core/navigation.ts';
+import { studyMode } from '../study/marks.ts';
 import { showTurn } from '../ui/Chat.tsx';
+import { inspectCitation, StudyAnswer } from '../ui/Citations.tsx';
 import { Btn } from '../ui/common.tsx';
 import { Rich } from '../ui/Rich.tsx';
 import { noteEditor } from '../ui/Notes.tsx';
@@ -28,29 +30,40 @@ export function compareQuestions(l: Lesson, pair: Pair) {
   sheet('两问对照', <Comparison lesson={l} pair={pair} />, 'xl');
 }
 
-function Evidence({ turn, other, l }: { turn: Turn; other: Turn; l: Lesson }) {
+export function MapAnswer({ lesson, turn }: { lesson: Lesson; turn: Turn }) {
+  return studyMode(turn.mode) ? (
+    <StudyAnswer lesson={lesson} turn={turn} />
+  ) : (
+    <Rich lesson={lesson} page={turn.page} text={turn.answer || '没有记录讲解。'} />
+  );
+}
+
+function Evidence({ turn, other, l }: { turn: Turn; other?: Turn; l: Lesson }) {
   const lessons = useData().lessons;
   if (!turn.refs.length) return <div className="pair-empty">这次讲解没有附引用，可回到提问页核对。</div>;
+  const study = studyMode(turn.mode);
   function source(s: Source, i: number) {
     const target = lessons.find((item) => item.id === s.lesson);
     const available =
       target && target.slides[s.page] && (!s.note || target.notes.some((n) => n.id === s.note));
-    const shared = other.refs.some((ref) => sameCitation(ref, s));
+    const shared = other?.refs.some((ref) => sameCitation(ref, s));
     return (
       <button
         type="button"
         className="pair-source"
         key={i}
-        onClick={() => openSource(s)}
-        disabled={!available}
+        onClick={() => (study ? inspectCitation(s, l.id, turn.id) : openSource(s))}
+        aria-haspopup={study ? 'dialog' : undefined}
+        disabled={!available && !study}
       >
         <span className="pair-source-line">
           <Quote size={14} />
           {s.kind} · P{s.page + 1}
-          {target?.audio || target?.cues.length || s.kind === '转写' ? ' · ' + clock(s.time) : ''}
+          {target?.audio || target?.cues.length || s.kind === '转写' ? ' · ' + precise(s.time) : ''}
           {shared && <b>两问同引</b>}
           <span className="grow" />
-          {available ? <ArrowUpRight size={15} /> : <span>来源已移除</span>}
+          {!available && <span>来源已移除</span>}
+          {study ? <ChevronRight size={15} /> : available && <ArrowUpRight size={15} />}
         </span>
         {target && s.lesson !== l.id && (
           <small className="cut">
@@ -74,9 +87,11 @@ function Evidence({ turn, other, l }: { turn: Turn; other: Turn; l: Lesson }) {
   );
 }
 
-function Side({ l, name, pair, hide }: { l: Lesson; name: 'A' | 'B'; pair: Pair; hide: boolean }) {
+type SideName = 'A' | 'B';
+type SideProps = { l: Lesson; name: SideName; pair: Pair; covered: SideName[]; reveal: () => void };
+function Side({ l, name, pair, covered, reveal }: SideProps) {
   const { turn: t, steps, via } = name === 'A' ? pair.a : pair.b;
-  const [revealed, reveal] = useState(false);
+  const hidden = covered.includes(name);
   const other = name === 'A' ? pair.b.turn : pair.a.turn;
   const distance = !pair.origin
     ? steps === 1
@@ -116,18 +131,20 @@ function Side({ l, name, pair, hide }: { l: Lesson; name: 'A' | 'B'; pair: Pair;
           <ChevronRight size={14} />
         </button>
       )}
-      <h3>{t.question}</h3>
-      {hide && !revealed ? (
-        <Btn tone="soft" icon={Eye} onClick={() => reveal(true)}>
+      <h3>
+        <Rich lesson={l} page={t.page} as="span" text={t.question} clickable={!hidden} />
+      </h3>
+      {hidden ? (
+        <Btn tone="soft" icon={Eye} onClick={reveal}>
           核对 {name}
         </Btn>
       ) : (
         <>
           <div className="pair-answer">
             <small>{t.mode}</small>
-            <Rich lesson={l} page={t.page} text={t.answer || '没有记录讲解。'} />
+            <MapAnswer lesson={l} turn={t} />
           </div>
-          <Evidence turn={t} other={other} l={l} />
+          <Evidence turn={t} other={covered.length ? undefined : other} l={l} />
         </>
       )}
     </article>
@@ -135,11 +152,20 @@ function Side({ l, name, pair, hide }: { l: Lesson; name: 'A' | 'B'; pair: Pair;
 }
 
 function Comparison({ lesson: l, pair }: { lesson: Lesson; pair: Pair }) {
-  const [recall, toggle] = useState(false);
+  // Shared citations and the two editors would also reveal a covered side.
+  const [covered, cover] = useState<SideName[]>([]);
+  const recall = covered.length > 0;
   const { origin } = pair;
+  const originHidden =
+    (origin === pair.a.turn && covered.includes('A')) || (origin === pair.b.turn && covered.includes('B'));
   function make() {
     const draft = studyPair(l, pair);
-    makeCard(l, draft.place.page, { time: draft.place.time, question: draft.question, answer: draft.answer });
+    makeCard(l, draft.place.page, {
+      time: draft.place.time,
+      question: draft.question,
+      answer: draft.answer,
+      basis: { kind: 'turn', refs: draft.refs },
+    });
   }
   function doubt() {
     const draft = studyPair(l, pair);
@@ -153,9 +179,14 @@ function Comparison({ lesson: l, pair }: { lesson: Lesson; pair: Pair }) {
           {origin ? (
             <div>
               <small>共同起点 · {place(l, origin)}</small>
-              <button className="pair-ancestor" type="button" onClick={() => showTurn(l, origin.id)}>
+              <button
+                className="pair-ancestor"
+                type="button"
+                disabled={originHidden}
+                onClick={() => showTurn(l, origin.id)}
+              >
                 <span className="clamp">{origin.question}</span>
-                <ChevronRight size={15} />
+                {!originHidden && <ChevronRight size={15} />}
               </button>
             </div>
           ) : (
@@ -170,24 +201,34 @@ function Comparison({ lesson: l, pair }: { lesson: Lesson; pair: Pair }) {
           icon={recall ? Eye : EyeOff}
           tone={recall ? 'soft' : 'outline'}
           aria-pressed={recall}
-          onClick={() => toggle(!recall)}
+          onClick={() => cover(recall ? [] : ['A', 'B'])}
         >
           {recall ? '展开全部' : '遮住讲解'}
         </Btn>
       </div>
       {recall && <p className="pair-tip">先分别回答 A 和 B。每个答案能在哪一条课堂记录里找到依据？</p>}
-      <div className="pair-columns" key={String(recall)}>
-        <Side l={l} pair={pair} name="A" hide={recall} />
-        <Side l={l} pair={pair} name="B" hide={recall} />
+      <div className="pair-columns">
+        {(['A', 'B'] as const).map((name) => (
+          <Side
+            key={name}
+            l={l}
+            pair={pair}
+            name={name}
+            covered={covered}
+            reveal={() => cover(covered.filter((side) => side !== name))}
+          />
+        ))}
       </div>
-      <div className="actions pair-actions">
-        <Btn icon={CircleHelp} onClick={doubt}>
-          记下疑问
-        </Btn>
-        <Btn icon={Layers} tone="accent" onClick={make}>
-          做成对照卡
-        </Btn>
-      </div>
+      {!recall && (
+        <div className="actions pair-actions">
+          <Btn icon={CircleHelp} onClick={doubt}>
+            记下疑问
+          </Btn>
+          <Btn icon={Layers} tone="accent" onClick={make}>
+            做成对照卡
+          </Btn>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { Lesson, Source, Turn } from '../core/model.ts';
 import type { Pair } from '../core/graph.ts';
-import { clock, excerpt } from '../core/time.ts';
+import { clock, excerpt, precise } from '../core/time.ts';
+import { plainAnswer } from '../study/marks.ts';
 
 export function place(l: Lesson, h: Turn) {
   return 'P' + (h.page + 1) + (l.audio || l.cues.length ? ' · ' + clock(h.time) : '');
@@ -64,10 +65,10 @@ export function studyPair(l: Lesson, pair: Pair) {
         citation.kind +
         ' · P' +
         (citation.page + 1) +
-        (citation.kind === '转写' ? ' · ' + clock(citation.time) : '')
+        (citation.kind === '转写' || citation.note ? ' · ' + precise(citation.time) : '')
       : '';
     const quote = citation ? label + '：' + clip(citation.quote, 980) : '未附引用，请回到提问页核对。';
-    return line(side, t) + '\n讲解：' + clip(t.answer.trim(), 4300) + '\n' + quote;
+    return line(side, t) + '\n讲解：' + clip(plainAnswer(t).trim(), 4300) + '\n' + quote;
   };
   return {
     place: { page: base.page, time: base.time },

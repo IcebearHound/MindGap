@@ -37,7 +37,7 @@ const icons = {
 function sourceIcon(s: Source, l?: Lesson) {
   return s.kind === '转写' && !l?.audio ? Captions : icons[s.kind];
 }
-function inspect(s: Source, lesson: string, turn?: string, response?: string) {
+export function inspectCitation(s: Source, lesson: string, turn?: string, response?: string) {
   pause();
   const origin = response ? { lesson, response } : turn ? { lesson, turn } : undefined;
   sheet('核对原文', <CitationDetails source={s} origin={origin} />);
@@ -61,7 +61,7 @@ export function StudyAnswer({ lesson: l, turn: h }: { lesson: Lesson; turn: Turn
             aria-haspopup="dialog"
             aria-label={'核对' + author + '标注的第' + (index + 1) + '条原文，' + s.kind + '，' + tag}
             title={'核对' + author + '标注 · ' + s.quote}
-            onClick={() => inspect(s, l.id, h.id)}
+            onClick={() => inspectCitation(s, l.id, h.id)}
           >
             <Icon size={14} aria-hidden="true" />
             {tag} · {index + 1}
@@ -98,7 +98,7 @@ export function AnnotatedAnswer({
             aria-haspopup="dialog"
             aria-label={'核对第' + (index + 1) + '条依据，' + s.kind + '第' + (s.page + 1) + '页'}
             title={'核对原文 · ' + s.label}
-            onClick={() => inspect(s, l.id, turn)}
+            onClick={() => inspectCitation(s, l.id, turn)}
           >
             <Icon size={14} aria-hidden="true" />
             {caption ? (s.kind === '转写' ? '转写 ' + precise(s.time) : caption) : label}
@@ -151,7 +151,7 @@ export function Citations({
         className="cite cite-passage"
         key={index}
         aria-haspopup="dialog"
-        onClick={() => inspect(s, lesson, turn, response)}
+        onClick={() => inspectCitation(s, lesson, turn, response)}
       >
         <span className="cite-meta">
           <Icon size={15} />

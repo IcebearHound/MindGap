@@ -21,11 +21,13 @@ import { openLesson, openMap } from '../core/open.ts';
 import { arrange, fork } from '../core/graph.ts';
 import { tutor } from '../core/engines.ts';
 import { exportText } from '../core/native.ts';
+import { plainTurn, studyMode } from '../study/marks.ts';
 import { Btn, Badge, CourseIcon, PageHeader, Row, Empty, IconBtn, Segments, More } from '../ui/common.tsx';
 import { ask, showTurn } from '../ui/Chat.tsx';
+import { Citations } from '../ui/Citations.tsx';
 import { Rich, SourceRow } from '../ui/Rich.tsx';
 import { Outline, Tree } from '../map/Forest.tsx';
-import { compareQuestions } from '../map/Contrast.tsx';
+import { compareQuestions, MapAnswer } from '../map/Contrast.tsx';
 import { place } from '../map/compare.ts';
 import '../styles/map.css';
 
@@ -260,15 +262,23 @@ function Paths({ l, start }: { l: Lesson; start?: string }) {
           </Badge>
           <More onClick={() => showTurn(l, h.id)}>查看详情</More>
         </div>
-        <h3>{h.question}</h3>
+        <h3>
+          <Rich lesson={l} page={h.page} as="span" text={h.question} />
+        </h3>
         <span className="sub small-text">{h.mode}</span>
-        <Rich lesson={l} page={h.page} text={h.answer} className="map-copy" />
-        {!!h.refs.length && (
-          <div className="actions">
-            {h.refs.map((s, i) => (
-              <SourceRow compact source={s} key={i} />
-            ))}
-          </div>
+        <div className="map-copy">
+          <MapAnswer lesson={l} turn={h} />
+        </div>
+        {studyMode(h.mode) ? (
+          <Citations refs={h.refs} lesson={l.id} turn={h.id} folded />
+        ) : (
+          !!h.refs.length && (
+            <div className="actions">
+              {h.refs.map((s, i) => (
+                <SourceRow compact source={s} key={i} />
+              ))}
+            </div>
+          )
         )}
         <div className="actions">
           <Btn
@@ -355,7 +365,11 @@ export default function MapScreen() {
           tone="accent"
           onClick={() =>
             work(() =>
-              exportText(l.title + '.jsonl', tutor.atlas(l.history, l.course), 'application/x-ndjson'),
+              exportText(
+                l.title + '.jsonl',
+                tutor.atlas(l.history.map(plainTurn), l.course),
+                'application/x-ndjson',
+              ),
             )
           }
         >

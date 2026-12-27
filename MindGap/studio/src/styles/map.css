@@ -178,7 +178,7 @@
 .branch-panel > * {
   flex: none;
 }
-.branch-panel .map-copy {
+.branch-panel .map-copy .rich {
   font-size: 0.947rem;
 }
 @media (hover: hover) {
@@ -341,6 +341,12 @@
   display: grid;
   gap: 18px;
 }
+/* The sidebar can show the answer behind the dialog, especially on touch
+   screens where the normal backdrop is translucent and not blurred. */
+.sheet:has(.map-pair .pair-tip)::backdrop {
+  background: var(--base, #eceef4);
+  backdrop-filter: none;
+}
 .pair-top,
 .pair-context,
 .pair-ancestor,
@@ -427,6 +433,11 @@
 .pair-side .rich {
   line-height: 1.85;
   margin-top: 3px;
+}
+.branch-panel h3 > .rich,
+.pair-side h3 > .rich {
+  font: inherit;
+  color: inherit;
 }
 .pair-evidence,
 .pair-empty {
