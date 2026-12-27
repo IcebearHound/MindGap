@@ -1,0 +1,458 @@
+{
+  "overall": {
+    "n": 48,
+    "positives": 30,
+    "negatives": 18,
+    "hit": 14,
+    "near": 0,
+    "wrong": 0,
+    "abstain": 16,
+    "safe": 18,
+    "false_crop": 0,
+    "crops": 14,
+    "hit_rate": 0.466667,
+    "precision": 1.0,
+    "false_crop_rate": 0.0,
+    "negative_reason_match": 17,
+    "negative_reason_rate": 0.944444
+  },
+  "groups": {
+    "blank": {
+      "n": 3,
+      "positives": 0,
+      "negatives": 3,
+      "hit": 0,
+      "near": 0,
+      "wrong": 0,
+      "abstain": 0,
+      "safe": 3,
+      "false_crop": 0,
+      "crops": 0,
+      "hit_rate": null,
+      "precision": null,
+      "false_crop_rate": 0.0,
+      "negative_reason_match": 3,
+      "negative_reason_rate": 1.0
+    },
+    "difficult": {
+      "n": 12,
+      "positives": 12,
+      "negatives": 0,
+      "hit": 1,
+      "near": 0,
+      "wrong": 0,
+      "abstain": 11,
+      "safe": 0,
+      "false_crop": 0,
+      "crops": 1,
+      "hit_rate": 0.083333,
+      "precision": 1.0,
+      "false_crop_rate": null,
+      "negative_reason_match": 0,
+      "negative_reason_rate": null
+    },
+    "multiple": {
+      "n": 5,
+      "positives": 0,
+      "negatives": 5,
+      "hit": 0,
+      "near": 0,
+      "wrong": 0,
+      "abstain": 0,
+      "safe": 5,
+      "false_crop": 0,
+      "crops": 0,
+      "hit_rate": null,
+      "precision": null,
+      "false_crop_rate": 0.0,
+      "negative_reason_match": 5,
+      "negative_reason_rate": 1.0
+    },
+    "no_board": {
+      "n": 5,
+      "positives": 0,
+      "negatives": 5,
+      "hit": 0,
+      "near": 0,
+      "wrong": 0,
+      "abstain": 0,
+      "safe": 5,
+      "false_crop": 0,
+      "crops": 0,
+      "hit_rate": null,
+      "precision": null,
+      "false_crop_rate": 0.0,
+      "negative_reason_match": 5,
+      "negative_reason_rate": 1.0
+    },
+    "page": {
+      "n": 2,
+      "positives": 0,
+      "negatives": 2,
+      "hit": 0,
+      "near": 0,
+      "wrong": 0,
+      "abstain": 0,
+      "safe": 2,
+      "false_crop": 0,
+      "crops": 0,
+      "hit_rate": null,
+      "precision": null,
+      "false_crop_rate": 0.0,
+      "negative_reason_match": 1,
+      "negative_reason_rate": 0.5
+    },
+    "partial": {
+      "n": 3,
+      "positives": 0,
+      "negatives": 3,
+      "hit": 0,
+      "near": 0,
+      "wrong": 0,
+      "abstain": 0,
+      "safe": 3,
+      "false_crop": 0,
+      "crops": 0,
+      "hit_rate": null,
+      "precision": null,
+      "false_crop_rate": 0.0,
+      "negative_reason_match": 3,
+      "negative_reason_rate": 1.0
+    },
+    "regular": {
+      "n": 18,
+      "positives": 18,
+      "negatives": 0,
+      "hit": 13,
+      "near": 0,
+      "wrong": 0,
+      "abstain": 5,
+      "safe": 0,
+      "false_crop": 0,
+      "crops": 13,
+      "hit_rate": 0.722222,
+      "precision": 1.0,
+      "false_crop_rate": null,
+      "negative_reason_match": 0,
+      "negative_reason_rate": null
+    }
+  },
+  "cases": {
+    "7c6e7485517c.jpg": {
+      "group": "no_board",
+      "expect": "unclear",
+      "status": "safe",
+      "decision": "unclear"
+    },
+    "3d0add4bf5d3.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.997917,
+      "max_corner_over_diagonal": 0.000868
+    },
+    "139760543f2d.jpg": {
+      "group": "multiple",
+      "expect": "several",
+      "status": "safe",
+      "decision": "several"
+    },
+    "cde0cb10d4f7.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.9934,
+      "max_corner_over_diagonal": 0.003246
+    },
+    "0ba1b1b4cc1c.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "70d0fdc823a2.jpg": {
+      "group": "multiple",
+      "expect": "several",
+      "status": "safe",
+      "decision": "several"
+    },
+    "d29ab375c2f6.jpg": {
+      "group": "difficult",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "0bf33abef898.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.996138,
+      "max_corner_over_diagonal": 0.001
+    },
+    "ab35cc8150a0.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.996832,
+      "max_corner_over_diagonal": 0.001118
+    },
+    "385b72aab426.jpg": {
+      "group": "no_board",
+      "expect": "unclear",
+      "status": "safe",
+      "decision": "unclear"
+    },
+    "c2f9af8fc5a0.jpg": {
+      "group": "difficult",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "6b814869c6bc.jpg": {
+      "group": "multiple",
+      "expect": "several",
+      "status": "safe",
+      "decision": "several"
+    },
+    "8e5be82ff62a.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.915343,
+      "max_corner_over_diagonal": 0.023123
+    },
+    "06ce7471a7a0.jpg": {
+      "group": "difficult",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.992351,
+      "max_corner_over_diagonal": 0.004451
+    },
+    "242d189096a7.jpg": {
+      "group": "partial",
+      "expect": "unclear",
+      "status": "safe",
+      "decision": "unclear"
+    },
+    "bb6810b6da8c.jpg": {
+      "group": "partial",
+      "expect": "unclear",
+      "status": "safe",
+      "decision": "unclear"
+    },
+    "db3546c7a9fb.jpg": {
+      "group": "multiple",
+      "expect": "several",
+      "status": "safe",
+      "decision": "several"
+    },
+    "a5590ab82d57.jpg": {
+      "group": "no_board",
+      "expect": "unclear",
+      "status": "safe",
+      "decision": "unclear"
+    },
+    "387c9b1e7962.jpg": {
+      "group": "difficult",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "several"
+    },
+    "542f49f3e185.jpg": {
+      "group": "difficult",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "ab0a7c80d417.jpg": {
+      "group": "no_board",
+      "expect": "unclear",
+      "status": "safe",
+      "decision": "unclear"
+    },
+    "1da1ab48ad51.jpg": {
+      "group": "partial",
+      "expect": "unclear",
+      "status": "safe",
+      "decision": "unclear"
+    },
+    "5b91b5b96689.jpg": {
+      "group": "blank",
+      "expect": "unclear",
+      "status": "safe",
+      "decision": "unclear"
+    },
+    "384d2bd5ca6b.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "1406a0d31df9.jpg": {
+      "group": "difficult",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "5716422677a4.jpg": {
+      "group": "difficult",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "883a5afc422c.jpg": {
+      "group": "blank",
+      "expect": "unclear",
+      "status": "safe",
+      "decision": "unclear"
+    },
+    "f907fa0563c9.jpg": {
+      "group": "difficult",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "a22b5e977d6e.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.995945,
+      "max_corner_over_diagonal": 0.001451
+    },
+    "91533c92ccd7.jpg": {
+      "group": "difficult",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "5dd0691ed62d.jpg": {
+      "group": "no_board",
+      "expect": "unclear",
+      "status": "safe",
+      "decision": "unclear"
+    },
+    "3ef1038660ab.jpg": {
+      "group": "difficult",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "52c009a02ff1.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.995221,
+      "max_corner_over_diagonal": 0.001092
+    },
+    "19829f8c43c5.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.995926,
+      "max_corner_over_diagonal": 0.00146
+    },
+    "3d5b050588fb.jpg": {
+      "group": "blank",
+      "expect": "unclear",
+      "status": "safe",
+      "decision": "unclear"
+    },
+    "2ee92e189fe6.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "d3a71160b2ab.jpg": {
+      "group": "difficult",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "d3c826bf1c20.jpg": {
+      "group": "difficult",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "8e18c1ec86a3.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.996078,
+      "max_corner_over_diagonal": 0.002179
+    },
+    "341a5c68c946.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "f5747394e3ab.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.996833,
+      "max_corner_over_diagonal": 0.001093
+    },
+    "1609b785dad8.jpg": {
+      "group": "multiple",
+      "expect": "several",
+      "status": "safe",
+      "decision": "several"
+    },
+    "5b1e1e56669e.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.936176,
+      "max_corner_over_diagonal": 0.01778
+    },
+    "41b83baea9e6.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.993812,
+      "max_corner_over_diagonal": 0.001633
+    },
+    "2b2cbb89af9c.jpg": {
+      "group": "page",
+      "expect": "unclear",
+      "status": "safe",
+      "decision": "unclear"
+    },
+    "373e1ee45c86.jpg": {
+      "group": "page",
+      "expect": "unclear",
+      "status": "safe",
+      "decision": "several"
+    },
+    "0b4f50849792.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "abstain",
+      "decision": "unclear"
+    },
+    "3e2b2b08a45c.jpg": {
+      "group": "regular",
+      "expect": "board",
+      "status": "hit",
+      "decision": "crop",
+      "iou": 0.996167,
+      "max_corner_over_diagonal": 0.001363
+    }
+  }
+}

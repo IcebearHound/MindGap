@@ -1,0 +1,11 @@
+images/
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.tiff
+*.bmp
+*.gif
+*.zip
+*.tmp
+*.part
