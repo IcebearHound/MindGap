@@ -76,6 +76,7 @@ import Transfer, { shareLesson, importPack } from './screens/Transfer.tsx';
 import { LinkShortcut, openLink } from './link/Peer.tsx';
 import { transferPending } from './link/session.ts';
 import { cloudEvents, useCloud } from './network/sync.ts';
+import { ContinuationBar } from './study/Bar.tsx';
 import './styles/frame.css';
 
 const nav = [
@@ -699,6 +700,7 @@ function Frame() {
           </div>
         )}
         {rec && !opened && <RecordingBanner />}
+        <ContinuationBar />
         <main className={opened ? 'classroom' : 'viewport scroll'} ref={page}>
           <div className={opened ? 'stage-root' : 'content'}>
             <View key={routeKey || day} />

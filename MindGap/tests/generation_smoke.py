@@ -145,6 +145,18 @@ def desktop(a):
     a.close()
     a.page.wait_for_function("sim.signal.aborted")
     assert snapshot(a, PROMPT)["turns"] == turns
+    a.tap("讲解本页")
+    a.tap("帮我推导这页", a.top)
+    a.tap("生成讲解", a.top)
+    waiting(a, 6)
+    a.tap("收起等待", a.top)
+    expect(a.l("dialog[open]")).to_have_count(0)
+    a.tap("下一页")
+    a.page.evaluate("sim.emit('从原课堂的浮窗继续。'); sim.finish()")
+    a.tap("查看讲解", a.l(".held-bar"))
+    expect(a.top).to_contain_text("从原课堂的浮窗继续")
+    assert not a.page.evaluate("sim.signal.aborted")
+    assert len(snapshot(a, PROMPT)["turns"]) == 3
 
 
 def mobile(a):

@@ -1,0 +1,83 @@
+.held-bar {
+  display: flex;
+  min-width: 0;
+  flex: none;
+  align-items: center;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  border-bottom: 1px solid var(--line);
+  padding-inline: clamp(12px, 3.2vw, 44px);
+  gap: 6px;
+}
+.held-bar.ready {
+  color: var(--success);
+  background: var(--successbg);
+}
+.held-bar.stopped,
+.held-bar.failed {
+  color: var(--sub);
+  background: var(--surface);
+}
+.held-open {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  overflow: hidden;
+  gap: 9px;
+  min-height: 42px;
+  justify-content: flex-start;
+  color: inherit;
+  background: none;
+  border: 0;
+  font-size: 0.89rem;
+  padding: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+.held-open > *:not(.held-course) {
+  flex-shrink: 0;
+}
+.held-course {
+  color: var(--ink);
+  max-width: 25em;
+}
+.held-open > svg:last-child {
+  margin-right: auto;
+}
+.held-clock {
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+}
+.held-open:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.held-progress .between b {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .held-open {
+    gap: 6px;
+  }
+  .held-open > svg:last-child {
+    margin-right: 0;
+  }
+  .held-open .held-course {
+    flex: 1;
+  }
+  .held-bar > .ico-btn {
+    min-height: 40px;
+    min-width: 40px;
+  }
+}
+@media (max-width: 390px) {
+  .held-bar {
+    padding-inline: 10px 5px;
+  }
+  .held-open .held-course {
+    display: none;
+  }
+  .held-open > svg:last-child {
+    margin-right: auto;
+  }
+}

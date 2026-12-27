@@ -12,6 +12,7 @@ import {
   GitFork,
   Lightbulb,
   MessageCircle,
+  Minimize2,
   NotebookPen,
   Plus,
   RefreshCw,
@@ -41,14 +42,21 @@ import { tutor } from '../core/engines.ts';
 import { timeline, pageAt, pageOf } from '../core/timeline.ts';
 import { showNote } from './Notes.tsx';
 import { pause, currentPlace } from '../core/media.ts';
-import { sheet, toast, dismiss, work, requestClose, type Route } from '../core/navigation.ts';
+import { sheet, toast, dismiss, work, close, requestClose, type Route } from '../core/navigation.ts';
 import { openLesson, openMap } from '../core/open.ts';
 import { exportText } from '../core/native.ts';
 import { Rich, SourceRow } from './Rich.tsx';
 import { PartnerAsk } from '../partner/Ask.tsx';
-import { studyMode } from '../study/marks.ts';
+import { studyMode, plainAnswer, plainTurn } from '../study/marks.ts';
 import { untracedNumbers, withoutMarks } from '../study/facts.ts';
 import type { Scope } from '../study/packet.ts';
+import {
+  continueReading,
+  generating,
+  settleQuestion,
+  stageUpdate,
+  type TransferJob,
+} from '../study/continue.ts';
 import { ArithmeticCheck } from '../arithmetic/ArithmeticCheck.tsx';
 import { AnnotatedAnswer, Citations, StudyAnswer } from './Citations.tsx';
 import { resolveCitation } from './citation.ts';
@@ -72,6 +80,7 @@ import {
   Segments,
   Toggle,
   confirmAction,
+  useLayer,
 } from './common.tsx';
 import { makeCard } from '../screens/Practice.tsx';
 import '../styles/chat.css';
@@ -224,6 +233,7 @@ function Waiting({
   stage,
   text,
   switchToGuide,
+  keep,
   stop,
 }: {
   task: Pending;
@@ -231,6 +241,7 @@ function Waiting({
   text: string;
   switchToGuide: (method: 'semantic' | 'keywords') => void;
   stop: () => void;
+  keep?: () => void;
 }) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
@@ -254,9 +265,20 @@ function Waiting({
             : '关键词查找更快，可能漏掉近义说法。'}
         </p>
       ) : (
-        task.guide && <p className="sub">生成可能需要几分钟。改用课堂材料更快，仅影响本次。</p>
+        task.guide && (
+          <p className="sub">
+            {keep
+              ? '收起后可继续使用知隙，写好会放回原课堂。退出应用会停止。'
+              : '生成可能需要几分钟。改用课堂材料更快，仅影响本次。'}
+          </p>
+        )
       )}
       <div className="actions">
+        {keep && (
+          <Btn icon={Minimize2} tone="accent" onClick={keep}>
+            收起等待
+          </Btn>
+        )}
         {stage.useKeywords && (
           <Btn
             icon={Search}
@@ -330,6 +352,8 @@ export function Composer({
     time: number;
     mode: string;
   }>();
+  const layer = useLayer();
+  const handoff = useRef<TransferJob | null>(null);
   const controller = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const live = useRef(true);
@@ -372,17 +396,47 @@ export function Composer({
     engine !== '语义导学' &&
     !!profile.model &&
     profile.model !== '@qwen';
-  async function runTask() {
-    if (busy || controller.current) return;
+  function keep() {
+    const pending = handoff.current;
+    if (!pending || controller.current !== pending.controller || !continueReading(pending, stage.message))
+      return;
+    handoff.current = null;
+    controller.current = null;
+    setBusy(undefined);
+    readScope(undefined);
+    setQ('');
+    setHint(false);
+    setOnce(undefined);
+    preview('');
+    if (inline) drafts.delete(slide);
+    else close(layer);
+  }
+  const runTask = () => generate(false);
+  async function generate(guideOnly: boolean) {
+    if (busy || controller.current || !live.current) return;
     const p = currentPlace(l);
     const time = options.time ?? (p.page === page ? p.time : timeline(l)[page].start);
+    if (!guideOnly && !task && !onlyHint && engine !== '语义导学' && generating()) {
+      confirmAction(
+        '上一题还在生成',
+        '这一题可以先用课堂导学，不调用模型，也不会中断上一题。',
+        () => {
+          void generate(true);
+        },
+        '这一题用课堂导学',
+        false,
+      );
+      return;
+    }
     pause();
     const guide = !task && !onlyHint && engine !== '语义导学' ? new AbortController() : undefined;
+    if (guideOnly) guide?.abort();
+    const startTime = performance.now();
     setBusy({
-      start: performance.now(),
-      engine,
-      guide,
-      check: !!guide && !options.supplement && checksCount(l, page, question),
+      start: startTime,
+      engine: guideOnly ? '课堂导学' : engine,
+      guide: guideOnly ? undefined : guide,
+      check: !!guide && !guideOnly && !options.supplement && checksCount(l, page, question),
     });
     setStage({ message: '' });
     setError('');
@@ -391,12 +445,12 @@ export function Composer({
     controller.current = ctl;
     const active = () => live.current && !ctl.signal.aborted && controller.current === ctl;
     try {
-      const { turn, warning } = await teach({
+      const result = teach({
         l,
         page,
         time,
         question,
-        prefs,
+        prefs: guideOnly ? { ...prefs, model: '' } : prefs,
         once,
         parentId: options.parentId,
         note: options.note,
@@ -413,18 +467,35 @@ export function Composer({
         },
         onStage: (message, useKeywords) => {
           if (active()) setStage({ message, useKeywords });
+          else if (!ctl.signal.aborted) stageUpdate(ctl, message);
         },
       });
+      if (guide && !guideOnly && !options.supplement && !retry && !options.checkNote) {
+        handoff.current = {
+          origin: l,
+          ask: {
+            lesson: id,
+            question,
+            time,
+            page,
+            note: options.note,
+            material: options.material,
+            parentId: options.parentId,
+          },
+          controller: ctl,
+          guide,
+          engine,
+          start: startTime,
+          result,
+        };
+      }
+      const { turn, warning } = await result;
       if (!active()) return;
       if (options.supplement) {
         setSuggestion({ text: turn.answer, refs: turn.refs, time, mode: turn.mode });
         return;
       }
-      change(id, (x) => {
-        if (turn.parentId && !x.history.some((t) => t.id === turn.parentId))
-          throw Error('上一个问题已删除，请重新提问。');
-        x.history.push(turn);
-      });
+      settleQuestion(id, turn);
       readScope(undefined);
       setDone(turn.id);
       setQ('');
@@ -436,6 +507,7 @@ export function Composer({
       setError(e instanceof Error ? e.message : '讲解生成失败，请重试。');
     } finally {
       if (live.current && controller.current === ctl) {
+        handoff.current = null;
         setBusy(undefined);
         controller.current = null;
       }
@@ -499,7 +571,13 @@ export function Composer({
             check: false,
           });
         }}
+        keep={
+          busy.guide && !stage.useKeywords && !options.supplement && !retry && !options.checkNote
+            ? keep
+            : undefined
+        }
         stop={() => {
+          handoff.current = null;
           controller.current?.abort();
           controller.current = null;
           setBusy(undefined);
@@ -895,7 +973,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
                         time: h.time,
                         pinnedPage: l.audio && pageAt(l, h.time) === h.page ? undefined : h.page,
                         type: 'quote',
-                        text: h.question + '\n' + h.answer,
+                        text: h.question + '\n' + plainAnswer(h),
                         star: false,
                         refs: h.refs,
                       }),
@@ -911,7 +989,7 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
                   onClick={() =>
                     makeCard(l, h.page, {
                       question: h.question,
-                      answer: h.answer,
+                      answer: plainAnswer(h),
                       basis: { kind: 'turn', refs: h.refs },
                       time: h.time,
                       note: l.notes.find((n) => n.id === h.note),
@@ -1006,7 +1084,11 @@ function Thread({ lesson, id, restart }: { lesson: string; id: string; restart?:
           icon={Download}
           onClick={() =>
             work(() =>
-              exportText(l.title + '.jsonl', tutor.atlas(parents(l, id), l.course), 'application/x-ndjson'),
+              exportText(
+                l.title + '.jsonl',
+                tutor.atlas(parents(l, id).map(plainTurn), l.course),
+                'application/x-ndjson',
+              ),
             )
           }
         >

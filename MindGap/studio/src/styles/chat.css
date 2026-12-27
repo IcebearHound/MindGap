@@ -110,7 +110,7 @@
   line-height: 1.55;
   overflow-wrap: anywhere;
   background: var(--surface);
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--brand);
 }
 .study-numbers span {
   color: var(--sub);
