@@ -14,7 +14,7 @@ const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).ver
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('不支持当前版本号');
 const read = (...path) => readFileSync(join(...path));
 const inline = (type, ...path) => 'data:' + type + ';base64,' + read(...path).toString('base64');
-const pictures = new Set(['test-home', 'test-mobile-class', 'desktop-comparison', 'test-mobile-bridge']);
+const pictures = new Set(['test-home', 'test-mobile-class', 'desktop-comparison', 'test-mobile-bridge', 'moment-1366']);
 const examples = {
   deck: '数据库系统·聚合与分组.md',
   audio: '数据库系统·聚合与分组.wav',

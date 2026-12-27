@@ -31,6 +31,12 @@ def check(browser, width, height, args):
     p.get_by_role("link", name="90 秒体验").click()
     p.locator(".math summary").click()
     expect(p.locator(".math details p")).to_be_visible()
+    expect(p.locator("#moment")).to_contain_text("回看这一刻")
+    replay = p.locator('#try img[alt*="00:48"]')
+    expect(replay).to_have_js_property("naturalWidth", 1366)
+    replay.evaluate("e => e.scrollIntoView({block:'center'})")
+    if width in (1366,390):
+        pic("moment")
     expect(p.locator("#materials")).to_contain_text("带上录音和字幕")
     expect(p.locator("#materials")).to_contain_text("回到提问")
     experiment = p.locator(".chance")
