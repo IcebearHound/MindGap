@@ -64,7 +64,7 @@ import { SourceRow, Rich } from './Rich.tsx';
 import { Sketch } from '../ink/Sketch.tsx';
 import '../styles/notes.css';
 
-type Place = { page: number; time: number };
+type Place = { page: number; time: number; verifyPhoto?: () => boolean };
 const noteTypes = {
   note: NotebookPen,
   photo: ImageIcon,
@@ -97,7 +97,7 @@ export function jumpTime(l: Lesson, time: number, page?: number) {
   persistPlayhead();
   if (l.audio && !player().playing) work(playPause);
 }
-export function photoNote(l: Lesson, file?: File, camera = false, place = currentPlace(l)) {
+export function photoNote(l: Lesson, file?: File, camera = false, place: Place = currentPlace(l)) {
   if (!isBusy()) pause();
   const read = (img: File) => {
     if (
@@ -244,9 +244,10 @@ function NoteForm({
   const defaultStamp = String(Math.round(place.time * 1000) / 1000);
   const [stamp, setStamp] = useState(defaultStamp);
   // The receiver may stamp sub-millisecond audio positions. Rounding is for display only.
-  const noteTime = () => (n && stamp === defaultStamp ? n.time : parseTime(stamp));
+  const noteTime = () => ((n || place.verifyPhoto) && stamp === defaultStamp ? place.time : parseTime(stamp));
   const [initialPin] = useState(() => {
     if (n) return n.pinnedPage ?? -1;
+    if (place.verifyPhoto) return place.page;
     const auto =
       !!(l.audio || l.cues.length || (isBusy() && l.projection)) &&
       (isBusy() || pageAt(l, place.time) === place.page);
@@ -328,6 +329,8 @@ function NoteForm({
         const time = noteTime();
         const live = player().recording !== 'off';
         const actual = getLesson(id);
+        if (place.verifyPhoto && !place.verifyPhoto())
+          throw Error('原课堂、课件或录音已变化，请从收件箱重新选择位置。');
         if (n && !actual.notes.includes(n)) throw Error('这条记录已更新或移除，请重新打开。');
         if (pin !== -1 && !actual.slides[pin]) throw Error('课件页已变化，请重新选择。');
         if (!Number.isFinite(time) || time < 0 || time > Math.max(actual.duration, live ? player().time : 0))
@@ -413,7 +416,8 @@ function NoteForm({
                 </Btn>
               ) : (
                 <small className="sub">
-                  P{(pin === -1 ? mapped : pin) + 1} · {clock(at)}
+                  {place.verifyPhoto && pin === place.page && at === place.time && '邀请时 · '}P
+                  {(pin === -1 ? mapped : pin) + 1} · {clock(at)}
                 </small>
               )}
             </div>

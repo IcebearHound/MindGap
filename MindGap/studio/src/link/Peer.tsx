@@ -60,7 +60,7 @@ import { incomingFile } from '../App.tsx';
 import { selectLesson } from '../screens/Library.tsx';
 import { noteEditor, photoNote, Photo, showNote } from '../ui/Notes.tsx';
 import { addReference } from '../ui/Resources.tsx';
-import { currentClass } from './classroom.ts';
+import { currentClass, photoCurrent } from './classroom.ts';
 import {
   seenInbox,
   setCameraTarget,
@@ -73,7 +73,9 @@ import {
   link,
   inFlight,
   clearInbox,
-  clearQuestion,
+  cancelPhoto,
+  ignorePhoto,
+  requestPhoto,
   sendCourse,
   sendPhoto,
   transferPending,
@@ -107,7 +109,7 @@ export function openLink() {
 }
 panelOpener(openLink);
 function attention(s: ReturnType<typeof useLink.getState>) {
-  return s.asked || s.stage === 'confirm' || s.from?.state === 'waiting' || s.inbox.some((i) => !i.seen);
+  return !!s.asked || s.stage === 'confirm' || s.from?.state === 'waiting' || s.inbox.some((i) => !i.seen);
 }
 export function LinkShortcut({ always = false }: { always?: boolean }) {
   const active = useLink((s) => s.stage !== 'idle' && s.stage !== 'error'),
@@ -168,13 +170,18 @@ export function DirectCard() {
     </section>
   );
 }
-function CountDown({ until }: { until: number }) {
+function CountDown({ until, label = '' }: { until: number; label?: string }) {
   const [now, tick] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => tick(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  return <small className="dim">{clock(Math.max(0, Math.ceil((until - now) / 1000)))}</small>;
+  return (
+    <small className="dim">
+      {label}
+      {clock(Math.max(0, Math.ceil((until - now) / 1000)))}
+    </small>
+  );
 }
 function PairPanel() {
   const s = useLink();
@@ -483,6 +490,7 @@ function recipient(pairId: string | undefined) {
 }
 function Connected() {
   const s = useLink();
+  const { asked, invite } = s;
   const bridge = s.mode === 'bridge';
   const held = inFlight(s.to);
   useData();
@@ -490,7 +498,7 @@ function Connected() {
   const phone =
     isAndroid || (platform === 'web' && matchMedia('(pointer:coarse) and (max-width: 820px)').matches);
   const photo = (f: File) => sendPhoto(f, s.pairId);
-  const capture = () => pick('image/*', photo, true);
+  const reply = (camera: boolean) => pick('image/*', (f) => sendPhoto(f, s.pairId, asked), camera);
   function end() {
     if (transferPending())
       return confirmAction(
@@ -512,30 +520,53 @@ function Connected() {
           断开
         </Btn>
       </div>
-      {s.asked && (
+      {asked && (
         <Callout tone="jade" icon={Camera}>
-          <b>对方希望你拍张课堂照片</b>
-          <p>确认允许拍摄后再打开相机。</p>
+          <div className="between wrap">
+            <b>对方希望你拍张课堂照片</b>
+            {asked.anchored && <CountDown until={asked.expires} label="剩余 " />}
+          </div>
+          <p>
+            确认允许拍摄后再打开相机。
+            {asked.anchored && '在这里回一张，按对方邀请时的位置对齐。'}
+          </p>
           <div className="actions">
-            <Btn tone="accent" small disabled={held} onClick={capture}>
+            <Btn tone="accent" small disabled={held} onClick={() => reply(true)}>
               拍照传送
             </Btn>
-            <Btn small tone="quiet" onClick={clearQuestion}>
+            {asked.anchored && (
+              <Btn small disabled={held} onClick={() => reply(false)}>
+                相册回图
+              </Btn>
+            )}
+            <Btn small tone="quiet" onClick={() => work(() => ignorePhoto(asked))}>
               忽略
             </Btn>
           </div>
         </Callout>
       )}
+      {invite && (
+        <Callout tone="jade" icon={Smartphone}>
+          <div className="between wrap">
+            <b>
+              等待回图 · P{invite.spot.page + 1} · {clock(invite.spot.time)}
+            </b>
+            <CountDown until={invite.expires} label="剩余 " />
+            <IconBtn icon={X} label="取消拍照邀请" onClick={() => work(() => cancelPhoto(invite.id))} />
+          </div>
+          手机从邀请回图，翻页后仍落在「{invite.spot.title}」的邀请位置。旧版或另发的照片按收到请求时定位。
+        </Callout>
+      )}
       {s.from && <Status lane="from" item={s.from} />}
       <div className="peer-actions">
-        {phone && !s.asked && (
-          <Btn icon={Camera} tone="soft" disabled={held} onClick={capture}>
+        {phone && !asked && (
+          <Btn icon={Camera} tone="soft" disabled={held} onClick={() => pick('image/*', photo, true)}>
             拍照传送
           </Btn>
         )}
-        {!phone && !s.asked && (
+        {!phone && !asked && (
           <Btn icon={Smartphone} tone="soft" onClick={() => work(askPhoto)}>
-            请手机拍照
+            {invite ? '在此重新邀请' : '请手机拍照'}
           </Btn>
         )}
         <Btn icon={Image} disabled={held} onClick={() => pick('image/*', photo)}>
@@ -571,7 +602,12 @@ function Connected() {
               title="照片直入本课"
               checked={s.cameraTarget === target.id}
               onChange={(yes) => setCameraTarget(yes ? target.id : undefined)}
-              sub={<>收到的照片自动保存到「{target.title}」并标记当时的页码和秒数。切换课堂或断开即关闭。</>}
+              sub={
+                <>
+                  自动存入「{target.title}
+                  」。邀请回图按邀请时的页码和秒数，其他照片按收到请求时。切课或断开即关闭。
+                </>
+              }
             />
             {s.cameraTarget && (
               <small className="sub">
@@ -616,15 +652,18 @@ export async function askPhoto() {
     openLink();
     return;
   }
-  await link().askCamera();
-  toast('已发送拍照邀请。对方同意后可手动拍照。');
+  await requestPhoto();
 }
 function Status({ item, lane }: { item: FileState; lane: Lane }) {
   const from = lane === 'from';
   const mark = item.file.mark;
   const partner = partnerKind(item.file);
+  const photo = from && item.file.kind === 'photo';
+  const spot = useLink((s) => (photo ? s.fromSpot : undefined));
   const pendingMark = useLink((s) => (from && mark ? s.pendingMark : undefined));
-  const shot = useLink((s) => (from && s.saved?.delivery === item.file.id ? s.saved : undefined));
+  const shot = useLink((s) =>
+    from && item.state === 'delivered' && s.saved?.delivery === item.file.id ? s.saved : undefined,
+  );
   const delivery = useLink((s) =>
     from && item.state === 'delivered' ? s.inbox.find((i) => i.offer.id === item.file.id) : undefined,
   );
@@ -635,7 +674,7 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
     delivered: from ? '已放入收件箱' : '已送达对方收件箱',
     declined: '已拒绝',
     cancelled: '传送已取消',
-    failed: '传送中断，请检查连接和收件箱空间',
+    failed: item.file.photoFor ? '回图未送达，请核对邀请是否有效' : '传送中断，请检查连接和收件箱空间',
   };
   return (
     <div className="stack box link-status" role="status">
@@ -687,6 +726,20 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
         )}
       </div>
       {!mark && item.state === 'progress' && <progress value={item.bytes} max={item.file.size} />}
+      {spot && (inFlight(item) || item.state === 'delivered') && (
+        <small className="sub">
+          {item.file.photoFor ? '邀请时' : '收到请求时'} · {spot.title}
+          {!shot && (
+            <>
+              {' '}
+              · P{spot.page + 1} · {clock(spot.time)}
+            </>
+          )}
+        </small>
+      )}
+      {!from && item.file.photoFor && item.state === 'delivered' && (
+        <small className="sub">已回图。是否存入课堂，请在对方设备查看。</small>
+      )}
       {pendingMark && item.state === 'waiting' && (
         <small className="sub">
           放到「{pendingMark.title}」P{pendingMark.at.page + 1} · {clock(pendingMark.note.time)}
@@ -802,9 +855,13 @@ function OpenItem({ item }: { item: Delivery }) {
   const { file, offer, spot } = item;
   const layer = useLayer(),
     w = useData();
-  const l = w.lessons.find((row) => row.id === spot?.lesson) ?? current(w);
-  const position =
-    l && spot && l.id === spot.lesson && l.slides[spot.page]
+  const invited = !!offer.photoFor;
+  const l = w.lessons.find((row) => row.id === spot?.lesson) ?? (invited ? undefined : current(w));
+  const position = invited
+    ? l && spot && photoCurrent(spot, l)
+      ? { page: spot.page, time: spot.time, verifyPhoto: () => photoCurrent(spot, getLesson(spot.lesson)) }
+      : undefined
+    : l && spot && l.id === spot.lesson && l.slides[spot.page]
       ? {
           time: Math.min(isBusy() && player().id === l.id ? player().time : l.duration, spot.time),
           page: spot.page,
@@ -869,12 +926,34 @@ function OpenItem({ item }: { item: Delivery }) {
           {/\.mgpack$/i.test(file.name) ? '查看学习包并合并' : '导入知隙'}
         </Btn>
       )}
-      {l && (!isMemo || (memo && !memo.position)) && (
+      {invited && !position && (
+        <Callout tone="peach">
+          原课堂、课件或录音已变化，无法放回邀请位置。
+          {isBusy() ? (
+            '请先保存录音，再手动选择课堂。'
+          ) : (
+            <Btn small onClick={() => selectLesson('选择接收课堂', (target) => work(() => keep(target)))}>
+              手动选择课堂和位置
+            </Btn>
+          )}
+        </Callout>
+      )}
+      {l && (!invited || position) && (!isMemo || (memo && !memo.position)) && (
         <div>
           <Row
             icon={store ? NotebookPen : Paperclip}
-            title={store ? '放入当前课堂' : '保存为课堂附件'}
-            sub={l.title + (store ? place : '')}
+            title={
+              invited && l.id !== currentClass()?.id
+                ? '放回邀请课堂'
+                : store
+                  ? '放入当前课堂'
+                  : '保存为课堂附件'
+            }
+            sub={
+              (invited ? '邀请时 · ' : offer.kind === 'photo' && position ? '收到请求时 · ' : '') +
+              l.title +
+              (store ? place : '')
+            }
             onClick={() => work(() => keep(l))}
           />
           {w.lessons.length > 1 && !isBusy() && (

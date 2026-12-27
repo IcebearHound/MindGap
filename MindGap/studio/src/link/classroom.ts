@@ -1,11 +1,11 @@
 import { change, data, flush, getLesson, useSpace } from '../core/vault.ts';
-import { current, newAttachment, uid } from '../core/model.ts';
+import { current, newAttachment, uid, type Lesson } from '../core/model.ts';
 import { currentPlace, isBusy, player } from '../core/media.ts';
 import { today } from '../core/time.ts';
 import { makeMarker, type MarkerKind } from '../core/markers.ts';
 import type { Offer } from './files.ts';
+import { matchesSpot, spotAt, type Spot } from './photoInvite.ts';
 
-export type Spot = { lesson: string; page: number; time: number; deck?: string };
 export type KeptNote = { delivery: string; lesson: string; note: string; page: number; time: number };
 export const currentClass = () => {
   const w = data();
@@ -13,7 +13,21 @@ export const currentClass = () => {
 };
 export function locationNow(): Spot | undefined {
   const l = currentClass();
-  return l ? { lesson: l.id, ...currentPlace(l), deck: l.deck } : undefined;
+  return l ? spotAt(l, currentPlace(l), data().pending?.id) : undefined;
+}
+export function photoCurrent(spot: Spot, lesson: Lesson | undefined = currentClass()) {
+  const p = player();
+  return (
+    matchesSpot(spot, lesson, data().pending?.id) &&
+    (spot.take
+      ? p.id === spot.lesson && (p.recording === 'live' || p.recording === 'paused') && spot.time <= p.time
+      : !isBusy())
+  );
+}
+export function watchPhoto(spot: Spot, end: () => void) {
+  return useSpace.subscribe(() => {
+    if (!photoCurrent(spot)) end();
+  });
 }
 export function watchClass(id: string, end: () => void) {
   return useSpace.subscribe(() => {
@@ -87,8 +101,8 @@ async function checkImage(file: File) {
     image.close();
   }
 }
-// Stamp the recipient's page as soon as the offer arrives. An image can take
-// many seconds to cross a BLE link; it must never drift to the next slide.
+// Revalidate *after* the asynchronous decode. Never move an incoming photo to
+// another page, another recording or a truncated time to make it fit.
 export async function placePhoto(
   file: File,
   delivery: string,
@@ -97,16 +111,14 @@ export async function placePhoto(
 ): Promise<KeptNote> {
   await checkImage(file);
   const l = getLesson(spot.lesson);
-  if (!stillAllowed() || currentClass()?.id !== l.id || l.deck !== spot.deck || !l.slides[spot.page])
-    throw Error('接收课堂已切换。');
-  const live = isBusy() && player().id === l.id;
-  const time = Math.min(spot.time, live ? Math.max(l.duration, player().time) : l.duration);
+  if (!stillAllowed() || !photoCurrent(spot)) throw Error('接收课堂已切换。');
+  const { time } = spot;
   const photo = newAttachment(file, file.name, 'photo');
   const note = uid();
   change(
     l.id,
     (x) => {
-      if (live) x.duration = Math.max(time + 1, x.duration);
+      if (spot.take) x.duration = Math.max(time + 1, x.duration);
       x.files.push(photo);
       x.notes.push({
         id: note,

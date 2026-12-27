@@ -36,8 +36,10 @@ const desc = z
     size: z.number().int().positive(),
     kind: z.enum(['photo', 'note', 'file', 'lesson', 'library', 'sync', 'reply']),
     replyTo: key.optional(),
+    photoFor: key.optional(),
     mark: press.optional(),
   })
+  .refine((v) => !v.photoFor || v.kind === 'photo')
   .refine((v) => {
     if (!v.mark) return true;
     const fixed = pressMemo(v.mark);
@@ -52,15 +54,21 @@ type Events = {
   change: (lane: Lane, info: FileState) => void;
   arrived: (meta: Offer, file: File) => void;
   mark?: (meta: Offer, kind: Press) => Promise<Receipt>;
-  askPhoto: (id: string) => void;
+  askPhoto: (id: string, anchored: boolean) => void;
+  endPhoto?: (id: string, reason: 'declined' | 'cancelled' | 'failed') => void;
 };
 type Incoming = FileState & { blobs: Blob[]; pieces: Bytes[]; notified: number };
 type Outgoing = FileState & { source: File; ack: number; run?: () => void };
 const control = z.discriminatedUnion('op', [
   z.object({ op: z.literal('offer'), item: desc }),
   z.object({ op: z.literal('begin'), id: key }),
-  z.object({ op: z.literal('photo'), id: key }),
-  z.object({ op: z.literal('stop'), id: key, reason: z.enum(['declined', 'cancelled', 'failed']) }),
+  z.object({ op: z.literal('photo'), id: key, anchored: z.literal(true).optional() }),
+  z.object({
+    op: z.literal('stop'),
+    id: key,
+    reason: z.enum(['declined', 'cancelled', 'failed']),
+    invitation: z.literal(true).optional(),
+  }),
   z.object({ op: z.literal('ack'), id: key, bytes: z.number().int().positive() }),
   z.object({ op: z.literal('done'), id: key, receipt: position.optional() }),
 ]);
@@ -68,6 +76,7 @@ const malformed = () => Error('接收的数据不是完整的传输消息。');
 const group = 32;
 const chunk = maxClear - 37;
 export type Transport = 'wifi' | 'offline' | 'bluetooth' | 'bridge';
+export const cameraGap = 5000;
 export const maxSize = (mode: Transport) =>
   (mode === 'bluetooth' ? 6 : mode === 'bridge' ? 16 : 512) * 1024 * 1024;
 export const limitOf = (kind: Offer['kind'], mode: Transport) =>
@@ -83,7 +92,7 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
   let rx: Incoming | undefined,
     tx: Outgoing | undefined,
     closed = false;
-  let lastQuestion = 0;
+  let lastQuestion = -Infinity;
   function emit(k: Lane, item: FileState) {
     if (!closed) events.change(k, publicState(item));
   }
@@ -111,7 +120,11 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
     end(lane, state);
     await send({ op: 'stop', id: item.file.id, reason: state });
   }
-  async function offer(source: File, kind: Offer['kind'], replyTo?: string, mark?: Press) {
+  async function offer(
+    source: File,
+    kind: Offer['kind'],
+    extra: Pick<Offer, 'replyTo' | 'mark' | 'photoFor'>,
+  ) {
     if (closed) throw Error('连接已断开，请重新配对。');
     if (tx) throw Error('请等待上一项传送完成。');
     const size = source.size;
@@ -132,8 +145,7 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
       name,
       size,
       kind,
-      replyTo,
-      mark,
+      ...extra,
       type: source.type.slice(0, 150),
     });
     tx = { file, source, state: 'waiting', bytes: 0, ack: 0 };
@@ -237,10 +249,10 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
     if (data[0] !== 1 || data.length > 2800) throw malformed();
     const p = control.parse(JSON.parse(stringOf(data.subarray(1))));
     if (p.op === 'photo') {
-      if (Date.now() - lastQuestion > 5000) {
+      if (Date.now() - lastQuestion >= cameraGap) {
         lastQuestion = Date.now();
-        events.askPhoto(p.id);
-      }
+        events.askPhoto(p.id, !!p.anchored);
+      } else if (p.anchored) await send({ op: 'stop', id: p.id, invitation: true, reason: 'failed' });
       return;
     }
     if (p.op === 'offer') {
@@ -254,6 +266,10 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
       return;
     }
     if (p.op === 'stop') {
+      if (p.invitation) {
+        events.endPhoto?.(p.id, p.reason);
+        return;
+      }
       if (tx?.file.id === p.id) end('to', p.reason);
       if (rx?.file.id === p.id) end('from', p.reason);
       return;
@@ -279,11 +295,15 @@ export function mailbox(mode: Transport, post: (data: Bytes) => Promise<void>, e
   }
   return {
     handle,
-    offer: (source: File, kind: Offer['kind'], replyTo?: string) => offer(source, kind, replyTo),
-    mark: (kind: Press) => offer(pressMemo(kind), 'note', undefined, kind),
+    offer: (source: File, kind: Offer['kind'], replyTo?: string) => offer(source, kind, { replyTo }),
+    mark: (kind: Press) => offer(pressMemo(kind), 'note', { mark: kind }),
+    replyPhoto: (source: File, photoFor: string) => offer(source, 'photo', { photoFor }),
     accept,
     stop,
-    askCamera: () => send({ op: 'photo', id: crypto.randomUUID() }),
+    askCamera: (id?: string) =>
+      send({ op: 'photo', id: id ?? crypto.randomUUID(), anchored: id ? true : undefined }),
+    endPhoto: (id: string, reason: 'cancelled' | 'declined') =>
+      send({ op: 'stop', id, reason, invitation: true }),
     close() {
       end('from', 'failed', '连接已断开');
       end('to', 'failed', '连接已断开');

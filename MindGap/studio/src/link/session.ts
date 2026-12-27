@@ -2,12 +2,14 @@ import { create } from 'zustand';
 import { data, readFile } from '../core/vault.ts';
 import {
   eligible,
+  currentClass,
   locationNow,
+  photoCurrent,
   watchClass,
+  watchPhoto,
   placePhoto,
   prepareMarker,
   placeMarker,
-  type Spot,
   type KeptNote,
   type PreparedMark,
 } from './classroom.ts';
@@ -24,6 +26,7 @@ import { connectWebBle, advertiseBle } from './bluetooth/index.ts';
 import { connectWindowsBle } from './windows/index.ts';
 import { secureLink } from './private.ts';
 import {
+  cameraGap,
   mailbox,
   maxSize,
   pressLabel,
@@ -33,6 +36,13 @@ import {
   type Transport as Mode,
 } from './files.ts';
 import { preparePhoto } from './photoPrivacy.ts';
+import {
+  invitationLife,
+  photoTarget,
+  type PhotoInvite,
+  type PhotoQuestion,
+  type Spot,
+} from './photoInvite.ts';
 import { labels, partnerKind } from '../partner/message.ts';
 import type { Wire } from './wire.ts';
 
@@ -54,7 +64,9 @@ type Link = {
   expires?: number;
   from?: FileState;
   to?: FileState;
-  asked?: boolean;
+  asked?: PhotoQuestion;
+  invite?: PhotoInvite;
+  fromSpot?: Spot;
   inbox: Inbox[];
   cameraTarget?: string;
   markTarget?: string;
@@ -98,7 +110,72 @@ function notify(text: string, important = false) {
   if (!important && ui().layers.at(-1)?.title === '设备互联') return;
   toast(text, 'info', { label: '查看', fn: () => showPanel() });
 }
+let lastCamera = -Infinity;
+let releaseInvite: (() => void) | undefined;
+let questionTimer: number | undefined;
+function forgetQuestion() {
+  clearTimeout(questionTimer);
+  set({ asked: undefined });
+}
+export async function ignorePhoto(asked: PhotoQuestion) {
+  if (state().asked !== asked) return;
+  forgetQuestion();
+  if (asked.anchored) await link().endPhoto(asked.id, 'declined');
+}
+// Claim exactly once, at the offer, even when later declined, interrupted or
+// refused for lack of inbox space. A stale id cannot consume a newer request.
+function takeInvite(id: string) {
+  const { invite } = state();
+  if (invite?.id !== id) return;
+  releaseInvite?.();
+  releaseInvite = undefined;
+  set({ invite: undefined });
+  return invite;
+}
+export async function cancelPhoto(id: string) {
+  if (takeInvite(id)) await link().endPhoto(id, 'cancelled');
+}
+export async function requestPhoto() {
+  const connection = link();
+  if (Date.now() - lastCamera < cameraGap) throw Error('请间隔 5 秒再邀请拍照。');
+  const spot = locationNow();
+  if (currentClass() && (!spot || !photoCurrent(spot)))
+    throw Error('暂时无法确认课堂位置，请核对课件和录音后再邀请拍照。');
+  lastCamera = Date.now();
+  const previous = state().invite;
+  if (previous) void cancelPhoto(previous.id).catch(() => {});
+  if (!spot) {
+    await connection.askCamera();
+    toast('已发送拍照邀请，未关联课堂。');
+    return;
+  }
+  const id = crypto.randomUUID();
+  const invite = { id, spot, expires: Date.now() + invitationLife, grant: release };
+  const revoke = (reason: string) => {
+    if (state().invite !== invite) return;
+    void cancelPhoto(id).catch(() => {});
+    toast(reason, 'info');
+  };
+  const unwatch = watchPhoto(spot, () => revoke('课堂、课件或录音已变化，拍照邀请已取消。'));
+  const timer = window.setTimeout(() => revoke('拍照邀请已过期，可重新邀请。'), invitationLife);
+  releaseInvite = () => {
+    clearTimeout(timer);
+    unwatch();
+  };
+  set({ invite });
+  try {
+    await connection.askCamera(id);
+    if (state().invite === invite) toast('已邀请拍照 · P' + (spot.page + 1) + ' · ' + clock(spot.time));
+  } catch (e) {
+    takeInvite(id);
+    throw e;
+  }
+}
 export function disconnect(message = '') {
+  releaseInvite?.();
+  releaseInvite = undefined;
+  clearTimeout(questionTimer);
+  lastCamera = -Infinity;
   setCameraTarget();
   setMarkTarget();
   const prev = currentOp;
@@ -127,8 +204,8 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
   const { mode } = state();
   const bridgeEnd = mode === 'bridge' ? Date.now() + 12 * 60_000 : undefined;
   let spot: Spot | undefined;
-  let admitted = 0,
-    auto: string | undefined;
+  let admitted = 0;
+  let auto: { id: string; grant: () => void; expires?: number } | undefined;
   let markGrant: typeof releaseMarks;
   const presses = new Set<string>();
   let lastPress = -Infinity;
@@ -145,6 +222,8 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
           if (currentOp !== op) return;
           if (lane === 'from') {
             const partner = partnerKind(info.file);
+            const invitation =
+              info.state === 'waiting' && info.file.photoFor ? takeInvite(info.file.photoFor) : undefined;
             if (
               info.state === 'waiting' &&
               (partner === 'invalid' || state().inbox.some((i) => i.offer.id === info.file.id))
@@ -153,7 +232,11 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
               notify(partner === 'invalid' ? '看题文件信息不符或过大，已拒收。' : '收件箱已有这一项。', true);
               return;
             }
-            set({ from: info });
+            set(
+              info.state === 'waiting'
+                ? { from: info, fromSpot: undefined, saved: undefined }
+                : { from: info },
+            );
             if (info.file.mark) {
               if (info.state !== 'waiting') {
                 if (info.state !== 'progress') set({ pendingMark: undefined });
@@ -189,12 +272,29 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
                 notify('收件箱空间不足，请先处理收到的内容。', true);
                 return;
               }
-              spot = partner ? undefined : locationNow();
+              const target = photoTarget(
+                info.file.photoFor,
+                invitation,
+                partner || info.file.photoFor ? undefined : locationNow(),
+                release,
+              );
+              if (!target || (info.file.photoFor && (!target.spot || !photoCurrent(target.spot)))) {
+                void client?.stop('from', 'failed').catch(() => {});
+                notify('拍照邀请已失效，未接收这张照片。请重新邀请。', true);
+                return;
+              }
+              spot = target.spot;
+              if (info.file.kind === 'photo') set({ fromSpot: spot });
               auto = undefined;
-              if (spot && state().cameraTarget === spot.lesson && eligible(info.file, admitted)) {
+              if (
+                spot &&
+                target.grant &&
+                state().cameraTarget === spot.lesson &&
+                eligible(info.file, admitted)
+              ) {
                 admitted += info.file.size;
-                auto = info.file.id;
-                void client?.accept(auto).catch(() => {
+                auto = { id: info.file.id, grant: target.grant, expires: target.expires };
+                void client?.accept(auto.id).catch(() => {
                   if (currentOp === op) disconnect('未能接收照片，请重新连接。');
                 });
               } else
@@ -214,6 +314,8 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
               if (currentOp === op) set({ resting: false });
             }, pressGap + 50);
           } else {
+            if (info.state === 'waiting' && info.file.photoFor && state().asked?.id === info.file.photoFor)
+              forgetQuestion();
             set({ to: info });
             const partner = partnerKind(info.file);
             if (partner && info.state === 'declined') notify('对方已拒绝接收' + labels[partner] + '。');
@@ -244,19 +346,28 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
           const entry = { offer, file, mode, pairId: state().pairId, received: Date.now(), spot };
           spot = undefined;
           set((s) => ({ inbox: [entry, ...s.inbox] }));
-          if (auto === offer.id && entry.spot) {
+          if (auto?.id === offer.id && entry.spot) {
+            const { grant, expires } = auto;
             auto = undefined;
             const valid = () =>
               currentOp === op &&
+              grant === release &&
+              (!expires || Date.now() < expires) &&
               state().cameraTarget === entry.spot?.lesson &&
               state().inbox.includes(entry);
             void placePhoto(file, offer.id, entry.spot, valid)
               .then((saved) => {
                 set((s) => ({
-                  inbox: s.inbox.filter((f) => f.offer.id !== offer.id),
-                  saved: currentOp === op && s.from?.file.id === offer.id ? saved : s.saved,
+                  inbox: s.inbox.filter((f) => f.offer !== offer),
+                  saved: currentOp === op && s.from?.file === offer ? saved : s.saved,
                 }));
-                toast('照片已存入课堂 · P' + (saved.page + 1) + ' · ' + clock(saved.time));
+                toast(
+                  '照片已存入课堂 · P' +
+                    (saved.page + 1) +
+                    ' · ' +
+                    clock(saved.time) +
+                    (offer.photoFor ? '（邀请时）' : '（收到请求时）'),
+                );
               })
               .catch(() => {
                 if (state().inbox.includes(entry)) notify('照片仍在收件箱。请检查后手动加入课堂。', true);
@@ -266,9 +377,24 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
             notify('已收到 · ' + (partner ? labels[partner] : file.name));
           }
         },
-        askPhoto() {
-          set({ asked: true });
+        askPhoto(id, anchored) {
+          if (currentOp !== op) return;
+          clearTimeout(questionTimer);
+          const asked = { id, anchored, expires: Date.now() + invitationLife };
+          if (anchored)
+            questionTimer = window.setTimeout(() => {
+              if (state().asked === asked) forgetQuestion();
+            }, invitationLife);
+          set({ asked });
           notify('对方请你拍一张课堂照片。');
+        },
+        endPhoto(id, reason) {
+          if (currentOp !== op) return;
+          if (reason === 'cancelled') {
+            if (state().asked?.id === id) forgetQuestion();
+          } else if (takeInvite(id)) {
+            toast(reason === 'declined' ? '对方已忽略拍照邀请。' : '邀请间隔太短，请稍后再试。', 'info');
+          }
         },
       });
       set({
@@ -395,7 +521,6 @@ export const clearInbox = (id: string) =>
     inbox: s.inbox.filter((f) => f.offer.id !== id),
     from: s.from?.file.id === id ? undefined : s.from,
   }));
-export const clearQuestion = () => set({ asked: false });
 export async function sendCourse(
   id: string | undefined,
   progress: (n: number, m?: string) => void,
@@ -419,13 +544,20 @@ export async function sendCourse(
   });
   await connection.offer(file, id ? 'lesson' : 'library');
 }
-export async function sendPhoto(file: File, pairId = state().pairId) {
+export async function sendPhoto(file: File, pairId = state().pairId, asked?: PhotoQuestion) {
   const connection = link();
-  if (pairId !== state().pairId) throw Error('连接已改变。请重新选择设备。');
+  function check() {
+    if (pairId !== state().pairId || connection !== client) throw Error('连接已改变。请重新选择设备。');
+    if (asked && (state().asked !== asked || (asked.anchored && Date.now() >= asked.expires)))
+      throw Error('拍照邀请已失效，照片未发送。请让对方重新邀请。');
+  }
+  check();
   const photo = await preparePhoto(file, state().mode === 'bluetooth');
-  if (connection !== client) throw Error('连接已改变。请重新选择设备。');
-  clearQuestion();
-  return connection.offer(photo, 'photo');
+  check();
+  if (asked?.anchored) return connection.replyPhoto(photo, asked.id);
+  const id = await connection.offer(photo, 'photo');
+  if (asked && state().asked === asked) forgetQuestion();
+  return id;
 }
 export const inFlight = (s?: FileState) => s?.state === 'waiting' || s?.state === 'progress';
 export const transferPending = () => inFlight(state().to) || inFlight(state().from);

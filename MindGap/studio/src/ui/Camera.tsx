@@ -28,7 +28,7 @@ export function windowsPhoto(l: Lesson) {
         <Row
           icon={Smartphone}
           title="用手机拍板书"
-          sub="配对手机，接收照片并对齐当前课堂"
+          sub="配对后请手机回图，翻页也能对齐邀请时的位置"
           onClick={() => {
             close();
             work(askPhoto);
