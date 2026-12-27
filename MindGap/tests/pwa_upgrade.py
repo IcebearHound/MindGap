@@ -82,9 +82,16 @@ class LocalSite(BaseHTTPRequestHandler):
             shutil.copyfileobj(stream, self.wfile)
 
 
+class UpgradeServer(ThreadingHTTPServer):
+    # The initial font requests and the service worker use independent
+    # short-lived connections. On Windows the default backlog of five can
+    # refuse the worker before the first version even starts installing.
+    request_queue_size = 64
+
+
 @contextmanager
 def local_site(old):
-    with ThreadingHTTPServer(("127.0.0.1", 0), LocalSite) as site:
+    with UpgradeServer(("127.0.0.1", 0), LocalSite) as site:
         site.url = f"http://127.0.0.1:{site.server_port}{SCOPE}"
         site.build = old
         thread = Thread(target=site.serve_forever, daemon=True)
@@ -350,6 +357,8 @@ def main():
             assert not errors, errors
             print("PASS", old.version, "→", new.version, "with offline recovery", flush=True)
         except Exception:
+            if len(events) > 12:
+                print("First service worker events:", events[:8], flush=True)
             print("Service worker events:", events[-12:], flush=True)
             for build in (old, new):
                 print(build.version, len(build.requests), "requests, last:", build.requests[-4:], flush=True)
