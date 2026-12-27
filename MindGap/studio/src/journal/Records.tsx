@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   BookOpen,
   CalendarDays,
@@ -10,12 +10,13 @@ import {
 } from 'lucide-react';
 import { recordName } from '../core/digest.ts';
 import type { Journal, Source } from '../core/model.ts';
-import { clock, dateLabel, excerpt, dayOf, asDate, weekdays } from '../core/time.ts';
+import { clock, dateLabel, excerpt, asDate, weekdays, today } from '../core/time.ts';
+import { pageOf } from '../core/timeline.ts';
 import { sheet } from '../core/navigation.ts';
 import { data } from '../core/vault.ts';
 import { openLesson, openSource } from '../core/open.ts';
 import { Badge, Btn, Callout, More, Row, Section, Segments } from '../ui/common.tsx';
-import { showTurn } from '../ui/Chat.tsx';
+import { ask, showTurn } from '../ui/Chat.tsx';
 import { showNote } from '../ui/Notes.tsx';
 import { practice } from '../screens/Practice.tsx';
 import { eventInfo } from '../screens/Planner.tsx';
@@ -30,7 +31,7 @@ import {
   type Answer,
   type DayRecord,
 } from './evidence.ts';
-import { nextStep, when } from './step.ts';
+import { sourceDay, when, type Step } from './step.ts';
 
 function showAnswer(item: Answer) {
   const { l, a, prior, form } = item;
@@ -132,6 +133,51 @@ function EntryRows({ list }: { list: Entry[] }) {
   );
 }
 
+export function Evidence({
+  title,
+  sub,
+  open,
+  label,
+}: Pick<Entry, 'title' | 'open'> & { sub: ReactNode; label: string }) {
+  return (
+    <button type="button" className="digest-evidence" onClick={open}>
+      <b className="clamp">{excerpt(title, 180)}</b>
+      <span>
+        <span>{sub}</span>
+        <strong>
+          {label}
+          <ChevronRight size={15} />
+        </strong>
+      </span>
+    </button>
+  );
+}
+
+function AnswerEvidence({ item, date = '' }: { item: Answer; date?: string }) {
+  return (
+    <Evidence
+      title={item.a.question}
+      sub={
+        <>
+          <span className="cut">{date + courseLabel(item.l) + ' · P' + (item.a.page + 1)}</span>
+          {resultLabel(item)}
+        </>
+      }
+      label="查看作答"
+      open={() => showAnswer(item)}
+    />
+  );
+}
+
+export function DayEvidence({ record }: { record: DayRecord }) {
+  const list = entries(record);
+  const item = list.find((r) => !r.item?.sample) ?? list[0];
+  if (!item) return null;
+  if (item.item) return <AnswerEvidence item={item.item} />;
+  const label = item.kind === '提问' ? '查看问答' : '查看笔记';
+  return <Evidence title={item.title} sub={item.sub} open={item.open} label={label} />;
+}
+
 function History({ days, category }: { days: DayRecord[]; category: Category }) {
   const [limit, more] = useState(45);
   const [filter, select] = useState('全部');
@@ -226,6 +272,49 @@ export function Sources({ record, archive }: { record: DayRecord; archive?: Jour
   );
 }
 
+export function DateRail({
+  days,
+  selected,
+  choose,
+  archives,
+}: {
+  days: DayRecord[];
+  selected: string;
+  choose: (d: string) => void;
+  archives: Journal[];
+}) {
+  const current = today();
+  return (
+    <div className="digest-dates" role="group" aria-label="按天查看日报">
+      {days.map((d) => {
+        const date = asDate(d.day);
+        const isToday = d.day === current;
+        const n = activity(d.counts);
+        const saved = archives.some((j) => j.day === d.day);
+        const label =
+          (isToday ? '今天，' : '') +
+          dateLabel(d.day, true) +
+          (saved ? '，已归档' : n ? '，' + n + ' 条记录' : '，没有记录');
+        return (
+          <button
+            type="button"
+            key={d.day}
+            onClick={() => choose(d.day)}
+            aria-pressed={d.day === selected}
+            aria-current={isToday ? 'date' : undefined}
+            aria-label={label}
+            title={label}
+          >
+            <span>{isToday ? '今' : weekdays[(date.getDay() + 6) % 7]}</span>
+            <b>{date.getDate()}</b>
+            <i aria-hidden="true" className={saved || n ? 'has-digest' : ''} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function WeekReview({
   days,
   selected,
@@ -281,11 +370,20 @@ export function WeekReview({
   );
 }
 
-export function TodayStep({ days }: { days: DayRecord[] }) {
-  const now = new Date();
-  const step = nextStep(data(), days, now);
-  if (!step) return null;
+export function TodayStep({ step, featured = false }: { step: Step; featured?: boolean }) {
+  const current = today();
   const { event } = step;
+  const origin = sourceDay(step);
+  const date =
+    origin && origin !== current
+      ? (origin.slice(0, 4) === current.slice(0, 4) ? dateLabel(origin) : origin) + ' · '
+      : '';
+  const sub =
+    step.kind === 'event'
+      ? when(step.event, current)
+      : date + (step.kind === 'practice' && step.c.sample ? '示例卡 · ' : '') + courseLabel(step.l);
+  const question =
+    featured && step.kind === 'note' && step.n.type === 'question' && !step.n.solved ? step : undefined;
   const label =
     step.kind === 'practice'
       ? '开始练习'
@@ -297,35 +395,74 @@ export function TodayStep({ days }: { days: DayRecord[] }) {
           ? '回到课堂'
           : '查看日程';
   function act() {
-    if (!step) return;
+    if (question) {
+      const { l, n } = question;
+      return ask(l, pageOf(l, n), n.text, { note: n.id, time: n.time });
+    }
     if (step.kind === 'practice') practice(step.l, step.c);
     else if (step.kind === 'note') showNote(step.l, step.n.id);
     else if (step.kind === 'page') openLesson(step.l, { page: step.page });
     else eventInfo(step.event.id);
   }
+  function lead() {
+    if (featured && step.kind === 'note') {
+      const { l, n } = step;
+      const page = pageOf(l, n);
+      return (
+        <Evidence
+          title={step.title}
+          sub={sub + ' · P' + (page + 1)}
+          label={question ? '查看笔记' : '查看原页'}
+          open={() => (question ? showNote(l, n.id) : openLesson(l, { page, time: n.time }))}
+        />
+      );
+    }
+    if (featured && (step.kind === 'page' || step.kind === 'practice') && step.source) {
+      const s = step.source;
+      if ('a' in s) return <AnswerEvidence item={s} date={date} />;
+      return (
+        <Evidence
+          title={step.title}
+          sub={sub + ' · P' + (s.page + 1)}
+          label="查看问答"
+          open={() => showTurn(step.l, s.id)}
+        />
+      );
+    }
+    return (
+      <>
+        <small className="cut">
+          {sub}
+          {step.kind === 'note' && ' · P' + (pageOf(step.l, step.n) + 1)}
+        </small>
+        <h3 className="clamp">{excerpt(step.title, 160)}</h3>
+      </>
+    );
+  }
   return (
-    <section className="surface pad digest-next">
-      <Section title="今天的一步" icon={Target}>
-        <small>实时</small>
-      </Section>
-      <small className="cut">
-        {step.kind === 'practice' && step.c.sample && '示例卡 · '}
-        {step.kind === 'event' ? when(step.event, dayOf(now)) : courseLabel(step.l)}
-      </small>
-      <h3 className="clamp">{excerpt(step.title, 160)}</h3>
-      <p>{step.why}</p>
+    <section
+      className={featured ? 'digest-next digest-feature' : 'surface pad digest-next'}
+      aria-label="今天的一步"
+    >
+      {!featured && (
+        <Section title="今天的一步" icon={Target}>
+          <small>实时</small>
+        </Section>
+      )}
+      {lead()}
+      <p>{question ? '试着说说卡在哪里，再对照课件里的解释。' : step.why}</p>
       {event && step.kind !== 'event' && (
         <button className="digest-when" onClick={() => eventInfo(event.id)}>
           <CalendarDays size={15} />
           <span className="cut">
-            {when(event, dayOf(now))}
+            {when(event, current)}
             {' · ' + event.title}
           </span>
           <ChevronRight size={14} />
         </button>
       )}
-      <Btn tone="soft" small onClick={act}>
-        {label}
+      <Btn tone={featured ? 'accent' : 'soft'} small onClick={act}>
+        {question ? '结合课件讲解' : label}
         <ChevronRight size={15} />
       </Btn>
     </section>

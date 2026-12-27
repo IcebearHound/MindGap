@@ -1,17 +1,26 @@
-import type { Activity, Card, Lesson, Note, Workspace } from '../core/model.ts';
+import type { Activity, Card, Lesson, Note, Turn, Workspace } from '../core/model.ts';
 import { dateLabel, dayOf, eventStart } from '../core/time.ts';
 import { revisions } from '../core/corrections.ts';
 import { pageOf } from '../core/timeline.ts';
 import { liveQueues } from '../core/digest.ts';
 import { defaultDeck } from '../core/practice.ts';
-import { support, type DayRecord } from './evidence.ts';
+import { support, type Answer, type DayRecord } from './evidence.ts';
 
-type Step = { title: string; why: string; event?: Activity } & (
-  | { kind: 'practice'; l: Lesson; c: Card }
+export type Step = { title: string; why: string; event?: Activity } & (
+  | { kind: 'practice'; l: Lesson; c: Card; source?: Answer }
   | { kind: 'note'; l: Lesson; n: Note; revised?: true }
-  | { kind: 'page'; l: Lesson; page: number }
+  | { kind: 'page'; l: Lesson; page: number; source: Answer | Turn }
   | { kind: 'event'; event: Activity }
 );
+
+// A due date or an upcoming exam isn't a learning record. Keep the actual
+// source of a recommendation, including repeat attempts with identical text.
+export function sourceDay(step: Step) {
+  if (step.kind === 'event') return;
+  if (step.kind === 'note') return step.n.created;
+  const s = step.source;
+  return s && ('a' in s ? s.a.day : s.day);
+}
 
 export const when = (e: Activity, day: string) =>
   (e.date === day ? '今天' : dateLabel(e.date)) + ' ' + e.time + ' · ' + e.kind;
@@ -44,7 +53,8 @@ export function nextStep(w: Workspace, week: DayRecord[], now = new Date()): Ste
   const records = week.slice().reverse();
   const seen = new Set<string>();
   const retries: Step[] = [];
-  for (const { l, a, sample } of records.flatMap((d) => d.attempts)) {
+  for (const source of records.flatMap((d) => d.attempts)) {
+    const { l, a, sample } = source;
     if (personal && sample) continue;
     if (seen.has(a.card)) continue;
     seen.add(a.card);
@@ -61,7 +71,7 @@ export function nextStep(w: Workspace, week: DayRecord[], now = new Date()): Ste
           : a.self
             ? '上次自评有遗漏，再试着复述一遍。'
             : '上次没有答对，重试时留意题目的条件。';
-    retries.push({ kind: 'practice', l, c, title: a.question, why, event });
+    retries.push({ kind: 'practice', l, c, source, title: a.question, why, event });
   }
   for (const event of targets) {
     const retry = retries.find((s) => s.event === event);
@@ -117,6 +127,7 @@ export function nextStep(w: Workspace, week: DayRecord[], now = new Date()): Ste
         kind: 'page',
         l: question.l,
         page: question.h.page,
+        source: question.h,
         title: question.h.question,
         why: '先回答曾经问过的问题，再回原页核对。',
       };
@@ -126,6 +137,7 @@ export function nextStep(w: Workspace, week: DayRecord[], now = new Date()): Ste
         kind: 'page',
         l: item.l,
         page: item.a.page,
+        source: item,
         title: item.a.question,
         why: '试着解释答案的依据，再对照原页。',
       };

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   Archive,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -14,12 +15,13 @@ import {
 import { useData, update, data, flush } from '../core/vault.ts';
 import { insightSources } from '../core/digest.ts';
 import type { Journal } from '../core/model.ts';
-import { dateLabel, shift, today, excerpt } from '../core/time.ts';
+import { dateLabel, dayDiff, shift, today, excerpt } from '../core/time.ts';
 import { close, toast, sheet, work, useUI } from '../core/navigation.ts';
 import { call, exportText } from '../core/native.ts';
 import { engineName } from '../intelligence/coach.ts';
 import { Btn, PageHeader, Callout, IconBtn, Row, Field, Form, task, confirmAction } from '../ui/common.tsx';
 import { quickStart } from '../ui/Resources.tsx';
+import { usePhoneLayout } from '../ui/viewport.ts';
 import { activity, records, successes, type Counts } from '../journal/evidence.ts';
 import {
   capturedAt,
@@ -29,7 +31,9 @@ import {
   withInsight,
   withReflection,
 } from '../journal/archive.ts';
-import { showHistory, Sources, WeekReview, TodayStep } from '../journal/Records.tsx';
+import { DateRail, DayEvidence, showHistory, Sources, WeekReview, TodayStep } from '../journal/Records.tsx';
+import { nextStep, sourceDay } from '../journal/step.ts';
+import { Start } from '../journal/Start.tsx';
 import '../styles/digest.css';
 
 type Save = (j: Journal) => Promise<void>;
@@ -39,6 +43,7 @@ function editReflection(current: Journal, save: Save, first: boolean) {
     '我的反思',
     <Form
       protect
+      className="digest-form"
       label={first ? '保存并归档' : '保存反思'}
       icon={Feather}
       onSubmit={(fd) => save(withReflection(current, String(fd.get('body') ?? '')))}
@@ -93,6 +98,7 @@ function summarize(j: Journal, save: Save) {
         '核对 AI 整理的日报',
         <Form
           protect
+          className="digest-form"
           label={j.insight ? '替换 AI 补充' : '保存 AI 补充'}
           onSubmit={(fd) => save(withInsight(j, engineName(p), String(fd.get('body') ?? '')))}
         >
@@ -162,24 +168,36 @@ function Stats({
 
 export default function Digest() {
   const w = useData(),
-    initial = useUI((s) => s.route.day);
+    selected = useUI((s) => s.route.day);
+  const phone = usePhoneLayout();
   const current = today();
-  const [day, choose] = useState(initial && initial <= current ? initial : current);
+  const day = selected && selected <= current ? selected : current;
   const [fresh, preview] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const change = (d: string) => {
-    choose(d);
+    // Keep the selected date in the existing in-memory back trail. Opening a
+    // source and returning to the report shouldn't silently jump to today.
+    useUI.setState((s) => ({ route: { ...s.route, day: d } }));
     preview(false);
     requestAnimationFrame(() => root.current?.scrollIntoView({ block: 'start' }));
   };
   const week = useMemo(() => records(w, current, 7), [w, current]);
-  const d = useMemo(() => week.find((x) => x.day === day) ?? records(w, day, 1)[0], [w, week, day]);
+  const end = phone ? shift(current, -7 * Math.floor(dayDiff(current, day) / 7)) : day;
+  const range = useMemo(
+    () => (end >= week[0].day ? week : records(w, end, phone ? 7 : 1)),
+    [w, week, end, phone],
+  );
+  const d = range.find((x) => x.day === day) ?? records(w, day, 1)[0];
   const saved = w.journals.find((j) => j.day === day);
   const archived = !fresh && saved;
   const active = archived || snapshotOf(d, saved, 0);
   const c = active.snapshot;
   const count = c ? activity(c) : 0;
   const isToday = day === current;
+  const step = isToday ? nextStep(w, week) : undefined;
+  const liveLead = phone && !archived && !fresh;
+  const featured = liveLead && step && (!count || sourceDay(step) === day) ? step : undefined;
+  const reflectionFirst = archived || (!count && !featured && (!phone || !isToday || !w.lessons.length));
   const save: Save = async (next) => {
     const result =
       next.snapshot && !next.snapshot.at ? { ...next, snapshot: { ...next.snapshot, at: Date.now() } } : next;
@@ -237,21 +255,31 @@ export default function Digest() {
     : fresh
       ? '重算预览 · 尚未保存'
       : isToday
-        ? '本机整理 · 实时'
+        ? liveLead && !count
+          ? '今天还没有学习记录'
+          : '本机整理 · 实时'
         : '按现有记录回看';
+  const history = w.journals.length > 0 && <IconBtn icon={History} label="查看已归档日报" onClick={browse} />;
+  const goToday = !isToday && (
+    <Btn small tone="quiet" onClick={() => change(current)}>
+      今天
+    </Btn>
+  );
+  const samples = d.attempts.filter((x) => x.sample).length;
   return (
-    <div className="page digest-page" ref={root}>
+    <div className={'page digest-page' + (phone ? ' digest-phone' : '')} ref={root}>
       <PageHeader title="学习日报">
-        {w.journals.length > 0 && <IconBtn icon={History} label="查看已归档日报" onClick={browse} />}
-        {!isToday && (
-          <Btn small tone="quiet" onClick={() => change(current)}>
-            今天
-          </Btn>
-        )}
+        {!phone && history}
+        {!phone && goToday}
         <div className="day-picker row">
           <IconBtn icon={ChevronLeft} label="前一天" onClick={() => change(shift(day, -1))} />
           <button
             type="button"
+            className="digest-choose"
+            aria-haspopup="dialog"
+            aria-label={
+              '选择日期，' + (isToday ? '今天，' : '') + day.slice(0, 4) + '年' + dateLabel(day, true)
+            }
             onClick={() =>
               sheet(
                 '选择一天',
@@ -269,8 +297,12 @@ export default function Digest() {
               )
             }
           >
-            {isToday ? '今天 · ' : day.slice(0, 4) !== current.slice(0, 4) ? day.slice(0, 4) + ' 年 ' : ''}
-            {dateLabel(day, true)}
+            <span aria-live="polite">
+              {isToday && !phone && '今天 · '}
+              {day.slice(0, 4) !== current.slice(0, 4) && day.slice(0, 4) + ' 年 '}
+              <span className="nowrap">{dateLabel(day, !phone)}</span>
+            </span>
+            {phone && <ChevronDown size={15} />}
           </button>
           <IconBtn
             icon={ChevronRight}
@@ -280,31 +312,60 @@ export default function Digest() {
           />
         </div>
       </PageHeader>
+      {phone && <DateRail days={range} selected={day} choose={change} archives={w.journals} />}
       <div className="digest-columns">
         <div className="digest-body">
-          <section className="story surface pad">
-            <div className="between">
+          <section className="story surface pad" key={day} aria-label={dateLabel(day, true) + '的学习日报'}>
+            <div className="between digest-meta">
               <div className="row story-tag">
                 <Sunrise size={20} />
                 {tag}
               </div>
-              {(archived || !!count) && <IconBtn label="导出日报" icon={Download} onClick={download} />}
+              <div className="row digest-tools">
+                {phone && goToday}
+                {phone && history}
+                {(archived || !!count) && <IconBtn label="导出日报" icon={Download} onClick={download} />}
+              </div>
             </div>
             {archived && (
               <small className="digest-stamp">
                 {c ? '统计与摘录截至 ' + capturedAt(active) : '旧版归档没有保存统计，正文和摘录按原样展示。'}
               </small>
             )}
-            <h2>{active.title}</h2>
-            {active.text && <p className="pre">{active.text}</p>}
-            {!count && !archived && (
-              <p>
-                {fresh
-                  ? '现在找不到这一天的学习记录，原归档仍保留。'
-                  : '还没有这一天的笔记、提问或练习。可以先记下一点收获。'}
-              </p>
+            {liveLead ? (
+              featured ? (
+                <TodayStep step={featured} featured />
+              ) : count ? (
+                <DayEvidence record={d} />
+              ) : isToday ? (
+                <Start workspace={w} />
+              ) : (
+                <>
+                  <h2>这一天没有学习记录</h2>
+                  <p>还记得当时学到了什么吗？现在也可以补写反思。</p>
+                </>
+              )
+            ) : (
+              <>
+                <h2>{active.title}</h2>
+                {active.text && <p className="pre">{active.text}</p>}
+                {!count && !archived && (
+                  <p>
+                    {fresh
+                      ? '现在找不到这一天的学习记录，原归档仍保留。'
+                      : '还没有这一天的笔记、提问或练习。可以先记下一点收获。'}
+                  </p>
+                )}
+              </>
             )}
             {c && count > 0 && <Stats c={c} open={archived ? undefined : (name) => showHistory([d], name)} />}
+            {liveLead && count > 0 && (
+              <details className="digest-summary">
+                <summary>日报摘要{samples > 0 && ' · 含示例卡 ' + samples + ' 次'}</summary>
+                <h3>{active.title}</h3>
+                <p className="pre">{active.text}</p>
+              </details>
+            )}
             {active.reflection && (
               <div className="digest-reflection">
                 <b>
@@ -329,7 +390,7 @@ export default function Digest() {
             )}
             <div className="actions">
               {!archived && count > 0 && (
-                <Btn small icon={Archive} tone="accent" onClick={archive}>
+                <Btn small icon={Archive} tone={featured ? 'soft' : 'accent'} onClick={archive}>
                   {saved ? '更新归档' : '归档日报'}
                 </Btn>
               )}
@@ -341,7 +402,7 @@ export default function Digest() {
                 <>
                   <Btn
                     small
-                    tone={archived || !count ? 'accent' : 'outline'}
+                    tone={reflectionFirst ? 'accent' : 'outline'}
                     icon={Feather}
                     onClick={() => editReflection(active, save, !saved)}
                   >
@@ -369,7 +430,7 @@ export default function Digest() {
           <Sources record={d} archive={archived || undefined} />
         </div>
         <div className="digest-rail">
-          {isToday && <TodayStep days={week} />}
+          {step && !featured && <TodayStep step={step} />}
           <WeekReview days={week} selected={day} choose={change} />
         </div>
       </div>

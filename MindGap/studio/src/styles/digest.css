@@ -172,6 +172,7 @@
   flex-direction: column;
   font-size: 0.81rem;
   color: var(--sub);
+  overflow-wrap: anywhere;
 }
 .digest-strip b {
   font-size: 0.89rem;
@@ -208,6 +209,10 @@
 .digest-record .segments button {
   padding-inline: 9px;
 }
+.digest-record .badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .digest-record .item-row,
 .digest-sources .item-row {
   padding: 11px 6px;
@@ -241,45 +246,264 @@
     order: 3;
   }
 }
-@media (max-width: 740px) {
-  .digest-page > .page-heading {
-    align-items: center;
-  }
-  .digest-page .heading-actions {
-    max-width: 100%;
-    gap: 5px;
-  }
-  .story .stats {
-    gap: 3px;
-    padding: 9px 0;
-  }
-  .story .stats > * {
-    font-size: 0.77rem;
-  }
-  .story {
-    padding: 18px;
-  }
-  .story h2 {
-    font-size: 1.39rem;
-    margin: 13px 0 9px;
-  }
-  .story p {
-    font-size: 0.94rem;
-    line-height: 1.8;
-  }
-  .day-picker {
-    font-size: 0.83rem;
-    gap: 2px;
-  }
-  .day-picker .ico-btn {
-    width: 31px;
-    height: 34px;
-  }
+/* Keep date navigation independent of the report: days with no records
+   still have a destination, but never get a made-up activity bar. */
+.digest-phone {
+  margin-inline: -7px;
+  padding-inline: 7px;
+}
+.digest-phone > .page-heading {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0 0 6px;
+}
+.digest-phone .page-heading h1 {
+  font-size: 1.46rem;
+  white-space: nowrap;
+}
+.digest-phone .heading-actions {
+  flex-shrink: 1;
+}
+.digest-phone .day-picker {
+  gap: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 0.94rem;
+}
+.digest-phone .digest-choose {
+  min-height: 44px;
+  gap: 3px;
+  line-height: 1.32;
+}
+.digest-phone .ico-btn {
+  width: 44px;
+  height: 44px;
+}
+.digest-dates {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0 -7px 13px;
+}
+.digest-dates button {
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 0;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  border-radius: 15px;
+  color: var(--fore);
+}
+.digest-dates span {
+  color: var(--sub);
+  font-size: 0.84rem;
+}
+.digest-dates b {
+  font-size: 1.06rem;
+}
+.digest-dates i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  color: var(--brand-text);
+}
+.digest-dates i.has-digest {
+  background: currentColor;
+}
+.digest-dates button[aria-pressed='true'] {
+  background: var(--brand-text);
+  color: var(--paper);
+}
+.digest-dates button[aria-pressed='true'] :is(span, i) {
+  color: inherit;
+}
+.digest-phone .story {
+  padding: 5px clamp(14px, 4.5vw, 20px) 16px;
+}
+.digest-phone .digest-meta {
+  gap: 4px;
+  min-height: 46px;
+}
+.digest-phone .story-tag {
+  gap: 7px;
+  font-size: 0.87rem;
+}
+.digest-phone .digest-tools {
+  flex: none;
+  gap: 0;
+  margin-inline-end: -8px;
+}
+.digest-phone .digest-tools .btn {
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--brand-text);
+}
+.digest-phone .story h2,
+.digest-phone .digest-feature h3,
+.digest-evidence > b {
+  font-size: 1.3rem;
+  letter-spacing: -0.02em;
+  font-weight: 690;
+  line-height: 1.5;
+  -webkit-line-clamp: 3;
+  text-wrap: balance;
+}
+.digest-phone .story h2 {
+  margin: 4px 0 9px;
+}
+.digest-phone .story p {
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+.digest-evidence {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 3px 0 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 11px;
+}
+.digest-evidence > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+  font-size: 0.85rem;
+  color: var(--sub);
+}
+.digest-evidence > span > span {
+  flex: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.digest-evidence strong {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  font-weight: 620;
+  color: var(--brand-text);
+  flex: none;
+}
+.digest-invite > .btn,
+.digest-feature > .btn {
+  margin-top: 12px;
+  width: 100%;
+  font-size: 0.96rem;
+}
+.digest-phone :is(.btn, .more, .digest-when, summary) {
+  min-height: 44px;
+}
+.digest-phone .story .actions {
+  margin-top: 14px;
+}
+.digest-phone .story .actions .btn {
+  flex: 1 0 6.4rem;
+  padding-inline: 7px;
+  font-size: 0.9rem;
+}
+.digest-phone .story .stats {
+  gap: 3px;
+  padding: 8px 0;
+  margin-top: 14px;
+}
+.digest-phone .story .stats > * {
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+.digest-phone .story .stats button {
+  background: color-mix(in srgb, var(--paper) 75%, transparent);
+  color: var(--brand-text);
+}
+.digest-phone .story .stats b {
+  font-size: 1.34rem;
+}
+.digest-phone summary {
+  align-content: center;
+  cursor: pointer;
+  color: var(--brand-text);
+  font-size: 0.9rem;
+  font-weight: 590;
+}
+.digest-phone .digest-original {
+  padding-block: 5px;
+}
+.digest-phone .digest-original[open] {
+  padding-bottom: 13px;
+}
+.digest-summary h3 {
+  margin: 5px 0;
+}
+.digest-summary:not([open]) + .actions {
+  margin-top: 0;
+}
+.digest-phone .digest-when {
+  margin-top: 2px;
+}
+.digest-phone .digest-when + .btn {
+  margin-top: 0;
+}
+.digest-phone .digest-week {
+  order: 4;
+}
+@media (max-width: 740px), (pointer: coarse) and (max-width: 980px) {
   .digest-record .segments {
     display: flex;
     flex-wrap: wrap;
   }
   .digest-record .segments button {
     padding-inline: 6px;
+    min-height: 44px;
+  }
+  .sheet-content:has(> .digest-form) {
+    padding-bottom: 0;
+    scroll-padding-bottom: calc(74px + var(--safe-bottom));
+  }
+  .digest-form .form-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    padding: 8px 0 calc(8px + var(--safe-bottom));
+  }
+  :root[data-keyboard] .digest-form textarea {
+    max-height: clamp(64px, calc(var(--pane-height) * 0.34), 165px);
+  }
+}
+@media (min-width: 568px) and (max-width: 699px) and (max-height: 500px) {
+  .digest-dates button {
+    flex-direction: row;
+    min-height: 44px;
+  }
+}
+@media (min-width: 700px) and (max-height: 500px) {
+  .digest-phone {
+    display: grid;
+    grid-template-columns: minmax(276px, 0.92fr) minmax(0, 1fr);
+    gap: 8px 16px;
+  }
+  .digest-phone .digest-columns {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .digest-phone .digest-body,
+  .digest-phone .digest-rail:not(:empty) {
+    display: flex;
+  }
+  .digest-phone > .page-heading,
+  .digest-phone .digest-dates {
+    margin: 0;
+  }
+  .digest-dates button {
+    gap: 1px;
+    padding-block: 3px;
+  }
+  .digest-phone .page-heading h1 {
+    font-size: 1.3rem;
   }
 }
