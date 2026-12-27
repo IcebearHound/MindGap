@@ -1,5 +1,6 @@
 import type { Anchor, Cue, Slide } from '../core/model.ts';
 import { indexPages, mentions, relative, strength, supports, type Index } from './evidence.ts';
+import { reconsiderOnsets, setup, type Span } from './pace.ts';
 export { suggestPhoto } from './evidence.ts';
 
 export type AlignedAnchor = Anchor & { reason: string; evidenceAt?: number };
@@ -18,8 +19,6 @@ const preview =
   /(?:(?:一会儿?|待会儿?|稍后|等下).{0,5}|(?:后面|以后|下(?:节课|次|一页)).{0,5}(?:再|会|要))(?:讲|看|说|介绍|讨论|展开|学习)|(?:留到|放到).{0,8}再|先不(?:讲|展开|讨论)|^先?(?:预告|回顾一下)/;
 const deferred = /稍后|待一?会儿?|等一?会儿?|过一会儿?|晚些时候/;
 const example = /^(?:举个?例子|举例来说|例如|比如|打个比方)/;
-const setup =
-  /^(?:请|大家|同学们|我们|接下来|下面)?(?:先(?:在.{1,6}上)?[画写抄列]|(?:先|还是)?(?:拿出|取出|准备好|备好))/;
 const question = /^(?:这里|刚才)?有(?:人|[位个]?同学)问/;
 const transition = /^(?:(?:现在|下面|接下来)(?:我们)?来?(?:看|做|讲|讨论|试试)|请?翻到|换一?个例子)/;
 
@@ -75,6 +74,7 @@ function chain(
   const recent = new Array<Link | undefined>(hi - lo);
   let fragment: { page: number; cue: number; word: string } | undefined;
   let afterPause = begin;
+  let literal = 0;
   function prefix(exclusive: number) {
     let best: Link | undefined;
     for (let i = exclusive - lo; i > 0; i -= i & -i) {
@@ -86,8 +86,12 @@ function chain(
   for (let cue = begin; cue < end; cue++) {
     const timed = cues[cue];
     if (cue > begin && !continuous(cues[cue - 1], timed, spacing)) afterPause = cue;
-    if (!timed.text || example.test(timed.text)) continue;
+    if (!timed.text) continue;
     const ranked = index.search(timed.text);
+    // A single overlapping word (even in a title) does not make the
+    // lesson a literal reading; it can also recur in an unrelated question.
+    if (ranked.some((h) => (h.count > 1 || h.identifier) && supports(h))) literal++;
+    if (example.test(timed.text)) continue;
     const preparing = setup.test(timed.text);
     const candidates = ranked
       .filter(
@@ -168,7 +172,7 @@ function chain(
       }
     }
   }
-  return prefix(hi);
+  return { last: prefix(hi), literal };
 }
 
 // Bound each gap in the explanation, not the length of the explanation.
@@ -518,6 +522,7 @@ export function align(slides: Slide[], cues: Cue[] = [], options: Options = {}):
   starts[n] = estimate(duration);
   const { spacing, fence } = cadence(ordered, duration);
 
+  const spans: Span[] = [];
   let index: Index | undefined;
   let left = -1,
     begin = 0;
@@ -527,7 +532,9 @@ export function align(slides: Slide[], cues: Cue[] = [], options: Options = {}):
     while (end < ordered.length && ordered[end].start < starts[right].start) end++;
     if (right > left + 1 && end > begin) {
       index ??= indexPages(slides);
-      for (let link = chain(index, ordered, begin, end, left + 1, right, spacing); link; link = link.prev) {
+      const { last, literal } = chain(index, ordered, begin, end, left + 1, right, spacing);
+      if (right - Math.max(0, left) >= 4) spans.push({ left: Math.max(0, left), right, begin, end, literal });
+      for (let link = last; link; link = link.prev) {
         starts[link.page] = onset(index, ordered, begin, link, spacing);
       }
     }
@@ -536,17 +543,36 @@ export function align(slides: Slide[], cues: Cue[] = [], options: Options = {}):
     while (begin < ordered.length && ordered[begin].start === starts[right].start) begin++;
   }
   if (!starts[0] || (starts[0].method === 'text' && starts[0].start > 0)) {
-    starts[0] = { ...estimate(0), reason: '未固定开场，从录音起点开始' };
+    // A late title doesn't move the opening away from zero, but its cue
+    // is still evidence that must not be given away to an inferred page.
+    const evidenceAt = starts[0]?.evidenceAt;
+    starts[0] = {
+      ...estimate(0),
+      ...(evidenceAt == null ? {} : { evidenceAt }),
+      reason: '未固定开场，从录音起点开始',
+    };
   }
   if (index) {
     refineTurns(index, ordered, starts, fence);
+    for (const span of spans) reconsiderOnsets(index, ordered, starts, span);
+    // Reordered titles are approximate. Only search the final unassigned
+    // gaps: do not let them pull their neighbours away from real text.
     recoverTitles(index, ordered, starts);
   }
   let from = 0;
   for (let i = 1; i <= n; i++) {
     if (!starts[i]) continue;
-    const step = (starts[i].start - starts[from].start) / (i - from);
-    for (let j = from + 1; j < i; j++) starts[j] = estimate(starts[from].start + (j - from) * step);
+    if (i > from + 1) {
+      // Equal spacing must not put a missing page BEFORE the cue that
+      // justifies its predecessor. Split the remaining time in that case.
+      const { start, evidenceAt } = starts[from];
+      const gap = i - from;
+      const until = starts[i].start;
+      const first = start + (until - start) / gap;
+      const base = evidenceAt != null && first <= evidenceAt ? evidenceAt : start;
+      const step = (until - base) / gap;
+      for (let j = from + 1; j < i; j++) starts[j] = estimate(base + (j - from) * step);
+    }
     from = i;
   }
   return starts.slice(0, n).map((row, i) => ({ ...row, end: starts[i + 1].start }));
