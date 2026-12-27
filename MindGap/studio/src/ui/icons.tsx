@@ -28,22 +28,13 @@ export function ReadingArt() {
           <stop offset="1" stopColor="#674ce4" />
         </linearGradient>
         <filter id={start + 'f'} x="-50%" y="-50%" width="200%" height="220%">
-          <feDropShadow dx="0" dy="9" stdDeviation="9" floodColor="#5750b6" floodOpacity=".19" />
+          <feDropShadow dx="0" dy="9" stdDeviation="9" floodColor="#5750b6" floodOpacity=".16" />
         </filter>
         <filter id={start + 'shadow'}>
           <feGaussianBlur stdDeviation="9" />
         </filter>
       </defs>
       <ellipse cx="220" cy="244" rx="132" ry="12" filter={g('shadow')} fill="#6c5ae1" opacity=".27" />
-      <path
-        d="M59 111C68 59 172 21 255 31c79 10 125 63 101 139"
-        stroke="#fff"
-        strokeDasharray="3 7"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <circle cx="76" cy="82" r="5.5" fill="#fff" />
-      <circle cx="309" cy="51" r="6" fill="#fff" />
       <g filter={g('f')} transform="translate(59 82) rotate(-10 153 80)">
         <rect x="28" y="14" width="253" height="156" rx="18" fill="#674dda" />
         <rect x="32" y="6" width="243" height="157" rx="16" fill="white" />
@@ -78,6 +69,7 @@ export function ReadingArt() {
         <path d="M0 4 Q38-5 80 11 Q118-5 160 4 L160 98 Q118 90 80 107 Q42 90 0 98Z" fill="#5c46c5" />
         <path d="M4 0 Q43-10 80 8 L80 99 Q36 82 4 91Z" fill={g('c')} />
         <path d="M80 8 Q115-10 156 0 L156 91 Q117 83 80 99Z" fill={g('b')} />
+        <path d="M5 94Q41 86 80 102Q118 86 155 94" stroke="#bfb2fa" strokeWidth="2.5" />
         <path d="M80 8v91" stroke="#cbbee9" strokeWidth="2" />
         <g strokeWidth="4" strokeLinecap="round" opacity=".68">
           <path
@@ -100,13 +92,7 @@ export function ReadingArt() {
         <rect width="53" height="50" rx="16" fill={g('d')} stroke="#ddfff1" strokeWidth="1.5" />
         <path d="M21 16q0-4 4-2l14 9q3 2 0 4l-14 9q-4 3-4-2Z" fill="#fff" />
       </g>
-      <path d="M333 65q4 18 20 21-16 4-20 21-4-17-20-21 16-3 20-21" fill="#ffca78" />
-      <path
-        d="M56 176q2 12 14 14-12 2-14 14-3-12-14-14 11-2 14-14M282 16q2 8 9 9-7 2-9 10-2-8-9-10 7-1 9-9"
-        fill="white"
-      />
-      <circle cx="376" cy="135" r="6.5" fill="#b7a6ff" />
-      <circle cx="134" cy="41" r="4.5" fill="#9c89ef" />
+      <path d="M349 51q3 14 15 16-12 3-15 16-3-13-15-16 12-2 15-16" fill="#ffbe62" />
     </svg>
   );
 }

@@ -67,6 +67,8 @@ import { ask } from './ui/Chat.tsx';
 import { noteEditor, photoNote } from './ui/Notes.tsx';
 import { importAudio, quickStart, importCourse, importCues, newClass, startASR } from './ui/Resources.tsx';
 import Today from './screens/Today.tsx';
+import Brief from './brief/Brief.tsx';
+import { Orbit } from './brief/Orbit.tsx';
 import Library, { findInLibrary, selectLesson } from './screens/Library.tsx';
 import Planner, { eventInfo, readSchedule, noticeEditor } from './screens/Planner.tsx';
 import Review from './screens/Practice.tsx';
@@ -97,6 +99,7 @@ const nav = [
 ] as const;
 const views = {
   today: Today,
+  brief: Brief,
   library: Library,
   review: Review,
   lesson: LessonScreen,
@@ -120,6 +123,14 @@ function brand(date?: string) {
 function sideMenu() {
   const { name, level, style, depth, adaptive } = data().prefs;
   const shortcuts = [
+    { title: 'AI 日报', hint: '今天先做什么', icon: Sunrise, tone: 'iris', action: () => go('brief') },
+    {
+      title: '问知隙 AI',
+      hint: '查课表、出题',
+      icon: Orbit,
+      tone: 'sky',
+      action: () => go({ screen: 'brief', node: 'ask' }),
+    },
     { title: '学习日报', hint: '回顾今天', icon: Sunrise, tone: 'peach', action: () => go('digest') },
     { title: '对话地图', hint: '沿着问题探索', icon: Waypoints, tone: 'iris', action: () => go('map') },
     {
@@ -327,6 +338,15 @@ function Sidebar({ screen }: { screen: Screen }) {
       <nav aria-label="主要功能">
         {nav.slice(0, 4).map(navItem)}
         <small className="rail-label">学习助手</small>
+        <button
+          title="知隙 AI"
+          aria-label="知隙 AI"
+          aria-current={screen === 'brief' ? 'page' : undefined}
+          onClick={() => go('brief')}
+        >
+          <Orbit size={21} />
+          <span className="grow">知隙 AI</span>
+        </button>
         {nav.slice(4, 6).map(navItem)}
       </nav>
       <div className="grow" />
@@ -388,7 +408,7 @@ function Bottom({ screen }: { screen: Screen }) {
 }
 function Header({ screen }: { screen: Screen }) {
   const account = useCloud((s) => s.session?.name);
-  const secondary = ['prefs', 'transfer', 'map', 'digest'].includes(screen);
+  const secondary = ['prefs', 'transfer', 'map', 'digest', 'brief'].includes(screen);
   const w = useData(),
     name = w.prefs.name;
   const alerts = onDay(w.events, today()).filter(

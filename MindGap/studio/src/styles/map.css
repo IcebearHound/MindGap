@@ -77,7 +77,11 @@
   min-height: 0;
   overscroll-behavior: contain;
   background:
-    radial-gradient(circle at 4px 4px, color-mix(in srgb, var(--dim) 25%, transparent) 0.9px, transparent 1px)
+    radial-gradient(
+        circle at 4px 4px,
+        color-mix(in srgb, var(--dim) 20%, transparent) 0.85px,
+        transparent 1px
+      )
       4px 4px/18px 18px,
     var(--surface);
 }
@@ -97,7 +101,7 @@
 }
 .tree-connections {
   position: absolute;
-  stroke-width: 2.2;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke: var(--border);
   pointer-events: none;
@@ -108,7 +112,7 @@
 .tree-node {
   position: absolute;
   border: 1.5px solid var(--border);
-  border-radius: 16px;
+  border-radius: 13px;
   background: var(--paper);
   width: 210px;
   height: 92px;
@@ -134,7 +138,7 @@
 }
 .tree-node.trail {
   border-color: color-mix(in srgb, var(--brand) 65%, transparent);
-  box-shadow: 0 5px 21px #6251e01a;
+  box-shadow: 0 3px 11px #6251e017;
 }
 .tree-node.trail .node-header {
   color: var(--brand-text);

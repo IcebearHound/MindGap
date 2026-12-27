@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  --bar-height: 72px;
+  --bar-height: 68px;
   --panel: clamp(370px, 31vw, 520px);
 }
 .lesson-head {
@@ -21,7 +21,7 @@
 .lesson-name {
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 2px;
   text-align: left;
   align-items: flex-start;
   flex: 0 1 auto;
@@ -34,7 +34,7 @@
 }
 .lesson-name small {
   color: var(--sub);
-  font-size: 0.8rem;
+  font-size: 0.84rem;
 }
 .lesson-name b {
   color: var(--ink);

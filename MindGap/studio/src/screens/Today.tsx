@@ -11,7 +11,7 @@ import {
   NotebookPen,
   Play,
   Plus,
-  Sparkles,
+  MessagesSquare,
   Sunrise,
 } from 'lucide-react';
 import { useData } from '../core/vault.ts';
@@ -30,9 +30,46 @@ import { noteEditor, showNote } from '../ui/Notes.tsx';
 import { ask } from '../ui/Chat.tsx';
 import { quickStart, importCourse, newClass } from '../ui/Resources.tsx';
 import { Btn, PageHeader, Section, More, Empty } from '../ui/common.tsx';
+import { waveform } from '../ui/waveform.ts';
+import { Orbit } from '../brief/Orbit.tsx';
 import { ReadingArt } from '../ui/icons.tsx';
 import { usePhoneLayout } from '../ui/viewport.ts';
 import '../styles/today.css';
+
+function ResumeMeter({ l }: { l: Lesson }) {
+  const track = !!l.audio && l.duration > 0;
+  const wave = useMemo(() => (track ? waveform(l.peaks, 52) : ''), [track, l.peaks]);
+  const played = Math.min(1, track ? l.pos / l.duration : (l.page + 1) / l.slides.length);
+  return (
+    <button
+      className="cover-meter"
+      aria-label={'从第 ' + (l.page + 1) + ' 页继续'}
+      onClick={() => openLesson(l)}
+    >
+      {wave ? (
+        <svg
+          viewBox="0 0 208 32"
+          preserveAspectRatio="none"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.35"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d={wave} opacity=".28" />
+          <path d={wave} style={{ clipPath: 'inset(0 ' + (1 - played) * 100 + '% 0 0)' }} />
+        </svg>
+      ) : (
+        <span>
+          <i style={{ width: played * 100 + '%' }} />
+        </span>
+      )}
+      <small>
+        {track ? clock(l.pos) + ' / ' + clock(l.duration) : l.page + 1 + ' / ' + l.slides.length + ' 页'}
+      </small>
+    </button>
+  );
+}
 
 function Cover({ l }: { l?: Lesson }) {
   const busy = usePlayer((p) => p.recording !== 'off');
@@ -62,26 +99,7 @@ function Cover({ l }: { l?: Lesson }) {
               </span>
             )}
           </button>
-          {!busy && (
-            <button
-              className="cover-meter"
-              aria-label={'从第 ' + (l.page + 1) + ' 页继续'}
-              onClick={() => openLesson(l)}
-            >
-              <span>
-                <i
-                  style={{
-                    width: (l.audio ? l.pos / l.duration : (l.page + 1) / l.slides.length) * 100 + '%',
-                  }}
-                />
-              </span>
-              <small>
-                {l.audio
-                  ? clock(l.pos) + ' / ' + clock(l.duration)
-                  : l.page + 1 + ' / ' + l.slides.length + ' 页'}
-              </small>
-            </button>
-          )}
+          {!busy && <ResumeMeter l={l} />}
           <div className="actions">
             <Btn
               icon={busy ? Mic : l.audio ? Play : BookOpen}
@@ -101,7 +119,7 @@ function Cover({ l }: { l?: Lesson }) {
         <div className="cover-body start-here">
           <div className="cover-by">我的课堂</div>
           <h2>开始第一节课</h2>
-          <p>带上课件，或只用一支麦克风。</p>
+          <p>可以先导入课件，也可以直接录音。</p>
           <div className="actions">
             <Btn tone="accent" icon={FileUp} onClick={() => importCourse()}>
               导入课件
@@ -140,13 +158,19 @@ function Shortcuts({ l }: { l?: Lesson }) {
   const tools = [
     { icon: FileUp, title: '导入课件', tone: 'sky', fn: () => importCourse() },
     { icon: NotebookPen, title: '记一笔', tone: 'jade', fn: () => (l ? noteEditor(l) : newClass()) },
-    { icon: Sparkles, title: 'AI 讲解', tone: 'iris', fn: () => (l ? ask(l, l.page) : quickStart()) },
+    { icon: MessagesSquare, title: 'AI 讲解', tone: 'iris', fn: () => (l ? ask(l, l.page) : quickStart()) },
     { icon: Network, title: '对话地图', tone: 'peach', fn: () => (l ? openMap(l.id) : go('map')) },
   ];
   return (
     <div className="home-tools">
+      <button type="button" className="tone-iris brief-home" onClick={() => go('brief')}>
+        <span>
+          <Orbit size={24} />
+        </span>
+        AI 日报
+      </button>
       {tools.map((x) => (
-        <button key={x.title} type="button" className={'tone-' + x.tone} onClick={x.fn}>
+        <button key={x.title} aria-label={x.title} type="button" className={'tone-' + x.tone} onClick={x.fn}>
           <span>
             <x.icon size={20} />
           </span>
@@ -176,9 +200,18 @@ function DayStory({ today: date, inline }: { today: string; inline?: boolean }) 
         </Section>
       )}
       {!inline && <div className="story-rule" />}
+      {inline && (
+        <button className="brief-jump" onClick={() => go('brief')}>
+          <Orbit size={19} />
+          打开 AI 日报
+          <ArrowRight size={15} />
+        </button>
+      )}
       <button type="button" onClick={() => go('digest')} className="story-main">
-        <b className="clamp">{empty && issue?.n.sample ? '从这个问题开始复盘' : result.title}</b>
-        <span className="clamp">{empty && issue?.n.sample ? '示例 · ' + issue.n.text : result.text}</span>
+        <b className="clamp">{empty && issue?.n.sample ? issue.n.text : result.title}</b>
+        <span className="clamp">
+          {empty && issue?.n.sample ? '示例 · ' + (courseLabel(issue.l) || issue.l.title) : result.text}
+        </span>
       </button>
       {empty && issue ? (
         <button className="link story-link" onClick={() => showNote(issue.l, issue.n.id)}>
@@ -226,6 +259,10 @@ export default function Today() {
             </span>
           }
         >
+          <Btn tone="soft" onClick={() => go('brief')}>
+            <Orbit size={18} />
+            AI 日报
+          </Btn>
           <Btn tone="accent" icon={Mic} onClick={quickStart}>
             {w.pending ? '返回录音' : '开始记课'}
           </Btn>
@@ -312,7 +349,7 @@ export default function Today() {
                 </Section>
               )}
               {(!phone || showWeek) && <WeekStrip day={selected} select={setDay} events={w.events} />}
-              <EventList day={selected} limit={count} upcoming={phone && selected === date} />
+              <EventList day={selected} limit={count} upcoming={selected === date} />
               {(phone || events.length > 0) && (
                 <div className="today-agenda-foot">
                   {events.length > 0 && (

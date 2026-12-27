@@ -15,20 +15,7 @@
   overflow: hidden;
 }
 .example-slide {
-  background:
-    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--tint) 65%, transparent), transparent 50%),
-    var(--paper);
-}
-.example-slide:before {
-  content: '';
-  position: absolute;
-  right: -4cqw;
-  top: -18cqw;
-  pointer-events: none;
-  width: 27cqw;
-  height: 27cqw;
-  border: 3.9cqw solid color-mix(in srgb, var(--accent) 6%, transparent);
-  border-radius: 50%;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 17%, var(--paper)), var(--paper) 34%);
 }
 .example-by {
   display: flex;

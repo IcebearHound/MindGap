@@ -16,7 +16,7 @@ import { useData, update, data, flush } from '../core/vault.ts';
 import { insightSources } from '../core/digest.ts';
 import type { Journal } from '../core/model.ts';
 import { dateLabel, dayDiff, shift, today, excerpt } from '../core/time.ts';
-import { close, toast, sheet, work, useUI } from '../core/navigation.ts';
+import { close, toast, sheet, work, useUI, go } from '../core/navigation.ts';
 import { call, exportText } from '../core/native.ts';
 import { engineName } from '../intelligence/coach.ts';
 import { Btn, PageHeader, Callout, IconBtn, Row, Field, Form, task, confirmAction } from '../ui/common.tsx';
@@ -269,6 +269,11 @@ export default function Digest() {
   return (
     <div className={'page digest-page' + (phone ? ' digest-phone' : '')} ref={root}>
       <PageHeader title="学习日报">
+        {!phone && (
+          <Btn tone="soft" small icon={Sunrise} onClick={() => go('brief')}>
+            AI 日报
+          </Btn>
+        )}
         {!phone && history}
         {!phone && goToday}
         <div className="day-picker row">

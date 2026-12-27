@@ -274,7 +274,7 @@ export default function Transfer() {
   const w = useData();
   return (
     <div className="transfer">
-      <PageHeader title="资料接力" sub="在手机、电脑和网页之间接着学。" />
+      <PageHeader title="资料接力" />
       <div className="connect-grid">
         <DirectCard />
         <CloudCard />
@@ -282,7 +282,7 @@ export default function Transfer() {
       <section className="handoff-hero surface">
         <div>
           <h2>本地备份与恢复</h2>
-          <p>导出一份 .mgpack 学习包，保留录音、课件与学习进度。换机后选择「接收学习包」即可恢复。</p>
+          <p>备份全部录音、课件和学习进度。换机时，在新设备上接收 .mgpack 学习包。</p>
           <div className="actions">
             <Btn tone="accent" icon={Inbox} onClick={receiveFile}>
               接收学习包

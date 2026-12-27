@@ -1,8 +1,8 @@
 .note-item {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 15px 2px;
+  gap: 8px;
+  padding: 16px 2px;
   align-items: stretch;
 }
 .note-item + .note-item {
@@ -23,15 +23,15 @@
   gap: 6px;
 }
 .note-top .ico-btn {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   border-radius: 7px;
 }
 .note-top {
   color: var(--sub);
 }
 .note-top small {
-  font-size: 0.805rem;
+  font-size: 0.84rem;
 }
 .stamp {
   gap: 5px;
@@ -62,7 +62,7 @@
 }
 .note-copy .rich {
   line-height: 1.82;
-  font-size: 0.95rem;
+  font-size: 0.97rem;
   cursor: pointer;
 }
 .type-question .note-top > svg {

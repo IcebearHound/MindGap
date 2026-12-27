@@ -14,8 +14,8 @@
   --brand-soft: #efedff;
   --ink: #191d35;
   --fore: #363a51;
-  --sub: #686f87;
-  --dim: #878da3;
+  --sub: #60677e;
+  --dim: #777f96;
   --line: #e8eaf2;
   --border: #e3e5ef;
   --base: #f6f7fb;
@@ -27,11 +27,11 @@
   --successbg: #e5f8f0;
   --bad: #c04457;
   --badbg: #ffeff1;
-  --shade: 0 3px 7px #24245104, 0 1px 2px #24245103;
+  --shade: 0 1px 2px #23244c05, 0 4px 14px #22275103;
   --bubble: 0 6px 32px #2424510b;
   --floating: 0 16px 55px #1d203934;
-  --r: 20px;
-  --small-r: 12px;
+  --r: 17px;
+  --small-r: 11px;
   --gutter: clamp(24px, 3.45vw, 64px);
   --gap: 24px;
   --head: 72px;
@@ -154,7 +154,7 @@ button:disabled {
   cursor: not-allowed;
 }
 button:not(:disabled):active {
-  transform: scale(0.98);
+  transform: scale(0.986);
 }
 :focus-visible {
   outline: 3px solid color-mix(in srgb, var(--brand) 50%, transparent);
@@ -239,12 +239,12 @@ h4 {
 }
 h1 {
   font-size: 1.82rem;
-  font-weight: 745;
-  letter-spacing: -0.035em;
+  font-weight: 720;
+  letter-spacing: -0.021em;
 }
 h2 {
-  font-size: 1.23rem;
-  letter-spacing: -0.016em;
+  font-size: 1.2rem;
+  letter-spacing: -0.009em;
 }
 h3 {
   font-size: 1.06rem;
@@ -460,8 +460,9 @@ hr {
   background: var(--brand);
   color: #fff;
   box-shadow:
-    0 3px 6px #6555df18,
-    inset 0 -1px 1px #00000012;
+    0 2px 5px #5642d824,
+    inset 0 1px 0 #ffffff24,
+    inset 0 -1px 0 #2816a826;
 }
 .btn-soft {
   background: var(--brand-soft);
@@ -528,7 +529,7 @@ hr {
   justify-content: center;
   gap: 4px;
   font-size: 0.77rem;
-  font-weight: 595;
+  font-weight: 610;
   background: var(--tint);
   color: var(--accent);
   padding: 3px 8px;
@@ -547,7 +548,7 @@ hr {
   height: var(--sz, 40px);
   background: var(--tint, var(--brand-soft));
   color: var(--accent, var(--brand-text));
-  border-radius: calc(var(--sz, 40px) * 0.29);
+  border-radius: calc(var(--sz, 40px) * 0.265);
   flex: none;
 }
 .avatar {
@@ -724,7 +725,7 @@ hr {
   align-items: stretch;
   padding: 4px;
   gap: 3px;
-  border-radius: 12px;
+  border-radius: 11px;
   background: var(--wash);
 }
 .segments button {
@@ -769,10 +770,10 @@ hr {
 }
 .item-text b {
   font-size: 0.96rem;
-  font-weight: 595;
+  font-weight: 610;
 }
 .item-text small {
-  font-size: 0.835rem;
+  font-size: 0.86rem;
   line-height: 1.54;
 }
 .item-row.selected {
@@ -857,7 +858,7 @@ hr {
   display: flex;
   flex-direction: column;
   max-height: min(calc(var(--pane-height) * 0.88 - var(--safe-bottom)), 940px);
-  border-radius: 22px;
+  border-radius: 19px;
   background: var(--paper);
   box-shadow: var(--floating);
   overflow: hidden;
@@ -1028,8 +1029,7 @@ progress::-webkit-progress-value {
 @media (hover: hover) {
   .btn-accent:not(:disabled):hover {
     background: var(--brand-hi);
-    box-shadow: 0 4px 12px #5341db28;
-    transform: translateY(-1px);
+    box-shadow: 0 3px 9px #5341db24;
   }
   .btn-quiet:not(:disabled):hover,
   .btn-outline:not(:disabled):hover,
@@ -1080,7 +1080,7 @@ progress::-webkit-progress-value {
     --gap: 16px;
     --head: 60px;
     --bottom: calc(68px + var(--safe-bottom));
-    --r: 18px;
+    --r: 16px;
   }
   :root[data-scale='large'] {
     font-size: 16.5px;

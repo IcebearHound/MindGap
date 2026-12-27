@@ -4,7 +4,7 @@ import {
   ArrowRight,
   BookCheck,
   BookOpen,
-  BrainCircuit,
+  BookOpenCheck,
   CalendarPlus,
   Check,
   ChevronRight,
@@ -46,7 +46,7 @@ import { ObjectiveStep, QuestionPanel } from '../ui/Questions.tsx';
 import { findLesson, titleOf, type Lesson, type Card, type Note, type Attempt } from '../core/model.ts';
 import { clock, relativeDay, today } from '../core/time.ts';
 import { timeline } from '../core/timeline.ts';
-import { useData, change, update, getLesson } from '../core/vault.ts';
+import { useData, change, getLesson } from '../core/vault.ts';
 import { openLesson } from '../core/open.ts';
 import {
   Btn,
@@ -69,6 +69,7 @@ import { close, go, dismiss, sheet, toast } from '../core/navigation.ts';
 import { addReview } from './Planner.tsx';
 import { Rich } from '../ui/Rich.tsx';
 import { pause } from '../core/media.ts';
+import { recordAttempt } from '../core/grade.ts';
 import { RecallFigure } from '../ui/Memory.tsx';
 import '../styles/list-page.css';
 import '../styles/practice.css';
@@ -154,7 +155,7 @@ function Proposals({
           <p>{note.text}</p>
         </div>
       )}
-      <Callout icon={BrainCircuit}>
+      <Callout icon={BookOpenCheck}>
         {objectiveOnly
           ? '这里只列出可判定的客观题。请选能检验这条疑问的题目。'
           : '有选项的题会自动判定，其他题由你自评。只加入你选中的题。'}
@@ -329,19 +330,7 @@ function Challenge({ id, card }: { id: string; card: string }) {
     )
       return;
     const record = assess(c, task, task.options?.[selected] ?? draft, correct, hint);
-    update((d) => {
-      const source = findLesson(d, id);
-      source.attempts.push(record.attempt);
-      source.updated = Date.now();
-      const item = source.cards.find((x) => x.id === card)!;
-      item.step = record.step;
-      item.due = record.due;
-      delete item.support;
-      if (record.passed)
-        d.events.forEach((e) => {
-          if (e.card === card && e.date <= record.attempt.day) e.completed = true;
-        });
-    });
+    recordAttempt(id, card, record);
     setResult(record);
   }
   const next = result && dueCards(w.lessons, today(), deckOf(c)).find((x) => x.c.id !== card);
@@ -610,7 +599,7 @@ function CardInfo({ id, card }: { id: string; card: string }) {
       />
       <div className="actions">
         <Btn
-          icon={BrainCircuit}
+          icon={BookOpenCheck}
           tone="accent"
           onClick={() => {
             setCompare(false);
@@ -847,8 +836,8 @@ export default function Review() {
     );
   return (
     <div className="page list-page review-page">
-      <PageHeader title="复习" sub="先尝试，再对照。提示和独立完成分开记录。">
-        <Btn icon={BrainCircuit} tone="accent" onClick={fromSlides}>
+      <PageHeader title="复习">
+        <Btn icon={BookOpenCheck} tone="accent" onClick={fromSlides}>
           从课件出题
         </Btn>
         <Btn icon={Plus} onClick={() => sheet('从课件创建复习卡', <ReviewMaterials onPick={choosePage} />)}>
@@ -864,12 +853,10 @@ export default function Review() {
           onChange={choose}
         />
       )}
-      <section
-        className={'surface review-hero' + (w.lessons.some((l) => l.attempts.length) ? '' : ' untried')}
-      >
+      <section className={'surface review-hero' + (attempts.length ? '' : ' untried')}>
         <div>
           <div className="row sub">
-            <BrainCircuit size={19} />
+            <BookOpenCheck size={19} />
             今日可练
           </div>
           <div className="review-big">

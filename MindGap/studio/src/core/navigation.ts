@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { create } from 'zustand';
 import { uid, type Source } from './model.ts';
 export type Screen =
-  'today' | 'library' | 'lesson' | 'review' | 'schedule' | 'digest' | 'map' | 'prefs' | 'transfer';
+  'today' | 'brief' | 'library' | 'lesson' | 'review' | 'schedule' | 'digest' | 'map' | 'prefs' | 'transfer';
 export type Tab = 'notes' | 'audio' | 'chat' | 'links';
 export type QuestionOrigin = { lesson: string } & (
   { turn: string; response?: never } | { response: string; turn?: never }

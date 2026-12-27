@@ -1,8 +1,11 @@
 .composer .chat-input {
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 14px;
+  background: var(--paper);
   padding: 13px 14px;
-  transition: 0.2s ease;
+  transition:
+    border-color 0.16s,
+    box-shadow 0.16s;
 }
 .chat-input:focus-within {
   border-color: var(--brand);
@@ -10,7 +13,7 @@
 }
 .chat-input textarea {
   resize: vertical;
-  line-height: 1.85;
+  line-height: 1.75;
   border: 0;
   box-shadow: none !important;
   outline: 0;
@@ -43,7 +46,7 @@
   border: 1px solid var(--line);
   padding: 6px 9px;
   border-radius: 9px;
-  font-size: 0.83rem;
+  font-size: 0.875rem;
 }
 .source-title,
 .ai-meta,
@@ -138,7 +141,7 @@
 }
 .model-draft p {
   margin-top: 6px;
-  line-height: 1.85;
+  line-height: 1.75;
 }
 .count-check {
   display: grid;

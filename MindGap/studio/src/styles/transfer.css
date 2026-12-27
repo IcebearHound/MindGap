@@ -3,19 +3,23 @@
   margin: auto;
 }
 .handoff-hero {
-  padding: clamp(24px, 4vw, 46px);
+  padding: clamp(22px, 2.5vw, 32px);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 34px;
-  background: linear-gradient(110deg, var(--paper), var(--brand-soft));
+  background: linear-gradient(
+    110deg,
+    var(--paper) 37%,
+    color-mix(in srgb, var(--brand-soft) 58%, var(--paper))
+  );
   margin-bottom: var(--gap);
 }
 .handoff-hero > div:first-child {
   max-width: 530px;
 }
 .handoff-hero h2 {
-  font-size: 1.58rem;
+  font-size: 1.28rem;
 }
 .handoff-hero p {
   margin: 11px 0 22px;

@@ -172,10 +172,11 @@
   gap: 12px;
 }
 .resume-row b {
-  font-weight: 650;
+  font-weight: 625;
 }
 .asset-stat,
 .date-stat {
+  font-variant-numeric: tabular-nums;
   font-size: 0.86rem;
   color: var(--sub);
   white-space: nowrap;
@@ -209,6 +210,7 @@
   color: var(--fore);
 }
 .folder-list button[aria-pressed='true'] {
+  outline: 1px solid var(--line);
   background: var(--paper);
   color: var(--brand-text);
   font-weight: 670;
@@ -227,6 +229,15 @@
   font-size: 0.9rem;
   margin-top: 6px;
   fill: none;
+}
+@media (hover: hover) {
+  .resume-row:hover b,
+  .review-source:hover b {
+    color: var(--brand-text);
+  }
+  .lecture-row:hover .ico-btn:not(.brand-ink) {
+    color: var(--fore);
+  }
 }
 .lib-tools {
   display: flex;
@@ -314,6 +325,15 @@
   }
   .lib-columns > .surface {
     padding: 12px 13px;
+  }
+  @media (hover: hover) {
+    .resume-row:hover b,
+    .review-source:hover b {
+      color: var(--brand-text);
+    }
+    .lecture-row:hover .ico-btn:not(.brand-ink) {
+      color: var(--fore);
+    }
   }
   .lib-tools {
     padding-bottom: 0;

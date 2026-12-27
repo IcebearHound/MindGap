@@ -275,7 +275,7 @@ export function LectureRow({ l, compact = false }: { l: Lesson; compact?: boolea
   const context = courseLabel(l) || (compact ? relativeDay(l.date) : '');
   return (
     <div className={'lecture-row' + (compact ? ' short' : '')}>
-      <button className="resume-row grow" onClick={() => openLesson(l)}>
+      <button className="resume-row grow" title={l.title} onClick={() => openLesson(l)}>
         <CourseIcon lesson={l} size={compact ? 42 : 48} />
         <span className="item-text">
           <b className="cut">{l.title}</b>
@@ -287,7 +287,10 @@ export function LectureRow({ l, compact = false }: { l: Lesson; compact?: boolea
               </span>
             )}
             <span>
-              {l.slides.length} 页{l.audio ? ' · ' + clock(l.duration) : ''}
+              {!compact && l.page > 0
+                ? '读到 P' + (l.page + 1) + ' / ' + l.slides.length
+                : l.slides.length + ' 页'}
+              {l.audio ? ' · ' + clock(l.duration) : ''}
               {l.sample ? ' · 示例' : ''}
             </span>
           </small>
@@ -297,11 +300,11 @@ export function LectureRow({ l, compact = false }: { l: Lesson; compact?: boolea
         <>
           <button className="asset-stat" title="查看这堂课的所有笔记" onClick={() => allNotes(l)}>
             <NotebookPen size={16} />
-            {l.notes.length} 笔记
+            {l.notes.length || '—'} 笔记
           </button>
           <button className="asset-stat" title="查看附件" onClick={() => filesFor(l)}>
             <Paperclip size={16} />
-            {l.files.length} 附件
+            {l.files.length || '—'} 附件
           </button>
           <span className="date-stat">{relativeDay(l.date)}</span>
           <IconBtn

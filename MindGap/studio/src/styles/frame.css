@@ -43,7 +43,7 @@
   justify-content: flex-start;
 }
 .rail .brand {
-  height: 96px;
+  height: 88px;
   margin: 0 7px;
 }
 .brand img {
@@ -67,13 +67,14 @@
 .brand small {
   font-size: 0.85rem;
   color: var(--brand-text);
-  font-weight: 775;
-  letter-spacing: -0.04em;
+  font-weight: 695;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
 }
 .rail nav {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 .rail nav button,
 .disk-state {
@@ -86,7 +87,7 @@
   font-size: 0.98rem;
   color: var(--sub);
   font-weight: 525;
-  border-radius: 12px;
+  border-radius: 10px;
   white-space: nowrap;
   position: relative;
 }
@@ -121,9 +122,11 @@
   font-size: 0.79rem;
   font-weight: 545;
   padding: 0 15px;
-  margin: 22px 0 6px;
+  margin: 18px 0 6px;
+  letter-spacing: 0.04em;
 }
 .rail-foot {
+  flex: none;
   margin: 26px 0 16px;
 }
 .disk-state {
@@ -187,6 +190,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.utilities .client-download:not(:hover) {
+  color: var(--sub);
+  background: transparent;
 }
 .utilities:has(.client-download) {
   flex: none;
@@ -366,6 +373,9 @@
   .rail nav button svg {
     width: 22px;
     height: 22px;
+  }
+  .rail .brand > span {
+    display: none;
   }
   .rail nav button:nth-of-type(5) {
     margin-top: 18px;

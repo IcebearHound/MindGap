@@ -37,6 +37,7 @@
   padding: 10px 0;
 }
 .learning-rule > svg {
+  flex: none;
   margin-top: 2px;
   color: var(--brand-text);
 }
@@ -46,6 +47,7 @@
   padding: 12px 0;
   overflow-wrap: anywhere;
 }
+.learning-rule + .learning-rule,
 .learning-point + .learning-point {
   border-top: 1px solid var(--line);
 }

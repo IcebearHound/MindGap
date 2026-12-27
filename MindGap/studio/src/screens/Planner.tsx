@@ -308,7 +308,7 @@ function EventEditor({
           <Field label="开始">
             <input type="time" required value={form.time} onChange={prop('time')} />
           </Field>
-          <Field label="结束">
+          <Field label={form.kind === '作业' ? '截止时间' : '结束'}>
             <input type="time" required value={form.end} onChange={prop('end')} />
           </Field>
         </div>

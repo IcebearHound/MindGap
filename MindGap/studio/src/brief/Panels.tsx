@@ -1,0 +1,411 @@
+import { useState, type ReactNode } from 'react';
+import {
+  CalendarDays,
+  ChevronRight,
+  BookOpen,
+  Plus,
+  Check,
+  CircleCheck,
+  Play,
+  ArrowUpRight,
+  ChartNoAxesColumn,
+  Layers3,
+  ListChecks,
+  Undo2,
+} from 'lucide-react';
+import { type Activity, type Lesson, typeTone } from '../core/model.ts';
+import { dateLabel, eventEnd, eventStart, clock, relativeDay, weekdays, asDate } from '../core/time.ts';
+import { go, toast, work } from '../core/navigation.ts';
+import { openLesson } from '../core/open.ts';
+import { update } from '../core/vault.ts';
+import { Btn, CourseIcon } from '../ui/common.tsx';
+import { importCourse } from '../ui/Resources.tsx';
+
+import { editEvent, eventInfo } from '../screens/Planner.tsx';
+import { practice, proposals } from '../screens/Practice.tsx';
+import { support } from '../journal/evidence.ts';
+import { showHistory } from '../journal/Records.tsx';
+import { type Daily } from './plan.ts';
+
+export function Panel({
+  icon,
+  title,
+  action,
+  children,
+  name,
+}: {
+  icon: ReactNode;
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+  name: string;
+}) {
+  return (
+    <section className={'brief-panel surface panel-' + name} aria-label={title}>
+      <header>
+        <h2>
+          {icon}
+          {title}
+        </h2>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+function PlusAction({ label, action }: { label: string; action: () => void }) {
+  return (
+    <button className="brief-more" onClick={action}>
+      <Plus size={15} />
+      {label}
+    </button>
+  );
+}
+function create(d: Daily, kind: Activity['kind']) {
+  const l = d.lessons.length === 1 ? d.selected : undefined;
+  editEvent({
+    date: d.from,
+    kind,
+    ...(l ? { lesson: l.id, course: l.course } : {}),
+    ...(kind === '作业' ? { time: '20:00', end: '21:00' } : {}),
+  });
+}
+export function Agenda({ d, now }: { d: Daily; now: number }) {
+  const [limit, more] = useState(4);
+  const next = d.next;
+  const ordered =
+    next && d.agenda.indexOf(next) >= limit ? [next, ...d.agenda.filter((e) => e !== next)] : d.agenda;
+  return (
+    <Panel
+      title="学习日程"
+      name="agenda"
+      icon={<CalendarDays />}
+      action={<PlusAction label="添加日程" action={() => create(d, '课程')} />}
+    >
+      <div className="brief-times">
+        {ordered.slice(0, limit).map((e) => {
+          const past = eventEnd(e) <= now;
+          return (
+            <button
+              className={'brief-event tone-' + typeTone[e.kind] + (e.completed || past ? ' muted-event' : '')}
+              key={e.id}
+              onClick={() => eventInfo(e.id)}
+            >
+              <span>
+                {(d.to !== d.from || d.from !== e.date) && <small>{dateLabel(e.date)}</small>}
+                <b>{e.time}</b>
+                <small>
+                  {e.endDate && e.endDate !== e.date ? dateLabel(e.endDate) + ' ' : ''}
+                  {e.end}
+                </small>
+              </span>
+              <i />
+              <span className="brief-copy">
+                <b className="cut">{e.title}</b>
+                <small className="cut">
+                  {e.location || e.kind}
+                  {e.sample ? ' · 示例' : ''}
+                </small>
+              </span>
+              {e.completed ? (
+                <CircleCheck size={17} className="good" aria-label="已完成" />
+              ) : e === next ? (
+                <small className="brand-ink">{eventStart(e) <= now ? '进行中' : '下一项'}</small>
+              ) : (
+                <ChevronRight size={16} className="dim" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {!d.agenda.length && <p className="brief-empty">这段时间没有安排。</p>}
+      {ordered.length > limit && (
+        <button className="brief-more" onClick={() => more(limit + 8)}>
+          还有 {ordered.length - limit} 项<ChevronRight size={14} />
+        </button>
+      )}
+      <button className="brief-foot" onClick={() => go({ screen: 'schedule', day: d.from })}>
+        {dateLabel(d.from, true)}
+        {d.from !== d.to ? ' – ' + dateLabel(d.to) : ''}
+        <span />
+        日程表
+        <ArrowUpRight size={15} />
+      </button>
+    </Panel>
+  );
+}
+
+function mark(e: Activity) {
+  work(() => {
+    update((w) => {
+      const item = w.events.find((x) => x.id === e.id);
+      if (!item || item.completed !== e.completed) throw Error('日程已更新，请重新查看。');
+      item.completed = !e.completed;
+    });
+    toast(e.completed ? '已移回待办' : '已标记完成', 'ok', {
+      label: '撤销',
+      fn: () =>
+        work(() =>
+          update((w) => {
+            const item = w.events.find((x) => x.id === e.id);
+            if (item && item.completed === !e.completed) item.completed = e.completed;
+          }),
+        ),
+    });
+  });
+}
+export function Homework({ d, now }: { d: Daily; now: number }) {
+  const [limit, more] = useState(4);
+  return (
+    <Panel
+      title="作业"
+      name="homework"
+      icon={<ListChecks />}
+      action={<PlusAction label="添加作业" action={() => create(d, '作业')} />}
+    >
+      {d.homework.slice(0, limit).map((e) => (
+        <div key={e.id} className={'brief-task' + (e.completed ? ' finished' : '')}>
+          <button
+            role="checkbox"
+            aria-checked={!!e.completed}
+            aria-label={(e.completed ? '移回待办：' : '标记完成：') + e.title}
+            onClick={() => mark(e)}
+          >
+            <span>{e.completed && <Check size={15} />}</span>
+          </button>
+          <button onClick={() => eventInfo(e.id)}>
+            <span className="brief-copy">
+              <b className="clamp">{e.title}</b>
+              <small className="cut">
+                {e.sample && '示例 · '}
+                {e.course && e.course + ' · '}
+                <span className={!e.completed && eventEnd(e) < now ? 'bad' : ''}>
+                  {e.completed ? '已完成' : eventEnd(e) < now ? '已逾期 · ' : ''}
+                  {!e.completed && relativeDay(e.endDate || e.date) + ' ' + e.end + ' 截止'}
+                </span>
+              </small>
+            </span>
+            <ChevronRight size={16} className="dim" />
+          </button>
+        </div>
+      ))}
+      {d.homework.length > limit && (
+        <button className="brief-more" onClick={() => more(limit + 8)}>
+          再看 {d.homework.length - limit} 项
+        </button>
+      )}
+      {!d.homework.length && (
+        <div className="brief-empty">
+          <CircleCheck size={18} />
+          没有待交作业
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+export function Classes({ d }: { d: Daily }) {
+  const [limit, more] = useState(3);
+  const { selected: l } = d;
+  return (
+    <Panel
+      title="最近课堂"
+      name="classes"
+      icon={<BookOpen />}
+      action={
+        <button className="brief-more" onClick={() => go('library')}>
+          课程资料
+          <ChevronRight size={14} />
+        </button>
+      }
+    >
+      {d.lessons.slice(0, limit).map((x) => (
+        <div className="brief-course" key={x.id}>
+          <button onClick={() => openLesson(x)}>
+            <CourseIcon lesson={x} size={39} />
+            <span className="brief-copy">
+              <b className="cut">{x.title}</b>
+              <small className="cut">
+                {x.sample ? '示例 · ' : ''}
+                {x.course} · P{x.page + 1}
+                {x.audio ? ' · ' + clock(x.pos) : ''}
+              </small>
+            </span>
+          </button>
+          {x.audio ? (
+            <button
+              className="brief-play"
+              aria-label={'继续回放：' + x.title}
+              onClick={() => openLesson(x, { node: 'autoplay' })}
+            >
+              <Play size={15} fill="currentColor" />
+            </button>
+          ) : (
+            <button className="brief-more" onClick={() => openLesson(x, { tab: 'notes' })}>
+              笔记
+              <ChevronRight size={14} />
+            </button>
+          )}
+        </div>
+      ))}
+      {!l && (
+        <Btn tone="soft" small onClick={() => importCourse()}>
+          导入课件
+        </Btn>
+      )}
+      {d.lessons.length > limit && (
+        <button className="brief-more" onClick={() => more(limit + 6)}>
+          更多课堂
+        </button>
+      )}
+    </Panel>
+  );
+}
+
+export function Review({ d }: { d: Daily }) {
+  const [limit, more] = useState(3);
+  return (
+    <Panel
+      name="review"
+      title="待复习"
+      icon={<Layers3 />}
+      action={
+        <button className="brief-more" onClick={() => go('review')}>
+          全部复习
+          <ChevronRight size={15} />
+        </button>
+      }
+    >
+      {d.due.slice(0, limit).map(({ l, c }) => (
+        <div className="brief-course" key={c.id}>
+          <button onClick={() => openLesson(l, { page: c.page, time: c.time })}>
+            <CourseIcon lesson={l} size={38} />
+            <span className="brief-copy">
+              <b className="clamp">{c.question}</b>
+              <small className="cut">
+                {c.sample ? '示例卡 · ' : ''}
+                {l.course || l.title} · P{c.page + 1}
+              </small>
+            </span>
+          </button>
+          <Btn small tone="soft" aria-label={'练习：' + c.question} onClick={() => practice(l, c)}>
+            练习
+          </Btn>
+        </div>
+      ))}
+      {d.due.length > limit && (
+        <button className="brief-more" onClick={() => more(limit + 5)}>
+          还有 {d.due.length - limit} 张
+        </button>
+      )}
+      {!d.due.length && (
+        <div className="brief-empty">
+          今天没有到期的卡片。
+          {d.selected && (
+            <button className="link" onClick={() => proposals(d.selected!)}>
+              从课件出题
+            </button>
+          )}
+        </div>
+      )}
+    </Panel>
+  );
+}
+function revisit(l: Lesson, id: string, page: number) {
+  const card = l.cards.find((c) => c.id === id && !c.archived);
+  if (card) practice(l, card);
+  else openLesson(l, { page });
+}
+export function Mastery({ d }: { d: Daily }) {
+  const total = d.objective.length;
+  const top = Math.max(1, ...d.days.map((x) => x.attempts.length));
+  const samples = d.answers.filter((x) => x.sample).length;
+  return (
+    <Panel
+      title="掌握情况"
+      icon={<ChartNoAxesColumn />}
+      name="mastery"
+      action={
+        <button className="brief-more" onClick={() => go('digest')}>
+          学习记录
+          <ChevronRight size={14} />
+        </button>
+      }
+    >
+      {d.answers.length ? (
+        <>
+          <div className="brief-score">
+            <b>
+              {d.independent.length} <span>/ {total}</span>
+            </b>
+            <small>近七天独立答对 / 客观作答</small>
+          </div>
+          <div className="brief-bars">
+            {d.days.map((x) => (
+              <button
+                key={x.day}
+                disabled={!x.attempts.length}
+                aria-label={
+                  dateLabel(x.day) +
+                  '，练习 ' +
+                  x.attempts.length +
+                  ' 次，独立答对 ' +
+                  x.independent.length +
+                  ' 次'
+                }
+                onClick={() => showHistory([x])}
+              >
+                <span>
+                  <i style={{ height: (x.attempts.length * 100) / top + '%' }} />
+                  <i style={{ height: (x.independent.length * 100) / top + '%' }} />
+                </span>
+                <small>{x.day === d.day ? '今天' : weekdays[(asDate(x.day).getDay() + 6) % 7]}</small>
+              </button>
+            ))}
+          </div>
+          <button className="brief-legend" onClick={() => showHistory(d.days)}>
+            <span>练习 {d.answers.length}</span>
+            <span>独立答对 {d.independent.length}</span>
+            <ChevronRight size={14} />
+          </button>
+          <p className="brief-note">
+            用过辅助 {d.assisted} 次 · 自评 {d.answers.length - total} 次
+            {samples ? ' · 含示例卡练习 ' + samples + ' 次' : ''}
+          </p>
+          {d.weak.slice(0, 2).map(({ l, a }) => (
+            <button key={a.id} className="brief-weak" onClick={() => revisit(l, a.card, a.page)}>
+              <span className="brief-copy">
+                <small>
+                  {support(a) ? '借助过提示或答案' : '上次答错'} · {l.course || l.title}
+                </small>
+                <b className="cut">{a.question}</b>
+              </span>
+              <Undo2 size={16} />
+            </button>
+          ))}
+          {d.strong.slice(0, 2 - Math.min(2, d.weak.length)).map(({ l, a }) => (
+            <button key={a.id} className="brief-weak" onClick={() => openLesson(l, { page: a.page })}>
+              <span className="brief-copy">
+                <small>
+                  独立答对 · {l.course || l.title} · P{a.page + 1}
+                </small>
+                <b className="cut">{a.question}</b>
+              </span>
+              <ArrowUpRight size={16} />
+            </button>
+          ))}
+        </>
+      ) : (
+        <div className="brief-empty vertical">
+          <b>近七天还没有作答</b>
+          <span>做一道题，看看哪些步骤能独立完成。</span>
+          {d.due[0] && (
+            <Btn small tone="soft" onClick={() => practice(d.due[0].l, d.due[0].c)}>
+              {d.due[0].c.sample ? '试做示例题' : '练习第一题'}
+            </Btn>
+          )}
+        </div>
+      )}
+    </Panel>
+  );
+}

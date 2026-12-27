@@ -17,7 +17,8 @@ import {
   Palette,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
+  ThumbsUp,
+  MessagesSquare,
   Sun,
   Trash2,
   Upload,
@@ -350,7 +351,7 @@ function LearningRecord() {
             </span>
           </div>
           <div className="learning-rule">
-            <Sparkles size={19} />
+            <ThumbsUp size={19} />
             <span className="item-text">
               <b>记住有用的讲法</b>
               <small>点「有帮助」会沿用这种讲法，点「没看懂」会换一种。</small>
@@ -369,7 +370,7 @@ export default function Preferences() {
     <div className="page preferences">
       <PageHeader
         title="学习画像"
-        sub={p.adaptive ? '知隙会根据你的知识边界，决定从哪一步开始讲。' : '正在使用固定讲法。'}
+        sub={p.adaptive ? '根据答题记录和反馈自动调整讲解。' : '正在使用固定讲法。'}
       />
       <div className="preferences-grid">
         <div className="stack">
@@ -391,7 +392,7 @@ export default function Preferences() {
         </div>
         <div className="stack">
           <section className="surface pad">
-            <Section title="学习助手" icon={Sparkles} />
+            <Section title="学习助手" icon={MessagesSquare} />
             <Row title="讲解引擎" sub={engineName(p)} onClick={modelSetup} icon={Cpu} />
             <Row
               title="日程提醒"
