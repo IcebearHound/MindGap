@@ -306,10 +306,10 @@ export function BoardNotes({ d }: { d: Daily }) {
   const [focus, toggle] = useState<string>();
   const photos = d.photos ?? [];
   const [limit, more] = useState(3);
-  const lesson = d.selected;
+  if (!photos.length) return null;
   return (
     <Panel name="photos" title="板书与课堂照片" icon={<Camera />}>
-      {photos.slice(0, limit).map(({ l, n }) => {
+      {photos.slice(0, limit).map(({ l, n, hit }) => {
         const page = pageOf(l, n);
         const title = n.text.trim();
         const ocr = n.ocr?.trim();
@@ -321,10 +321,21 @@ export function BoardNotes({ d }: { d: Daily }) {
             <button type="button" onClick={() => showNote(l, n.id)}>
               <span className="brief-copy">
                 <small className="cut">
-                  {relativeDay(n.created)}存入 · {l.title}
+                  {relativeDay(n.created)}存入 · {hit && hit.kind + ' · '}
+                  {l.title}
                 </small>
-                <b>{excerpt(label, 52)}</b>
-                {ocr && label !== ocr && <small className="cut">{excerpt(ocr, 48)}</small>}
+                {hit ? (
+                  <b>
+                    {hit.before}
+                    <mark>{hit.matched}</mark>
+                    {hit.after}
+                  </b>
+                ) : (
+                  <>
+                    <b>{excerpt(label, 52)}</b>
+                    {ocr && label !== ocr && <small className="cut">{excerpt(ocr, 48)}</small>}
+                  </>
+                )}
               </span>
               <ChevronRight size={17} className="dim" />
             </button>
@@ -358,16 +369,6 @@ export function BoardNotes({ d }: { d: Daily }) {
           <ChevronRight size={16} />
         </button>
       )}
-      {!photos.length &&
-        (lesson ? (
-          <Btn small tone="soft" onClick={() => openLesson(lesson, { tab: 'notes' })}>
-            去课堂笔记
-          </Btn>
-        ) : (
-          <Btn small tone="soft" onClick={() => importCourse()}>
-            导入课件
-          </Btn>
-        ))}
     </Panel>
   );
 }

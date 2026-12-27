@@ -196,6 +196,13 @@
 .brief-photo .brief-copy {
   min-width: 0;
 }
+.brief-photo mark {
+  padding-inline: 2px;
+  color: var(--brand-text);
+  background: var(--brand-soft);
+  border-radius: 4px;
+  font-weight: 700;
+}
 .brief-photo > button:first-child svg {
   flex: none;
 }

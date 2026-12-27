@@ -1,5 +1,6 @@
 import { type Workspace, type Lesson, type Activity } from '../core/model.ts';
 import { eventStart, eventEnd, shift, onDay, dayOf, week, dateLabel } from '../core/time.ts';
+import { photoTerm, photoHit } from './photos.ts';
 import { defaultDeck, dueCards, isObjective } from '../core/practice.ts';
 import { records, passed, support } from '../journal/evidence.ts';
 
@@ -13,7 +14,7 @@ export const titles = {
 } as const;
 export type Module = keyof typeof titles;
 export const modules = Object.keys(titles) as Module[];
-export type Period = '今天' | '明天' | '后天' | '本周' | '未来七天' | '下周' | '昨天';
+export type Period = '今天' | '明天' | '后天' | '本周' | '未来七天' | '下周' | '上周' | '昨天' | '前天';
 export type Request = {
   panels: Module[];
   period?: Period;
@@ -22,6 +23,7 @@ export type Request = {
   create?: boolean;
   pendingOnly?: boolean;
   photos?: true;
+  phrase?: string;
 };
 const intents: Record<Module, RegExp> = {
   agenda:
@@ -32,9 +34,10 @@ const intents: Record<Module, RegExp> = {
   mastery: /掌握|学得|学的怎么样|薄弱|弱项|正确率|错在哪|进步|学情|学习情况|练习记录|成绩|短板|学会|练得/,
   quiz: /出.{0,6}题|考考|考我|来.{0,5}题|做.{0,4}题|测一测|测试我|练一练|随堂测|小测|自测|刷题|生成.{0,5}练习|quiz/i,
 };
-const periods: Period[] = ['后天', '明天', '昨天', '未来七天', '下周', '本周', '今天'];
+const periods: Period[] = ['后天', '明天', '昨天', '前天', '未来七天', '下周', '本周', '上周', '今天'];
 export function requestFor(text: string, lessons: Lesson[], previous?: Request): Request {
-  const q = text.normalize('NFKC').trim().replace(/高数/g, '高等数学');
+  const term = photoTerm(text.trim());
+  const q = (term?.rest ?? text).normalize('NFKC').trim().replace(/高数/g, '高等数学');
   const named = lessons
     .flatMap((l) =>
       [l.title, l.course]
@@ -69,9 +72,23 @@ export function requestFor(text: string, lessons: Lesson[], previous?: Request):
   // Looking up a classroom photo is local. Don't ask the tutor to
   // retrieve a stored image, or submit the note to an external model.
   const photo = /板书|黑板照|上课拍|拍的(?:图|投影|黑板)|拍下的投影|照片/.test(q);
-  const followPhoto = previous?.photos && period && !panels.length && q.length < 10;
+  const followPhoto =
+    previous?.photos &&
+    !photo &&
+    period &&
+    !panels.length &&
+    /^(?:那|换成)?(?:前天|昨天|今天|上周|这周|本周|本星期|明天|后天|下周)(?:的)?(?:呢|也看看)?[?？]?$/.test(
+      q,
+    );
   if ((photo && !create && !/原理|解释|为什么|怎么解|讲解|帮我做/.test(q)) || followPhoto)
-    return { panels: ['classes'], photos: true, period, ...subject };
+    return {
+      panels: ['classes'],
+      photos: true,
+      period,
+      ...(followPhoto
+        ? { lesson: previous.lesson, course: previous.course, phrase: previous.phrase }
+        : { ...subject, phrase: term?.value }),
+    };
   if (
     /(为什么|怎么|解释|如何|讲解|解答|原理|区别)/.test(q) &&
     /作业题|第.{1,4}题|这[道个]题|这页|这段|这句话/.test(q) &&
@@ -100,16 +117,16 @@ export function requestFor(text: string, lessons: Lesson[], previous?: Request):
   return { panels, period, ...subject, create, pendingOnly };
 }
 export function rangeFor(today: string, p: Period | undefined) {
-  if (p === '本周' || p === '下周') {
-    const days = week(shift(today, p === '下周' ? 7 : 0));
+  if (p === '本周' || p === '下周' || p === '上周') {
+    const days = week(shift(today, p === '下周' ? 7 : p === '上周' ? -7 : 0));
     return [days[0], days[6]];
   }
-  const day = shift(today, p === '明天' ? 1 : p === '后天' ? 2 : p === '昨天' ? -1 : 0);
+  const day = shift(today, p === '明天' ? 1 : p === '后天' ? 2 : p === '昨天' ? -1 : p === '前天' ? -2 : 0);
   return [day, p === '未来七天' ? shift(day, 6) : day];
 }
 export const byDeadline = (a: Activity, b: Activity) =>
   Number(!!a.completed) - Number(!!b.completed) || eventEnd(a) - eventEnd(b);
-export function storedPhotos(lessons: Lesson[], from?: string, to?: string) {
+export function storedPhotos(lessons: Lesson[], from?: string, to?: string, phrase?: string) {
   return lessons
     .flatMap((l) =>
       l.notes
@@ -121,7 +138,8 @@ export function storedPhotos(lessons: Lesson[], from?: string, to?: string) {
             (!from || n.created >= from) &&
             (!to || n.created <= to),
         )
-        .map((n) => ({ l, n })),
+        .map((n) => ({ l, n, hit: phrase ? photoHit(n, phrase) : undefined }))
+        .filter(({ hit }) => !phrase || !!hit),
     )
     .sort((a, b) => b.n.created.localeCompare(a.n.created) || b.n.updated - a.n.updated);
 }
@@ -190,7 +208,7 @@ export function dataset(w: Workspace, now: number, req?: Request) {
     next,
     lessons,
     photos: req?.photos
-      ? storedPhotos(lessons, req.period ? from : undefined, req.period ? to : undefined)
+      ? storedPhotos(lessons, req.period ? from : undefined, req.period ? to : undefined, req.phrase)
       : undefined,
     selected,
     topic,

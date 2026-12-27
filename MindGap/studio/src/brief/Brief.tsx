@@ -452,6 +452,18 @@ function empty(day: string): Session {
 }
 let recent = empty('');
 let sequence = 0;
+function photoSummary(d: Daily, date: string, req: Reply['request']) {
+  const count = d.photos?.length ?? 0;
+  const when = req.period ? date + '，' : '';
+  if (req.phrase) {
+    const term = '「' + excerpt(req.phrase, 26) + '」';
+    if (count) return when + '有 ' + count + ' 张课堂照片匹配' + term + '。';
+    return when + '在笔记和识别文字里没找到' + term + '。可以换个短词，或先在笔记里识字。';
+  }
+  if (count) return when + '找到 ' + count + ' 张课堂照片。';
+  return when + '没有找到已保存的课堂照片。' + (req.period ? '' : '可以在课堂的「笔记」里点「补照片」。');
+}
+
 function Response({ reply, now, follow }: { reply: Reply; now: number; follow: () => void }) {
   const w = useData();
   const req = reply.request;
@@ -465,12 +477,7 @@ function Response({ reply, now, follow }: { reply: Reply; now: number; follow: (
   return (
     <div className="msg-group">
       {reply.warning && <p className="msg-bubble">{reply.warning}</p>}
-      {d.photos && (
-        <p className="msg-bubble">
-          {req.period ? date + '，' : '最近的记录里，'}
-          {d.photos.length ? '找到 ' + d.photos.length + ' 张课堂照片。' : '没有找到已保存的课堂照片。'}
-        </p>
-      )}
+      {d.photos && <p className="msg-bubble">{photoSummary(d, date, req)}</p>}
       {!dated && !d.photos && first && !reply.warning && first !== 'quiz' && (
         <p className="msg-bubble">{summary(first, d, now)}</p>
       )}
@@ -506,7 +513,7 @@ function suggestions(last: Reply | undefined, hasPhotos: boolean) {
   if (last?.request.photos)
     return [
       last.request.period === '昨天' ? '今天呢？' : '昨天呢？',
-      last.request.period ? '全部板书' : '本周的板书',
+      last.request.period || last.request.phrase ? '全部板书' : '本周的板书',
     ];
   if (last?.answer) return ['再举个例子', '这节课考我一道题'];
   if (last?.request.panels.some((m) => m === 'agenda' || m === 'homework'))
@@ -838,7 +845,7 @@ function Conversation({ day, now }: { day: string; now: number }) {
               maxLength={1800}
               enterKeyHint="send"
               aria-label="问知隙 AI"
-              placeholder="发消息给知隙"
+              placeholder={!quote && last?.request.photos ? '试试「板书里搜：关键词」' : '发消息给知隙'}
               value={draft}
               onChange={(e) => update({ draft: e.target.value })}
               onKeyDown={(e) => {

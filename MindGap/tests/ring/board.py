@@ -130,6 +130,19 @@ def exercise(a):
     a.tap("返回")
     expect(a.l(".msg-turn")).to_have_count(2)
     print("PASS AI daily: lookup by save date, open note, day follow-up and return to the saved page")
+    field = a.page.get_by_label("问知隙 AI", exact=True)
+    field.fill("板书里搜：FRONT改为一")
+    field.press("Enter")
+    hit = a.l(".msg-turn").last
+    expect(hit.locator(".panel-photos mark")).to_have_text(re.compile(r"front\s*改为一"))
+    expect(hit).to_contain_text("识别文字")
+    expect(hit.locator("img")).to_have_count(0)
+    a.shot("chalk-keyword")
+    field.fill("板书里搜：社团活动通知")
+    field.press("Enter")
+    expect(a.l(".msg-turn").last).to_contain_text("没找到「社团活动通知」")
+    assert a.l(".brief-photo").count() == 2
+    print("PASS exact local board text search without revealing the notice outside the crop")
 
 
 if __name__ == "__main__":
