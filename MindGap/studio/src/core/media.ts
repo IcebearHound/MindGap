@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { androidLevel, micWatch, webLevel, type MicLevel } from './micLevel.ts';
 import { recordingSource } from './recordingSource.ts';
 import {
   data,
@@ -27,6 +28,7 @@ type Player = {
   loop: boolean;
   rate: number;
   level: number;
+  quiet: boolean;
   recording: 'off' | 'starting' | 'live' | 'paused' | 'saving' | 'recover';
   failure: string;
 };
@@ -39,6 +41,7 @@ export const usePlayer = create<Player>(() => ({
   loop: false,
   rate: 1,
   level: 0,
+  quiet: false,
   recording: 'off',
   failure: '',
 }));
@@ -230,8 +233,11 @@ sound.onerror = () => {
 };
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) persistPlayhead();
+  resetMeter();
 });
 window.addEventListener('pagehide', persistPlayhead);
+window.addEventListener('pagehide', resetMeter);
+window.addEventListener('mg-resume', resetMeter);
 
 export type Wave = { duration: number; peaks: number[] };
 export async function inspectAudio(
@@ -319,12 +325,28 @@ let writingChunks = Promise.resolve(),
   chunkError = false,
   polling = false;
 let savedPending: { take: Take; id: string } | undefined;
+let mic = micWatch();
+function meter(reading?: MicLevel) {
+  const input = document.hidden ? undefined : reading;
+  return { level: input?.peak ?? 0, quiet: mic.observe(input) };
+}
+function resetMeter() {
+  if (isBusy()) set(meter());
+}
+export function ignoreQuietMic() {
+  if (!player().quiet) return;
+  mic.ignore();
+  set({ quiet: false });
+}
 function webNow() {
   return Math.max(0, ((pauseAt || performance.now()) - t0 - pausedFor) / 1000);
 }
 function releaseMic() {
   stream?.getTracks().forEach((x) => x.stop());
   stream = undefined;
+  releaseMeter();
+}
+function releaseMeter() {
   analyser = undefined;
   void context?.close().catch(() => {});
   context = undefined;
@@ -332,6 +354,8 @@ function releaseMic() {
 function endPolling() {
   window.clearInterval(tick);
   tick = 0;
+  mic = micWatch();
+  resetMeter();
 }
 async function monitor() {
   if (polling || !['live', 'paused'].includes(player().recording)) return;
@@ -339,25 +363,22 @@ async function monitor() {
   try {
     let time = player().time;
     if (isAndroid) {
+      const current = tick;
       const s = await status();
+      if (current !== tick) return;
       if (!s.running && !s.starting && player().recording !== 'saving') {
         endPolling();
         if (s.error) throw Error(s.error);
         await finishTake(true);
         return;
       }
-      if (!s.running || !['live', 'paused'].includes(player().recording)) return;
+      if (!s.running || !['live', 'paused'].includes(player().recording)) return resetMeter();
       time = (s.elapsed ?? 0) / 1000;
-      set({ time, level: (s.level ?? 0) / 32767, recording: s.paused ? 'paused' : 'live' });
+      set({ time, ...meter(androidLevel(s, data().pending?.id)), recording: s.paused ? 'paused' : 'live' });
     } else {
       time = Math.floor(webNow() * 1000) / 1000;
-      let level = 0;
-      if (analyser && player().recording === 'live') {
-        const a = new Uint8Array(analyser.fftSize);
-        analyser.getByteTimeDomainData(a);
-        level = Math.max(...a.map((v) => Math.abs(128 - v))) / 128;
-      }
-      set({ time, level });
+      const live = player().recording === 'live' && rec?.state === 'recording' && !document.hidden;
+      set({ time, ...meter(live ? webLevel(analyser) : undefined) });
     }
     const pending = data().pending;
     if (pending && time > pending.elapsed + 4)
@@ -379,6 +400,11 @@ function startPolling() {
   endPolling();
   tick = window.setInterval(monitor, 200);
 }
+function pauseCapture(input: MediaRecorder) {
+  input.pause();
+  pauseAt = performance.now();
+  set({ recording: 'paused', time: webNow(), ...meter() });
+}
 function webCapture(take: Take) {
   const audio = stream!;
   const captured = new MediaRecorder(audio, { mimeType: take.mime, audioBitsPerSecond: 64000 });
@@ -394,7 +420,7 @@ function webCapture(take: Take) {
       })
       .catch(() => {
         chunkError = true;
-        if (captured.state === 'recording') captured.pause();
+        if (captured.state === 'recording') pauseCapture(captured);
         toast('录音暂存失败，请立即结束并检查磁盘空间。', 'error');
       });
   };
@@ -404,11 +430,17 @@ function webCapture(take: Take) {
     set({ recording: 'recover', failure: '录音被中断。可恢复此前暂存的片段。' });
   };
   rec = captured;
-  context = new AudioContext();
-  const source = context.createMediaStreamSource(audio);
-  analyser = context.createAnalyser();
-  analyser.fftSize = 256;
-  source.connect(analyser);
+  try {
+    context = new AudioContext();
+    const source = context.createMediaStreamSource(audio);
+    analyser = context.createAnalyser();
+    // ~171 ms at 48 kHz, close to the existing 200 ms polling interval.
+    analyser.fftSize = 8192;
+    source.connect(analyser);
+  } catch {
+    // The recorder is independent of Web Audio; a missing meter is harmless.
+    releaseMeter();
+  }
   captured.start(2500);
   t0 = performance.now();
   pauseAt = 0;
@@ -478,17 +510,14 @@ export async function toggleRecording() {
   if (!['live', 'paused'].includes(active)) return;
   if (isAndroid) {
     const snap = await status('toggle');
-    set({ recording: snap.paused ? 'paused' : 'live', time: (snap.elapsed || 0) / 1000 });
+    set({ recording: snap.paused ? 'paused' : 'live', time: (snap.elapsed || 0) / 1000, ...meter() });
   } else if (rec) {
-    if (rec.state === 'recording') {
-      pauseAt = performance.now();
-      rec.pause();
-      set({ recording: 'paused', time: webNow() });
-    } else {
+    if (rec.state === 'recording') pauseCapture(rec);
+    else {
       pausedFor += performance.now() - pauseAt;
       pauseAt = 0;
       rec.resume();
-      set({ recording: 'live' });
+      set({ recording: 'live', ...meter() });
     }
   }
 }
@@ -573,8 +602,7 @@ async function afterSaved(take: Take) {
   set({ recording: 'off', failure: '', time: 0, page: 0 });
   await loadTrack(getLesson(take.lesson));
   if (chunkError) toast('部分片段写入失败，请回听检查。', 'error');
-  else toast('已保存 ' + clock(getLesson(take.lesson).duration) + ' 录音，随时可转写。');
-  window.dispatchEvent(new CustomEvent('mg-saved', { detail: take.lesson }));
+  else window.dispatchEvent(new CustomEvent('mg-saved', { detail: take.lesson }));
 }
 export async function recover() {
   if (savedPending) {

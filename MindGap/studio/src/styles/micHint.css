@@ -1,0 +1,72 @@
+.mic-hint {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  padding: 2px 5px 2px 12px;
+  margin-bottom: 5px;
+  border-radius: var(--small-r);
+  background: var(--tint);
+  color: var(--fore);
+  font-size: 0.9rem;
+}
+.mic-hint span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 610;
+}
+.mic-hint span svg {
+  color: var(--accent);
+}
+.mic-hint button {
+  min-height: 37px;
+  gap: 3px;
+  padding: 0 9px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.mic-hint button:first-of-type {
+  color: var(--brand-text);
+  font-weight: 620;
+}
+.mic-hint button:last-of-type {
+  justify-self: end;
+}
+.mic-hint button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.mic-hint p {
+  grid-column: 1 / -1;
+  padding: 1px 8px 9px 0;
+}
+@media (hover: hover) {
+  .mic-hint button:hover {
+    background: color-mix(in srgb, var(--paper) 60%, transparent);
+  }
+}
+/* Keep pause and stop in place: the desktop player is bottom-aligned;
+   the phone player follows the slide in the scrolling lesson. */
+@media (max-width: 850px) {
+  .on-air {
+    display: flex;
+    flex-direction: column;
+  }
+  .mic-hint {
+    order: 1;
+    grid-template-columns: 1fr auto auto;
+    margin-top: 4px;
+    padding-left: 9px;
+  }
+  .mic-hint button {
+    padding: 0 5px;
+    min-height: 40px;
+  }
+}
+@media (max-width: 355px) {
+  .mic-hint span svg {
+    display: none;
+  }
+  .mic-hint button {
+    padding-inline: 3px;
+  }
+}

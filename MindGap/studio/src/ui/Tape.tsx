@@ -1,9 +1,10 @@
-import { memo, useMemo, useState, type CSSProperties } from 'react';
+import { memo, useId, useMemo, useState, type CSSProperties } from 'react';
 import {
   AudioLines,
   AudioWaveform,
   Camera,
   Check,
+  ChevronDown,
   ChevronRight,
   FileAudio,
   FileText,
@@ -42,6 +43,7 @@ import {
 } from '../core/timeline.ts';
 import { work, toast, sheet, close, pick } from '../core/navigation.ts';
 import { isAndroid, platform } from '../core/native.ts';
+import { ignoreMinutes, quietSeconds } from '../core/micLevel.ts';
 import { windowsPhoto } from './Camera.tsx';
 import {
   seek,
@@ -55,6 +57,7 @@ import {
   loadTrack,
   playbackRates,
   toggleRecording,
+  ignoreQuietMic,
   finishTake,
   isBusy,
   recover,
@@ -74,6 +77,7 @@ import { Proofreading } from '../proofing/index.ts';
 import { Rich } from './Rich.tsx';
 import { noteEditor, jumpTime, stampDoubt, photoNote, drawNote, showNote } from './Notes.tsx';
 import '../styles/tape.css';
+import '../styles/micHint.css';
 import { visitEditor } from './Visits.tsx';
 import { AnchorEditor } from '../anchor/AnchorEditor.tsx';
 export function setAnchor(l: Lesson, i: number) {
@@ -419,14 +423,51 @@ function speedMenu(rate: number) {
     's',
   );
 }
+function MicCheck() {
+  const [open, expand] = useState(false);
+  const id = useId();
+  return (
+    <>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => expand(!open)}>
+        {open ? '收起' : '怎么检查'}
+        <ChevronDown size={15} />
+      </button>
+      <button type="button" onClick={ignoreQuietMic}>
+        忽略 {ignoreMinutes} 分钟
+      </button>
+      <p id={id} hidden={!open}>
+        近 {quietSeconds} 秒几乎没检测到声音。教室里很安静？可以忽略，录音会继续。
+        <br />
+        若有人在讲课，先看麦克风是否被遮挡或静音，
+        {isAndroid
+          ? '再检查系统的麦克风开关。'
+          : platform === 'windows'
+            ? '再到系统声音设置里检查输入设备和音量。'
+            : '再检查浏览器选用的麦克风和系统输入音量。'}
+        声音是否清楚，请在保存后回听。
+      </p>
+    </>
+  );
+}
 export function Playback({ l, page }: { l: Lesson; page: number }) {
-  const { recording, level, time, rate, playing, ready, failure, loop } = usePlayer();
+  const { recording, level, quiet, time, rate, playing, ready, failure, loop } = usePlayer();
   const on = recording !== 'off';
   const live = recording === 'live',
     paused = recording === 'paused';
   if (on)
     return (
       <div className="on-air">
+        <div className={live && quiet ? 'mic-hint tone-peach' : undefined}>
+          <span role="status">
+            {live && quiet && (
+              <>
+                <AudioLines size={17} />
+                麦克风输入很弱
+              </>
+            )}
+          </span>
+          {live && quiet && <MicCheck />}
+        </div>
         <div className="record-panel">
           <div className="record-clock">
             <i className={paused ? 'paused' : ''} />
