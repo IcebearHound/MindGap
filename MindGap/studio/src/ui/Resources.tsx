@@ -32,6 +32,7 @@ import {
   newLesson,
   newAttachment,
   findLesson,
+  titleOf,
 } from '../core/model.ts';
 import {
   data,
@@ -572,7 +573,7 @@ export function manageLesson(l: Lesson) {
       <Row
         icon={PencilLine}
         title="编辑课堂信息"
-        sub={l.course + ' · ' + l.title}
+        sub={titleOf(l)}
         onClick={() => sheet('编辑课堂', <LessonForm original={l} />)}
       />
       <Row icon={Folder} title="课堂文件" sub={l.files.length + ' 个附件'} onClick={() => filesFor(l)} />

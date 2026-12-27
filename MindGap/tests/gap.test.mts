@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blank, newLesson, parsePackage, type Note, type Turn } from '../studio/src/core/model.ts';
-import { gapFor } from '../studio/src/core/gaps.ts';
+import {
+  blank,
+  courseLabel,
+  newLesson,
+  parsePackage,
+  titleOf,
+  type Note,
+  type Turn,
+} from '../studio/src/core/model.ts';
+import { gapFor, questionContext, resumeQuestion } from '../studio/src/core/gaps.ts';
 import { pageOf } from '../studio/src/core/timeline.ts';
 import { prepareGap, questionFor } from '../studio/src/ui/gap.ts';
 
@@ -35,6 +43,72 @@ function setup() {
   const w = { ...blank(), active: lesson.id, lessons: [lesson] };
   return { w, lesson, turn };
 }
+
+test('同名课堂只显示一次，学习档案保留两个原字段', () => {
+  const { lesson } = setup();
+  assert.equal(courseLabel(lesson), '读书会');
+  assert.equal(titleOf(lesson), '读书会 · 新学期');
+  lesson.course = ' 新学期 ';
+  assert.equal(courseLabel(lesson), '');
+  assert.equal(titleOf(lesson), '新学期');
+  assert.equal(lesson.course, ' 新学期 ');
+});
+
+test('继续解惑只从这节课选最近更新的未解决问题，示例课中的本人记录也能继续', () => {
+  const { lesson } = setup();
+  lesson.sample = 'sql';
+  const question: Note = {
+    type: 'question',
+    id: 'demo',
+    text: '怎么分组？',
+    created: lesson.date,
+    star: false,
+    time: 0,
+    updated: 20,
+    sample: true,
+  };
+  lesson.notes.push(question, { ...question, id: 'memo', type: 'note', sample: false });
+  assert.equal(resumeQuestion(lesson), undefined);
+  const n = { ...question, id: 'mine', sample: false, updated: 10, pinnedPage: 1 };
+  const first = { ...question, id: 'early', sample: false, updated: 7 };
+  lesson.notes.push(n, first);
+  assert.deepEqual(resumeQuestion(lesson), { note: n, page: 1 });
+  n.solved = true;
+  assert.deepEqual(resumeQuestion(lesson), { note: first, page: 0 });
+  first.solved = true;
+  assert.equal(resumeQuestion(lesson), undefined);
+});
+
+test('优先预览补充的原话；只有唯一、同时且仍在本页的转写才预览，听不到的时间不提供播放', () => {
+  const { lesson } = setup();
+  lesson.duration = 60;
+  lesson.audio = 'audio';
+  lesson.anchors = { 0: 0, 1: 30 };
+  lesson.cues = [{ start: 12, end: 18, text: '应该在哪一边集合？' }];
+  const note: Note = {
+    type: 'question',
+    pinnedPage: 0,
+    text: '没跟上：序言',
+    id: 'm',
+    time: 14,
+    created: lesson.date,
+    updated: 100,
+    star: false,
+  };
+  const view = () => questionContext(lesson, { note, page: 0 });
+  assert.deepEqual(view(), { listen: true, preview: '转写：应该在哪一边集合？' });
+  lesson.cues = [...lesson.cues, { start: 13, end: 15, text: '另一个同学的发言。' }];
+  assert.deepEqual(view(), { listen: true, preview: note.text });
+  note.text += '\n我没听清是哪一扇门。';
+  assert.deepEqual(view(), { listen: true, preview: '我没听清是哪一扇门。' });
+  lesson.anchors = { 0: 0, 1: 13 };
+  assert.equal(view().listen, false);
+  note.time = 60;
+  assert.equal(view().listen, false);
+  lesson.audio = undefined;
+  note.time = 10;
+  assert.equal(view().listen, false);
+});
 
 test('笔记独立保存；位置取原问题的精确时刻和页码，不取当前播放位置或时间轴推算页', () => {
   const target = setup();

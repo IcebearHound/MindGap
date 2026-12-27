@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
   CircleCheck,
   FileUp,
+  Flag,
   Mic,
   Network,
   NotebookPen,
@@ -13,7 +14,8 @@ import {
   Sunrise,
 } from 'lucide-react';
 import { useData } from '../core/vault.ts';
-import { current, type Lesson } from '../core/model.ts';
+import { questionContext, resumeQuestion } from '../core/gaps.ts';
+import { current, courseLabel, type Lesson } from '../core/model.ts';
 import { go } from '../core/navigation.ts';
 import { openLesson, openMap } from '../core/open.ts';
 import { clock, dateLabel, excerpt, relativeDay, today, onDay } from '../core/time.ts';
@@ -33,24 +35,31 @@ import '../styles/today.css';
 function Cover({ l }: { l?: Lesson }) {
   const busy = usePlayer((p) => p.recording !== 'off');
   const pos = l?.slides[l.page];
+  const gap = useMemo(() => {
+    if (busy || !l) return;
+    const latest = resumeQuestion(l);
+    return latest && { ...latest, ...questionContext(l, latest) };
+  }, [l, busy]);
   return (
-    <section className="continue-cover">
+    <section className={'continue-cover' + (gap ? ' has-question' : '')}>
       <ReadingArt />
       {l && pos ? (
         <div className="cover-body">
           <div className="cover-by">
             <span>{busy ? '正在记课' : '上次学到'}</span>
             <i />
-            <span className="cut">{l.course}</span>
+            <span className="cut">{courseLabel(l) || dateLabel(l.date)}</span>
             {l.sample && <small>示例</small>}
           </div>
           <button type="button" className="cover-title" onClick={() => openLesson(l)}>
             <h2 className="clamp">{l.title}</h2>
           </button>
-          <button type="button" className="last-known" title={pos.title} onClick={() => openLesson(l)}>
-            <strong>P{l.page + 1}</strong>
-            <span className="cut">{pos.title}</span>
-          </button>
+          {pos.title.trim() !== l.title.trim() && (
+            <button type="button" className="last-known" title={pos.title} onClick={() => openLesson(l)}>
+              <strong>P{l.page + 1}</strong>
+              <span className="cut">{pos.title}</span>
+            </button>
+          )}
           {!busy && (
             <button
               className="cover-meter"
@@ -99,6 +108,27 @@ function Cover({ l }: { l?: Lesson }) {
               新建课堂
             </Btn>
           </div>
+        </div>
+      )}
+      {l && gap && (
+        <div className="question-strip">
+          <button type="button" className="resume-question" onClick={() => showNote(l, gap.note.id)}>
+            <Flag size={16} />
+            <b>继续解惑</b>
+            <span className="gap-at">P{gap.page + 1}</span>
+            <span className="cut">{excerpt(gap.preview, 88)}</span>
+            {!gap.listen && <ArrowRight size={16} />}
+          </button>
+          {gap.listen && (
+            <button
+              type="button"
+              className="resume-listen"
+              aria-label={'从 ' + clock(gap.note.time) + ' 回听这处疑问'}
+              onClick={() => openLesson(l, { page: gap.page, time: gap.note.time, node: 'autoplay' })}
+            >
+              <Play size={14} fill="currentColor" /> {clock(gap.note.time)}
+            </button>
+          )}
         </div>
       )}
     </section>

@@ -40,8 +40,8 @@ import {
   Waypoints,
 } from 'lucide-react';
 import { useData, getLesson, data, change } from '../core/vault.ts';
-import { type Lesson as Course, uid } from '../core/model.ts';
-import { today, excerpt, clamp } from '../core/time.ts';
+import { type Lesson as Course, uid, courseLabel } from '../core/model.ts';
+import { today, excerpt, clamp, dateLabel } from '../core/time.ts';
 import { pageCard } from '../core/practice.ts';
 import { useUI, ui, back, focusMode, go, sheet, toast, work, type Tab } from '../core/navigation.ts';
 import { openMap } from '../core/open.ts';
@@ -555,6 +555,17 @@ function LessonRoom({ id }: { id: string }) {
     panel = useRef<HTMLDivElement>(null),
     body = useRef<HTMLDivElement>(null);
   const selected = useRef<HTMLDivElement>(null);
+  // On a narrow screen the slide and notebook share one scroller. Remember
+  // what the learner was reading *before* the next page changes its height.
+  const previousPage = useRef(i);
+  const readingPanel = useRef(false);
+  function trackReading() {
+    const scroll = body.current,
+      book = selected.current;
+    if (!scroll || !book || innerWidth > 850) return;
+    readingPanel.current =
+      scroll.scrollTop > 0 && book.offsetTop - scroll.scrollTop < scroll.clientHeight / 2;
+  }
   function tabTo(next: Tab) {
     useUI.setState({ route: { ...r, tab: next } });
     if (innerWidth <= 850)
@@ -588,7 +599,12 @@ function LessonRoom({ id }: { id: string }) {
   useLayoutEffect(() => {
     stage.current?.scrollTo(0, 0);
     panel.current?.scrollTo(0, 0);
-    if (study) body.current?.scrollTo(0, 0);
+    const changed = i !== previousPage.current;
+    previousPage.current = i;
+    if (study || (changed && innerWidth <= 850)) {
+      const toNotebook = !study && readingPanel.current && selected.current;
+      body.current?.scrollTo(0, toNotebook ? toNotebook.offsetTop : 0);
+    }
   }, [i, study, tab, hidden]);
   // A landing belongs to one navigation and one revision of the note. Going
   // back to the same tab or page later must not replay the old selection.
@@ -672,7 +688,7 @@ function LessonRoom({ id }: { id: string }) {
         <CourseIcon lesson={l} size={39} />
         <button className="lesson-name" type="button" onClick={() => lessonMenu(l, i)}>
           <small className="cut">
-            {l.course}
+            {courseLabel(l) || dateLabel(l.date)}
             {l.sample ? ' · 示例' : ''}
           </small>
           <b className="cut">{l.title}</b>
@@ -714,8 +730,13 @@ function LessonRoom({ id }: { id: string }) {
         <IconBtn icon={MoreHorizontal} label="课堂工具" onClick={() => lessonMenu(l, i)} />
       </header>
       {r.fromQuestion && <QuestionReturn origin={r.fromQuestion} lesson={l} inactive={study || busy} />}
-      <div className="lesson-body" ref={body}>
-        <div className="stage-column">
+      <div className="lesson-body" ref={body} onScroll={trackReading}>
+        <div
+          className="stage-column"
+          onPointerDown={() => {
+            readingPanel.current = false;
+          }}
+        >
           <div className="desk" ref={stage}>
             <div className="sheet-stage">
               {hidden ? (

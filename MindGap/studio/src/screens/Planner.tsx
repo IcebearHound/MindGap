@@ -33,7 +33,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { useData, data, update } from '../core/vault.ts';
-import { uid, kinds, type Lesson, type Activity, type Card } from '../core/model.ts';
+import { uid, kinds, titleOf, type Lesson, type Activity, type Card } from '../core/model.ts';
 import {
   asDate,
   dateLabel,
@@ -333,7 +333,7 @@ function EventEditor({
           <option value="">不关联课堂</option>
           {w.lessons.map((l) => (
             <option value={l.id} key={l.id}>
-              {l.course} · {l.title}
+              {titleOf(l)}
             </option>
           ))}
         </select>

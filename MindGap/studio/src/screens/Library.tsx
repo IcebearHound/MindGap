@@ -24,7 +24,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useData, data, change } from '../core/vault.ts';
-import { titleOf, type Lesson, type Source } from '../core/model.ts';
+import { courseLabel, titleOf, type Lesson, type Source } from '../core/model.ts';
 import { openLesson } from '../core/open.ts';
 import { work, sheet, toast } from '../core/navigation.ts';
 import { sizeOf, excerpt, clock, dateLabel, relativeDay } from '../core/time.ts';
@@ -162,7 +162,7 @@ function Lookup({ initial }: { initial: string }) {
               lead={<CourseIcon lesson={l} />}
               key={l.id}
               title={l.title}
-              sub={l.course + ' · ' + l.slides.length + ' 页'}
+              sub={(courseLabel(l) || dateLabel(l.date)) + ' · ' + l.slides.length + ' 页'}
               onClick={() => openLesson(l)}
             />
           ))}
@@ -261,7 +261,7 @@ export function selectLesson(title: string, action: (lesson: Lesson) => void) {
         <Row
           lead={<CourseIcon lesson={l} />}
           title={l.title}
-          sub={l.course + (l.sample ? ' · 示例' : '')}
+          sub={(courseLabel(l) || dateLabel(l.date)) + (l.sample ? ' · 示例' : '')}
           key={l.id}
           onClick={() => action(l)}
         />
@@ -270,6 +270,7 @@ export function selectLesson(title: string, action: (lesson: Lesson) => void) {
   );
 }
 export function LectureRow({ l, compact = false }: { l: Lesson; compact?: boolean }) {
+  const context = courseLabel(l) || (compact ? relativeDay(l.date) : '');
   return (
     <div className={'lecture-row' + (compact ? ' short' : '')}>
       <button className="resume-row grow" onClick={() => openLesson(l)}>
@@ -277,7 +278,8 @@ export function LectureRow({ l, compact = false }: { l: Lesson; compact?: boolea
         <span className="item-text">
           <b className="cut">{l.title}</b>
           <small className="cut">
-            {l.course} · {l.slides.length} 页{l.audio ? ' · ' + clock(l.duration) : ''}
+            {context && context + ' · '}
+            {l.slides.length} 页{l.audio ? ' · ' + clock(l.duration) : ''}
             {l.sample ? ' · 示例' : ''}
           </small>
         </span>
@@ -414,7 +416,7 @@ export default function Library() {
               notes.slice(0, count).map(({ n, l }) => (
                 <div className="lib-note" key={n.id}>
                   <button className="link" onClick={() => openLesson(l)}>
-                    {l.course} · {l.title}
+                    {titleOf(l)}
                     <ArrowUpRight size={14} />
                   </button>
                   <NoteItem l={l} n={n} context />

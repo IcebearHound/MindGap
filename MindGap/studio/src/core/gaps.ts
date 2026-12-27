@@ -1,5 +1,5 @@
 import type { Lesson, Note, Workspace, Attempt } from './model.ts';
-import { pageOf } from './timeline.ts';
+import { pageAt, pageOf } from './timeline.ts';
 import { isObjective, proofLabel } from './practice.ts';
 
 export type Gap = ReturnType<typeof gapFor>;
@@ -75,6 +75,43 @@ export function gaps(w: Workspace) {
         Number(!!a.n.solved) - Number(!!b.n.solved) ||
         b.n.updated - a.n.updated,
     );
+}
+
+// One open question from the active lecture. The note, not its parent
+// course, distinguishes a learner's own marker from the bundled examples.
+export function resumeQuestion(l: Lesson) {
+  let note: Note | undefined;
+  for (const n of l.notes) {
+    if (n.type !== 'question' || n.solved || n.sample) continue;
+    if (!note || n.updated >= note.updated) note = n;
+  }
+  return note && { note, page: pageOf(l, note) };
+}
+
+export function questionContext(l: Lesson, { note, page }: { note: Note; page: number }) {
+  const marker = '没跟上：' + l.slides[page].title;
+  const time = note.time;
+  // A manually pinned question can legitimately be on a different page
+  // after the timeline changes. Never start replay on a conflicting page.
+  const aligned = time < l.duration && (l.audio || l.cues.length > 0) && pageAt(l, time) === page;
+  const listen = Boolean(aligned && l.audio);
+  if (note.text.startsWith(marker + '\n')) {
+    const line = note.text.slice(marker.length).trim();
+    if (line) return { listen, preview: line };
+  }
+  if (aligned && note.text === marker) {
+    // Show a caption instead of repeating the title. Don't attribute a
+    // preceding slide's voice or two overlapping speakers to this marker.
+    let seen: string | undefined;
+    for (const cue of l.cues) {
+      if (cue.start > time) break;
+      if (time >= cue.end) continue;
+      if (seen != null || pageAt(l, cue.start) !== page) return { listen, preview: note.text };
+      seen = cue.text.trim();
+    }
+    if (seen) return { listen, preview: '转写：' + seen };
+  }
+  return { listen, preview: note.text };
 }
 
 export function latestStumbles<T extends { a: Attempt }>(newest: T[]) {

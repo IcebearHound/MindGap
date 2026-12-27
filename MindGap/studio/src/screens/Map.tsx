@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useData } from '../core/vault.ts';
-import { current, type Lesson, type Turn } from '../core/model.ts';
+import { current, titleOf, type Lesson, type Turn } from '../core/model.ts';
 import { useUI, go, sheet, work } from '../core/navigation.ts';
 import { openLesson, openMap } from '../core/open.ts';
 import { arrange, fork } from '../core/graph.ts';
@@ -397,9 +397,7 @@ export default function MapScreen() {
         <>
           <button type="button" className="lesson-choice" onClick={choose}>
             <CourseIcon lesson={l} size={34} />
-            <span className="cut">
-              {l.course} · {l.title}
-            </span>
+            <span className="cut">{titleOf(l)}</span>
             <ChevronDown size={16} />
           </button>
           <Paths key={l.id + '-' + route.key} l={l} start={route.node} />

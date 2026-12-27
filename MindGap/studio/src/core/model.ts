@@ -371,7 +371,10 @@ export function newLesson(course: string, title: string, slides: Slide[], tone: 
 export function newAttachment(file: Blob, name: string, kind: Attachment['kind']): Attachment {
   return { id: uid(), kind, name, size: file.size, type: file.type };
 }
-export const titleOf = (l: Lesson) => l.course + ' · ' + l.title;
+// Importing a single lecture often gives the course and session the
+// same name. Keep both fields intact; only omit repetition in the UI.
+export const courseLabel = (l: Lesson) => (l.course.trim() === l.title.trim() ? '' : l.course);
+export const titleOf = (l: Lesson) => (courseLabel(l) ? l.course + ' · ' + l.title : l.title);
 export const current = (w: Workspace) => w.lessons.find((l) => l.id === w.active) ?? w.lessons[0];
 export const findLesson = (w: Workspace, id: string) => {
   const l = w.lessons.find((l) => l.id === id);

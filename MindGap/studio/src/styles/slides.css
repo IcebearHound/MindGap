@@ -76,6 +76,9 @@
   font-weight: 455;
   line-height: 1.85;
 }
+.example-slide .rich {
+  text-wrap: pretty;
+}
 .paper-slide {
   min-height: clamp(245px, 43cqw, 565px);
 }
@@ -486,6 +489,19 @@
   }
   .join-values code {
     font-size: 0.9em;
+  }
+}
+@container (max-width: 24em) {
+  .sql-join {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  }
+}
+@container (max-width: 20em) {
+  .sql-join {
+    grid-template-columns: 1fr;
+  }
+  .join-values button {
+    min-height: 39px;
   }
 }
 .deck-match {
