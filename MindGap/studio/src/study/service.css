@@ -7,6 +7,34 @@
   margin-right: auto;
   white-space: nowrap;
 }
+.chat-buttons .phone-ai-button {
+  color: var(--brand-text);
+  background: var(--brand-soft);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.phone-ai-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.phone-ai-actions .btn {
+  min-height: 44px;
+  padding-inline: 6px;
+  white-space: normal;
+  line-height: 1.4;
+}
+.phone-ai-actions .btn:only-child {
+  grid-column: 1 / -1;
+}
+@media (max-width: 440px) {
+  .chat-buttons:has(.phone-ai-button) .send span {
+    display: none;
+  }
+  .chat-buttons:has(.phone-ai-button) .hint-btn {
+    padding-inline: 5px;
+  }
+}
 .service-receiver {
   min-width: 0;
   overflow-wrap: anywhere;

@@ -320,6 +320,16 @@ public final class StudyActivity extends Activity {
         if (web == null || !LocalContent.PAGE.equals(web.getUrl())) return;
         try {
             switch (op) {
+                case "ai.targets":
+                    reply(id, PhoneAi.targets(this));
+                    return;
+                case "ai.handoff":
+                    if (!resumed || !ready) {
+                        fail(id, "请回到知隙再选择应用。");
+                        return;
+                    }
+                    PhoneAi.handoff(this, id, data);
+                    return;
                 case "model.post":
                     models.post(id, data);
                     return;

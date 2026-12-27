@@ -17,6 +17,7 @@ import { classroomLines, verifyRequirements } from './facts.ts';
 import { settleQuestion } from './continue.ts';
 import { askService, configure, type Service } from './service.ts';
 import { askCodex, CodexChoice, type Codex } from './Codex.tsx';
+import { PhoneAi } from './PhoneAi.tsx';
 import './service.css';
 
 // Keep even the endpoint out of the workspace, sync, archives and lesson history.
@@ -169,18 +170,33 @@ type Ask = Question & { time: number; parentId?: string; onAnswer: (id: string) 
 export function ServiceButton({ prepare }: { prepare: () => Ask }) {
   if (platform === 'web') return null;
   return (
-    <button
-      type="button"
-      className="hint-btn service-button"
-      aria-haspopup="dialog"
-      onClick={() => {
-        pause();
-        sheet('用模型服务讲解', <Review input={prepare()} />, 's');
-      }}
-    >
-      <Cable size={16} />
-      {platform === 'windows' ? 'Codex / API / MCP' : 'API / MCP'}
-    </button>
+    <>
+      {platform === 'android' && (
+        <button
+          type="button"
+          className="hint-btn phone-ai-button"
+          aria-haspopup="dialog"
+          onClick={() => {
+            pause();
+            sheet('问手机上的 AI', <Preview input={prepare()} />, 's');
+          }}
+        >
+          问手机 AI
+        </button>
+      )}
+      <button
+        type="button"
+        className="hint-btn service-button"
+        aria-haspopup="dialog"
+        onClick={() => {
+          pause();
+          sheet('用模型服务讲解', <Review input={prepare()} />, 's');
+        }}
+      >
+        {platform === 'windows' && <Cable size={16} />}
+        {platform === 'windows' ? 'Codex / API / MCP' : 'API / MCP'}
+      </button>
+    </>
   );
 }
 
@@ -193,7 +209,7 @@ function Review({ input }: { input: Ask }) {
   return <Preview input={input} service={service} change={() => edit(true)} />;
 }
 
-function Preview({ input, service, change }: { input: Ask; service: Connection; change: () => void }) {
+function Preview({ input, service, change }: { input: Ask; service?: Connection; change?: () => void }) {
   const { lesson, page, question, profile } = input;
   const layer = useLayer();
   const [attach, setAttach] = useState(true);
@@ -221,8 +237,54 @@ function Preview({ input, service, change }: { input: Ask; service: Connection; 
     return () => active.current?.abort();
   }, [stale]);
   const brief = attach ? pack?.brief : undefined;
+  function toggle(v: boolean) {
+    problem('');
+    set(undefined);
+    setAttach(v);
+  }
+  function saveAnswer(raw: string) {
+    if (
+      data().lessons.find((l) => l.id === lesson.id) !== lesson ||
+      (service && useConnection.getState().service !== service)
+    )
+      throw Error('课堂或连接已变化，请重新预览。');
+    const checked = verifyRequirements(raw, question, classroomLines(brief?.text ?? ''));
+    const result = readAnswer(checked, brief && pack ? pack.evidence : []);
+    const id = uid();
+    settleQuestion(lesson.id, {
+      id,
+      question,
+      page,
+      time: input.time,
+      parentId: input.parentId ?? null,
+      day: today(),
+      createdAt: new Date().toISOString(),
+      answer: result.answer,
+      refs: result.refs,
+      mode: [
+        '模型生成',
+        brief && '研读',
+        service?.kind ?? 'AI App · 手动带回',
+        brief?.partial && '选段',
+        result.unknown && '部分编号无效',
+        brief && profile.style,
+        brief && profile.depth,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    });
+    close(layer);
+    input.onAnswer(id);
+  }
   async function send() {
-    if (active.current || (attach && !brief) || stale || useConnection.getState().service !== service) return;
+    if (
+      !service ||
+      active.current ||
+      (attach && !brief) ||
+      stale ||
+      useConnection.getState().service !== service
+    )
+      return;
     const ctl = new AbortController();
     active.current = ctl;
     sending(true);
@@ -244,38 +306,7 @@ function Preview({ input, service, change }: { input: Ask; service: Connection; 
               ctl.signal,
             );
       ctl.signal.throwIfAborted();
-      if (
-        data().lessons.find((l) => l.id === lesson.id) !== lesson ||
-        useConnection.getState().service !== service
-      )
-        throw Error('课堂或连接已变化，请重新预览。');
-      const checked = verifyRequirements(raw, question, classroomLines(brief?.text ?? ''));
-      const result = readAnswer(checked, brief && pack ? pack.evidence : []);
-      const id = uid();
-      settleQuestion(lesson.id, {
-        id,
-        question,
-        page,
-        time: input.time,
-        parentId: input.parentId ?? null,
-        day: today(),
-        createdAt: new Date().toISOString(),
-        answer: result.answer,
-        refs: result.refs,
-        mode: [
-          '模型生成',
-          brief && '研读',
-          service.kind,
-          brief?.partial && '选段',
-          result.unknown && '部分编号无效',
-          brief && profile.style,
-          brief && profile.depth,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      });
-      close(layer);
-      input.onAnswer(id);
+      saveAnswer(raw);
     } catch (e) {
       if (!ctl.signal.aborted) problem((e as Error).message);
     } finally {
@@ -286,6 +317,17 @@ function Preview({ input, service, change }: { input: Ask; service: Connection; 
     }
   }
   if (stale) return <ErrorLine message="课堂已变化，请关闭后重新预览。" />;
+  if (!service)
+    return (
+      <PhoneAi
+        question={question}
+        brief={brief}
+        attach={attach}
+        toggle={toggle}
+        error={error}
+        save={saveAnswer}
+      />
+    );
   return (
     <div className="stack service-review">
       <div className="between">
@@ -307,11 +349,7 @@ function Preview({ input, service, change }: { input: Ask; service: Connection; 
         checked={attach}
         disabled={busy}
         sub="含页标题、课件文字、校订或导入的转写和讲解要求。"
-        onChange={(v) => {
-          problem('');
-          set(undefined);
-          setAttach(v);
-        }}
+        onChange={toggle}
       />
       {brief ? (
         <Extracts brief={brief} expand />

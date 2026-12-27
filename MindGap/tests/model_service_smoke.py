@@ -8,9 +8,16 @@ from client_smoke import App
 
 bridge = """
 window.posts = [];
+window.handoffs = [];
+window.targets = {ChatGPT:'share',DeepSeek:'paste'};
 window.codexCalls = [];
 window.cancelled = [];
 function receive({id, op, data}, finish) {
+  if(op==='ai.targets')return finish({id,ok:true,data:targets});
+  if(op==='ai.handoff'){
+    handoffs.push(data);
+    return finish({id,ok:!window.noApp, error:'应用状态已变'});
+  }
   if(op==='codex.status')return finish({id,ok:true,data:['test-model']});
   if(op==='codex.ask'){codexCalls.push(data);return finish({id,ok:true,data:'电脑端的讲解。'});}
   if (op==='model.post') {
@@ -38,6 +45,70 @@ window.chrome.webview = {addEventListener(_,fn){this.finish=fn;},
 """
 
 
+def phone_apps(a, field):
+    p = a.page
+    question = '重修时学分怎么算？'
+    field.fill(question)
+    a.tap('问手机 AI')
+    expect(a.b('发给 ChatGPT', a.top)).to_be_enabled(timeout=105000)
+    expect(a.top).to_contain_text('[E1]')
+    a.shot('phone-targets')
+    assert p.evaluate("!handoffs.length && !posts.length")
+    a.tap('发给 ChatGPT', a.top)
+    first = p.evaluate('handoffs[0]')
+    assert first['target'] == 'ChatGPT' and first['action'] == 'share'
+    assert first['text'].startswith(question) and '[E1]' in first['text']
+    expect(a.b('保存到问答', a.top)).to_be_disabled()
+    a.tap('重新选应用', a.top)
+    a.top.locator('.toggle').click()
+    p.evaluate("window.noApp = true")
+    a.tap('复制并打开 DeepSeek', a.top)
+    expect(a.top).to_contain_text('应用状态已变')
+    p.evaluate("window.noApp = false")
+    a.tap('复制并打开 DeepSeek', a.top)
+    assert p.evaluate('handoffs.at(-1)') == {'action':'paste', 'target':'DeepSeek', 'text':question}
+    a.tap('重新选应用', a.top)
+    a.tap('复制提问', a.top)
+    assert p.evaluate('handoffs.at(-1)') == {'action':'copy', 'text':question}
+    a.tap('重新选应用', a.top)
+    a.top.locator('.toggle').click()
+    a.tap('其他应用', a.top)
+    assert p.evaluate("handoffs.at(-1).action === 'chooser' && !posts.length")
+    reply = '同一课程号按规则计数。[E1]'
+    def receive(message):
+        p.evaluate("text => dispatchEvent(new CustomEvent('mg-incoming',{detail:{text}}))", message)
+    receive(reply)
+    expect(a.top).to_contain_text('向课堂提问')
+    a.top.get_by_text('作为本题的 AI 回答', exact=True).click()
+    area = a.top.locator('textarea')
+    expect(area).to_have_value(reply)
+    a.shot('phone-return')
+    receive('另一条消息不得覆盖')
+    expect(a.top).not_to_contain_text('作为本题的 AI 回答')
+    a.close()
+    expect(area).to_have_value(reply)
+    area.fill('https://example.org/share/1')
+    a.tap('保存到问答', a.top)
+    expect(a.top).to_contain_text('这是分享链接')
+    area.fill(reply)
+    a.tap('保存到问答', a.top)
+    expect(a.l('.answer-head')).to_contain_text('AI App · 手动带回')
+    expect(a.l('button.claim-source')).to_have_count(1)
+    a.shot('phone-saved')
+    receive('普通分享')
+    expect(a.top).not_to_contain_text('作为本题的 AI 回答')
+    a.close()
+    a.tap('新提问')
+    p.evaluate('window.targets = {}')
+    field.fill('只发题目')
+    a.tap('问手机 AI')
+    expect(a.b('发给 ChatGPT', a.top)).to_have_count(0)
+    a.top.locator('.toggle').click()
+    a.tap('选择应用', a.top)
+    assert p.evaluate("handoffs.at(-1).text === '只发题目' && !posts.length")
+    a.close()
+
+
 def run(a, mobile):
     p = a.page
     service = 'API / MCP' if mobile else 'Codex / API / MCP'
@@ -52,8 +123,13 @@ def run(a, mobile):
     field = a.l('.chat-input textarea')
     field.fill('只给提示，不要告诉我答案')
     expect(a.b(service)).to_have_count(0)
+    expect(a.b('问手机 AI')).to_have_count(0)
+    if mobile:
+        phone_apps(a, field)
     q = '课程号重复时怎样计数？'
     field.fill(q)
+    if not mobile:
+        expect(a.b('问手机 AI')).to_have_count(0)
     a.tap(service)
     a.tap('DeepSeek', a.top)
     secret = a.top.locator('input[type=password]')
