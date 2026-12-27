@@ -49,7 +49,8 @@ function surroundings(
   });
   let n = 0,
     detail = 0,
-    similar = 0;
+    similar = 0,
+    black = 0;
   const side = [0, 0, 0, 0],
     bright = [0, 0, 0, 0];
   const step = Math.max(2, Math.floor(Math.max(w, h) / 108));
@@ -68,6 +69,7 @@ function surroundings(
       if (which < 0) continue;
       const p = 4 * (y * w + x);
       n++;
+      if (Math.max(data[p], data[p + 1], data[p + 2]) < 24) black++;
       if (Math.max(Math.abs(data[p] - r), Math.abs(data[p + 1] - g), Math.abs(data[p + 2] - b)) < 20)
         similar++;
       side[which]++;
@@ -77,10 +79,23 @@ function surroundings(
   // A single bright object beside a board isn't a white page surrounding it.
   const cover = bright.map((v, i) => v / Math.max(1, side[i])).sort((a, b) => a - b);
   return {
+    black: black / Math.max(1, n),
     paper: (cover[1] + cover[2]) / 2,
     outside: clamp((detail / Math.max(1, n)) * 5),
     echo: clamp((similar * step * step) / (w * h * area)),
   };
+}
+
+// A small bright or dark mark between similar neighbours produces a
+// response in both directions. A broad colour step alone does not.
+function ridge(data: Raster['data'], p: number, stride: number) {
+  let value = 0;
+  for (let i = p; i < p + 3; i++) {
+    const a = data[i] - data[i - stride],
+      b = data[i] - data[i + stride];
+    if (a * b > 0) value = Math.max(value, Math.min(Math.abs(a), Math.abs(b)));
+  }
+  return value;
 }
 
 function upper(histogram: Int32Array, n: number) {
@@ -89,6 +104,67 @@ function upper(histogram: Int32Array, n: number) {
     if (n <= 0) return i;
   }
   return 0;
+}
+
+// Count disjoint long rules, not the thickness of one title band.
+function rules(counts: Uint8Array, span: number) {
+  let n = 0;
+  for (let k = 0; k < counts.length; k++)
+    if (counts[k] >= span * 0.68 && (!k || counts[k - 1] < span * 0.68)) n++;
+  return n;
+}
+
+// A printed dot lattice has regular peaks on *both* axes. Compare each
+// lag with the trough before it, rather than rewarding a smooth plateau.
+function rhythm(values: Uint8Array) {
+  const mean = values.reduce((s, v) => s + v, 0) / values.length;
+  const energy = values.reduce((s, v) => s + (v - mean) ** 2, 0);
+  if (energy < 1) return 0;
+  let low = 1,
+    best = 0;
+  for (let lag = 2; lag <= 13; lag++) {
+    let sum = 0;
+    for (let k = lag; k < values.length; k++) sum += (values[k] - mean) * (values[k - lag] - mean);
+    const corr = sum / energy;
+    if (lag >= 4) best = Math.max(best, corr - low);
+    low = Math.min(low, corr);
+  }
+  return clamp(best);
+}
+
+// A label band is part of the frame but not a grid line. Measure sustained
+// vertical *mass*, not the single tallest column (often a coordinate axis).
+function structure(ink: Uint8Array, rows: Uint8Array, width: number) {
+  let a = 0,
+    b = rows.length;
+  while (a < rows.length * 0.28 && rows[a] > 0.82 * width) a++;
+  while (b > rows.length * 0.72 && rows[b - 1] > 0.82 * width) b--;
+  const cols = new Uint8Array(width);
+  let count = 0,
+    active = 0,
+    segments = 0;
+  for (let j = a; j < b; j++) {
+    count += rows[j];
+    if (rows[j] > 0) active++;
+    for (let i = 0; i < width; i++) {
+      const index = j * width + i;
+      if (!ink[index]) continue;
+      cols[i]++;
+      if (!i || !ink[index - 1]) segments++;
+    }
+  }
+  const strokes = segments / Math.max(active, 1);
+  const repeated = cols.reduce((sum, v) => sum + v * v, 0) / Math.max(1, active * count);
+  const pillars = cols.reduce((sum, v) => sum + clamp((v / (b - a) - 0.44) * 6), 0);
+  const body = rows.subarray(a, b);
+  return {
+    strokes: clamp(strokes / 9),
+    cross: (Math.max(...body) * Math.max(...cols)) / (width * (b - a)),
+    rhythm: rhythm(body) * rhythm(cols) * clamp(strokes / 9),
+    repeat: clamp(strokes / 9) * clamp(repeated),
+    pillars: clamp(pillars / 10),
+    rules: clamp((rules(cols, b - a) + rules(body, width)) / 5),
+  };
 }
 
 // Profile strokes on a common grid after undoing perspective. Distances
@@ -127,12 +203,16 @@ export function boardFeatures(image: Raster, candidate: Candidate) {
   b /= n;
   const rows = new Uint8Array(height),
     cols = new Uint8Array(width);
+  const mask = new Uint8Array(count);
+  const tiles = new Uint16Array(8 * 6);
   const colour = new Int32Array(256),
     strength = new Int32Array(256);
   let ink = 0,
     details = 0,
     soft = 0,
-    transitions = 0;
+    transitions = 0,
+    twoWay = 0,
+    narrow = 0;
   for (let j = 0; j < height; j++) {
     let prev = false;
     for (let i = 0; i < width; i++) {
@@ -142,11 +222,19 @@ export function boardFeatures(image: Raster, candidate: Candidate) {
       strength[Math.max(difference(data, p, p + 4), difference(data, p, p + w * 4))]++;
       const marked = d >= 34;
       if (marked) {
+        mask[j * width + i] = 1;
         rows[j]++;
         cols[i]++;
         ink++;
       } else if (d >= 18) soft++;
-      if (difference(data, p - 4, p + 4) > 32 || difference(data, p - 4 * w, p + 4 * w) > 32) details++;
+      const xEdge = difference(data, p - 4, p + 4) > 32,
+        yEdge = difference(data, p - 4 * w, p + 4 * w) > 32;
+      if (xEdge || yEdge) details++;
+      if (xEdge && yEdge) twoWay++;
+      if (ridge(data, p, 8) > 24 || ridge(data, p, 8 * w) > 24) {
+        narrow++;
+        tiles[Math.floor(i / 14) + 8 * Math.floor(j / 12)]++;
+      }
       if (marked !== prev) transitions++;
       prev = marked;
     }
@@ -172,9 +260,10 @@ export function boardFeatures(image: Raster, candidate: Candidate) {
   const tilt = Math.max(Math.abs(a.y - c.y), Math.abs(d.y - e.y), Math.abs(a.x - e.x), Math.abs(c.x - d.x));
   const occupied = cols.filter((c) => c > 1).length / width;
   const horizontal = Math.max(...rows) / width;
+  const gaps = (spread - active) / height;
   return {
     bands: clamp(bands / 5),
-    gaps: (spread - active) / height,
+    gaps,
     width: occupied,
     vertical: clamp((Math.max(...cols) / height - 0.5) * 3),
     horizontal,
@@ -195,6 +284,20 @@ export function boardFeatures(image: Raster, candidate: Candidate) {
     contrast: candidate.score / Math.sqrt(candidate.area) / 110,
     ...context,
     inset: context.paper * clamp((0.38 - candidate.area) * 6) * clamp(1 - tilt * 15),
+    frameFocus: focusRatio,
+    fineFocus: clamp(upper(strength, count * 0.003) / Math.max(30, upper(colour, count * 0.01))),
+    narrow: clamp((narrow * 20) / count),
+    cells: tiles.filter((c) => c >= 3).length / tiles.length,
+    junctions: twoWay,
+    detailRatio: twoWay / Math.max(details, 1),
+    // Fine strokes produce local ridges. Broad marker strokes can instead
+    // leave sharp edges with well separated lines of writing.
+    inkShape: Math.max(clamp(narrow / Math.max(details, 1)), gaps * focusRatio * strengthRatio),
+    wide: clamp((candidate.ratio - 0.72) / 0.85),
+    tilt: clamp(tilt * 10),
+    ...structure(mask, rows, width),
+    pageTone: context.paper * Math.max(clamp((0.42 - candidate.area) * 5), context.outside),
+    pagePrint: context.outside * clamp(context.paper * 4),
   };
 }
 export type BoardFeatures = ReturnType<typeof boardFeatures>;

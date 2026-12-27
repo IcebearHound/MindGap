@@ -1,0 +1,154 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { strict as assert } from 'node:assert';
+import { guard, decide, enoughDetail, margin, type BoardModel } from '../../studio/src/photo/boardPolicy.ts';
+import type { BoardFeatures } from '../../studio/src/photo/boardFeatures.ts';
+import { model as shipped } from '../../studio/src/photo/boardModel.ts';
+import type { Entry } from './extract.mts';
+import { boost } from './boost.mts';
+
+const [file, ...flags] = process.argv.slice(2);
+const rows: Entry[] = JSON.parse(readFileSync(file, 'utf8'));
+
+// Training must not learn the camera's room texture, lighting, absolute
+// edge strength or board scale as shortcuts for the presence of a lesson.
+const signals: (keyof BoardFeatures)[] = [
+  'bands',
+  'gaps',
+  'pillars',
+  'rules',
+  'pageTone',
+  'repeat',
+  'wide',
+  'strokes',
+  'detail',
+  'frameFocus',
+  'fineFocus',
+  'narrow',
+  'cells',
+  'detailRatio',
+  'inkShape',
+  'inset',
+  'offset',
+  'cross',
+  'rhythm',
+  'pagePrint',
+  'strokeFocus',
+];
+
+function train() {
+  for (const split of ['fit', 'geometry', 'legacy', 'tune', 'probe', 'reference']) {
+    assert.ok(
+      rows.some((r) => r.split === split),
+      'Missing split: ' + split,
+    );
+  }
+  const chosen = rows.filter(
+    (r) => ['fit', 'geometry', 'legacy'].includes(r.split) && guard(r.proposals) === 'eligible',
+  );
+  const data = chosen.map((r) => ({
+    x: r.proposals[0].features,
+    y: r.errors[0] < 0.035,
+    family: r.split === 'legacy' ? 'legacy' : 'camera',
+  }));
+  const groups = data.map(({ y, family }) => family + Number(y));
+  const counts = new Map<string, number>();
+  for (const k of groups) counts.set(k, (counts.get(k) ?? 0) + 1);
+  console.log('Fit:', Object.fromEntries(counts));
+  const examples = data.map(({ x, y, family }, i) => ({
+    x,
+    y,
+    weight: (family === 'legacy' ? 0.15 : 0.35) / counts.get(groups[i])!,
+  }));
+  const model = boost(examples, signals);
+  // Optimise on separate camera seeds; losing content or selecting the
+  // wrong object costs much more than retaining a thin rim on the board.
+  const tune = rows.filter((r) => ['tune', 'probe', 'reference'].includes(r.split));
+  let best = -Infinity;
+  for (let j = 0; j <= 40; j++) {
+    const threshold = j / 8;
+    let value = 0;
+    for (const row of tune) {
+      if (decide(row.proposals, { ...model, threshold }) !== 'found') continue;
+      value +=
+        (row.split === 'reference' ? 0.5 : 1) *
+        (row.errors[0] < 0.015 ? 1 : row.errors[0] < 0.035 ? -1 : -10);
+    }
+    if (value >= best) {
+      best = value;
+      model.threshold = threshold;
+    }
+  }
+  return model;
+}
+
+function report(rows: Entry[], model: BoardModel) {
+  const tests = {
+    geometry: (r: Entry) => r.original,
+    v1: (r: Entry) => r.v1,
+    candidates: (r: Entry) => r.errors[0],
+    guard: (r: Entry) =>
+      guard(r.proposals) === 'eligible' && enoughDetail(r.proposals[0].features) ? r.errors[0] : undefined,
+    beforeFloor: (r: Entry) => {
+      const [a, b] = r.proposals;
+      return guard(r.proposals) === 'eligible' &&
+        margin(a.features, model) >= model.threshold &&
+        (!b || margin(b.features, model) < model.threshold)
+        ? r.errors[0]
+        : undefined;
+    },
+    v2: (r: Entry) => (decide(r.proposals, model) === 'found' ? r.errors[0] : undefined),
+  };
+  for (const split of new Set(rows.map((r) => r.split))) {
+    const pool = rows.filter((r) => r.split === split);
+    console.log(
+      split,
+      'cases, targets; each method: hit, small offset, large offset, false positive, abstain',
+    );
+    for (const [name, test] of Object.entries(tests)) {
+      let hit = 0,
+        rim = 0,
+        bad = 0,
+        fp = 0,
+        skip = 0;
+      for (const r of pool) {
+        const e = test(r);
+        if (e === undefined) skip++;
+        else if (!r.target) fp++;
+        else if (e < 0.015) hit++;
+        else if (e < 0.035) rim++;
+        else bad++;
+      }
+      console.log(name, pool.length, pool.filter((r) => r.target).length, hit, rim, bad, fp, skip);
+    }
+    if (split === 'fit' || split === 'legacy') continue;
+    for (const kind of new Set(pool.map((r) => r.kind))) {
+      const subset = pool.filter((r) => r.kind === kind);
+      const framed = subset.filter((r) => tests.v2(r) !== undefined);
+      const errors = framed.filter((r) => r.errors[0] >= 0.015);
+      console.log(
+        kind,
+        subset.length,
+        framed.length - errors.length,
+        'off:',
+        errors.map((r) => r.seed + ':' + r.errors[0].toFixed(3)).join(' '),
+      );
+    }
+  }
+}
+const model = flags.includes('--evaluate') ? shipped : train();
+console.log('Learned terms', model.terms.length, 'margin threshold', model.threshold);
+report(rows, model);
+if (flags.includes('--write')) {
+  const lines = model.terms.map(([k, t, w]) => "    ['" + k + "', " + t + ', ' + w + '],').join('\n');
+  writeFileSync(
+    new URL('../../studio/src/photo/boardModel.ts', import.meta.url),
+    "// Generated by tools/board/learn.mts from synthetic scenes.\nimport type { BoardModel } from './boardPolicy.ts';\n\n" +
+      'export const model: BoardModel = {\n  bias: ' +
+      model.bias +
+      ',\n  terms: [\n' +
+      lines +
+      '\n  ],\n  threshold: ' +
+      model.threshold +
+      ',\n};\n',
+  );
+} else if (!flags.includes('--evaluate')) assert.deepEqual(model, shipped);

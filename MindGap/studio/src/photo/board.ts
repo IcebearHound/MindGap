@@ -1,10 +1,11 @@
-import { frameCandidates, frameThumbnail, type Raster, type Suggestion } from './autoFrame.ts';
+import { frameThumbnail, type Raster, type Suggestion } from './autoFrame.ts';
+import { boardCandidates } from './boardCandidates.ts';
 import { boardFeatures } from './boardFeatures.ts';
 import { decide } from './boardPolicy.ts';
 import { model } from './boardModel.ts';
 
 export function detectBoard(image: Raster): Suggestion {
-  const candidates = frameCandidates(image).slice(0, 2);
+  const candidates = boardCandidates(image).slice(0, 2);
   const proposals = candidates.map((c) => ({
     score: c.score,
     enclosed: c.enclosed,
