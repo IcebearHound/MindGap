@@ -1,5 +1,5 @@
 import { frameCandidates, type Candidate, type Raster } from './autoFrame.ts';
-import { valid, type Quad, type Point } from './geometry.ts';
+import { pixels, valid, type Quad, type Point } from './geometry.ts';
 
 type Line = {
   slope: number;
@@ -15,7 +15,7 @@ const steps = 40,
 
 // Both families are measured in local coordinates: x along the side,
 // y normal to it. A ridge lies between pixels y-1 and y.
-function ridges({ width: w, height: h, data }: Raster, vertical: boolean) {
+function ridges({ width: w, height: h, data }: Raster, vertical: boolean, weak: boolean) {
   const span = vertical ? h : w,
     depth = vertical ? w : h;
   const jump = vertical ? 4 : 4 * w;
@@ -41,7 +41,8 @@ function ridges({ width: w, height: h, data }: Raster, vertical: boolean) {
     for (let start = 3; start < depth - 2; start += 14) {
       let best = 0;
       for (let y = start; y < Math.min(start + 14, depth - 2); y++) {
-        if (profile[y] < 21 || profile[y] <= profile[y - 1] || profile[y] < profile[y + 1]) continue;
+        if (profile[y] < (weak ? 9 : 21) || profile[y] <= profile[y - 1] || profile[y] < profile[y + 1])
+          continue;
         ridges[x * depth + y] = profile[y];
         if (profile[y] > profile[best]) best = y;
       }
@@ -68,8 +69,8 @@ function ridges({ width: w, height: h, data }: Raster, vertical: boolean) {
   return { span, depth, ridges, peaks: peaks.sort((a, b) => b.votes - a.votes) };
 }
 
-function lines(image: Raster, vertical: boolean) {
-  const { span, depth, ridges: map, peaks } = ridges(image, vertical);
+function lines(image: Raster, vertical: boolean, weak: boolean) {
+  const { span, depth, ridges: map, peaks } = ridges(image, vertical, weak);
   const result: Line[] = [];
   const near = (s: number, m: number) =>
     result.some((l) => Math.abs(l.mid - m) + (Math.abs(l.slope - s) * span) / 4 < 4.5);
@@ -125,7 +126,7 @@ function lines(image: Raster, vertical: boolean) {
       energy[x + 1] = energy[x] + Math.min(110, 1.45 * v);
     }
     result.push({ mid, slope, intercept, support, energy });
-    if (result.length >= maxLines) break;
+    if (result.length >= (weak ? 16 : maxLines)) break;
   }
   return result.sort((a, b) => a.mid - b.mid);
 }
@@ -139,17 +140,21 @@ function intersection(
   return { x, y: horizontal.slope * x + horizontal.intercept };
 }
 
-function support(line: Line, start: number, end: number) {
+function support(line: Line, start: number, end: number, weak = false) {
   const lo = Math.round(start),
     hi = Math.round(end),
     n = hi - lo;
   if (n < 30 || lo < 3 || hi + 3 >= line.support.length) return 0;
   const outer = Math.round(n / 4);
   const endcap = Math.min(18, outer);
+  const total = line.support[hi] - line.support[lo];
+  const ends = Math.min(
+    line.support[lo + endcap] - line.support[lo],
+    line.support[hi] - line.support[hi - endcap],
+  );
   if (
-    line.support[hi] - line.support[lo] < 0.73 * n ||
-    line.support[lo + endcap] - line.support[lo] < endcap * 0.5 ||
-    line.support[hi] - line.support[hi - endcap] < endcap * 0.5 ||
+    total < 0.73 * n ||
+    (ends < endcap * 0.5 && !(weak && total >= 0.84 * n)) ||
     line.support[lo + outer] - line.support[lo] < 0.47 * outer ||
     line.support[hi] - line.support[hi - outer] < 0.47 * outer
   )
@@ -190,11 +195,46 @@ function clipped(image: Raster, q: Point[]) {
   );
 }
 
-function outlines(image: Raster) {
+// In a noisy room a faint edge can spuriously extend into a wall seam.
+// Check for a consistent step (or narrow bezel) across *each quarter* of
+// the finished sides. Averaging signed changes cancels random gradients.
+export function supportedBoundary(image: Raster, points: Quad) {
+  const { width: w, height: h, data } = image;
+  const q = pixels(points, image);
+  return q.every((a, i) => {
+    const b = q[(i + 1) % 4],
+      d = length(a, b),
+      nx = (a.y - b.y) / d,
+      ny = (b.x - a.x) / d;
+    for (let k = 0; k < 4; k++) {
+      const change = [0, 0, 0],
+        ridge = [0, 0, 0];
+      let count = 0;
+      for (let j = 0; j < 16; j++) {
+        const s = 0.035 + (0.93 * (k + (j + 0.5) / 16)) / 4;
+        const x = a.x + (b.x - a.x) * s,
+          y = a.y + (b.y - a.y) * s;
+        if (x < 4 || y < 4 || x >= w - 4 || y >= h - 4) continue;
+        const at = (t: number) => 4 * (Math.floor(x + nx * t) + w * Math.floor(y + ny * t));
+        for (let c = 0; c < 3; c++) {
+          const inside = (data[at(1) + c] + data[at(2) + c] + data[at(3) + c]) / 3;
+          const outside = (data[at(-1) + c] + data[at(-2) + c] + data[at(-3) + c]) / 3;
+          change[c] += inside - outside;
+          ridge[c] += (inside + outside) / 2 - data[at(0) + c];
+        }
+        count++;
+      }
+      if (count < 8 || Math.max(...change.map(Math.abs), ...ridge.map(Math.abs)) < count * 5) return false;
+    }
+    return true;
+  });
+}
+
+function outlines(image: Raster, weak = false) {
   const { width: w, height: h } = image;
-  const horizontal = lines(image, false);
+  const horizontal = lines(image, false, weak);
   if (horizontal.length < 2) return [];
-  const vertical = lines(image, true);
+  const vertical = lines(image, true, weak);
   const proposals: Candidate[] = [];
   for (const t of horizontal)
     for (const b of horizontal) {
@@ -202,16 +242,16 @@ function outlines(image: Raster) {
       for (const l of vertical) {
         const tl = intersection(t, l),
           bl = intersection(b, l);
-        const left = support(l, tl.y, bl.y);
+        const left = support(l, tl.y, bl.y, weak);
         if (!left) continue;
         for (const r of vertical) {
           if (r.mid - l.mid < 32) continue;
           const tr = intersection(t, r),
             br = intersection(b, r);
-          const right = support(r, tr.y, br.y);
+          const right = support(r, tr.y, br.y, weak);
           if (!right) continue;
-          const top = support(t, tl.x, tr.x),
-            bottom = support(b, bl.x, br.x);
+          const top = support(t, tl.x, tr.x, weak),
+            bottom = support(b, bl.x, br.x, weak);
           if (!top || !bottom) continue;
           // If both sides carry on past the apparent corners, this is often
           // a rule inside a table or a slide whose heading would be lost.
@@ -227,7 +267,12 @@ function outlines(image: Raster) {
           const ratio = (length(tl, tr) + length(bl, br)) / (length(tl, bl) + length(tr, br));
           const area = ((br.x - tl.x) * (bl.y - tr.y) - (br.y - tl.y) * (bl.x - tr.x)) / (2 * w * h);
           const energy = (top + right + left + bottom) / 4;
-          if (area < 0.04 || ratio < 0.78 || ratio > 3.2 || energy < 40) continue;
+          if (
+            weak
+              ? area < 0.065 || ratio < 1 || ratio > 4.5 || energy < 14
+              : area < 0.04 || ratio < 0.78 || ratio > 3.2 || energy < 40
+          )
+            continue;
           const q = [tl, tr, br, bl];
           if (clipped(image, q)) continue;
           const points = q.map(({ x, y }) => ({ x: x / w, y: y / h })) as Quad;
@@ -309,7 +354,7 @@ function innerSurface({ width: w, height: h, data }: Raster, candidate: Candidat
   return valid(points, { width: w, height: h }) ? points : candidate.points;
 }
 
-export function boardCandidates(image: Raster, manual = frameCandidates(image)): Candidate[] {
+export function boardCandidates(image: Raster, manual = frameCandidates(image), weak = false): Candidate[] {
   const { width: w, height: h } = image;
   if (
     !Number.isInteger(w) ||
@@ -329,7 +374,7 @@ export function boardCandidates(image: Raster, manual = frameCandidates(image)):
         ),
     )
     .map((c) => ({ ...c }));
-  for (const c of outlines(image)) {
+  for (const c of outlines(image, weak)) {
     if (
       found.some((other) =>
         c.points.every((p, i) => {

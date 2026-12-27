@@ -98,6 +98,45 @@ function ridge(data: Raster['data'], p: number, stride: number) {
   return value;
 }
 
+// Two neighbouring panels can share a very good outer rectangle. An
+// internal divider is a narrow ridge on *both* sides, not merely a change
+// of background colour as in a split-layout slide.
+function divider(data: Raster['data'], positions: Int32Array, width: number, height: number) {
+  for (const vertical of [true, false]) {
+    const span = vertical ? height : width,
+      depth = vertical ? width : height;
+    const along = vertical ? width : 1,
+      across = vertical ? 1 : width;
+    for (let i = Math.ceil(depth * 0.12); i < depth * 0.88; i++) {
+      let misses = 0,
+        touchesEnd = false;
+      for (let j = 0; j < span; j++) {
+        const p = i * across + j * along;
+        let strong = false;
+        for (let offset = -1; offset <= 1 && !strong; offset++) {
+          const k = p + offset * across;
+          const a = positions[k - 3 * across],
+            b = positions[k],
+            c = positions[k + 3 * across];
+          for (let band = 0; band < 3; band++) {
+            const u = data[b + band] - data[a + band],
+              v = data[b + band] - data[c + band];
+            if (u * v > 0 && Math.min(Math.abs(u), Math.abs(v)) > 36) {
+              strong = true;
+              break;
+            }
+          }
+        }
+        if (strong && (j < 2 || j >= span - 2)) touchesEnd = true;
+        if (!strong && ++misses > span * 0.1) break;
+      }
+      // Axes in a plot normally stop short of both ends.
+      if (touchesEnd && misses <= span * 0.1) return true;
+    }
+  }
+  return false;
+}
+
 function upper(histogram: Int32Array, n: number) {
   for (let i = histogram.length - 1; i > 0; i--) {
     n -= histogram[i];
@@ -167,9 +206,59 @@ function structure(ink: Uint8Array, rows: Uint8Array, width: number) {
   };
 }
 
+// Local background from the median luminance in each 14 x 12 tile.
+// Interpolate between tile centres so an illumination ramp is not
+// counted as a run of full-height strokes.
+function background(data: Raster['data'], positions: Int32Array, width: number, height: number) {
+  const cols = 8,
+    rows = 6;
+  const tones = new Float32Array(cols * rows * 3);
+  const xs = width / cols,
+    ys = height / rows;
+  const histogram = new Uint16Array(64);
+  const tone = (p: number) => (data[p] + data[p + 1] * 2 + data[p + 2]) >> 4;
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < cols; x++) {
+      histogram.fill(0);
+      for (let j = 0; j < ys; j++)
+        for (let i = 0; i < xs; i++) histogram[tone(positions[(ys * y + j) * width + xs * x + i])]++;
+      let k = 0,
+        n = 0;
+      while (n + histogram[k] < xs * ys * 0.5) n += histogram[k++];
+      const z = (x + y * cols) * 3;
+      let samples = 0;
+      for (let j = 0; j < ys; j++)
+        for (let i = 0; i < xs; i++) {
+          const p = positions[(ys * y + j) * width + xs * x + i];
+          if (Math.abs(tone(p) - k) > 2) continue;
+          for (let c = 0; c < 3; c++) tones[z + c] += data[p + c];
+          samples++;
+        }
+      for (let c = 0; c < 3; c++) tones[z + c] /= samples;
+    }
+  return (i: number, j: number, p: number) => {
+    const x = clamp((i + 0.5) / xs - 0.5, 0, cols - 1),
+      y = clamp((j + 0.5) / ys - 0.5, 0, rows - 1);
+    const x0 = Math.floor(x),
+      y0 = Math.floor(y);
+    const a = (x0 + y0 * cols) * 3,
+      b = x0 < cols - 1 ? 3 : 0,
+      d = y0 < rows - 1 ? cols * 3 : 0;
+    const u = x - x0,
+      v = y - y0;
+    let delta = 0;
+    for (let c = 0; c < 3; c++) {
+      const top = tones[a + c] * (1 - u) + tones[a + c + b] * u;
+      const bottom = tones[a + c + d] * (1 - u) + tones[a + c + d + b] * u;
+      delta = Math.max(delta, Math.abs(data[p + c] - ((1 - v) * top + v * bottom)));
+    }
+    return delta;
+  };
+}
+
 // Profile strokes on a common grid after undoing perspective. Distances
 // from the dominant surface colour work for both chalk and dark print.
-export function boardFeatures(image: Raster, candidate: Candidate) {
+export function boardFeatures(image: Raster, candidate: Candidate, compensate = false) {
   const { width: w, data } = image;
   const corners = pixels(candidate.points, image);
   const transform = project(corners);
@@ -201,6 +290,7 @@ export function boardFeatures(image: Raster, candidate: Candidate) {
   r /= n;
   g /= n;
   b /= n;
+  const local = compensate ? background(data, positions, width, height) : undefined;
   const rows = new Uint8Array(height),
     cols = new Uint8Array(width);
   const mask = new Uint8Array(count);
@@ -220,7 +310,7 @@ export function boardFeatures(image: Raster, candidate: Candidate) {
       const d = Math.max(Math.abs(data[p] - r), Math.abs(data[p + 1] - g), Math.abs(data[p + 2] - b));
       colour[Math.floor(d)]++;
       strength[Math.max(difference(data, p, p + 4), difference(data, p, p + w * 4))]++;
-      const marked = d >= 34;
+      const marked = d >= 34 && (!local || local(i, j, p) >= 34);
       if (marked) {
         mask[j * width + i] = 1;
         rows[j]++;
@@ -263,6 +353,7 @@ export function boardFeatures(image: Raster, candidate: Candidate) {
   const gaps = (spread - active) / height;
   return {
     bands: clamp(bands / 5),
+    divider: Number(compensate && divider(data, positions, width, height)),
     gaps,
     width: occupied,
     vertical: clamp((Math.max(...cols) / height - 0.5) * 3),
