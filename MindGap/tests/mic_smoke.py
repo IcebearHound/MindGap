@@ -108,29 +108,110 @@ def exercise(browser, args):
         !!t.vault.getLesson('clear').audio""")
     print("PASS fake input: silence, guide, note, page, signal, pause, ignore, saved once", flush=True)
 
-    # Fail only the second recorded chunk. Keep the real first chunk, metadata
-    # and final save path; a successful replay must not mask the write failure.
+    # Fail only the second key, keeping real IndexedDB for the other writes.
+    # Compare final bytes with the synthetic pieces in their original order.
     p.evaluate("""() => {
+        const start = MediaRecorder.prototype.start;
+        MediaRecorder.prototype.start = function(...args) {
+            t.recorder = this;
+            return start.apply(this, args);
+        };
         const put = IDBObjectStore.prototype.put;
         IDBObjectStore.prototype.put = function(value, key) {
-            if (this.name === 'take' && key[1] === 1) {
-                IDBObjectStore.prototype.put = put;
-                throw new DOMException('Synthetic chunk failure', 'QuotaExceededError');
+            if (this.name === 'take' && t.pieces) {
+                t.pieces[key[1]] ??= value;
+                if (key[1] === 1 && t.failures > 0) {
+                    t.failures--;
+                    throw new DOMException('Synthetic chunk failure', 'QuotaExceededError');
+                }
             }
             return put.call(this, value, key);
         };
+        t.verify = async id => {
+            const lesson = t.vault.getLesson(id);
+            const expected = new Uint8Array(await new Blob(t.pieces).arrayBuffer());
+            const file = await t.vault.readFile(lesson.audio);
+            const actual = new Uint8Array(await file.arrayBuffer());
+            t.pieces = null;
+            return t.events.filter(key => key === id).length === 1 && lesson.notes.length === 1 &&
+                !t.vault.data().pending && actual.length === expected.length &&
+                actual.every((v,i) => v === expected[i]);
+        };
     }""")
-    start("partial")
-    tap("没跟上")
-    expect(p.locator(".toast")).to_contain_text("录音暂存失败", timeout=9500)
+
+    def failed(key, n):
+        p.evaluate("n => { t.pieces = []; t.failures = n; }", n)
+        start(key)
+        tap("没跟上")
+        expect(p.locator(".on-air .error-line")).to_contain_text("录音暂存失败", timeout=10000)
+        expect(p.locator(".record-clock")).to_contain_text("已暂停")
+        expect(p.get_by_role("button", name="继续录音")).to_have_count(0)
+        p.evaluate("t.media.toggleRecording()")
+        assert p.evaluate("t.media.player().recording === 'paused'")
+
+    def verified(key):
+        p.wait_for_function("key => t.events.includes(key)", arg=key)
+        assert p.evaluate("key => t.verify(key)", key), key
+
+    failed("retry", 2)
+    frozen = p.evaluate("t.media.player().time")
+    expect(p.locator(".toast")).to_have_count(0, timeout=8500)
+    expect(p.locator(".on-air .error-line")).to_contain_text("关闭或刷新")
+    p.set_viewport_size({"width": 360, "height": 800})
+    shot("retry")
+    tap("重试暂存")
+    expect(p.locator(".toast-error")).to_contain_text("还有录音片段未写入")
+    assert abs(p.evaluate("t.media.player().time") - frozen) < 0.002
+    tap("重试暂存")
     expect(p.locator(".record-clock")).to_contain_text("已暂停")
+    expect(p.locator(".on-air .error-line")).to_have_count(0)
+    tap("继续录音")
+    p.wait_for_function("time => t.media.player().time > time+1", arg=frozen)
     tap("结束录音")
-    expect(p.locator(".toast-error")).to_contain_text("部分片段写入失败", timeout=15000)
-    expect(p.locator(".toast")).not_to_contain_text("本机转写")
-    assert p.evaluate("""t.events.join() === 'clear' && !!t.vault.getLesson('partial').audio &&
-        t.vault.getLesson('partial').notes.length === 1 && !t.vault.data().pending""")
-    shot("partial")
-    print("PASS failed second chunk: retained note, partial audio, no success event", flush=True)
+    verified("retry")
+    print("PASS persistent notice, frozen clock, second retry, explicit resume, exact bytes", flush=True)
+    p.set_viewport_size({"width": 1280, "height": 800})
+
+    failed("finish", 1)
+    tap("结束录音")
+    verified("finish")
+    print("PASS failed second piece rescued on stop, exact bytes", flush=True)
+
+    failed("persistent", 99)
+    tap("结束录音")
+    dialog = p.locator("dialog[open]")
+    expect(dialog).to_contain_text("还有录音片段未写入")
+    tap("尝试恢复")
+    p.wait_for_function("t.failures <= 96")
+    expect(dialog).to_have_count(1)
+    assert p.evaluate("""async () => !t.events.includes('persistent') &&
+        !t.vault.getLesson('persistent').audio && t.vault.data().pending.lesson === 'persistent' &&
+        (await t.vault.readChunks(t.vault.data().pending.id)).length >= 1""")
+    shot("recover")
+    p.evaluate("t.failures = 0")
+    tap("尝试恢复")
+    verified("persistent")
+    print("PASS durable pieces and notes retained, no false success, recovery exact bytes", flush=True)
+
+    # An abnormally large failed event exceeds the emergency buffer. Keep
+    # the usable recording, but never present it as a complete success.
+    p.evaluate("() => { t.pieces = []; t.failures = 1; }")
+    start("gap")
+    tap("没跟上")
+    p.wait_for_function("t.pieces.length === 1")
+    p.evaluate("""() => {
+        const data = new Blob([new Uint8Array(8*1024*1024+1)]);
+        t.recorder.dispatchEvent(new BlobEvent('dataavailable', {data}));
+    }""")
+    expect(p.locator(".on-air .error-line")).to_contain_text("部分声音已无法暂存")
+    expect(p.get_by_role("button", name="继续录音")).to_have_count(0)
+    tap("结束录音")
+    expect(p.locator(".playback .error-line")).to_contain_text("部分声音缺失", timeout=15000)
+    assert p.evaluate("""!t.events.includes('gap') && t.vault.getLesson('gap').notes.length === 1 &&
+        t.vault.getLesson('gap').files.some(f => f.name.includes('恢复片段'))""")
+    p.evaluate("t.pieces = null")
+    shot("gap")
+    print("PASS oversized failed event: retained usable pieces, persistent gap warning", flush=True)
 
     # Monitoring is optional. The fake microphone and real MediaRecorder must
     # still work, without a missing-level warning or a previous take's error.
@@ -143,8 +224,27 @@ def exercise(browser, args):
     expect(p.locator(".record-clock")).to_contain_text("录音中")
     tap("结束录音")
     expect(p.locator(".toast")).to_contain_text("本机转写", timeout=15000)
-    assert p.evaluate("t.events.join() === 'clear,unmetered' && !!t.vault.getLesson('unmetered').audio")
+    assert p.evaluate("t.events.at(-1) === 'unmetered' && !!t.vault.getLesson('unmetered').audio")
     print("PASS missing analyser: no alert, recording saved, error state reset", flush=True)
+
+    # Force a real browser reload despite the guard. Only durable pieces
+    # survive; the app must disclose the possible gap after automatic recovery.
+    failed("interrupted", 99)
+    confirms = []
+
+    def leave(d):
+        confirms.append(d.type)
+        d.accept()
+
+    p.once("dialog", leave)
+    p.add_init_script("window.savedEvents = 0; addEventListener('mg-saved', () => savedEvents++);")
+    p.reload(wait_until="domcontentloaded")
+    assert confirms == ["beforeunload"], confirms
+    expect(p.locator(".playback .error-line")).to_contain_text("可能缺失", timeout=20000)
+    expect(p.locator(".page-notes")).to_contain_text("没跟上")
+    assert p.evaluate("savedEvents === 0")
+    shot("interrupted")
+    print("PASS real reload warning, recovered durable pieces + note, no false success", flush=True)
     p.context.close()
 
 

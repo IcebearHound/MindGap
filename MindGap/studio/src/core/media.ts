@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { micChunks } from './micChunks.ts';
 import { androidLevel, micWatch, webLevel, type MicLevel } from './micLevel.ts';
 import { recordingSource } from './recordingSource.ts';
 import {
@@ -29,6 +30,7 @@ type Player = {
   rate: number;
   level: number;
   quiet: boolean;
+  writeIssue?: 'retry' | 'retrying' | 'lost';
   recording: 'off' | 'starting' | 'live' | 'paused' | 'saving' | 'recover';
   failure: string;
 };
@@ -49,6 +51,7 @@ export const player = () => usePlayer.getState();
 const set = usePlayer.setState;
 const sound = new Audio();
 sound.preload = 'metadata';
+let recoveredAudio: { id: string; warning: string } | undefined;
 let playToken = 0,
   objectURL = '',
   loopStart = 0,
@@ -80,7 +83,8 @@ export async function loadTrack(l: Lesson, page = l.page, time = l.pos) {
   if (isBusy()) return;
   clearPlayer();
   const token = playToken;
-  set({ id: l.id, time, page, rate: data().prefs.speed, failure: '' });
+  const warning = recoveredAudio && recoveredAudio.id === l.audio ? recoveredAudio.warning : '';
+  set({ id: l.id, time, page, rate: data().prefs.speed, failure: warning });
   if (!l.audio) return;
   let blob: Blob;
   try {
@@ -321,9 +325,8 @@ let rec: MediaRecorder | undefined,
   pausedFor = 0,
   context: AudioContext | undefined,
   analyser: AnalyserNode | undefined;
-let writingChunks = Promise.resolve(),
-  chunkError = false,
-  polling = false;
+let chunks: ReturnType<typeof micChunks> | undefined;
+let polling = false;
 let savedPending: { take: Take; id: string } | undefined;
 let mic = micWatch();
 function meter(reading?: MicLevel) {
@@ -405,25 +408,57 @@ function pauseCapture(input: MediaRecorder) {
   pauseAt = performance.now();
   set({ recording: 'paused', time: webNow(), ...meter() });
 }
+function protectPieces(e: BeforeUnloadEvent) {
+  if (!chunks?.blocked) return;
+  e.preventDefault();
+  e.returnValue = true;
+}
+function clearPieces() {
+  window.removeEventListener('beforeunload', protectPieces);
+  chunks = undefined;
+}
+const retryNotice =
+  '录音暂存失败。关闭或刷新会丢失未写入的片段。请检查存储空间后点「重试暂存」，结束录音时也会重试。';
+const lostNotice = '部分声音已无法暂存，笔记时间可能与录音错位。请勿关闭或刷新，点「结束录音」保存其余片段。';
+async function retryPieces() {
+  const queue = chunks;
+  if (!queue) return;
+  try {
+    await queue.retry();
+  } catch {
+    throw Error('还有录音片段未写入。请勿关闭或刷新，释放存储空间后再重试。');
+  }
+  if (queue === chunks && !queue.blocked) window.removeEventListener('beforeunload', protectPieces);
+}
+export async function retryCapture() {
+  if (player().recording !== 'paused' || player().writeIssue !== 'retry') return;
+  set({ writeIssue: 'retrying' });
+  try {
+    await retryPieces();
+    if (player().recording !== 'paused' || chunks?.blocked) return;
+    set({ writeIssue: undefined, failure: '' });
+    toast('已补存录音片段，录音仍暂停。');
+  } catch (error) {
+    if (player().writeIssue === 'retrying') set({ writeIssue: 'retry' });
+    throw error;
+  }
+}
 function webCapture(take: Take) {
   const audio = stream!;
   const captured = new MediaRecorder(audio, { mimeType: take.mime, audioBitsPerSecond: 64000 });
-  let seq = 0;
-  writingChunks = Promise.resolve();
-  chunkError = false;
-  captured.ondataavailable = (e) => {
-    if (!e.data.size) return;
-    const i = seq++;
-    writingChunks = writingChunks
-      .then(async () => {
-        await writeChunk(take.id, i, e.data);
-      })
-      .catch(() => {
-        chunkError = true;
-        if (captured.state === 'recording') pauseCapture(captured);
-        toast('录音暂存失败，请立即结束并检查磁盘空间。', 'error');
-      });
-  };
+  const queue = micChunks(
+    (index, blob) => writeChunk(take.id, index, blob),
+    (lost) => {
+      if (queue !== chunks) return;
+      window.addEventListener('beforeunload', protectPieces);
+      if (captured.state === 'recording') pauseCapture(captured);
+      if (captured.state !== 'paused') return;
+      set({ writeIssue: lost ? 'lost' : 'retry', failure: lost ? lostNotice : retryNotice });
+      toast('录音暂存失败，已暂停。请在录音条查看。', 'error');
+    },
+  );
+  chunks = queue;
+  captured.ondataavailable = (e) => queue.append(e.data);
   captured.onerror = () => {
     releaseMic();
     endPolling();
@@ -495,6 +530,7 @@ export async function startTake(id: string) {
     startPolling();
   } catch (e) {
     releaseMic();
+    clearPieces();
     set({ recording: 'off' });
     if (data().pending?.id === take.id)
       update((w) => {
@@ -507,7 +543,7 @@ export async function startTake(id: string) {
 }
 export async function toggleRecording() {
   const active = player().recording;
-  if (!['live', 'paused'].includes(active)) return;
+  if (!['live', 'paused'].includes(active) || player().writeIssue || chunks?.blocked) return;
   if (isAndroid) {
     const snap = await status('toggle');
     set({ recording: snap.paused ? 'paused' : 'live', time: (snap.elapsed || 0) / 1000, ...meter() });
@@ -528,7 +564,7 @@ async function takeFile(take: Take) {
     if (!r.ok) throw Error('这次录音没有完整结束，未找到可恢复的音频。');
     return r.blob();
   }
-  await writingChunks;
+  await retryPieces();
   return new Blob(await readChunks(take.id), { type: take.mime });
 }
 async function cleanup(take: Take) {
@@ -540,7 +576,7 @@ export async function finishTake(alreadyStopped = false) {
   if (!take || player().recording === 'saving') return;
   endPolling();
   const elapsed = player().time;
-  set({ recording: 'saving', level: 0 });
+  set({ recording: 'saving', level: 0, writeIssue: undefined, failure: '' });
   try {
     if (!alreadyStopped) {
       if (isAndroid) {
@@ -565,9 +601,19 @@ export async function finishTake(alreadyStopped = false) {
     } catch {
       wave = { duration: Math.max(elapsed, take.elapsed, 0.2), peaks: [] };
     }
+    // After a reload only the durable pieces remain. The browser cannot
+    // tell us whether the interrupted recorder had emitted its entire tail.
+    const warning =
+      take.platform !== 'web'
+        ? ''
+        : chunks?.lost
+          ? '部分声音缺失，已保存可用片段。请回听并核对笔记时间。'
+          : !chunks
+            ? '已恢复暂存的录音。中断前未写入的声音可能缺失，请回听核对。'
+            : '';
     const desc = newAttachment(
       file,
-      '课堂录音 · ' + getLesson(take.lesson).date + '.' + take.format,
+      (warning ? '课堂录音（恢复片段） · ' : '课堂录音 · ') + getLesson(take.lesson).date + '.' + take.format,
       'audio',
     );
     update(
@@ -588,6 +634,7 @@ export async function finishTake(alreadyStopped = false) {
       },
       new Map([[desc.id, file]]),
     );
+    if (warning) recoveredAudio = { id: desc.id, warning };
     savedPending = { take, id: desc.id };
     await flush();
     await afterSaved(take);
@@ -597,11 +644,13 @@ export async function finishTake(alreadyStopped = false) {
   }
 }
 async function afterSaved(take: Take) {
+  const warning = recoveredAudio && recoveredAudio.id === savedPending?.id ? recoveredAudio.warning : '';
   savedPending = undefined;
   await cleanup(take).catch(() => {});
+  clearPieces();
   set({ recording: 'off', failure: '', time: 0, page: 0 });
   await loadTrack(getLesson(take.lesson));
-  if (chunkError) toast('部分片段写入失败，请回听检查。', 'error');
+  if (warning) toast(warning, 'error');
   else window.dispatchEvent(new CustomEvent('mg-saved', { detail: take.lesson }));
 }
 export async function recover() {
@@ -613,6 +662,9 @@ export async function recover() {
   }
   const take = data().pending;
   if (!take) return;
+  // Keep the existing recovery dialog on repeated failures, instead of
+  // switching back to "saving" and stacking another dialog on top of it.
+  if (chunks?.blocked) await retryPieces();
   if (isAndroid) {
     const s = await status();
     if (s.running && s.id === take.id) {
@@ -650,6 +702,7 @@ export async function discardTake() {
   });
   await flush();
   await cleanup(take).catch(() => {});
-  set({ recording: 'off', failure: '' });
+  clearPieces();
+  set({ recording: 'off', writeIssue: undefined, failure: '' });
   if (player().id === take.lesson) await loadTrack(getLesson(take.lesson));
 }

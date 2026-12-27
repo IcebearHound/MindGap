@@ -57,6 +57,7 @@ import {
   loadTrack,
   playbackRates,
   toggleRecording,
+  retryCapture,
   ignoreQuietMic,
   finishTake,
   isBusy,
@@ -450,7 +451,7 @@ function MicCheck() {
   );
 }
 export function Playback({ l, page }: { l: Lesson; page: number }) {
-  const { recording, level, quiet, time, rate, playing, ready, failure, loop } = usePlayer();
+  const { recording, level, quiet, writeIssue, time, rate, playing, ready, failure, loop } = usePlayer();
   const on = recording !== 'off';
   const live = recording === 'live',
     paused = recording === 'paused';
@@ -484,20 +485,36 @@ export function Playback({ l, page }: { l: Lesson; page: number }) {
                       : '待恢复'}
             </span>
           </div>
-          <div className="vu" aria-label="麦克风电平">
-            {Array.from({ length: 18 }, (_, i) => (
-              <i key={i} style={{ opacity: live && level * 55 > i ? 1 : 0.19 }} />
-            ))}
-          </div>
+          {!writeIssue && (
+            <div className="vu" aria-label="麦克风电平">
+              {Array.from({ length: 18 }, (_, i) => (
+                <i key={i} style={{ opacity: live && level * 55 > i ? 1 : 0.19 }} />
+              ))}
+            </div>
+          )}
           <div className="grow" />
           {live || paused ? (
             <>
-              <IconBtn
-                label={live ? '暂停录音' : '继续录音'}
-                icon={live ? Pause : Play}
-                onClick={() => work(toggleRecording)}
-              />
-              <Btn tone="warning" small icon={Square} onClick={() => work(() => finishTake())}>
+              {!writeIssue ? (
+                <IconBtn
+                  label={live ? '暂停录音' : '继续录音'}
+                  icon={live ? Pause : Play}
+                  onClick={() => work(toggleRecording)}
+                />
+              ) : (
+                writeIssue !== 'lost' && (
+                  <Btn tone="soft" small spin={writeIssue === 'retrying'} onClick={() => work(retryCapture)}>
+                    重试暂存
+                  </Btn>
+                )
+              )}
+              <Btn
+                tone="warning"
+                small
+                icon={writeIssue ? undefined : Square}
+                disabled={writeIssue === 'retrying'}
+                onClick={() => work(() => finishTake())}
+              >
                 结束录音
               </Btn>
             </>
