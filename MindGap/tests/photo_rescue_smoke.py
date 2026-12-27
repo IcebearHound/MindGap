@@ -71,6 +71,7 @@ def exercise(a, b):
     camera = pick(b, "拍照传送")
     a.click("断开")
     b.p.wait_for_function("test.state().stage !== 'ready'")
+    assert b.p.evaluate("test.state().stage === 'idle' && !test.state().pairId && !test.state().status")
     camera.set_files(b.picture_file)
     expect(b.dlg).to_contain_text("原图已暂存")
     expect(b.dlg.locator("img")).to_have_count(0)

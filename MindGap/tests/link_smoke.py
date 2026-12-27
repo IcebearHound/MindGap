@@ -267,6 +267,9 @@ def direct(a,b,folder,manual):
     print('PASS two-way sync, peer review + reply, duplicate photos verified',flush=True)
     b.click('断开',b.dlg)
     expect(a.dlg).to_contain_text('生成接力码' if a.opt.case=='bridge' else '发起配对',timeout=50000)
+    if a.opt.case != 'bridge':
+        expect(a.dlg.locator('.error-line')).to_have_count(0)
+        expect(a.dlg).not_to_contain_text('数据通道出错')
     print('PASS single-lesson merge, photo persisted, orderly disconnect',flush=True)
 
 question = '平均速度和平均速率怎么区分？'

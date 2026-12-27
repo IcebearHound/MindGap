@@ -106,6 +106,8 @@ def check(browser, width, height, args):
         ("声音和字幕越到后面越不齐，怎么办？", "错开"),
         ("课件里只有图片，能用来提问吗？", "识别本页文字"),
         ("需要另装大模型吗？", "本次改用关键词"),
+        ("拍完照片，回来发现断线了怎么办？", "回复当前邀请"),
+        ("发板书前，怎么去掉旁边的同学？", "对照原图"),
         ("手机没装模型，能请电脑一起看题吗？", "请对方看题"),
         ("只想练自己的题，怎么选？", "我的卡"),
         ("Windows 上怎么让模型对照不同页？", "这次跨页研读"),
@@ -116,6 +118,15 @@ def check(browser, width, height, args):
         section = p.locator("details").filter(has=p.get_by_text(title, exact=True))
         section.locator("summary").click()
         expect(section.locator("p").first).to_contain_text(term)
+        if term == "回复当前邀请":
+            expect(section).to_contain_text("另存板面")
+            expect(section).to_contain_text("另存原图")
+        elif term == "对照原图":
+            expect(section).to_contain_text("确认回传板面")
+            expect(section).to_contain_text("不会改发原图")
+        elif term == "请对方看题":
+            expect(section).to_contain_text("允许对方用 Codex 起草")
+            expect(section).to_contain_text("确认发给 Codex 起草")
         if term in ("请对方看题", "这次跨页研读") and width in (390, 1366):
             section.evaluate("e=>e.scrollIntoView({block:'center'})")
             pic("partner" if term == "请对方看题" else "study")

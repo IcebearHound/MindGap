@@ -286,6 +286,7 @@ def exercise(a, b, raw):
     a.click("断开")
     a.click("断开")
     held(b, copy)
+    assert b.p.evaluate("test.state().stage === 'error' && !test.state().pairId")
     reconnect(a, b)
     b.click("发普通照片")
     expect(b.dlg).to_contain_text("连接已改变")
@@ -313,6 +314,15 @@ def exercise(a, b, raw):
         assert Image.open(BytesIO(full)).size == (1920, 1200)
         assert b"Exif" not in full and b"SYNTHETIC-CAMERA" not in full
     print("PASS default ordinary album and invited camera still send full pictures in one step", flush=True)
+    received = a.p.evaluate("test.state().inbox.length")
+    assert received > 0
+    b.click("断开")
+    a.p.wait_for_function("test.state().stage !== 'ready'")
+    for d in (a, b):
+        assert d.p.evaluate("test.state().stage === 'idle' && !test.state().pairId && !test.state().status")
+        expect(d.dlg.locator(".error-line")).to_have_count(0)
+    assert a.p.evaluate("test.state().inbox.length") == received
+    print("PASS intentional disconnect returns both peers to idle and keeps the received pictures", flush=True)
     assert not (a.errors or b.errors), (a.errors, b.errors)
 
 

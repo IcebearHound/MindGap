@@ -4,6 +4,7 @@ import { family, fromLocal, pack, remote, round, unpack, type Signal } from './s
 
 type Status = (s: string) => void;
 const seen = new Map<string, number>();
+export const wifiPeerClosed = '另一台设备已关闭连接。';
 const cancelled = () => new DOMException('已取消 Wi-Fi 配对。', 'AbortError');
 const timeout = () => Error('Wi-Fi 配对超时，请确认两台设备在同一局域网并重新配对。');
 const unreachable = () =>
@@ -108,7 +109,7 @@ function session(signal: AbortSignal, status: Status, until: number) {
   };
   signal.addEventListener('abort', abort, { once: true });
   dc.onerror = () => stop(Error('Wi-Fi 数据通道出错，请重新配对。'));
-  dc.onclose = () => stop(Error('另一台设备已关闭连接。'));
+  dc.onclose = () => stop(Error(wifiPeerClosed));
   dc.onopen = () => {
     if (issue) return;
     if (peer.sctp && peer.sctp.maxMessageSize < 16384) {

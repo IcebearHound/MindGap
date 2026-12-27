@@ -20,7 +20,7 @@ import { pack, snapshot } from '../core/handoff.ts';
 import { platform } from '../core/native.ts';
 import { toast, ui } from '../core/navigation.ts';
 import { clock, sizeOf } from '../core/time.ts';
-import { createOffer, joinOffer } from './wifi/index.ts';
+import { createOffer, joinOffer, wifiPeerClosed } from './wifi/index.ts';
 import { bridgePin, bridgePrefix, newCode, room } from './room.ts';
 import { bridgeURL } from '../network/api.ts';
 import { connectBridge } from './bridge/index.ts';
@@ -299,14 +299,21 @@ export function disconnect(message = '') {
   const prev = currentOp;
   currentOp = undefined;
   clearTimeout(deadline);
-  prev?.abort();
+  const { mode, stage } = state();
+  // A quiet Wi-Fi disconnect must close the data channel before aborting ICE.
+  // Aborting first reports an SCTP error to the other device. Never drain a
+  // transfer the user just cancelled, or an unconfirmed or failed connection.
+  const orderly =
+    !message && stage === 'ready' && (mode === 'wifi' || mode === 'offline') && !transferPending();
+  if (!orderly) prev?.abort();
   client?.close();
   client = undefined;
   endPair?.();
   endPair = undefined;
+  if (orderly) prev?.abort();
   confirmCode = undefined;
   acceptManual = undefined;
-  const { inbox: received, mode, photoDraft } = state();
+  const { inbox: received, photoDraft } = state();
   const inbox = received.filter((item) => !item.offer.markFor && !partnerKind(item.offer));
   set(
     {
@@ -591,6 +598,11 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
     closed(reason) {
       if (op !== currentOp) return;
       const online = state().stage === 'ready';
+      if (online && reason === wifiPeerClosed && !transferPending()) {
+        disconnect();
+        toast(reason, 'info');
+        return;
+      }
       disconnect(reason);
       if (online) notify((reason || '连接已结束。') + '临时看题已结束，普通收件仍保留。');
     },
