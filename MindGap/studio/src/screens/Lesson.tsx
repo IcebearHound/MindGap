@@ -68,6 +68,7 @@ import { NoteItem, allNotes, noteEditor, photoNote, exportNotes, type NoteLandin
 import { resolveCitation } from '../ui/citation.ts';
 import { ask, askHint, supplement, showTurn, Composer, QuestionReturn } from '../ui/Chat.tsx';
 import { Slide, editSlide, pagePicker } from '../ui/Slides.tsx';
+import { slideSwipe } from '../ui/slideSwipe.ts';
 import { CaptureBar, Playback, Transcript, setAnchor, proofread } from '../ui/Tape.tsx';
 import { manageLesson, attach, confirmRecord, filesFor, startASR } from '../ui/Resources.tsx';
 import { planPage } from './Planner.tsx';
@@ -625,6 +626,20 @@ function LessonRoom({ id }: { id: string }) {
       if (study || focus) setReadingPanel(false);
     }
   }, [i, study, tab, hidden, focus, compact]);
+  // Reset any pending gesture if playback turns the page first. A swipe
+  // during recording must never silently add a visit to the saved timeline.
+  useLayoutEffect(() => {
+    if (!compact || study || busy || l.slides.length < 2 || !stage.current || !body.current) return;
+    return slideSwipe(stage.current, body.current, (step) => {
+      const next = i + step;
+      const p = player();
+      if (p.id !== id || p.page !== i || isBusy() || ui().layers.length) return false;
+      if (next < 0 || next >= l.slides.length) return false;
+      setReadingPanel(false);
+      goPage(next);
+      return true;
+    });
+  }, [id, compact, study, busy, i, l.slides.length, plain]);
   useEffect(() => {
     const scroll = body.current;
     if (!compact || !scroll) return;

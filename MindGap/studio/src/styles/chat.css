@@ -411,7 +411,7 @@
   .chat-input textarea {
     display: block;
     min-height: 54px;
-    height: 4.8em;
+    height: calc(4.8em + 2px);
     resize: none;
     line-height: 1.6;
     font-size: max(16px, 1rem);
@@ -455,6 +455,8 @@
   .compact .composer .chat-input {
     padding: 7px 10px;
   }
+}
+@container classroom (max-height: 235px) {
   .compact .chat-input textarea {
     height: 3.2em;
   }

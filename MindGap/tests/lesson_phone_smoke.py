@@ -57,6 +57,9 @@ def phone(a):
         expect(field).to_be_focused()
         expect(a.l('.chat-input')).to_be_in_viewport(ratio=.99)
         expect(field).to_have_value(draft)
+        if width == 390:
+            assert field.evaluate("""e => e.clientHeight >= 3 * parseFloat(getComputedStyle(e).lineHeight) - 1
+                && e.scrollHeight <= e.clientHeight + 1"""), 'the last line of the preset must be readable'
         a.shot('phone-input-' + str(width))
     a.b('发送问题').tap()
     expect(a.l('.thread .answer-head')).to_contain_text('条件复算')
