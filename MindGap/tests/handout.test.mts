@@ -4,11 +4,13 @@ import {
   blank,
   newLesson,
   parsePackage,
+  readerNotice,
   storedWorkspace,
   type Lesson,
   type Note,
   type Attachment,
 } from '../studio/src/core/model.ts';
+import { pack, snapshot, unpack } from '../studio/src/core/handoff.ts';
 import { frame } from '../studio/src/photo/geometry.ts';
 import { plan, limit, stamp, nameOf, type Choices } from '../studio/src/handout/plan.ts';
 import { wave, append, hz } from '../studio/src/handout/pcm.ts';
@@ -72,6 +74,8 @@ test('board views survive a learning package; a shared original cannot replace a
   lesson.notes[2].board = points;
   lesson.notes.push({ ...lesson.notes[2], id: 'uncropped', board: false });
   const packed = storedWorkspace({ ...blank(), active: lesson.id, lessons: [lesson] });
+  assert.equal(packed.version, 4);
+  assert.match(readerNotice(packed.lessons), /完整原图.*0\.10\.0/);
   const copy = parsePackage(JSON.parse(JSON.stringify(packed))).lessons[0];
   assert.deepEqual(copy.notes[2].board, points);
   assert.equal(copy.notes[5].board, false);
@@ -82,6 +86,35 @@ test('board views survive a learning package; a shared original cannot replace a
   const invalid = structuredClone(packed);
   invalid.lessons[0].notes[2].board = frame(-0.03);
   assert.throws(() => parsePackage(invalid), /不兼容/);
+  invalid.lessons[0].notes[2].board = [points[0], points[2], points[1], points[3]];
+  assert.throws(() => parsePackage(invalid), /不兼容/);
+  invalid.lessons[0].notes[2].board = points;
+  invalid.lessons[0].notes[2].type = 'note';
+  assert.throws(() => parsePackage(invalid), /板面选区/);
+});
+
+test('only reversible photo packages require the board-aware reader', async () => {
+  const lesson = sample();
+  lesson.notes[2].board = false;
+  const older = newLesson('old', 'old', [], 'iris', day);
+  const w = { ...blank(), active: lesson.id, lessons: [lesson, older] };
+  assert.equal(storedWorkspace(w).version, 2);
+  assert.equal(readerNotice(w.lessons), '');
+  lesson.notes[2].board = frame(0.125);
+  assert.equal(storedWorkspace(snapshot(w, older.id)).version, 2);
+  const packed = await pack(
+    snapshot(w, lesson.id),
+    async () => new Blob([new Uint8Array(3200)]),
+    '',
+    () => {},
+    undefined,
+    'lesson',
+  );
+  const restored = await unpack(new File([packed], 'board.mgpack'), '', () => {});
+  assert.equal(restored.incoming.version, 2);
+  assert.equal(storedWorkspace(restored.incoming).version, 4);
+  assert.deepEqual(restored.incoming.lessons[0].notes[2].board, lesson.notes[2].board);
+  assert.equal(restored.incoming.lessons[0].files.filter((f) => f.kind === 'photo').length, 1);
 });
 
 function correct(l: Lesson, old: Note, id: string, text: string) {

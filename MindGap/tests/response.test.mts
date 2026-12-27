@@ -221,7 +221,7 @@ test('长段末尾、断行处生僻字、标题也能找到；两人同时说�
   assert.equal(sourceLines(l, undefined, '不一定').refs.length, 0);
 });
 
-test('只为含作答或卡背来源的课堂提高读取版本，学习包可往返，旧读者不会静默剥除来源', async () => {
+test('含作答或卡背来源的课堂至少需要读取版本 3，学习包可往返，旧读者不会静默剥除来源', async () => {
   const target = setup(),
     { w, turn } = target;
   assert.equal(storedWorkspace(w).version, 2);
@@ -230,7 +230,7 @@ test('只为含作答或卡背来源的课堂提高读取版本，学习包可�
   assert.equal(stored.version, 3);
   assert.ok(!workspaceSchema.safeParse(stored).success);
   assert.deepEqual(openStored(stored), next);
-  assert.throws(() => parsePackage({ ...stored, version: 4 }), /不兼容/);
+  assert.throws(() => parsePackage({ ...stored, version: 5 }), /不兼容/);
   const older = newLesson('旧课', '原有课件', [], 'jade', turn.day);
   const both = { ...next, lessons: [...next.lessons, older] };
   assert.equal(storedWorkspace(snapshot(both, older.id)).version, 2);

@@ -64,9 +64,12 @@ class Side:
     def sendfile(self,label,file):
         with self.p.expect_file_chooser() as fc:self.click(label,self.dlg)
         fc.value.set_files(file)
-    def sync(self,decision=None):
+    def sync(self,decision=None,*,board=False):
         self.click('立即同步')
         self.l('.sync-preview').wait_for(timeout=70000)
+        if board:
+            expect(self.l('.sync-preview')).to_contain_text('完整原图')
+            expect(self.l('.sync-preview')).to_contain_text('0.10.0 或更高版本')
         if decision:
             self.l('.conflicts').wait_for()
             self.pic('net-conflict')
@@ -301,6 +304,45 @@ def check_response(b):
     b.close();b.close()
     b.click('返回')
 
+def add_board(a):
+    # A synthetic board only. Exercise the actual capture editor rather than
+    # injecting an already-versioned workspace into either account.
+    a.desk()
+    a.l('.cover-title').click()
+    with a.p.expect_file_chooser() as fc:
+        a.click('照片')
+    fc.value.set_files(Path(__file__).resolve().parents[1] / 'assets' / 'queue-chalk.jpg')
+    form = a.l('.photo-editor')
+    expect(form).to_contain_text('AI 已校正',timeout=40000)
+    img=form.locator('.board-preview img')
+    expect(img).to_be_visible()
+    dims=img.evaluate("async e=>{await e.decode();return [e.naturalWidth,e.naturalHeight]}")
+    assert dims != [1440,960]
+    form.locator('textarea').last.fill('跨设备核对取景')
+    a.click('保存笔记',form)
+    expect(a.l('.page-notes')).to_contain_text('跨设备核对取景')
+    a.click('返回')
+    a.transfer()
+    return dims
+
+def check_board(b,dims):
+    b.p.reload(timeout=90000)
+    b.l('.cover-title').click()
+    b.p.get_by_role('tab',name='笔记',exact=True).click()
+    b.click('笔记详情',b.l('.type-photo').filter(has_text='跨设备核对取景'))
+    img=b.dlg.locator('.board-detail img')
+    expect(img).to_have_js_property('naturalWidth',dims[0],timeout=40000)
+    expect(img).to_have_js_property('naturalHeight',dims[1])
+    b.click('放大板面',b.dlg)
+    b.click('原图选区',b.dlg)
+    expect(b.dlg.locator('.board-mask')).to_be_visible()
+    expect(b.dlg.locator('img')).to_have_js_property('naturalWidth',1440)
+    b.pic('net-board-restore')
+    b.close();b.close()
+    b.click('返回')
+    b.transfer()
+    print('PASS reversible board after merge and cold reopen',dims,flush=True)
+
 def cloud(a,b,folder):
     course=folder/'速度讲义.md'
     course.write_text('# 速度\n平均速度是位移与时间的比值。平均速率是路程与时间的比值。','utf-8')
@@ -343,9 +385,11 @@ def cloud(a,b,folder):
         expect(b.l('.cloud-card:not(.direct-card)')).to_contain_text('@'+name)
         b.pic('net-cloud-phone')
         print('PASS encrypted cloud restore + mobile cold reopen',flush=True)
+        dims=add_board(a)
         a.note('电脑端：先观察位移。')
         b.note('手机端：路程不一定等于位移大小。')
-        a.sync();b.sync();a.sync()
+        a.sync(board=True);b.sync(board=True);a.sync()
+        check_board(b,dims)
         a.desk();a.l('.cover-title').click()
         expect(a.l('.page-notes')).to_contain_text('手机端：')
         expect(a.l('.page-notes')).to_contain_text('电脑端：')

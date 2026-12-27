@@ -239,7 +239,10 @@ function NoteForm({
   const [progress, setProgress] = useState(''),
     [err, error] = useState('');
   const touched = useRef(false);
-  const [full, showFull] = useState(n?.board === false);
+  // Old notes were saved as full photos. A title-only edit must not make
+  // a new crop permanent; the suggestion is available via 用板面.
+  const initiallyFull = !!n && !n.board;
+  const [full, showFull] = useState(initiallyFull);
   const [framed, frame] = useState<{ file: File; ocr?: string }>();
   const readFrom = useRef<File | undefined>(undefined);
   const chosen = framed?.file ?? incoming;
@@ -425,7 +428,7 @@ function NoteForm({
         pin !== initialPin ||
         favorite !== !!n?.star ||
         ocr !== (n?.ocr || '') ||
-        full !== (n?.board === false)
+        full !== initiallyFull
       }
       disabled={!!progress}
       label={copy ? '保存为校正版' : n ? '保存更改' : '保存笔记'}
@@ -450,6 +453,9 @@ function NoteForm({
         const attachment = chosen
           ? newAttachment(chosen, chosen.name, type === 'ink' ? 'ink' : 'photo')
           : null;
+        let view = corners ?? n?.board;
+        if (full) view = initiallyFull ? n?.board : false;
+        if (framed) view = false;
         const entry: Note = {
           ...n,
           id: n && !copy ? n.id : uid(),
@@ -462,7 +468,7 @@ function NoteForm({
           sample: false,
           pinnedPage: pin === -1 ? undefined : pin,
           file: attachment?.id || n?.file,
-          board: photo ? (framed || full ? false : (corners ?? n?.board)) : undefined,
+          board: photo ? view : undefined,
           ocr: ocr.trim() || undefined,
           refs: init.refs || n?.refs,
         };

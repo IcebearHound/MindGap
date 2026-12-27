@@ -130,6 +130,13 @@ export type Source = z.infer<typeof source>;
 // no decision yet; false means the student specifically chose the full view.
 const fraction = z.number().min(0).max(1);
 const corner = z.object({ x: fraction, y: fraction });
+const boardShape = z.tuple([corner, corner, corner, corner]).refine((quad) =>
+  quad.every((a, i) => {
+    const b = quad[(i + 1) % 4];
+    const c = quad[(i + 2) % 4];
+    return (b.x - a.x) * (c.y - b.y) > (b.y - a.y) * (c.x - b.x);
+  }),
+);
 const note = z.object({
   id: key,
   type: z.enum(['note', 'photo', 'ink', 'question', 'ai', 'quote', 'recall']),
@@ -140,7 +147,7 @@ const note = z.object({
   star: z.boolean(),
   file: key.optional(),
   pinnedPage: pageNo.optional(),
-  board: z.union([z.literal(false), z.tuple([corner, corner, corner, corner])]).optional(),
+  board: z.union([z.literal(false), boardShape]).optional(),
   ocr: body.optional(),
   solved: z.boolean().optional(),
   refs: z.array(source).max(24).optional(),
@@ -325,17 +332,35 @@ export type Workspace = z.infer<typeof workspaceSchema>;
 // Old readers discard unknown fields. Only require a newer reader when this
 // particular workspace (or one-lesson export) actually needs the new metadata.
 // Keep the version marker out of in-memory diffs and three-way comparisons.
-const persistedSchema = workspaceSchema.extend({ version: z.union([z.literal(2), z.literal(3)]) });
+const persistedSchema = workspaceSchema.extend({
+  version: z.union([z.literal(2), z.literal(3), z.literal(4)]),
+});
 export type StoredWorkspace = z.infer<typeof persistedSchema>;
 export function hasAnswerSources(lessons: Lesson[]) {
   return lessons.some((l) => l.notes.some((n) => n.response) || l.cards.some((c) => c.basis));
 }
-export const readerNotice = '含个人作答或卡背来源，其他设备需使用知隙 0.9.6 或更高版本。';
+function storageVersion(lessons: Lesson[]): StoredWorkspace['version'] {
+  // A legacy reader would silently discard the corners and display (or
+  // export) the whole classroom. A flat copy or full view needs no upgrade.
+  if (lessons.some((l) => l.notes.some((n) => n.board))) return 4;
+  return hasAnswerSources(lessons) ? 3 : 2;
+}
+export function readerNotice(lessons: Lesson[]) {
+  switch (storageVersion(lessons)) {
+    case 4:
+      return '含可还原的板面，也会传输完整原图。其他设备需使用知隙 0.10.0 或更高版本。';
+    case 3:
+      return '含个人作答或卡背来源，其他设备需使用知隙 0.9.6 或更高版本。';
+    default:
+      return '';
+  }
+}
 export function storedWorkspace(w: Workspace): StoredWorkspace {
-  return hasAnswerSources(w.lessons) ? { ...w, version: 3 } : w;
+  const version = storageVersion(w.lessons);
+  return version === 2 ? w : { ...w, version };
 }
 export function openStored(w: StoredWorkspace): Workspace {
-  if (w.version !== 2 && w.version !== 3) throw Error('资料版本更新，请先升级客户端。');
+  if (w.version !== 2 && w.version !== 3 && w.version !== 4) throw Error('资料版本更新，请先升级客户端。');
   return { ...w, version: 2 };
 }
 export type FileSet = Map<string, Blob>;
@@ -427,6 +452,8 @@ export function parsePackage(value: unknown): Workspace {
       throw Error('图像复习卡缺少对应的原始页面。');
     if (l.notes.some((item) => item.response && item.type !== 'recall'))
       throw Error('个人作答的笔记类型不正确。');
+    if (l.notes.some((item) => item.board !== undefined && (item.type !== 'photo' || !item.file)))
+      throw Error('板面选区缺少对应的照片。');
     for (const [page, items] of Object.entries(l.masks ?? {})) {
       if (!l.deck || +page >= n) throw Error('挖空标记没有对应的原始页面。');
       items.forEach((m) => unique(m.id));
