@@ -27,9 +27,12 @@ def replay(folder, models):
 
 
 if __name__ == "__main__":
-    replay(ROOT / "field", ["baseline", "v1", "predictions", "v3", "v4"])
-    replay(ROOT / "real", ["baseline", "predictions", "v3", "v4"])
-    replay(ROOT / "final", ["baseline", "predictions", "v4"])
-    for group in ("field", "real", "final"):
+    replay(ROOT / "field", ["baseline", "v1", "predictions", "v3", "v4", "v5"])
+    replay(ROOT / "real", ["baseline", "predictions", "v3", "v4", "v5"])
+    replay(ROOT / "final", ["baseline", "predictions", "v4", "v5"])
+    replay(ROOT / "next", ["baseline", "predictions", "v5"])
+    for group in ("field", "real", "final", "next"):
         dataset = ROOT / group
-        print(group, choice_report(dataset, dataset, "v4"))
+        v4 = "predictions" if group == "next" else "v4"
+        print(group, "v4", choice_report(dataset, dataset, v4))
+        print(group, "v5", choice_report(dataset, dataset, "v5"))

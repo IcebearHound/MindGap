@@ -34,14 +34,15 @@ def count_hints(inputs, truth, automatic, hints):
 
 
 def report(folder, outputs, model):
+    choices = "v5-hints.json" if model == "v5" else "hints.json"
     return count_hints(read(folder / "inputs.json"), read(folder / "truth.json"),
-                       read(outputs / (model + ".json")), read(outputs / "hints.json"))
+                       read(outputs / (model + ".json")), read(outputs / choices))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", type=Path)
     parser.add_argument("outputs", type=Path)
-    parser.add_argument("--model", default="predictions", choices=("predictions", "v4"))
+    parser.add_argument("--model", default="predictions", choices=("predictions", "v4", "v5"))
     args = parser.parse_args()
     print(report(args.dataset, args.outputs, args.model))
