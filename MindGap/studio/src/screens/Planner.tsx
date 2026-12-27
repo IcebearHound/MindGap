@@ -73,6 +73,7 @@ import {
 } from '../ui/common.tsx';
 import { practice } from './Practice.tsx';
 import { typeTone } from '../core/model.ts';
+import '../styles/list-page.css';
 import '../styles/calendar.css';
 export const eventIcons = {
   课程: BookOpen,
@@ -661,6 +662,7 @@ export function WeekStrip({
           type="button"
           key={d}
           aria-label={dateLabel(d, true)}
+          aria-current={d === today() ? 'date' : undefined}
           className={d === today() ? 'now' : ''}
           aria-pressed={d === day}
           onClick={() => select(d)}
@@ -682,7 +684,15 @@ function DayClock({ event, day }: { event: Activity; day: string }) {
     </span>
   );
 }
-export function EventList({ day, limit }: { day: string; limit?: number }) {
+export function EventList({
+  day,
+  limit,
+  upcoming = false,
+}: {
+  day: string;
+  limit?: number;
+  upcoming?: boolean;
+}) {
   const w = useData(),
     events = onDay(w.events, day);
   if (!events.length)
@@ -693,9 +703,13 @@ export function EventList({ day, limit }: { day: string; limit?: number }) {
         </Btn>
       </Empty>
     );
+  const now = Date.now();
+  const pending = (e: Activity) => !e.completed && eventEnd(e) > now;
+  // onDay returns a fresh chronological list. Keep that order within both groups.
+  if (upcoming) events.sort((a, b) => +pending(b) - +pending(a));
   return (
     <div className={'agenda ' + (limit ? 'compact' : '')}>
-      {events.slice(0, limit).map((e) => (
+      {events.slice(0, limit).map((e, i) => (
         <button
           className={'agenda-item tone-' + typeTone[e.kind] + (e.completed ? ' finished' : '')}
           key={e.id}
@@ -707,11 +721,15 @@ export function EventList({ day, limit }: { day: string; limit?: number }) {
             <b className="cut">{e.title}</b>
             <small className="cut">
               {e.location && <MapPin size={13} />}
+              {!limit && e.location && <span className="phone-only">{e.kind} · </span>}
               {e.location || e.kind}
               {e.sample ? ' · 示例' : ''}
             </small>
           </span>
           {!limit && <Badge tone={typeTone[e.kind]}>{e.kind}</Badge>}
+          {upcoming && !i && pending(e) && (
+            <small className="agenda-next">{eventStart(e) <= now ? '进行中' : '下一项'}</small>
+          )}
           {e.completed ? (
             <CheckCircle className="good" size={17} />
           ) : (
@@ -802,6 +820,7 @@ export default function Planner() {
       <IconBtn icon={ChevronLeft} label={'上一' + step} onClick={() => advance(-1)} />
       <IconBtn icon={ChevronRight} label={'下一' + step} onClick={() => advance(1)} />
       <Segments<'周' | '月' | '课表'>
+        className="list-tabs"
         label="日期视图"
         value={mode}
         options={['周', '月', '课表']}
@@ -814,32 +833,26 @@ export default function Planner() {
   );
   const dayInfo = (date: string) => sheet(dateLabel(date, true), <EventList day={date} />);
   return (
-    <div className={'page planner' + (table ? ' tt-mode' : '')}>
+    <div className={'page list-page planner' + (table ? ' tt-mode' : '')}>
       <PageHeader
         title="学习日程"
-        sub={
-          table ? (
-            <>
-              <span className="desktop-only">点日期看全天，点空档添加日程</span>
-              <span className="phone-only">左右滑动看整周，点空档添加日程</span>
-            </>
-          ) : (
-            '课程、考试、实验和独立复测'
-          )
-        }
+        sub={table ? '点日期看全天，点空档添加日程' : '课程、考试、实验和独立复测'}
       >
         <IconBtn icon={ScanLine} label="识别日程通知" className="square" onClick={() => noticeEditor()} />
         <IconBtn icon={Bell} label="提醒设置" className="square" onClick={notificationSettings} />
-        <Btn icon={ArrowLeftRight} onClick={openScheduleTransfer}>
-          日程互通
+        <Btn icon={ArrowLeftRight} title="日程互通" aria-label="日程互通" onClick={openScheduleTransfer}>
+          <span className="desktop-only">日程互通</span>
         </Btn>
-        <Btn icon={Plus} tone="accent" onClick={() => editEvent({ date: day })}>
-          添加日程
+        <Btn aria-label="添加日程" icon={Plus} tone="accent" onClick={() => editEvent({ date: day })}>
+          <span>
+            添加<span className="desktop-only">日程</span>
+          </span>
         </Btn>
       </PageHeader>
       {table ? (
         <section className="surface tt-frame">
           {controls}
+          <small className="phone-only sub tt-hint">左右滑动看整周，点空档添加日程</small>
           <TimetableView
             day={day}
             jump={jump}
@@ -868,6 +881,8 @@ export default function Planner() {
                   return (
                     <button
                       key={v}
+                      aria-label={dateLabel(v, true)}
+                      aria-current={v === today() ? 'date' : undefined}
                       aria-pressed={day === v}
                       className={
                         (v === today() ? 'now ' : '') + (v.slice(0, 7) !== day.slice(0, 7) ? 'outside' : '')
@@ -891,7 +906,7 @@ export default function Planner() {
             </Section>
             <EventList day={day} />
           </section>
-          <section className="surface pad">
+          <section className={'surface pad' + (upcoming.length ? '' : ' no-upcoming')}>
             <Section title="接下来" icon={Calendar}>
               {nextExam && (
                 <Btn

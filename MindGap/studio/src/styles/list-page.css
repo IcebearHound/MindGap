@@ -1,0 +1,88 @@
+/* The three phone lists have one line of actions and a full-width view switcher. */
+@media (max-width: 740px) {
+  .list-page .page-heading {
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .list-page .heading-actions {
+    gap: 4px;
+    align-items: center;
+  }
+  .list-page .heading-actions .btn {
+    min-height: 44px;
+    padding-inline: 11px;
+    gap: 5px;
+    font-size: 0.94rem;
+  }
+  .list-page .heading-actions .btn-outline {
+    color: var(--brand-text);
+    background: none;
+    border-color: transparent;
+  }
+  .list-page .list-tabs {
+    display: flex;
+    width: 100%;
+    padding: 0;
+    gap: 0;
+    border-radius: 0;
+    border-bottom: 1px solid var(--line);
+    background: none;
+  }
+  .list-page .list-tabs button {
+    min-height: 46px;
+    font-size: 0.96rem;
+    min-width: 0;
+    padding: 4px 0 6px;
+    position: relative;
+  }
+  .list-page .list-tabs button:focus-visible {
+    outline-offset: -3px;
+  }
+  .list-page .list-tabs button[aria-pressed='true'] {
+    background: none;
+    box-shadow: none;
+  }
+  .list-page .list-tabs button[aria-pressed='true']::after {
+    position: absolute;
+    bottom: 0;
+    content: '';
+    background: var(--brand);
+    width: 2em;
+    height: 3px;
+    border-radius: 3px;
+  }
+  .list-page .item-text b {
+    font-size: 1rem;
+    line-height: 1.45;
+    font-weight: 625;
+  }
+  .list-page .item-text b.cut,
+  .list-page .item-text b > .cut {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .list-page .item-text small {
+    font-size: 0.86rem;
+  }
+  .list-page .meta-separator {
+    display: none;
+  }
+  .list-page .empty p {
+    text-wrap: balance;
+  }
+  .list-page .btn.small {
+    min-height: 44px;
+  }
+  .list-page .item-row {
+    padding-inline: 0;
+  }
+}
+@media (max-width: 367px) {
+  .list-page .heading-actions .btn {
+    padding-inline: 7px;
+  }
+}

@@ -433,64 +433,82 @@
     margin-bottom: 13px;
   }
   .planner.tt-mode .tt-frame {
-    padding: 11px 9px 9px;
+    padding: 12px 8px 8px;
   }
   .planner.tt-mode .calendar-controls {
-    margin: 0 2px 9px;
+    margin: -6px 5px 0;
+  }
+  .tt-hint {
+    margin: 0 5px 10px;
   }
   .tt-scroll {
-    --tt-axis: 47px;
+    --tt-axis: 48px;
     --tt-head: 44px;
-    --tt-hour: 63px;
-    --tt-min: clamp(118px, calc((100cqw - var(--tt-axis)) / 2), 165px);
+    --tt-hour: 88px;
+    --tt-min: clamp(106px, calc((100cqw - var(--tt-axis)) / 2), 165px);
+    --tt-lane: 84px;
+  }
+  .tt-scroll[data-all-rows='1'] {
+    --tt-all: 48px;
+  }
+  .tt-scroll[data-all-rows='2'] {
+    --tt-all: 94px;
+  }
+  .tt-all button {
+    height: 44px;
   }
   .tt-axis {
-    font-size: 0.735rem;
+    font-size: 0.8rem;
   }
   .tt-slot {
     font-size: 0.86rem;
   }
-}
-@media (max-width: 359px) {
-  .planner .heading-actions {
-    max-width: 100%;
-    gap: 5px;
+  @container (width < 125px) {
+    .tt-meta > svg,
+    .tt-room > svg {
+      display: none;
+    }
   }
-  .planner .heading-actions .btn {
-    padding-inline: 6px;
-    gap: 5px;
-  }
-  .planner .heading-actions .ico-btn {
-    width: 35px;
-  }
-}
-.planner .surface:has(> .calendar-controls) {
-  container-type: inline-size;
-}
-@container (width < 430px) {
-  .planner .calendar-controls {
-    gap: 2px;
-  }
-  .planner .calendar-controls .segments button {
-    padding-inline: 6px;
-  }
-  .planner .calendar-controls .btn {
-    padding-inline: 5px;
+  @container (height >= 110px) {
+    .tt-copy > b .cut,
+    .tt-copy .tt-room .cut {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
   }
 }
-@container (width < 305px) {
-  .planner .calendar-controls h2 span {
-    display: none;
+@media (min-width: 741px) {
+  .planner .surface:has(> .calendar-controls) {
+    container-type: inline-size;
   }
-}
-@container (width < 267px) {
-  .planner .calendar-controls h2 {
-    font-size: 0.96rem;
+  @container (width < 430px) {
+    .planner .calendar-controls {
+      gap: 2px;
+    }
+    .planner .calendar-controls .segments button {
+      padding-inline: 6px;
+    }
+    .planner .calendar-controls .btn {
+      padding-inline: 5px;
+    }
   }
-  .planner .calendar-controls .segments button {
-    padding-inline: 4px;
+  @container (width < 305px) {
+    .planner .calendar-controls h2 span {
+      display: none;
+    }
   }
-  .planner .calendar-controls {
-    gap: 1px;
+  @container (width < 267px) {
+    .planner .calendar-controls h2 {
+      font-size: 0.96rem;
+    }
+    .planner .calendar-controls .segments button {
+      padding-inline: 4px;
+    }
+    .planner .calendar-controls {
+      gap: 1px;
+    }
   }
 }

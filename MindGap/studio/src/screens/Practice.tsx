@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useDeferredValue } from 'react';
 import { suggestQuestions } from '../questions/index.ts';
 import {
   ArrowRight,
@@ -13,6 +13,7 @@ import {
   Lightbulb,
   Plus,
   RotateCcw,
+  Search,
   Target,
   Trash2,
 } from 'lucide-react';
@@ -42,7 +43,7 @@ import {
 } from '../core/cardBack.ts';
 import { BackField, CardCheck, saveCardEdit } from '../ui/CardCheck.tsx';
 import { ObjectiveStep, QuestionPanel } from '../ui/Questions.tsx';
-import { findLesson, type Lesson, type Card, type Note, type Attempt } from '../core/model.ts';
+import { findLesson, titleOf, type Lesson, type Card, type Note, type Attempt } from '../core/model.ts';
 import { clock, relativeDay, today } from '../core/time.ts';
 import { timeline } from '../core/timeline.ts';
 import { useData, change, update, getLesson } from '../core/vault.ts';
@@ -69,6 +70,7 @@ import { addReview } from './Planner.tsx';
 import { Rich } from '../ui/Rich.tsx';
 import { pause } from '../core/media.ts';
 import { RecallFigure } from '../ui/Memory.tsx';
+import '../styles/list-page.css';
 import '../styles/practice.css';
 
 export function proposals(l: Lesson, page?: number, note?: Note, objectiveOnly = false) {
@@ -104,6 +106,7 @@ function Proposals({
   const selected = items.filter((i) => picked.has(i.question));
   return (
     <Form
+      className="card-form"
       label={'加入复习 · ' + selected.length}
       disabled={!selected.length}
       extra={
@@ -234,6 +237,7 @@ function editCard(l: Lesson, c: Card, fresh = false) {
   sheet(
     fresh ? '新建复习卡' : c.sample ? '编辑示例卡' : '编辑复习卡',
     <Form
+      className="card-form"
       protect
       label={fresh ? '加入复习' : '保存更改'}
       onSubmit={(form) => {
@@ -565,7 +569,7 @@ function CardInfo({ id, card }: { id: string; card: string }) {
   const [compare, setCompare] = useState(false);
   const correction = backCorrection(l, c);
   return (
-    <div className="stack">
+    <div className="stack card-info">
       <div className="row wrap">
         <Badge tone={l.tone}>{l.course}</Badge>
         <Badge tone={correction ? 'peach' : 'gray'}>{reviewEvidence(l, c)}</Badge>
@@ -722,8 +726,13 @@ export function ReviewList({
             <div className="item-text">
               <b className="cut">{c.question}</b>
               <small className="cut">
-                {c.sample ? '示例卡 · ' : l.sample ? '示例课 · ' : ''}
-                {l.course} · P{c.page + 1} · {reviewEvidence(l, c)}
+                <span className="card-origin">
+                  {c.sample ? '示例卡 · ' : l.sample ? '示例课 · ' : ''}
+                  {l.course}
+                </span>
+                <span>
+                  <span className="meta-separator"> · </span>P{c.page + 1} · {reviewEvidence(l, c)}
+                </span>
               </small>
             </div>
           </button>
@@ -745,6 +754,38 @@ export function ReviewList({
     </div>
   );
 }
+function ReviewMaterials({ onPick }: { onPick: (l: Lesson) => void }) {
+  const { lessons } = useData();
+  const [query, type] = useState('');
+  const terms = useDeferredValue(query).toLowerCase().trim();
+  const matches = terms ? lessons.filter((l) => titleOf(l).toLowerCase().includes(terms)) : lessons;
+  return (
+    <div className="review-materials">
+      {lessons.length > 6 && (
+        <div className="input-search">
+          <Search size={17} />
+          <input
+            type="search"
+            placeholder="查找课程或课堂"
+            aria-label="查找课程或课堂"
+            value={query}
+            onChange={(e) => type(e.target.value)}
+          />
+        </div>
+      )}
+      {matches.map((l) => (
+        <Row
+          key={l.id}
+          title={l.title}
+          sub={l.course + ' · ' + l.slides.length + ' 页' + (l.sample ? ' · 示例课' : '')}
+          lead={<CourseIcon lesson={l} />}
+          onClick={() => onPick(l)}
+        />
+      ))}
+      {!matches.length && <p className="sub">没有匹配的课堂</p>}
+    </div>
+  );
+}
 export default function Review() {
   const w = useData();
   const [selected, choose] = useState<ReviewDeck>('我的卡');
@@ -761,74 +802,56 @@ export default function Review() {
   const independent = attempts.filter(({ a }) => passed(a));
   const [mode, setMode] = useState<'待复习' | '全部' | '记录' | '已移出'>('待复习');
   const first = cards[0];
+  function fromSlides() {
+    sheet(
+      '选择出题课堂',
+      <ReviewMaterials
+        onPick={(l) => {
+          choose('我的卡');
+          proposals(l);
+        }}
+      />,
+    );
+  }
+  function choosePage(l: Lesson) {
+    sheet(
+      '选择课件页',
+      <>
+        {l.slides.map((s, i) => (
+          <Row
+            key={i}
+            lead={<Badge>P{i + 1}</Badge>}
+            title={s.title}
+            onClick={() => {
+              choose('我的卡');
+              dismiss();
+              makeCard(l, i);
+            }}
+          />
+        ))}
+      </>,
+    );
+  }
+  if (!w.lessons.length)
+    return (
+      <div className="page list-page review-page">
+        <PageHeader title="复习" />
+        <section className="surface pad">
+          <Empty icon={BookOpen} title="还没有课件" detail="导入课件或新建课堂后就能制作复习卡。">
+            <Btn tone="accent" icon={ArrowRight} onClick={() => go('library')}>
+              前往课程
+            </Btn>
+          </Empty>
+        </section>
+      </div>
+    );
   return (
-    <div className="page review-page">
+    <div className="page list-page review-page">
       <PageHeader title="复习" sub="先尝试，再对照。提示和独立完成分开记录。">
-        {w.lessons.length > 0 && (
-          <Btn
-            icon={BrainCircuit}
-            tone="accent"
-            onClick={() =>
-              sheet(
-                '选择出题课堂',
-                <>
-                  {w.lessons.map((l) => (
-                    <Row
-                      key={l.id}
-                      lead={<CourseIcon lesson={l} />}
-                      title={l.title}
-                      sub={l.course + (l.sample ? ' · 示例课' : '')}
-                      onClick={() => {
-                        choose('我的卡');
-                        proposals(l);
-                      }}
-                    />
-                  ))}
-                </>,
-              )
-            }
-          >
-            从课件出题
-          </Btn>
-        )}
-        <Btn
-          icon={Plus}
-          onClick={() => {
-            if (!w.lessons.length) return go('library');
-            sheet(
-              '从课件创建复习卡',
-              <>
-                {w.lessons.map((l) => (
-                  <Row
-                    lead={<CourseIcon lesson={l} />}
-                    key={l.id}
-                    title={l.title}
-                    sub={l.course + (l.sample ? ' · 示例课' : '')}
-                    onClick={() =>
-                      sheet(
-                        '选择课件页',
-                        <>
-                          {l.slides.map((s, i) => (
-                            <Row
-                              key={i}
-                              lead={<Badge>P{i + 1}</Badge>}
-                              title={s.title}
-                              onClick={() => {
-                                choose('我的卡');
-                                dismiss();
-                                makeCard(l, i);
-                              }}
-                            />
-                          ))}
-                        </>,
-                      )
-                    }
-                  />
-                ))}
-              </>,
-            );
-          }}
-        >
+        <Btn icon={BrainCircuit} tone="accent" onClick={fromSlides}>
+          从课件出题
+        </Btn>
+        <Btn icon={Plus} onClick={() => sheet('从课件创建复习卡', <ReviewMaterials onPick={choosePage} />)}>
           复习卡
         </Btn>
       </PageHeader>
@@ -841,7 +864,9 @@ export default function Review() {
           onChange={choose}
         />
       )}
-      <section className="surface review-hero">
+      <section
+        className={'surface review-hero' + (w.lessons.some((l) => l.attempts.length) ? '' : ' untried')}
+      >
         <div>
           <div className="row sub">
             <BrainCircuit size={19} />
@@ -881,6 +906,7 @@ export default function Review() {
       <div className="equal-side">
         <section className="surface pad">
           <Segments
+            className="list-tabs"
             label="复习队列"
             value={mode}
             options={['待复习', '全部', '记录', '已移出']}
@@ -902,19 +928,7 @@ export default function Review() {
           <QuestionPanel deck={mixed ? deck : undefined} />
           <section className="surface pad">
             <Section title="课件回忆" icon={BookOpen} />
-            {w.lessons.length ? (
-              w.lessons.map((l) => (
-                <Row
-                  key={l.id}
-                  title={l.title}
-                  sub={l.course + ' · ' + l.slides.length + ' 页' + (l.sample ? ' · 示例课' : '')}
-                  lead={<CourseIcon lesson={l} />}
-                  onClick={() => openLesson(l, { study: true })}
-                />
-              ))
-            ) : (
-              <Empty title="还没有课件" />
-            )}
+            <ReviewMaterials onPick={(l) => openLesson(l, { study: true })} />
           </section>
           <button
             className="callout tone-iris how-spaced"

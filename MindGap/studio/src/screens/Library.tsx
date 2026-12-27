@@ -4,6 +4,7 @@ import {
   AudioLines,
   BookOpen,
   CalendarDays,
+  ChevronDown,
   ChevronRight,
   File,
   Folder,
@@ -26,7 +27,7 @@ import {
 import { useData, data, change } from '../core/vault.ts';
 import { courseLabel, titleOf, type Lesson, type Source } from '../core/model.ts';
 import { openLesson } from '../core/open.ts';
-import { work, sheet, toast } from '../core/navigation.ts';
+import { close, work, sheet, toast } from '../core/navigation.ts';
 import { sizeOf, excerpt, clock, dateLabel, relativeDay } from '../core/time.ts';
 import { findEvidence, literalRefs } from '../intelligence/retrieval.ts';
 import { eventInfo } from './Planner.tsx';
@@ -48,6 +49,7 @@ import { include, type Selection } from '../compare/excerpts.ts';
 import { showTurn } from '../ui/Chat.tsx';
 import { allNotes, showNote, NoteItem } from '../ui/Notes.tsx';
 import { filesFor, manageLesson, importCourse, newClass, quickStart } from '../ui/Resources.tsx';
+import '../styles/list-page.css';
 import '../styles/library.css';
 
 export function findInLibrary(initial = '') {
@@ -278,9 +280,16 @@ export function LectureRow({ l, compact = false }: { l: Lesson; compact?: boolea
         <span className="item-text">
           <b className="cut">{l.title}</b>
           <small className="cut">
-            {context && context + ' · '}
-            {l.slides.length} 页{l.audio ? ' · ' + clock(l.duration) : ''}
-            {l.sample ? ' · 示例' : ''}
+            {context && (
+              <span>
+                {context}
+                <span className="meta-separator"> · </span>
+              </span>
+            )}
+            <span>
+              {l.slides.length} 页{l.audio ? ' · ' + clock(l.duration) : ''}
+              {l.sample ? ' · 示例' : ''}
+            </span>
           </small>
         </span>
       </button>
@@ -317,14 +326,89 @@ export function LectureRow({ l, compact = false }: { l: Lesson; compact?: boolea
     </div>
   );
 }
+function foldersOf(lessons: Lesson[]) {
+  const folders = new Map<string, { tone: Lesson['tone']; count: number }>();
+  for (const l of lessons) {
+    const folder = folders.get(l.course);
+    if (folder) folder.count++;
+    else folders.set(l.course, { tone: l.tone, count: 1 });
+  }
+  return folders;
+}
+function Folders({
+  folders,
+  total,
+  subject,
+  filter,
+  picker = false,
+}: {
+  folders: ReturnType<typeof foldersOf>;
+  total: number;
+  subject: string;
+  filter: (course: string) => void;
+  picker?: boolean;
+}) {
+  const [query, setQuery] = useState('');
+  const term = query.trim().toLowerCase();
+  const courses = [...folders.keys()].filter((c) => c && c.toLowerCase().includes(term));
+  return (
+    <div className={picker ? 'folder-list course-picker' : 'folder-list'}>
+      {picker && folders.size > 6 && (
+        <div className="input-search">
+          <Search size={17} />
+          <input
+            type="search"
+            placeholder="查找课程"
+            aria-label="查找课程"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+      )}
+      {[...(term ? [] : ['']), ...courses].map((c) => {
+        const folder = c ? folders.get(c) : undefined;
+        return (
+          <button
+            type="button"
+            key={c}
+            aria-pressed={subject === c}
+            className={'tone-' + (folder?.tone || 'iris')}
+            onClick={() => {
+              filter(c);
+              if (picker) close();
+            }}
+          >
+            {folder ? <Folder size={18} /> : <LibraryBig size={18} />}
+            <span className="cut grow">{c || '全部课程'}</span>
+            <small>{folder?.count ?? total}</small>
+          </button>
+        );
+      })}
+      {term && !courses.length && <p className="sub">没有匹配的课程</p>}
+      <button
+        type="button"
+        className="new-folder"
+        onClick={() => {
+          if (picker) close();
+          newClass();
+        }}
+      >
+        <Plus size={17} />
+        新建课程
+      </button>
+    </div>
+  );
+}
 export default function Library() {
   const w = useData();
-  const [subject, filter] = useState('');
+  const [selected, filter] = useState('');
   const [view, setView] = useState<'课堂' | '笔记' | '收藏' | '附件'>('课堂');
   const [query, type] = useState('');
   const terms = useDeferredValue(query).toLowerCase().trim(),
     accept = (s: string) => !terms || s.toLowerCase().includes(terms);
-  const subjects = Array.from(new Set(w.lessons.map((l) => l.course)));
+  const folders = useMemo(() => foldersOf(w.lessons), [w.lessons]);
+  const subject = folders.has(selected) ? selected : '';
+  const folderProps = { folders, subject, filter, total: w.lessons.length };
   const list = w.lessons
     .filter((l) => !subject || l.course === subject)
     .sort((a, b) => +b.pinned - +a.pinned || b.updated - a.updated);
@@ -348,20 +432,23 @@ export default function Library() {
   const [count, display] = useState(42);
   const total = view === '课堂' ? lessons.length : view === '附件' ? files.length : notes.length;
   return (
-    <div className="page library-page">
+    <div className="page list-page library-page">
       <PageHeader
         title="课程资料"
         sub={
-          subjects.length +
-          ' 门课程 · ' +
-          w.lessons.length +
-          ' 节课 · ' +
-          w.lessons.reduce((n, l) => n + l.notes.length, 0) +
-          ' 条笔记'
+          !!w.lessons.length &&
+          folders.size +
+            ' 门课程 · ' +
+            w.lessons.length +
+            ' 节课 · ' +
+            w.lessons.reduce((n, l) => n + l.notes.length, 0) +
+            ' 条笔记'
         }
       >
-        <Btn icon={Plus} onClick={() => newClass(undefined, undefined, false, subject)}>
-          新建课堂
+        <Btn aria-label="新建课堂" icon={Plus} onClick={() => newClass(undefined, undefined, false, subject)}>
+          <span>
+            新建<span className="lecture-label">课堂</span>
+          </span>
         </Btn>
         <Btn icon={Upload} tone="accent" onClick={() => importCourse()}>
           导入课件
@@ -369,43 +456,31 @@ export default function Library() {
       </PageHeader>
       {w.lessons.length ? (
         <div className="lib-columns">
-          <div className="folder-list">
-            {['', ...subjects].map((c) => {
-              const l = w.lessons.find((l) => l.course === c);
-              const cns = w.lessons.filter((l) => !c || l.course === c).length;
-              return (
-                <button
-                  type="button"
-                  key={c}
-                  aria-pressed={subject === c}
-                  className={'tone-' + (l?.tone || 'iris')}
-                  onClick={() => filter(c)}
-                >
-                  {l ? <Folder size={18} /> : <LibraryBig size={18} />}
-                  <span className="cut grow">{c || '全部课程'}</span>
-                  <small>{cns}</small>
-                </button>
-              );
-            })}
-            <button type="button" className="new-folder" onClick={() => newClass()}>
-              <Plus size={17} />
-              新建课程
-            </button>
-          </div>
+          <Folders {...folderProps} />
           <section className="surface pad">
             <div className="lib-tools">
               <Segments
+                className="list-tabs"
                 label="按类型查看"
                 options={['课堂', '笔记', '收藏', '附件']}
                 value={view}
                 onChange={setView}
               />
               <div className="input-search">
+                <button
+                  type="button"
+                  className="choose-folder"
+                  aria-haspopup="dialog"
+                  onClick={() => sheet('筛选课程', <Folders {...folderProps} picker />)}
+                >
+                  <span>{subject || '全部课程'}</span>
+                  <ChevronDown size={16} />
+                </button>
                 <Search size={16} />
                 <input
                   aria-label="筛选列表"
                   type="search"
-                  placeholder="在列表中筛选"
+                  placeholder={'筛选' + view}
                   value={query}
                   onChange={(e) => type(e.target.value)}
                 />
@@ -416,7 +491,7 @@ export default function Library() {
               notes.slice(0, count).map(({ n, l }) => (
                 <div className="lib-note" key={n.id}>
                   <button className="link" onClick={() => openLesson(l)}>
-                    {titleOf(l)}
+                    <span>{titleOf(l)}</span>
                     <ArrowUpRight size={14} />
                   </button>
                   <NoteItem l={l} n={n} context />
@@ -469,7 +544,7 @@ export default function Library() {
             detail="导入 PDF、PPTX、LectureLens 课件或文本文档。没有课件也可以录课。"
             icon={FolderOpen}
           >
-            <Btn icon={Mic} tone="accent" onClick={quickStart}>
+            <Btn icon={Mic} tone="soft" onClick={quickStart}>
               开始记课
             </Btn>
           </Empty>

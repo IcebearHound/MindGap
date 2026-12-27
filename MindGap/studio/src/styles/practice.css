@@ -17,9 +17,17 @@
 .suggested label b {
   overflow-wrap: anywhere;
 }
-.suggested .badge {
+.card-form .badge {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.review-materials .input-search {
+  margin-bottom: 8px;
+}
+.sheet-content .review-materials .input-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 .review-list {
   display: flex;
@@ -254,65 +262,178 @@
   }
 }
 @media (max-width: 740px) {
+  .review-page .page-heading p {
+    display: none;
+  }
+  .review-page .heading-actions .btn-accent {
+    color: var(--brand-text);
+    background: none;
+    box-shadow: none;
+  }
+  .review-page .heading-actions .btn-outline {
+    background: var(--paper);
+    border-color: var(--border);
+  }
   .review-decks {
     display: flex;
   }
+  .review-decks button {
+    min-height: 44px;
+    font-size: 0.94rem;
+  }
   .review-hero {
-    grid-template-columns: 1fr 1fr 1fr;
-    padding: 18px;
-    gap: 12px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 16px;
+    gap: 16px 0;
   }
   .review-hero > div:first-child {
     grid-column: 1/-1;
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto;
     align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
     column-gap: 8px;
-    margin-bottom: 6px;
+  }
+  .review-hero .row {
+    font-size: 0.92rem;
+    gap: 7px;
+    color: var(--fore);
+  }
+  .review-hero .btn {
+    grid-area: 1 / 2 / 3 / 3;
+    min-height: 46px;
   }
   .review-big {
-    flex: 1;
-    font-size: 1.7rem;
+    font-size: 2rem;
+    line-height: 1.32;
     margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .review-big span {
+    white-space: nowrap;
+  }
+  .review-hero.untried .stat-block {
+    display: none;
   }
   .stat-block {
-    padding-left: 13px;
+    align-items: center;
+    gap: 1px;
+    padding: 0;
   }
   .stat-block:nth-child(2) {
-    padding-left: 0;
     border: 0;
   }
   .stat-block span {
-    font-size: 0.86rem;
+    font-size: 0.88rem;
   }
   .stat-block b {
     font-size: 1.4rem;
+    overflow-wrap: anywhere;
   }
   .stat-block small {
-    font-size: 0.75rem;
+    display: none;
   }
-  .review-row,
-  .review-source {
+  .review-page .equal-side > section {
+    padding: 6px 14px 12px;
+  }
+  .review-page section > .segments {
+    margin-bottom: 0;
+  }
+  .review-page .review-row,
+  .review-page .review-source {
     gap: 10px;
   }
-  .review-source b {
-    font-size: 0.94rem;
+  .review-page .review-list .review-row:first-child {
+    padding-top: 15px;
   }
-  .review-source .item-text small {
-    font-size: 0.78rem;
+  .review-page .review-source .item-text small {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 9px;
+    white-space: normal;
   }
-  .review-row .btn {
+  .review-page .attempts .item-text small {
+    text-wrap: balance;
+  }
+  .review-page .card-origin {
+    display: inline-block;
+    max-width: 100%;
+    white-space: nowrap;
+    vertical-align: bottom;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .review-page .review-row .btn {
+    min-height: 44px;
     padding-inline: 8px;
   }
-  .review-page .page-heading p {
-    display: none;
+  .review-row:has(.due-tag) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 4px;
+  }
+  .review-row:has(.due-tag) .review-source {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .review-row:has(.due-tag) .btn {
+    align-self: start;
+  }
+  .review-row .due-tag {
+    text-align: center;
+    align-self: end;
+    font-size: 0.86rem;
+  }
+  .review-page .question-panel .link,
+  .review-page .question-panel .more,
+  .review-page .question-panel .btn,
+  .card-check .link {
+    min-height: 44px;
+  }
+  .review-page .question-panel .section-title {
+    margin-top: -6px;
+    margin-bottom: 6px;
+  }
+  .review-materials .input-search input {
+    min-height: 44px;
+    font-size: max(16px, 1rem);
+  }
+  .review-materials .item-text > * {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .review-page .next-gap {
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .card-info .badge {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .card-info .actions {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .card-info .actions > .btn-accent {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 460px) {
+  .card-compare {
+    grid-template-columns: minmax(0, 1fr);
   }
   .review-row:has(.due-tag) .course-icon {
     display: none;
   }
-  .review-row .due-tag {
-    font-size: 0.75rem;
-    max-width: 58px;
+}
+@media (max-width: 367px) {
+  .review-page .review-source .course-icon {
+    display: none;
+  }
+  .review-hero {
+    padding: 14px;
+  }
+  .review-hero .btn {
+    padding-inline: 9px;
   }
 }
