@@ -1,11 +1,11 @@
 import { useDeferredValue, useEffect, useRef, useMemo, useState } from 'react';
-import { BookOpen, ChevronRight, Focus, Headphones, MessageCircle, Minus, Plus } from 'lucide-react';
-import { type Card, type Lesson, isDemoAudio } from '../core/model.ts';
-import { change, getLesson, originalFile, readFile } from '../core/vault.ts';
+import { BookOpen, ChevronRight, Focus, MessageCircle, Minus, Plus } from 'lucide-react';
+import type { Card, Lesson } from '../core/model.ts';
+import { change, getLesson, originalFile } from '../core/vault.ts';
 import { clock, excerpt } from '../core/time.ts';
-import { timeline, originLabel, cuesAt, segmentAt } from '../core/timeline.ts';
+import { timeline, originLabel, cuesAt } from '../core/timeline.ts';
 import { pause, isBusy } from '../core/media.ts';
-import { sampleAudio } from '../core/engines.ts';
+import { OriginalAudio } from './OriginalAudio.tsx';
 import { sheet, work, toast, ui } from '../core/navigation.ts';
 import { compareRecall, type RecallItem } from '../recall/index.ts';
 import { Occlusion } from '../occlusion/index.ts';
@@ -138,59 +138,7 @@ export function RecallFigure({
   );
 }
 
-// A short player that never changes the lecture playhead or the student's draft.
-export function OriginalAudio({ l, time }: { l: Lesson; time: number }) {
-  const [src, setSrc] = useState(isDemoAudio(l) ? sampleAudio : ''),
-    [error, warn] = useState('');
-  const row = segmentAt(l, time);
-  const end = Math.min(l.duration, time + 24, Math.max(time + 2, row?.end ?? l.duration));
-  useEffect(() => {
-    if (!l.audio || isDemoAudio(l)) return;
-    let url = '',
-      live = true;
-    readFile(l.audio)
-      .then((b) => {
-        if (live) {
-          url = URL.createObjectURL(b);
-          setSrc(url);
-        }
-      })
-      .catch((e) => {
-        if (live) warn(e.message);
-      });
-    return () => {
-      live = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [l.audio]);
-  if (error) return <ErrorLine message={error} />;
-  return (
-    <div className="memory-audio">
-      <span>
-        <Headphones size={15} />
-        原声 · {clock(time)} – {clock(end)}
-      </span>
-      {src && (
-        <audio
-          aria-label="回听课堂原声"
-          controls
-          preload="metadata"
-          src={src}
-          onLoadedMetadata={(e) => (e.currentTarget.currentTime = time)}
-          onError={() => warn('原声无法播放，请检查课堂文件。')}
-          onPlay={(e) => {
-            const a = e.currentTarget;
-            if (a.currentTime < time || a.currentTime >= end - 0.05) a.currentTime = time;
-          }}
-          onTimeUpdate={(e) => {
-            const a = e.currentTarget;
-            if (a.currentTime >= end && !a.paused) a.pause();
-          }}
-        />
-      )}
-    </div>
-  );
-}
+export { OriginalAudio };
 
 function contrast(l: Lesson, i: number, item: RecallItem) {
   const { time, source, quote, student, title, detail } = item;

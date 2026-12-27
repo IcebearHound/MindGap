@@ -45,7 +45,8 @@ import {
 } from '../core/vault.ts';
 import { addDeck, canAddDeck, deckPreview } from '../core/late-deck.ts';
 import { suggestPhoto } from '../alignment/index.ts';
-import { lecture, sampleAudio } from '../core/engines.ts';
+import { lecture } from '../core/engines.ts';
+import { recordingSource } from '../core/recordingSource.ts';
 import { clock, dateLabel, sizeOf, today, excerpt } from '../core/time.ts';
 import { normalizeCues, timeline, pageAt, originLabel, chronology } from '../core/timeline.ts';
 import { pause, player, isBusy, inspectAudio, startTake, attachTrack, seek } from '../core/media.ts';
@@ -830,7 +831,7 @@ export function startASR(l: Lesson) {
         task(
           '正在识别普通话',
           async (onProgress, signal) => {
-            const source = l.audio === 'demo' ? (await fetch(sampleAudio)).blob() : readFile(l.audio!);
+            const source = recordingSource(l, signal);
             const hints = [...l.terms.map((t) => t.term), ...l.slides.map((s) => s.title + ' ' + s.text)];
             const cues = await transcribe(await source, { onProgress, signal, hints });
             if (!cues.length) throw Error('没有识别到语句。请检查录音是否有清晰的普通话讲解。');

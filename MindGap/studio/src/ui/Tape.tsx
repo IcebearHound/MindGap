@@ -55,6 +55,8 @@ import {
   persistPlayhead,
   usePlayer,
   setSpeed,
+  loadTrack,
+  playbackRates,
   toggleRecording,
   finishTake,
   isBusy,
@@ -520,7 +522,7 @@ function speedMenu(rate: number) {
   sheet(
     '播放速度',
     <div>
-      {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((x) => (
+      {playbackRates.map((x) => (
         <Row
           key={x}
           title={x + '×' + (x === 1 ? '　正常' : '')}
@@ -608,6 +610,8 @@ export function Playback({ l, page }: { l: Lesson; page: number }) {
         </Btn>
       </div>
     );
+  const retry = !!failure && !ready;
+  const action = retry ? '重新载入录音' : playing ? '暂停' : '播放';
   return (
     <div className="playback">
       <Bar l={l} />
@@ -615,12 +619,18 @@ export function Playback({ l, page }: { l: Lesson; page: number }) {
         <button
           type="button"
           className="play-primary"
-          disabled={!ready}
-          onClick={() => work(playPause)}
-          title={playing ? '暂停' : '播放'}
-          aria-label={playing ? '暂停' : '播放'}
+          disabled={!ready && !retry}
+          onClick={() => work(retry ? () => loadTrack(l, page, time) : playPause)}
+          title={action}
+          aria-label={action}
         >
-          {playing ? <Pause size={19} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+          {retry ? (
+            <RotateCw size={18} />
+          ) : playing ? (
+            <Pause size={19} fill="currentColor" />
+          ) : (
+            <Play size={17} fill="currentColor" />
+          )}
         </button>
         <div className="skip-kit">
           {[-5, 5].map((d) => (

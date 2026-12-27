@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { sampleAudio } from './engines.ts';
+import { recordingSource } from './recordingSource.ts';
 import {
   data,
   getLesson,
@@ -7,13 +7,12 @@ import {
   update,
   change,
   flush,
-  readFile,
   readChunks,
   writeChunk,
   eraseChunks,
 } from './vault.ts';
 import { isAndroid, call } from './native.ts';
-import { findLesson, isDemoAudio, newAttachment, uid, maxVisits, type Lesson, type Take } from './model.ts';
+import { findLesson, newAttachment, uid, maxVisits, type Lesson, type Take } from './model.ts';
 import { timeline, pageAt, intervalFor } from './timeline.ts';
 import { clamp, clock } from './time.ts';
 import { toast, fail } from './navigation.ts';
@@ -80,15 +79,24 @@ export async function loadTrack(l: Lesson, page = l.page, time = l.pos) {
   const token = playToken;
   set({ id: l.id, time, page, rate: data().prefs.speed, failure: '' });
   if (!l.audio) return;
-  const blob = isDemoAudio(l) ? null : await readFile(l.audio);
+  let blob: Blob;
+  try {
+    blob = await recordingSource(l);
+  } catch (e) {
+    if (token !== playToken) return;
+    set({ failure: e instanceof Error ? e.message : '无法读取课堂录音。' });
+    throw e;
+  }
   if (token !== playToken) return;
-  if (blob) objectURL = URL.createObjectURL(blob);
-  sound.src = objectURL || sampleAudio;
+  objectURL = URL.createObjectURL(blob);
+  sound.src = objectURL;
   sound.defaultPlaybackRate = data().prefs.speed;
   sound.playbackRate = data().prefs.speed;
-  sound.currentTime = time;
+  // The learner may have flipped pages while the file was loading.
+  sound.currentTime = player().time;
   set({ ready: true });
 }
+export const playbackRates = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 export function setSpeed(rate: number) {
   set({ rate });
   sound.playbackRate = rate;

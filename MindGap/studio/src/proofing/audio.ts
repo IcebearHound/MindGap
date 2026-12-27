@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { sampleAudio } from '../core/engines.ts';
-import { isDemoAudio, type Lesson } from '../core/model.ts';
-import { readFile } from '../core/vault.ts';
+import { recordingSource } from '../core/recordingSource.ts';
+import type { Lesson } from '../core/model.ts';
 
 // A separate element, never the lesson transport. A late IndexedDB read must
 // not start sound after another clip was chosen or the sheet was closed.
@@ -51,16 +50,14 @@ export function useClip(lesson: Lesson) {
       setError('这段原声暂时无法播放，仍可对照文字。');
     }
     try {
-      if (!isDemoAudio(lesson)) {
-        const blob = await readFile(lesson.audio);
-        if (!active) return;
-        url = URL.createObjectURL(blob);
-      }
+      const blob = await recordingSource(lesson);
+      if (!active) return;
+      url = URL.createObjectURL(blob);
       audio.onerror = fail;
       audio.onended = () => {
         if (active) stop();
       };
-      audio.src = url || sampleAudio;
+      audio.src = url;
       audio.currentTime = start;
       await audio.play();
       if (!active) return;

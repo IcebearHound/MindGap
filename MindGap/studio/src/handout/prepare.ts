@@ -1,7 +1,6 @@
 import type { Lesson } from '../core/model.ts';
-import { isDemoAudio } from '../core/model.ts';
+import { recordingSource } from '../core/recordingSource.ts';
 import { readFile } from '../core/vault.ts';
-import { sampleAudio } from '../core/engines.ts';
 import { limit, tooLarge, type Plan } from './plan.ts';
 import type { Task } from './worker.ts';
 import { publish, type Media } from './publish.ts';
@@ -64,15 +63,6 @@ async function dataUrl(b: Blob, signal: AbortSignal) {
   });
 }
 
-async function recording(l: Lesson, signal: AbortSignal) {
-  if (!l.audio) throw Error('这节课没有录音。');
-  if (!isDemoAudio(l)) return readFile(l.audio);
-  // The built-in demonstration is packaged with the application.
-  const response = await fetch(sampleAudio, { signal });
-  if (!response.ok) throw Error('未能读取示例录音。');
-  return response.blob();
-}
-
 export async function prepare(l: Lesson, plan: Plan, signal: AbortSignal, progress: Progress) {
   const media: Media = { photos: new Map() };
   const jobs = plan.images.size + (plan.clips.length ? 1 : 0) + 1;
@@ -104,7 +94,7 @@ export async function prepare(l: Lesson, plan: Plan, signal: AbortSignal, progre
     if (plan.clips.length) {
       check(signal);
       action = '原声片段';
-      const file = await recording(l, signal);
+      const file = await recordingSource(l, signal);
       media.audio = await add(
         { kind: 'audio', file, clips: plan.clips, duration: plan.duration },
         '截取所选原声',
