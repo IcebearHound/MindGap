@@ -1,0 +1,3 @@
+import{f as e,g as t,m as n,p as r,u as i,x as a}from"./index-DjKPXIO5.js";async function o(o){e(o.size<=8*i,`文本过大，请按章节拆分。`);let s=new Uint8Array(await o.arrayBuffer()),c=s[0]*256+s[1],l;try{l=new TextDecoder(c===65534?`utf-16le`:c===65279?`utf-16be`:`utf-8`,{fatal:!0}).decode(s)}catch{l=new TextDecoder(`gb18030`,{fatal:!0}).decode(s)}e(!l.includes(`\0`),`请选择可读的纯文本或 Markdown 课件。`);let u=n(o),d=l.replace(/\r\n?/g,`
+`).split(/\f|^[ \t]*---+[ \t]*$|(?=^#{1,2} )/m,t+1);e(d.length<=t,`文本页数过多，请按章节拆分。`);let f=d.map(r).filter(Boolean).map((e,t)=>({title:e.split(`
+`,1)[0].replace(/^#+\s*/,``).slice(0,80)||a(u,t+1),text:e,source:a(u,t+1)}));return e(f.length,`课件没有可读文字。`),{title:u,slides:f,terms:[]}}export{o as plain};
