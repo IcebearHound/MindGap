@@ -1,4 +1,4 @@
-"""Rebuild the eleven standalone import files with just the Python standard library."""
+"""Rebuild the standalone import files with just the Python standard library."""
 import argparse
 import ast
 from datetime import date, datetime, timedelta, timezone
@@ -108,7 +108,9 @@ def main():
     # Keep the demos and the regression fixtures byte-for-byte identical.
     other = [APP / "tests/holdout/inputs/剪辑入门.md", APP / "tests/versions/看展须知.md",
              APP / "tests/versions/行前说明.srt", APP / "tests/firstlook/导视走查.md",
-             APP / "tests/firstlook/口述展签.md", APP / "tests/conditional/概率论课堂.md"]
+             APP / "tests/firstlook/口述展签.md", APP / "tests/conditional/概率论课堂.md",
+             APP / "tests/corrections/采访收音.md", APP / "tests/corrections/采访收音.srt",
+             APP / "tests/ring/缓冲区.md", APP / "tests/ring/缓冲区.srt"]
     for source in other:
         shutil.copyfile(source, OUT / source.name)
     print(f"日程基准日：{base}（北京时间）\n{OUT}")

@@ -15,13 +15,19 @@
 
 想换资料试试？[生成演示材料](MindGap/tools/demo/README.md)，从「导入课件 → 带上录音和字幕」开始，[展开原稿，逐页试听](MindGap/docs/COMBINED.md)，或用物理短课测试「没看懂 → 换个讲法」。
 
+## 老师改口了，笔记和复习卡怎么办？
+
+导入[采访收音](MindGap/tests/corrections/采访收音.md)，从「转写」导入[对应字幕](MindGap/tests/corrections/采访收音.srt)。在 P1 写下「受访者说完最后一句，马上按停止键。」点这条笔记的 **核对笔记**，查 00:05 和 00:10。另写[订正](MindGap/docs/CORRECTIONS.md)，原记录仍在。如果旧卡照抄了这条笔记，翻开卡背时可以核对并更新，不必把旧答案再背一遍。
+
+在 P2 试问「录音怎么交，为什么改了？」。手机[请对方看题](MindGap/docs/PARTNER.md)只发核对过的文字，不必传整节课。Windows 可选[本机跨页研读](MindGap/docs/GENERATION.md)，手动确认后才把答复传回。点原文编号，分别核对改交的原因和新要求。
+
 ## 讲解能不能核对？
 
 [剪辑入门](MindGap/tests/holdout/inputs/剪辑入门.md)第 1 页并没有答案。试问「班长那段对话，反打时右边的同学该往哪看？后面插的夕阳下的教学楼又是在暗示什么？」点第一问的 **P2** 看视线，点「回到课件」查原句，再从标题下的「回到提问」点第二问的 **P3** 看时间变化。再问镜头焦段，看看资料不足时如何[补证后重问](MindGap/docs/GAPS.md)。
 
 如果课件、字幕和笔记给出的说法不一致，用[看展案例](MindGap/tests/versions/README.md)检查它能否分别指出三处原文。[72 题复测记录与复验方法](MindGap/docs/VALIDATION.md)把答全、回查和缺项提示分开记录。
 
-对照[两份陌生讲义](MindGap/tests/firstlook/README.md)和[两节带字幕与笔记的模拟课](MindGap/tests/classroom/README.md)，看看有出处的答案漏掉了什么。想在课堂里比较，可用[离线试用包](MindGap/tools/field/README.md)记录学生找到课件和原声的用时，再收起资料，让他们独立做一道新题。
+对照[两份陌生讲义](MindGap/tests/firstlook/README.md)和[带字幕与笔记的模拟课](MindGap/tests/classroom/README.md)，看看有出处的答案漏掉了什么。想在课堂里比较，可用[离线试用包](MindGap/tools/field/README.md)记录学生找到课件和原声的用时，再收起资料，让他们独立做一道新题。
 
 ## 离开原题，还会算吗？
 
@@ -42,8 +48,8 @@
 ## 设计与实现
 
 - **课堂**：[原页阅读](MindGap/docs/READER.md) · [时间与内容对齐](MindGap/docs/ALIGNMENT.md) · [转写与 OCR](MindGap/docs/PERCEPTION.md) · [转写校订](MindGap/docs/PROOFING.md) · [板书矫正](MindGap/docs/PHOTO.md) · [手写批注](MindGap/docs/INK.md)
-- **问答**：[语义检索](MindGap/docs/RETRIEVAL.md) · [点击查义](MindGap/docs/DEFINITIONS.md) · [原文精讲](MindGap/docs/GROUNDING.md) · [条件复算](MindGap/docs/CHECKED.md) · [引用核对](MindGap/docs/CITATIONS.md) · [同题重讲](MindGap/docs/RETEACH.md) · [模型切换与复算](MindGap/docs/GENERATION.md) · [对话地图](MindGap/docs/MAP.md)
+- **问答**：[语义检索](MindGap/docs/RETRIEVAL.md) · [点击查义](MindGap/docs/DEFINITIONS.md) · [原文精讲](MindGap/docs/GROUNDING.md) · [条件复算](MindGap/docs/CHECKED.md) · [循环缓冲区](MindGap/docs/RING.md) · [算式核对](MindGap/docs/ARITHMETIC.md) · [引用核对](MindGap/docs/CITATIONS.md) · [同题重讲](MindGap/docs/RETEACH.md) · [模型切换与复算](MindGap/docs/GENERATION.md) · [对话地图](MindGap/docs/MAP.md)
 - **复习**：[闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
 - **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [照片隐私](MindGap/docs/PHOTO-PRIVACY.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [加密接力](MindGap/cloud/bridge/README.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
 
-当前是 0.9.6 参赛体验版。网页公开的是构建产物；源代码、测试、云端部署文件和客户端工程保存在本私有仓库。
+当前是 0.9.7 参赛体验版。网页公开的是构建产物；源代码、测试、云端部署文件和客户端工程保存在本私有仓库。

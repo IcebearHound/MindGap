@@ -39,7 +39,7 @@ section {padding:78px 0; border-bottom:1px solid var(--line)}
 .grid {display:grid;gap:clamp(35px,6vw,84px);align-items:center;grid-template-columns:1fr 1fr}
 .grid>* {min-width:0}
 .hero .grid {grid-template-columns: .88fr 1.12fr;gap:3%}
-.hero p {font-size:18px;max-width:24em}
+.hero p {font-size:18px;max-width:24em;text-wrap:balance}
 .label {gap:10px;font-weight:650;font-size:14px;letter-spacing:.055em;color:var(--purple)}
 .label span {font:650 13px/1.5 "Segoe UI",sans-serif;letter-spacing:.08em;border:1px solid #cac1fa;border-radius:7px;padding:2px 8px;color:var(--purple);background:#fff}
 .devices {position:relative;padding-right:8%;margin-block:38px;transform:translateY(-6px)}
@@ -98,6 +98,30 @@ figcaption {text-align:center;margin-top:15px}
 .chance p {margin:0;text-align:center}
 .chance strong {font-size:21px;display:block;font-variant-numeric:tabular-nums;color:var(--jade)}
 #given-umbrella:checked~.if-rain,#given-rain:checked~.if-umbrella {display:none}
+.topics {display:flex;gap:8px 28px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:28px;padding-bottom:20px;font-size:15px}
+.topics a {padding-block:7px}
+#check .actions + details {margin-top:14px}
+.wheel {margin:18px 0 14px;padding:17px 18px 14px;border:1px solid var(--line);border-radius:18px;min-width:0;break-inside:avoid}
+.wheel legend {font-size:16px;color:var(--ink);font-weight:650;padding:0 6px}
+.dial {position:relative;padding-top:232px;text-align:center}
+.dial:before {content:"";width:178px;height:178px;border:1.5px dashed #bab3e0;position:absolute;left:50%;top:112px;transform:translate(-50%,-50%);border-radius:50%}
+.dial b {position:absolute;left:50%;top:112px;transform:translate(-50%,-50%);width:120px;font-size:15px;font-weight:600;line-height:1.55}
+.dial b small {display:block;font-size:13px}
+.dial label {position:absolute;top:calc(112px + var(--y));left:calc(50% + var(--x));transform:translate(-50%,-50%);width:44px;height:44px;font:650 17px/42px "Segoe UI",sans-serif;border-radius:50%;color:var(--ink);background:var(--paper);border:1px solid var(--line);cursor:pointer}
+.dial label:hover {background:var(--light);color:var(--purple)}
+.dial input {position:absolute;opacity:0;top:112px;width:1px;height:1px}
+.dial input:checked+label {color:white;background:var(--purple)}
+.dial input:focus-visible+label {outline:3px solid var(--purple);outline-offset:3px}
+.dial output,.dial .instruction {display:none;min-height:3.7em;font-size:15px}
+.dial input:checked+label+output,.dial:not(:has(input:checked)) .instruction {display:block}
+.dial #rear-0:checked+label {background:var(--jade)}
+.dial #rear-0:checked+label+output {color:var(--jade);font-weight:600}
+.notice-demo {padding:15px 18px 12px;border-radius:14px;background:var(--paper);margin:14px 0 18px;break-inside:avoid}
+.notice-demo p {padding:0}
+.notice-demo details {margin-top:14px}
+.notice-demo summary {padding:12px 0;color:var(--purple)}
+.notice-demo [open] summary {padding-bottom:6px}
+.notice-demo mark {background:#d4f7e9;color:#075542;padding:0 0.15em}
 .more .actions a {font-size:14px;background:var(--paper);padding:6px 14px;border-radius:9px}
 .clock {margin-top:18px}
 .clock .file {margin:0 0 14px}
@@ -139,8 +163,10 @@ figcaption {text-align:center;margin-top:15px}
 }
 @media(max-width:700px) {
   header .shell {height:58px}
-  nav {gap:18px}
-  nav a:not(:first-child):not(:last-child) {display:none}
+  nav {gap:clamp(9px,3vw,18px)}
+  nav a {padding-block:10px}
+  nav a span,header .name small {display:none}
+  .topics {gap:0 18px;font-size:14px}
   .name {font-size:20px;gap:7px}.name img{width:33px}.name small {font-size:13px}
   .hero .grid,.mobile .grid,.setup .shell {grid-template-columns:1fr}
   .hero {padding:42px 0 22px}
@@ -164,7 +190,7 @@ figcaption {text-align:center;margin-top:15px}
 }
 @media (max-width:380px){.name small{display:none}.math table{font-size:13px}nav{font-size:14px}.btn {font-size:14px}.last .name{display:none}}
 @media print{
-  header,.actions,.file,.last,nav {display:none}
+  header,.actions,.file,.last,nav,.topics {display:none}
   .shell {padding:0}
   body {font-size:11pt}
   .grid,.hero .grid,.alt .grid,.end .grid,.mobile .grid,.more,.setup .shell {grid-template-columns:1fr 1fr;gap:18pt}
@@ -181,7 +207,7 @@ figcaption {text-align:center;margin-top:15px}
 <body id="top">
 <header><div class="shell">
 <a class="name" href="#top"><img src="{{logo}}" alt="">知隙 <small>MindGap</small></a>
-<nav aria-label="指南章节"><a href="#try">试一节课</a><a href="#materials">导入材料</a><a href="#link">设备互联</a><a href="#account">账号与备份</a></nav>
+<nav aria-label="指南章节"><a href="#try" aria-label="试一节课">试<span>一节</span>课</a><a href="#materials" aria-label="导入材料"><span>导入</span>材料</a><a href="#link" aria-label="设备互联"><span>设备</span>互联</a><a href="#account" aria-label="账号与备份">账号<span>与备份</span></a></nav>
 </div></header>
 <main>
 <section class="hero"><div class="shell grid">
@@ -222,9 +248,12 @@ figcaption {text-align:center;margin-top:15px}
 </div>
 </div></section>
 <section id="materials" class="alt"><div class="shell">
+<div class="topics" role="navigation" aria-label="按练习选材料">
+<a href="#explain">换个讲法</a><a href="#check">核对笔记</a><a href="#queue">循环队列</a><a href="#probability">条件概率</a><a href="#sound">对齐录音</a><a href="#plan">导入课表</a><a href="#sources">核对出处</a><a href="#cases">综合练习</a>
+</div>
 <div class="grid">
 <div>
-<div class="label"><span>02</span> 用自己的材料</div>
+<div class="label" id="explain"><span>02</span> 用自己的材料</div>
 <h2>两段定义，能不能换个讲法？</h2>
 <p>下载下方短讲义，从「今日学习 → 导入课件」打开，保留默认课程名，点「进入课堂」。点正文里的「平均速率」，先看定义和出处。关掉释义，在「AI 讲解」输入：</p>
 <p><b>平均速率和平均速度怎么区分？</b></p>
@@ -232,6 +261,43 @@ figcaption {text-align:center;margin-top:15px}
 <a class="file" href="{{data:physics}}" download="{{file:physics}}">{{icon:FileText}} {{file:physics}} {{icon:Download}}</a>
 </div>
 <figure><img class="preview" src="{{image:desktop-comparison}}" loading="lazy" alt="同一问题的两版讲解：左边比较定义，右边分式推导"><figcaption>遮住讲解，只看两个分子，再说一次区别。</figcaption></figure>
+</div>
+<div class="more" id="check">
+<div>
+<h3>漏记了两个字，动作就反了</h3>
+<p>受访者说完最后一句，这时该停下录音吗？先读这条匆忙记下的笔记，再对照课堂原句。</p>
+<div class="notice-demo">
+<small>课堂笔记 · 待核对</small>
+<p><code>采访时，受访者说完最后一句，我就马上按停止键。</code></p>
+<details><summary>展开课件与两句转写</summary>
+<p><b>课件 P1</b>　受访者说完最后一句话，<mark>不要</mark>马上按停止键。</p>
+<p><b>00:05</b>　受访者刚说完最后一句，先别按停止键。</p>
+<p><b>00:10</b>　保持安静，接着录十秒环境声。</p>
+</details>
+</div>
+<p>导入课件，在「转写 → 导入字幕」选同名 SRT，采用对齐。在第 1 页点「记一笔」，写下上面的笔记。保存后打开它，点「核对笔记 → 对照课堂原文」。这次使用本机导学，两份练习只有字幕，没有录音。</p>
+<div class="actions"><a href="{{data:recording}}" download="{{file:recording}}">{{icon:Download}} 采访收音 MD</a><a href="{{data:stop}}" download="{{file:stop}}">{{icon:Download}} 采访收音 SRT</a></div>
+<details><summary>已经用错笔记做过复习卡怎么办？</summary>
+<p>点「写订正」，用自己的话写出该怎么做。原笔记保留，日报可回看。旧卡如果照抄了原笔记，翻开时会暂停自评；核对后点「用这条更新卡背」或手动修改。自己另写的卡背不会被替换。</p></details>
+<details><summary>只想练自己的题，怎么选？</summary>
+<p>导入自己的课或制卡后，进入「复习」默认看「我的卡」。单独切换到「示例卡」才会练内置题，「练下一张」不跨组。自己在示例课里做的卡仍归「我的卡」。</p></details>
+<details><summary>课件后来改过，哪里能核实？</summary>
+<p>在第 2 页问「提交录音的办法原来是什么，后来改成什么了？为什么要改？」。点回答中的 00:29 看改动原因，00:34 看如何提交，再点「回到提问」。</p></details>
+</div>
+<div>
+<h3 id="queue">投影上有笔误，按哪组数算？</h3>
+<p>8 格循环缓冲区，留 1 格不用。front 指向队首，rear 指向下次写入的空格。投影写着两者都是 0，老师在 00:13 说「front 改为一，rear 还是零」。</p>
+<fieldset class="wheel">
+<legend>什么时候队满？点一个格子移动 rear</legend>
+<div class="dial">
+<b>front = 1<small>顺时针 · 7 后是 0</small></b>
+{{wheel}}
+<span class="instruction">从 1 号格开始放 7 个任务。<br>rear 现在应该指向哪一格？</span>
+</div>
+</fieldset>
+<p>导入下方课件和字幕，在「AI 讲解」问「看投影判断题，改过以后队空还是队满？」。点转写核对，再点「换条件试一圈」，看看队空时指针在哪里。</p>
+<div class="actions"><a href="{{data:queue}}" download="{{file:queue}}">{{icon:Download}} 缓冲区 MD</a><a href="{{data:steps}}" download="{{file:steps}}">{{icon:Download}} 缓冲区 SRT</a></div>
+</div>
 </div>
 <div class="more" id="probability">
 <div>
@@ -257,7 +323,7 @@ figcaption {text-align:center;margin-top:15px}
 </div>
 <div class="more">
 <div>
-<h3>把课件、原声和字幕对齐</h3>
+<h3 id="sound">把课件、原声和字幕对齐</h3>
 <p>下载这三份材料。导入 MD 课件后展开「带上录音和字幕」，分别添加 WAV 和 SRT。预览应有 5 页课件、11 段字幕。第 3 页显示弱匹配，点 00:26 试听「小林重修了数据库」，点页标题看原稿，核对后点「确认建课」。</p>
 <div class="actions"><a href="{{data:deck}}" download="{{file:deck}}">{{icon:Download}} 课件 MD</a><a href="{{data:audio}}" download="{{file:audio}}">{{icon:Download}} 录音 WAV</a><a href="{{data:subtitles}}" download="{{file:subtitles}}">{{icon:Download}} 字幕 SRT</a></div>
 <details class="clock"><summary>声音和字幕越到后面越不齐，怎么办？</summary>
@@ -276,7 +342,7 @@ figcaption {text-align:center;margin-top:15px}
 </details>
 </div>
 <div>
-<h3>把课、实验和考试排进一周</h3>
+<h3 id="plan">把课、实验和考试排进一周</h3>
 <p>到「学习日程 → 日程互通 → 导入 iCalendar」。示例日期是 {{dates}}（北京时间）。先预览三项，确定需要再导入。保留两份课件的默认课程名，方便关联。</p>
 <p>没有日历文件？在「添加日程」里点「按教学周排课」，填校历第一周的周一和上下课时间，选单双周，核对日期后跳过放假周。</p>
 <div class="actions"><a href="{{data:schedule}}" download="{{file:schedule}}">{{icon:Download}} 示例课表 ICS</a></div>
@@ -284,7 +350,7 @@ figcaption {text-align:center;margin-top:15px}
 </div>
 <div class="more">
 <div>
-<h3>问两件事，点回两页原文</h3>
+<h3 id="sources">问两件事，点回两页原文</h3>
 <p>导入《剪辑入门》，停在第 1 页。在「AI 讲解」一次发出两个问题：</p>
 <p><b>班长那段对话，反打时右边的同学该往哪看？后面插的夕阳下的教学楼又是在暗示什么？</b></p>
 <p>点 P2 查看视线方向，点「回到课件」核对高亮。再点顶部「回到提问」，从同一回答点 P3 核对时间变化。试问「拍夕阳下教学楼的空镜头，老师建议用什么焦段的镜头？」讲义里没有焦段。点「记为疑问」，等问过老师后再补充依据。</p>
@@ -333,10 +399,14 @@ figcaption {text-align:center;margin-top:15px}
 <p>一端「发起配对」，另一端「扫码或输码加入」。没有外网时用「无外网，离线配对」互扫两次。两台设备必须能互访。</p>
 <h3 class="mode">{{icon:Cloud}} 校园网隔离，双方选跨网</h3>
 <p>一端「生成接力码」，另一端扫码或输入四组字符，点「加入跨网接力」。设备先加密，Cloudflare 临时转发。每份最多 16 MiB，每次最多 12 分钟，双向合计最多 48 MiB（含开销）。</p>
-<p>等老师写完再拍时，两端都请保持前台。断开后，已收完的文件仍在临时收件箱；先存入课堂，再重新配对。</p>
+<p>等老师写完再拍时，两端都请保持前台。断开后，已收完的普通文件仍在临时收件箱；先存入课堂，再重新配对。</p>
 <h3 class="mode">{{icon:Bluetooth}} 用蓝牙传小图或便笺</h3>
 <p>Android 客户端点「等待连接」，Windows 客户端或支持 Web Bluetooth 的电脑浏览器选「选择蓝牙手机」。需 BLE 广播和附近设备权限，每份最多 6 MiB。两个普通网页不能互相广播。</p>
 <p class="prompt"><b>六位核对码一致，才在两端确认。</b> 电脑核对课名，开启「照片直入本课」。手机取得拍摄许可后点「拍照传送」，电脑会按收到请求时的页码和时间保存。点「查看笔记 → 整理照片与识字」还能另存校正版。</p>
+<details id="partner"><summary>手机没装模型，能请电脑一起看题吗？</summary>
+<p>能。两端升级到 0.9.7 或更高版本并配对。手机打开《采访收音》第 2 页，在「AI 讲解」问“录音怎么交，为什么改了？”，点<b>请对方看题</b>。检查会发出的原文，再点「发送问题和选段」。默认不带个人笔记。</p>
+<p>电脑点「接收看题邀请 → 查看」。写下答复，点原句插入出处编号。Windows 选好了本机 Ollama，也可以点「用本机模型起草」。核对后点「预览答复 → 确认回传」。手机点「接收看题答复 → 查看 → 保存到问答」，点页码或时间核对原文。</p>
+<p>全程保持连接并让两端在前台。收到邀请后请在 15 分钟内完成；跨网接力可能先到期。断开时未保存的看题内容会清除。</p></details>
 <details><summary>手机能帮电脑记疑问吗？</summary><p>配对后点「随堂按键 → 没跟上」。在电脑上核对课名和页码，点「确认标记」。即使确认前已翻页，也会标在收到请求的位置；有录音时最多向前留 4 秒，不越过本次翻页。开启「标记直入本课」后，本节课内不用逐条确认。</p></details>
 <details><summary>怎么让手机直接回到老师讲这题的地方？</summary><p>电脑在《聚合与分组》第 3 页停到 00:26。点「发送便笺」，输入“重修一次，算几门课？”，打开「附上课堂位置」，核对后发送。手机接收并点「查看」。两端有同一版课堂时，点「存到这里」就能把问题放在第 3 页；点「回到原页」可以直接回听。</p><p>同名课件不一定是同一份。找不到原页时，先把这节课传到手机，再从收件箱打开便笺核对。也可以手动选课，只存文字。</p></details>
 </div>
@@ -354,6 +424,10 @@ figcaption {text-align:center;margin-top:15px}
 <details><summary>哪些资料可能被别人看到？</summary><p>拍照传送会移除支持格式的拍摄信息，但仍保留画面与文件名。「发送文件」保留原件及其元数据。退出账号不会清除本机学习库，网页的同域站点也共享存储边界。敏感材料优先用个人设备上的独立客户端。录音和拍照前要取得许可。</p></details>
 <details><summary>需要另装大模型吗？</summary><p>不用。内置语义导学能查找课堂原句、复算部分题型。记得课件里的原词又赶时间？等待时点「本次改用关键词」，速度更快，但可能漏掉近义说法。下一问恢复语义查找。</p>
 <p>想尝试本机生成，可在「学习画像 → 讲解引擎」导入另行提供的 Qwen3-0.6B-Q4_K_M.gguf（约 378 MiB，演示包不含此文件）。低配置设备可能等几分钟。等不及时点「改用课堂导学」，只影响这次提问。模型可能答错，请对照引文和独立复算结果。模型文件本身不同步。</p></details>
+<details id="study"><summary>Windows 上怎么让模型对照不同页？</summary>
+<p>在「学习画像 → 讲解引擎」点「检测服务」，选择本机 Ollama 模型。在「AI 讲解」打开<b>这次跨页研读</b>，按需另选文字笔记，再提问。点「收起等待」可继续翻页、记笔记。讲解写好后点顶部「查看」，核对句子旁的页码和时间。关闭应用会停止本次生成。</p>
+<p>另有可选的 MindGap-Reading 包（约 3.10 GiB，不在演示包内），需要已安装 Windows 版 Ollama 0.30.0 或以上。整份放在如 D:\Tools\MindGap-Reading 的路径，所有上级目录仅用英文、数字和半角符号，按「使用说明.txt」启动，选择 qwen3.5:4b。不能用单文件导入。</p>
+<p>要用手机向电脑发题，按<a href="#partner">手机与电脑一起看题</a>操作。跨页研读会优先选取相关文字，不包含音频或照片原件。模型可能选错引文；点「复核算式」只能核对支持的计算，不能保证原始数据正确。</p></details>
 </div>
 <figure class="scan" id="scan"><img src="{{qr}}" loading="lazy" alt="知隙网页版入口二维码"><h3>扫码打开网页版</h3><p>这是公开入口，不是个人配对码。</p><a href="{{url}}" target="_blank" rel="noopener noreferrer">icebearhound.github.io/MindGap/ ↗</a></figure>
 </div></section>

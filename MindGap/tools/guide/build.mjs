@@ -28,6 +28,10 @@ const examples = {
   plan: '行前说明.srt',
   wayfinding: '导视走查.md',
   interview: '口述展签.md',
+  recording: '采访收音.md',
+  stop: '采访收音.srt',
+  queue: '缓冲区.md',
+  steps: '缓冲区.srt',
 };
 const dates = Array.from(
   read(output, '演示材料', examples.schedule)
@@ -36,7 +40,20 @@ const dates = Array.from(
   ([, y, m, d]) => y + '/' + m + '/' + d,
 );
 if (dates.length !== 3) throw Error('请先生成配套演示日程。');
+// Render the eight possible rear positions without embedding executable
+// code in the downloaded guide. Front is fixed at slot 1.
+const wheel = Array.from({ length: 8 }, (_, rear) => {
+  const theta = (Math.PI * rear) / 4;
+  const x = Math.round(90 * Math.sin(theta)), y = Math.round(-90 * Math.cos(theta));
+  const used = (rear + 7) % 8;
+  const feedback = used === 7 ? '对了。0 号格空着，下一格就是 1，已经队满。' :
+    used === 0 ? '两个指针都在 1 号格，现在是队空。再试试。' :
+      '现在有 ' + used + ' 个任务，还能放 ' + (7 - used) + ' 个。试试把 rear 再往前移。';
+  const id = 'rear-' + rear;
+  return `<input type="radio" id="${id}" name="rear" aria-label="rear 指向 ${rear} 号格" aria-describedby="${id}-result"><label for="${id}" style="--x:${x}px;--y:${y}px">${rear}</label><output id="${id}-result">${feedback}</output>`;
+}).join('\n');
 const vars = {
+  wheel,
   url,
   version,
   dates: dates.join('、'),

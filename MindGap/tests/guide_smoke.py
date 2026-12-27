@@ -44,12 +44,45 @@ def check(browser, width, height, args):
     p.keyboard.press("ArrowLeft")
     expect(experiment.locator("strong:visible")).to_contain_text("60%")
     expect(experiment.locator("td.umbrella")).to_have_css("color", "rgb(86, 65, 217)")
+    expect(p.locator("header nav a:visible")).to_have_count(4)
+    p.get_by_role("link", name="导入材料").click()
+    p.get_by_role("link", name="核对笔记", exact=True).click()
+    assert p.evaluate("""() => {
+        const top = document.querySelector('#check').getBoundingClientRect().top;
+        return top >= document.querySelector('header').clientHeight && top < innerHeight / 3;
+    }""")
+    dial = p.locator(".dial")
+    feedback = dial.locator("output:visible")
+    expect(dial.locator(".instruction")).to_be_visible()
+    expect(feedback).to_have_count(0)
+    dial.locator('label[for="rear-1"]').click()
+    expect(feedback).to_contain_text("队空")
+    expect(dial.locator(".instruction")).to_be_hidden()
+    p.keyboard.press("ArrowRight")
+    expect(feedback).to_contain_text("还能放 6 个")
+    dial.locator('label[for="rear-4"]').click()
+    expect(feedback).to_contain_text("还能放 4 个")
+    dial.locator('label[for="rear-0"]').click()
+    expect(feedback).to_contain_text("已经队满")
+    p.locator(".notice-demo summary").click()
+    expect(p.locator(".notice-demo mark")).to_have_text("不要")
+    for source in ["课件 P1", "00:05", "00:10"]:
+        expect(p.locator(".notice-demo details")).to_contain_text(source)
+    assert p.evaluate("document.body.scrollWidth<=innerWidth")
+    dial.evaluate("e=>e.scrollIntoView({block:'center'})")
+    if width in (1366, 390):
+        pic("check")
     for title, term in [
+        ("已经用错笔记做过复习卡怎么办？", "暂停自评"),
+        ("课件后来改过，哪里能核实？", "点回答中的 00:29"),
         ("把卡背写成了 90%，怎么办？", "翻开卡背"),
         ("我能自己答，自己选依据吗？", "回到作答"),
         ("声音和字幕越到后面越不齐，怎么办？", "错开"),
         ("课件里只有图片，能用来提问吗？", "识别本页文字"),
         ("需要另装大模型吗？", "本次改用关键词"),
+        ("手机没装模型，能请电脑一起看题吗？", "请对方看题"),
+        ("只想练自己的题，怎么选？", "我的卡"),
+        ("Windows 上怎么让模型对照不同页？", "这次跨页研读"),
         ("手机能帮电脑记疑问吗？", "随堂按键"),
         ("怎么让手机直接回到老师讲这题的地方？", "附上课堂位置"),
         ("录音太大，能先同步其他课吗？", "选择课堂"),
@@ -57,6 +90,9 @@ def check(browser, width, height, args):
         section = p.locator("details").filter(has=p.get_by_text(title, exact=True))
         section.locator("summary").click()
         expect(section.locator("p").first).to_contain_text(term)
+        if term in ("请对方看题", "这次跨页研读") and width in (390, 1366):
+            section.evaluate("e=>e.scrollIntoView({block:'center'})")
+            pic("partner" if term == "请对方看题" else "study")
         assert p.evaluate("document.body.scrollWidth<=innerWidth")
         section.locator("summary").click()
     p.locator(".clock summary").click()
@@ -80,9 +116,9 @@ def check(browser, width, height, args):
         p.locator(".shell > .more").last.evaluate("e => e.scrollIntoView({block:'center'})")
         pic("sources")
         with tempfile.TemporaryDirectory() as folder:
-            expect(p.locator("a[download]")).to_have_count(12)
+            expect(p.locator("a[download]")).to_have_count(16)
             files = set()
-            for i in range(12):
+            for i in range(16):
                 with p.expect_download(timeout=12000) as d:
                     p.locator("a[download]").nth(i).click()
                 file = d.value
@@ -91,7 +127,8 @@ def check(browser, width, height, args):
                 file.save_as(dest)
                 files.add(file.suggested_filename)
                 assert dest.read_bytes() == (args.release / "演示材料" / file.suggested_filename).read_bytes()
-            assert len(files) == 12 and "概率论课堂.md" in files
+            assert len(files) == 16 and "概率论课堂.md" in files
+            assert {"缓冲区.md", "缓冲区.srt", "采访收音.md", "采访收音.srt"} <= files
             assert {"剪辑入门.md", "看展须知.md", "行前说明.srt", "导视走查.md", "口述展签.md", "校时练习·越往后越慢.srt"} <= files
         # Decode the pixels of the static public QR, not its neighbouring link.
         jsqr = Path(__file__).resolve().parents[1] / "node_modules/jsqr/dist/jsQR.js"
@@ -105,7 +142,7 @@ def check(browser, width, height, args):
             return module.exports(ctx.getImageData(0,0,c.width,c.height).data, c.width, c.height).data;
         }""")
         assert decoded == "https://icebearhound.github.io/MindGap/"
-        print("PASS all 12 downloads byte-for-byte and QR target")
+        print("PASS all 16 downloads byte-for-byte and QR target")
     p.locator('footer a[href="#top"]').click()
     assert p.evaluate("scrollY") < 1
     assert not errors, errors
