@@ -95,6 +95,7 @@ type AskOptions = {
   time?: number;
   supplement?: boolean;
   checkNote?: boolean;
+  previousFailure?: string;
 };
 const drafts = new WeakMap<Lesson['slides'][number], { text: string; hint: boolean; once?: OneTurn }>();
 export function ask(l: Lesson, page: number, initial = '', opts: AskOptions = {}) {
@@ -340,7 +341,7 @@ export function Composer({
     [busy, setBusy] = useState<Pending>(),
     [stage, setStage] = useState<Stage>({ message: '' });
   const [text, preview] = useState(''),
-    [error, setError] = useState(''),
+    [error, setError] = useState(options.previousFailure ?? ''),
     [done, setDone] = useState<string>();
   const [studyScope, readScope] = useState<Scope>();
   const [hint, setHint] = useState(draft?.hint ?? !!options.hint);
@@ -353,6 +354,12 @@ export function Composer({
     mode: string;
   }>();
   const layer = useLayer();
+  const fault = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!error || busy) return;
+    const frame = requestAnimationFrame(() => fault.current?.scrollIntoView({ block: 'nearest' }));
+    return () => cancelAnimationFrame(frame);
+  }, [error, busy]);
   const handoff = useRef<TransferJob | null>(null);
   const controller = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -586,6 +593,16 @@ export function Composer({
         }}
       />
     );
+  const recovery = !!error && (
+    <div ref={fault} className="answer-recovery">
+      <ErrorLine message={error} />
+      {!onlyHint && !task && engine !== '语义导学' && (
+        <Btn tone="soft" icon={BookOpen} onClick={() => generate(true)}>
+          改用课堂导学
+        </Btn>
+      )}
+    </div>
+  );
   if (retry) {
     if (!previous || !plan) return <Empty title="原问题已移除" />;
     const { profile: next, available } = plan;
@@ -627,7 +644,7 @@ export function Composer({
           {task ? <FlaskConical size={16} /> : <Sparkles size={16} />}
           {engine} · {next.level} · 仅此一次，不改学习画像
         </div>
-        <ErrorLine message={error} />
+        {recovery}
         <div className="end">
           <Btn onClick={requestClose}>取消</Btn>
           <Btn icon={GitFork} tone="accent" onClick={runTask}>
@@ -697,6 +714,7 @@ export function Composer({
               </button>
             </div>
           </div>
+          {recovery}
           {!onlyHint && !options.checkNote && !options.parentId && !options.material && !retry && (
             <PartnerAsk lesson={l} page={page} question={q.trim()} profile={profile} />
           )}
@@ -805,7 +823,7 @@ export function Composer({
           </>
         )}
       </div>
-      <ErrorLine message={error} />
+      {options.supplement && recovery}
       {!inline && (
         <Btn onClick={runTask} tone="accent" icon={Sparkles}>
           {options.supplement

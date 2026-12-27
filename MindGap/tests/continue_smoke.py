@@ -120,7 +120,22 @@ def desktop(a, folder):
     expect(a.top.locator(".study-answer")).to_contain_text("已回到正确的课")
     a.shot("desk-return")
     assert len(snapshot(a, question)["turns"]) == 3
-    print("PASS reading: no duplicate, position, new note edits, citation, cancel, guide, revision, return", flush=True)
+    a.close()
+    a.tap("今日学习")
+    a.l(".cover-title").click()
+    a.tab("AI 讲解")
+    hold(a, 5)
+    a.page.evaluate("inbox[4].finish('')")
+    a.tap("讲解未完成")
+    a.tap("重新提问", a.top)
+    expect(a.top.locator("textarea").first).to_have_value(question)
+    expect(a.b("改用课堂导学", a.top)).to_be_in_viewport()
+    a.tap("改用课堂导学", a.top)
+    expect(a.top.locator(".answer-head")).to_contain_text("仅本次", timeout=90000)
+    assert a.page.evaluate("inbox.length===5")
+    a.shot("desk-recovered")
+    assert len(snapshot(a, question)["turns"]) == 4
+    print("PASS reading: no duplicate, position, new note edits, citation, cancel, guide, revision, return, recover", flush=True)
 
 
 def phone(a, folder):

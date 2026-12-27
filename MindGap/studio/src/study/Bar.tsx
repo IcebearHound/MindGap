@@ -35,7 +35,14 @@ function openAnswer(job: Continuation) {
   clearReading(job);
   if (!l?.slides[page]) return toast('原课堂已移除。', 'info');
   if (job.state === 'ready') showTurn(l, job.turn);
-  else ask(l, page, question, { time, note, parentId, material });
+  else
+    ask(l, page, question, {
+      time: Math.min(time, l.duration),
+      note: note && l.notes.some((n) => n.id === note) ? note : undefined,
+      parentId,
+      material,
+      previousFailure: job.state === 'failed' ? job.message : undefined,
+    });
 }
 
 function Progress({ id }: { id: AbortController }) {

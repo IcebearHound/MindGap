@@ -69,6 +69,12 @@
 .ai-wait {
   color: var(--brand-text);
 }
+.answer-recovery {
+  scroll-margin-block: 12px;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
 .lesson-wait {
   line-height: 1.65;
   overflow-wrap: anywhere;
