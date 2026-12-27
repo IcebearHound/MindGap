@@ -1,4 +1,22 @@
-import { type Note, noteLabels } from '../core/model.ts';
+import { type Lesson, type Note, noteLabels } from '../core/model.ts';
+
+export const photoSearch = '板书里搜：';
+
+export function isClassPhoto(note: Note) {
+  return note.type === 'photo' && !!note.file && !note.sample;
+}
+
+export function photoShortcut(lessons: Lesson[], today: string) {
+  let earlier = false;
+  for (const lesson of lessons) {
+    for (const note of lesson.notes) {
+      if (!isClassPhoto(note)) continue;
+      if (note.created === today) return '今天的板书';
+      earlier = true;
+    }
+  }
+  return earlier ? '全部板书' : undefined;
+}
 
 // Keep dates, course names and intents inside a quoted phrase literal.
 // "上周的板书里搜：明天的作业" must not open tomorrow's agenda.

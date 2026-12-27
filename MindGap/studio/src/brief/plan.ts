@@ -1,6 +1,6 @@
 import { type Workspace, type Lesson, type Activity } from '../core/model.ts';
 import { eventStart, eventEnd, shift, onDay, dayOf, week, dateLabel } from '../core/time.ts';
-import { photoTerm, photoHit } from './photos.ts';
+import { isClassPhoto, photoTerm, photoHit, photoSearch } from './photos.ts';
 import { defaultDeck, dueCards, isObjective } from '../core/practice.ts';
 import { records, passed, support } from '../journal/evidence.ts';
 
@@ -36,7 +36,15 @@ const intents: Record<Module, RegExp> = {
 };
 const periods: Period[] = ['后天', '明天', '昨天', '前天', '未来七天', '下周', '本周', '上周', '今天'];
 export function requestFor(text: string, lessons: Lesson[], previous?: Request): Request {
-  const term = photoTerm(text.trim());
+  const input = text.trim();
+  // The shortcut searches across all classes. A pasted excerpt can contain
+  // line breaks or commands like “帮我记明天的作业”; never interpret it as a request.
+  if (input.startsWith(photoSearch)) {
+    const raw = input.slice(photoSearch.length).trim();
+    const quoted = /^[「“"『]([^”」"』]+)[」”"』]$/.exec(raw);
+    return { panels: ['classes'], photos: true, phrase: quoted?.[1].trim() || raw };
+  }
+  const term = photoTerm(input);
   const q = (term?.rest ?? text).normalize('NFKC').trim().replace(/高数/g, '高等数学');
   const named = lessons
     .flatMap((l) =>
@@ -130,14 +138,7 @@ export function storedPhotos(lessons: Lesson[], from?: string, to?: string, phra
   return lessons
     .flatMap((l) =>
       l.notes
-        .filter(
-          (n) =>
-            n.type === 'photo' &&
-            n.file &&
-            !n.sample &&
-            (!from || n.created >= from) &&
-            (!to || n.created <= to),
-        )
+        .filter((n) => isClassPhoto(n) && (!from || n.created >= from) && (!to || n.created <= to))
         .map((n) => ({ l, n, hit: phrase ? photoHit(n, phrase) : undefined }))
         .filter(({ hit }) => !phrase || !!hit),
     )

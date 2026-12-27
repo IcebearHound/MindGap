@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { blank, newLesson, type Activity } from '../studio/src/core/model.ts';
 import { dataset, priority, requestFor, rangeFor } from '../studio/src/brief/plan.ts';
+import { photoSearch, photoShortcut } from '../studio/src/brief/photos.ts';
 import { assess, challenge, fromSource } from '../studio/src/core/practice.ts';
 
 const date = '2027-01-03';
@@ -85,6 +86,9 @@ test('找板书按存入日、课堂和照片类型筛选；改动旧照片不�
   assert.deepEqual(dataset(w, now, requestFor('明天的板书', w.lessons)).photos, []);
   assert.deepEqual(requestFor('明天作业呢？', w.lessons, first).panels, ['homework']);
   assert.equal(requestFor('这道板书题怎么解', w.lessons, first).photos, undefined);
+  assert.equal(photoShortcut(w.lessons, date), '今天的板书');
+  assert.equal(photoShortcut(w.lessons, '2027-01-04'), '全部板书');
+  assert.equal(photoShortcut([{ ...l, notes: l.notes.slice(-3) }], date), undefined);
   assert.equal(requestFor('打开班级相册以外的课堂', w.lessons).photos, undefined);
 });
 test('在板书中找字，日期和课程只从关键词以外读取，保留原 OCR 拼写与数学符号', () => {
@@ -116,6 +120,14 @@ test('在板书中找字，日期和课程只从关键词以外读取，保留�
   );
   assert.equal(find('高数板书里搜：切线')[0].hit!.kind, '笔记');
   assert.equal(find('板书里搜：导数')[0].n.id, 'other');
+  assert.equal(find(photoSearch + '「导数」')[0].n.id, 'other');
+  assert.equal(find(photoSearch + 'front\n改为一')[0].hit!.matched, 'ＦrOnT 改为一');
+  const excerpt = '为什么要新建作业？\n' + '明天的高数'.repeat(16);
+  assert.deepEqual(requestFor(photoSearch + excerpt, w.lessons), {
+    panels: ['classes'],
+    photos: true,
+    phrase: excerpt,
+  });
   const current = requestFor('今天高数板书里搜：front改为一', w.lessons);
   assert.equal(current.course, l.course);
   assert.equal(dataset(w, now, current).photos![0].hit!.matched, 'ＦrOnT 改为一');

@@ -102,10 +102,23 @@ def home(a):
     a.b("大字").tap()
     a.b("深色").tap()
     a.b("今日", a.l(".bottom-nav")).tap()
-    for width, height in [(430, 932), (360, 740), (320, 568), (667, 375), (844, 390)]:
+    for width, height in [(430, 932), (360, 740), (320, 568), (568, 320), (667, 375), (844, 390)]:
         size(a, width, height)
         a.shot(f"today-{width}")
         fits(a)
+        tools = a.l(".home-tools button:visible")
+        expect(tools).to_have_count(5)
+        assert tools.evaluate_all("""buttons => buttons.every(b => {
+            const r = b.getBoundingClientRect();
+            return Math.min(r.width, r.height) >= 43.9 && r.left >= 0 &&
+              r.right <= innerWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight + 0.5;
+        })"""), width
+    a.b("AI 日报", a.l(".home-tools")).tap()
+    expect(a.l(".brief")).to_be_visible()
+    fits(a, False)
+    a.shot("daily-landscape")
+    a.b("返回", a.l(".msg-top")).tap()
+    expect(a.l(".today-agenda")).to_be_visible()
     size(a, 320, 568)
     assert a.l(".today-agenda .agenda-item").first.evaluate("""e =>
       e.getBoundingClientRect().bottom <= document.querySelector('.bottom-nav').getBoundingClientRect().top + 1""")

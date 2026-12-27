@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronDown,
   History,
+  Search,
   LoaderCircle,
   MessageCircle,
   Square,
@@ -36,6 +37,7 @@ import { Agenda, BoardNotes, Classes, Homework, Mastery, Review, Panel, Resume }
 import { Quiz } from './Quiz.tsx';
 import { Orbit } from './Orbit.tsx';
 import { dataset, modules, priority, titles, type Module, type Daily } from './plan.ts';
+import { photoSearch, photoShortcut } from './photos.ts';
 import { answer, connection, threadFor, type Reply } from './assistant.ts';
 import './brief.css';
 
@@ -509,7 +511,7 @@ function Response({ reply, now, follow }: { reply: Reply; now: number; follow: (
   );
 }
 
-function suggestions(last: Reply | undefined, hasPhotos: boolean) {
+function suggestions(last: Reply | undefined, photoPrompt: string | undefined) {
   if (last?.request.photos)
     return [
       last.request.period === '昨天' ? '今天呢？' : '昨天呢？',
@@ -519,7 +521,7 @@ function suggestions(last: Reply | undefined, hasPhotos: boolean) {
   if (last?.request.panels.some((m) => m === 'agenda' || m === 'homework'))
     return [last.request.period === '明天' ? '后天呢？' : '明天呢？', '今天复习什么？'];
   if (last?.request.panels.includes('quiz')) return ['我的掌握情况', '今天复习什么？'];
-  return hasPhotos ? ['今天的板书', '明天的安排', '待交作业'] : ['明天的安排', '待交作业', '考我一道题'];
+  return photoPrompt ? [photoPrompt, '明天的安排', '待交作业'] : ['明天的安排', '待交作业', '考我一道题'];
 }
 
 export default function Brief() {
@@ -542,12 +544,8 @@ function Conversation({ day, now }: { day: string; now: number }) {
   const d = useMemo(() => dataset(w, now), [w, now]);
   const focus = useUI((s) => s.route.node === 'ask');
   const [order, setOrder] = useState(preferences);
-  const hasPhotos = useMemo(
-    () =>
-      order.includes('classes') &&
-      d.lessons.some((l) =>
-        l.notes.some((n) => n.type === 'photo' && n.file && !n.sample && n.created === day),
-      ),
+  const photoPrompt = useMemo(
+    () => (order.includes('classes') ? photoShortcut(d.lessons, day) : undefined),
     [d.lessons, day, order],
   );
   const [session, setSession] = useState(() => (recent.day === day ? recent : empty(day)));
@@ -588,8 +586,13 @@ function Conversation({ day, now }: { day: string; now: number }) {
   useLayoutEffect(() => {
     const field = input.current;
     if (!field) return;
-    field.style.height = 'auto';
-    field.style.height = field.scrollHeight + 'px';
+    const fit = () => {
+      field.style.height = 'auto';
+      field.style.height = field.scrollHeight + 'px';
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
   }, [draft]);
   useLayoutEffect(() => {
     const el = log.current;
@@ -678,9 +681,10 @@ function Conversation({ day, now }: { day: string; now: number }) {
       }
     }
   }
+  const canSend = !!draft.trim() && draft.trim() !== photoSearch;
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (stage) return;
+    if (stage || !canSend) return;
     void send(draft, undefined, quote);
     input.current?.focus({ preventScroll: true });
   }
@@ -815,11 +819,23 @@ function Conversation({ day, now }: { day: string; now: number }) {
         )}
         {!stage && !draft && !quote && (
           <div className="msg-suggest">
-            {suggestions(last, hasPhotos).map((q) => (
+            {suggestions(last, photoPrompt).map((q) => (
               <button key={q} onClick={() => send(q)}>
                 {q}
               </button>
             ))}
+            {last?.request.photos && (
+              <button
+                className="msg-find"
+                onClick={() => {
+                  update({ draft: photoSearch });
+                  input.current?.focus({ preventScroll: true });
+                }}
+              >
+                <Search size={15} />
+                搜原词
+              </button>
+            )}
           </div>
         )}
         {quote && (
@@ -845,7 +861,7 @@ function Conversation({ day, now }: { day: string; now: number }) {
               maxLength={1800}
               enterKeyHint="send"
               aria-label="问知隙 AI"
-              placeholder={!quote && last?.request.photos ? '试试「板书里搜：关键词」' : '发消息给知隙'}
+              placeholder="发消息给知隙"
               value={draft}
               onChange={(e) => update({ draft: e.target.value })}
               onKeyDown={(e) => {
@@ -859,7 +875,7 @@ function Conversation({ day, now }: { day: string; now: number }) {
                 <Square size={14} fill="currentColor" />
               </button>
             ) : (
-              <button type="submit" aria-label="发送给知隙" disabled={!draft.trim()}>
+              <button type="submit" aria-label="发送给知隙" disabled={!canSend}>
                 <ArrowUp size={22} strokeWidth={2.8} />
               </button>
             )}

@@ -102,6 +102,43 @@ def exercise(a):
     assert photos.locator(".brief-photo-links button").evaluate_all(
         "els => els.every(e => e.getBoundingClientRect().height >= 44)"
     )
+    field = a.page.get_by_label("问知隙 AI", exact=True)
+    send = a.page.get_by_role("button", name="发送给知隙", exact=True)
+    # The placeholder can wrap inside a textarea without widening the page.
+    assert field.evaluate("e => e.scrollHeight <= e.clientHeight + 1")
+    buttons = a.l(".msg-suggest button, .msg-field button").evaluate_all(
+        """els => els.map(e => {
+          const {top, right, width, height} = e.getBoundingClientRect();
+          return [top, right, width, height];
+        })"""
+    )
+    assert len(buttons) == 4 and all(r <= 320 and w >= 44 and h >= 44 for _, r, w, h in buttons), buttons
+    assert len({round(b[0]) for b in buttons[:3]}) == 1, buttons
+    a.tap("搜原词")
+    expect(field).to_be_focused()
+    expect(field).to_have_value("板书里搜：")
+    expect(send).to_be_disabled()
+    field.press("Enter")
+    expect(a.l(".msg-turn")).to_have_count(1)
+    # Rotate without another keystroke. The draft must contract to a single line,
+    # then expand on portrait without losing the last line or moving the send key offscreen.
+    draft = "板书里搜：从队尾往前试走一格，会碰到队首吗"
+    field.fill(draft)
+    a.page.wait_for_function("""() => {
+        const e = document.querySelector('.msg-field textarea');
+        return e.clientHeight > 50 && e.scrollHeight <= e.clientHeight + 1;
+    }""")
+    a.page.set_viewport_size({"width": 720, "height": 360})
+    a.page.wait_for_function("() => document.querySelector('.msg-field textarea').clientHeight <= 48")
+    a.page.set_viewport_size({"width": 320, "height": 568})
+    a.page.wait_for_function("""() => {
+        const e = document.querySelector('.msg-field textarea');
+        return e.clientHeight > 50 && e.scrollHeight <= e.clientHeight + 1;
+    }""")
+    expect(field).to_have_value(draft)
+    expect(send).to_be_in_viewport()
+    a.shot("chalk-search-draft")
+    field.fill("")
     a.page.evaluate("([theme,scale])=>Object.assign(document.documentElement.dataset,{theme,scale})", theme)
     a.page.set_viewport_size({"width":390,"height":844})
     a.tap("放大板面", readout)
@@ -130,9 +167,10 @@ def exercise(a):
     a.tap("返回")
     expect(a.l(".msg-turn")).to_have_count(2)
     print("PASS AI daily: lookup by save date, open note, day follow-up and return to the saved page")
-    field = a.page.get_by_label("问知隙 AI", exact=True)
-    field.fill("板书里搜：FRONT改为一")
-    field.press("Enter")
+    a.tap("搜原词")
+    a.page.keyboard.insert_text("FRONT改为一")
+    expect(field).to_have_value("板书里搜：FRONT改为一")
+    send.click()
     hit = a.l(".msg-turn").last
     expect(hit.locator(".panel-photos mark")).to_have_text(re.compile(r"front\s*改为一"))
     expect(hit).to_contain_text("识别文字")

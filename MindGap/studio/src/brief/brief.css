@@ -973,6 +973,10 @@
   border: 1px solid color-mix(in srgb, var(--brand) 26%, var(--paper));
   font-weight: 520;
 }
+.msg-suggest .msg-find {
+  gap: 4px;
+  white-space: nowrap;
+}
 .msg-quote {
   padding-left: 10px;
   border-left: 3px solid var(--brand);
@@ -999,6 +1003,7 @@
   border: 1px solid color-mix(in srgb, var(--dim) 23%, var(--line));
   border-radius: 25px;
   flex: 1;
+  min-width: 0;
   padding: 4px 5px 4px 17px;
   gap: 6px;
   transition: border-color 0.16s;
@@ -1010,6 +1015,7 @@
 .msg-field textarea:focus-visible {
   border-radius: 0;
   min-height: 38px;
+  min-width: 0;
   font-size: max(16px, 1.02rem);
   line-height: 24px;
   padding: 7px 0;
@@ -1135,14 +1141,23 @@
   .msg-suggest button {
     font-size: 0.87rem;
     padding: 6px 10px;
-    min-height: 36px;
+    min-height: 44px;
   }
   .msg-field {
-    padding-left: 14px;
+    padding: 1px 2px 1px 14px;
   }
-  .msg-field button {
-    height: 37px;
-    width: 37px;
+  .msg-field textarea,
+  .msg-field textarea:focus-visible {
+    padding-block: 10px;
+    min-height: 44px;
+  }
+  .msg-field button,
+  .msg-field button:disabled {
+    height: 44px;
+    width: 44px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    margin-bottom: 0;
   }
   .msg-quote {
     margin-bottom: 4px;
@@ -1156,7 +1171,7 @@
     padding-inline: 8px;
     font-size: 0.83rem;
   }
-  .msg-suggest button:nth-child(3) {
+  .msg-suggest button:nth-child(3):not(.msg-find) {
     display: none;
   }
   .msg-group > .brief-panel,
