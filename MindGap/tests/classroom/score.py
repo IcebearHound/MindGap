@@ -93,7 +93,7 @@ if __name__ == "__main__":
         for source, prefix in [("studio-field", "studio"), ("transfer-quiz", "transfer")]:
             for version in ("result-096", "first-097"):
                 check(ROOT / source, ROOT / (prefix + "-" + version))
-        for result in ("field-result-096", "field-first-097", "field-study-097"):
+        for result in ("field-result-096", "field-first-097", "field-study-097", "field-fast-097"):
             check(ROOT / "field-lesson", ROOT / result)
         # Before the runner path was corrected, Windows could list the
         # selected model but could not load it. Preserve the whole failed run.

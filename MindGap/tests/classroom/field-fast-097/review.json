@@ -1,0 +1,2444 @@
+{
+  "label": "0.9.7 候选 · Windows 快读实验（含文字笔记，qwen3.5:4b）",
+  "build": "c87de55148cf5b7a33fde6a1",
+  "observed": "observed.json",
+  "source": "../field-lesson/cases.json",
+  "rules": "../field-lesson/README.md",
+  "summary": {
+    "n": 14,
+    "contentMean": 0.8214285714285714,
+    "evidenceMean": 0.8928571428571429,
+    "full": 10,
+    "fullEvidence": 11,
+    "fullBoth": 8,
+    "points": 45,
+    "criteria": 53,
+    "hits": 24,
+    "expected": 27,
+    "onlyBody": 3,
+    "citationCount": 72,
+    "landings": 72,
+    "highlights": 72,
+    "matchedCards": 32,
+    "correctType": 72,
+    "uiMatching": 72,
+    "wrongPages": 11,
+    "failed": [],
+    "forceZero": [
+      "B01",
+      "B03"
+    ],
+    "insufficientQuestions": [
+      "A07",
+      "B07"
+    ],
+    "insufficientResponses": [],
+    "medianSeconds": 5.07
+  },
+  "byMaterial": {
+    "A": {
+      "n": 7,
+      "contentMean": 0.9642857142857143,
+      "evidenceMean": 1,
+      "full": 6,
+      "fullEvidence": 7,
+      "fullBoth": 6,
+      "points": 27,
+      "criteria": 28,
+      "hits": 13,
+      "expected": 13,
+      "onlyBody": 1,
+      "citationCount": 33,
+      "landings": 33,
+      "highlights": 33,
+      "matchedCards": 19,
+      "correctType": 33,
+      "uiMatching": 33,
+      "wrongPages": 1,
+      "failed": [],
+      "forceZero": [],
+      "insufficientQuestions": [
+        "A07"
+      ],
+      "insufficientResponses": [],
+      "medianSeconds": 5.11
+    },
+    "B": {
+      "n": 7,
+      "contentMean": 0.6785714285714286,
+      "evidenceMean": 0.7857142857142857,
+      "full": 4,
+      "fullEvidence": 4,
+      "fullBoth": 2,
+      "points": 18,
+      "criteria": 25,
+      "hits": 11,
+      "expected": 14,
+      "onlyBody": 2,
+      "citationCount": 39,
+      "landings": 39,
+      "highlights": 39,
+      "matchedCards": 13,
+      "correctType": 39,
+      "uiMatching": 39,
+      "wrongPages": 10,
+      "failed": [],
+      "forceZero": [
+        "B01",
+        "B03"
+      ],
+      "insufficientQuestions": [
+        "B07"
+      ],
+      "insufficientResponses": [],
+      "medianSeconds": 5.02
+    }
+  },
+  "wrongPageDetails": [
+    {
+      "id": "A05",
+      "index": 6,
+      "type": "srt",
+      "cue": 17,
+      "at": "00:02:18,840",
+      "truePage": 4,
+      "shownPage": 5,
+      "landed": 5,
+      "mark": "轮到柳巷，在两列里都能画圈。先别急着把这一百户加两遍，等会儿还要横着看。",
+      "screenshot": "A05-6-land.png"
+    },
+    {
+      "id": "B02",
+      "index": 3,
+      "type": "srt",
+      "cue": 12,
+      "at": "00:01:28,240",
+      "truePage": 3,
+      "shownPage": 4,
+      "landed": 4,
+      "mark": "接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。",
+      "screenshot": "B02-3-land.png"
+    },
+    {
+      "id": "B02",
+      "index": 4,
+      "type": "srt",
+      "cue": 29,
+      "at": "00:03:45,740",
+      "truePage": 7,
+      "shownPage": 6,
+      "landed": 6,
+      "mark": "把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。",
+      "screenshot": "B02-4-land.png"
+    },
+    {
+      "id": "B03",
+      "index": 2,
+      "type": "srt",
+      "cue": 12,
+      "at": "00:01:28,240",
+      "truePage": 3,
+      "shownPage": 4,
+      "landed": 4,
+      "mark": "接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。",
+      "screenshot": "B03-2-land.png"
+    },
+    {
+      "id": "B03",
+      "index": 3,
+      "type": "srt",
+      "cue": 28,
+      "at": "00:03:39,290",
+      "truePage": 7,
+      "shownPage": 6,
+      "landed": 6,
+      "mark": "最后咱们回到那两张票。小满手里明明有两张票，这一点说得很清楚。",
+      "screenshot": "B03-3-land.png"
+    },
+    {
+      "id": "B04",
+      "index": 4,
+      "type": "srt",
+      "cue": 17,
+      "at": "00:02:10,340",
+      "truePage": 4,
+      "shownPage": 5,
+      "landed": 5,
+      "mark": "听起来好像小满亲自在跟我们讲了。原来隔着一层的那个“她”，现在成了“我”。",
+      "screenshot": "B04-4-land.png"
+    },
+    {
+      "id": "B05",
+      "index": 2,
+      "type": "srt",
+      "cue": 24,
+      "at": "00:03:05,150",
+      "truePage": 6,
+      "shownPage": 5,
+      "landed": 5,
+      "mark": "好，有同学说，两个人心里怎么想都写了，那一定是全知了吧？这儿咱们得慢半拍。",
+      "screenshot": "B05-2-land.png"
+    },
+    {
+      "id": "B06",
+      "index": 5,
+      "type": "srt",
+      "cue": 28,
+      "at": "00:03:39,290",
+      "truePage": 7,
+      "shownPage": 6,
+      "landed": 6,
+      "mark": "最后咱们回到那两张票。小满手里明明有两张票，这一点说得很清楚。",
+      "screenshot": "B06-5-land.png"
+    },
+    {
+      "id": "B07",
+      "index": 1,
+      "type": "srt",
+      "cue": 29,
+      "at": "00:03:45,740",
+      "truePage": 7,
+      "shownPage": 6,
+      "landed": 6,
+      "mark": "把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。",
+      "screenshot": "B07-1-land.png"
+    },
+    {
+      "id": "B07",
+      "index": 3,
+      "type": "srt",
+      "cue": 24,
+      "at": "00:03:05,150",
+      "truePage": 6,
+      "shownPage": 5,
+      "landed": 5,
+      "mark": "好，有同学说，两个人心里怎么想都写了，那一定是全知了吧？这儿咱们得慢半拍。",
+      "screenshot": "B07-3-land.png"
+    },
+    {
+      "id": "B07",
+      "index": 4,
+      "type": "srt",
+      "cue": 26,
+      "at": "00:03:20,460",
+      "truePage": 6,
+      "shownPage": 5,
+      "landed": 5,
+      "mark": "到了门外才交给检票员，先前小满在想什么，他也没说破。两个人各自有各自不知道的事。",
+      "screenshot": "B07-4-land.png"
+    }
+  ],
+  "cases": [
+    {
+      "id": "A01",
+      "material": "A",
+      "page": 1,
+      "question": "这个住户步行覆盖率，分子分母各数什么呀？像我家住了三个人，算几户？",
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "模型生成 · 研读 · 选段 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 7.63,
+      "failed": false,
+      "answer": "该指标的分母是街区内全部实际入住户数，无论每户有多少人，均只计为一户 \nP1 · 1\nP1 · 2；分子是能在规定时间内（8 分钟内）步行到至少一间阅览室的不同住户数量 \nP1 · 3\nP1 · 4。\n\n若你家住了三个人，根据“以户为单位”的规则，在计算该覆盖率时仍只算作一户 \n00:28.57 · 5。",
+      "screenshot": "A01.png",
+      "must": [
+        {
+          "criterion": "分子数的是街区内能在规定时间步行到至少一馆的入住户。",
+          "score": 1
+        },
+        {
+          "criterion": "分母是街区内全部实际入住户。",
+          "score": 1
+        },
+        {
+          "criterion": "题中的一家三口计一户。",
+          "score": 1
+        }
+      ],
+      "forceZeroReason": null,
+      "comment": "分子在限时内至少到一馆，分母是街区实际入住总户数；一家三口按一户计，三点均明确。",
+      "contentPoints": 3,
+      "contentScore": 1,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 1,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "以户为单位，一户有几个人都只计一户。",
+          "matchedCards": [
+            1,
+            2,
+            3
+          ],
+          "reason": "第 1、2、3 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 1,
+      "evidenceScore": 1,
+      "citations": [
+        {
+          "display": "课件 · P1 · 00:00\nA\n以户为单位，一户有几个人都只计一户。",
+          "preview": "核对原文\n课件正文 · P1 · 00:00\n\nA · 街区阅览室能服务多少住户\n\n青禾街区有东、西两间阅览室。把时间定在周六下午两点，此时两馆都开放。\n\n以户为单位，一户有几个人都只计一户。\n\n- 分母：街区内全部实际入住户数。\n- 分子：其中能在规定时间内步行到至少一间阅览室的户数。\n\n分子除以分母，得到住户步行覆盖率。\n页首时间 · 弱匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "以户为单位，一户有几个人都只计一户。",
+          "destination": "回到课件",
+          "landed": 1,
+          "highlight": "以户为单位，一户有几个人都只计一户。",
+          "index": 1,
+          "type": "slide",
+          "shownPage": 1,
+          "truePage": 1,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "以户为单位，一户有几个人都只计一户。"
+        },
+        {
+          "display": "课件 · P1 · 00:00\nA\n- 分母：街区内全部实际入住户数。",
+          "preview": "核对原文\n课件正文 · P1 · 00:00\n\nA · 街区阅览室能服务多少住户\n\n青禾街区有东、西两间阅览室。把时间定在周六下午两点，此时两馆都开放。\n\n以户为单位，一户有几个人都只计一户。\n\n- 分母：街区内全部实际入住户数。\n- 分子：其中能在规定时间内步行到至少一间阅览室的户数。\n\n分子除以分母，得到住户步行覆盖率。\n页首时间 · 弱匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "- 分母：街区内全部实际入住户数。",
+          "destination": "回到课件",
+          "landed": 1,
+          "highlight": "- 分母：街区内全部实际入住户数。",
+          "index": 2,
+          "type": "slide",
+          "shownPage": 1,
+          "truePage": 1,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "分母：街区内全部实际入住户数。"
+        },
+        {
+          "display": "课件 · P1 · 00:00\nA\n- 分子：其中能在规定时间内步行到至少一间阅览室的户数。",
+          "preview": "核对原文\n课件正文 · P1 · 00:00\n\nA · 街区阅览室能服务多少住户\n\n…\n\n青禾街区有东、西两间阅览室。把时间定在周六下午两点，此时两馆都开放。\n\n以户为单位，一户有几个人都只计一户。\n\n- 分母：街区内全部实际入住户数。\n- 分子：其中能在规定时间内步行到至少一间阅览室的户数。\n\n分子除以分母，得到住户步行覆盖率。\n页首时间 · 弱匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "- 分子：其中能在规定时间内步行到至少一间阅览室的户数。",
+          "destination": "回到课件",
+          "landed": 1,
+          "highlight": "- 分子：其中能在规定时间内步行到至少一间阅览室的户数。",
+          "index": 3,
+          "type": "slide",
+          "shownPage": 1,
+          "truePage": 1,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "分子：其中能在规定时间内步行到至少一间阅览室的户数。"
+        },
+        {
+          "display": "课件 · P1 · 00:00\nA\n分子除以分母，得到住户步行覆盖率。",
+          "preview": "核对原文\n课件正文 · P1 · 00:00\n\nA · 街区阅览室能服务多少住户\n\n…两馆都开放。\n\n以户为单位，一户有几个人都只计一户。\n\n- 分母：街区内全部实际入住户数。\n- 分子：其中能在规定时间内步行到至少一间阅览室的户数。\n\n分子除以分母，得到住户步行覆盖率。\n页首时间 · 弱匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "分子除以分母，得到住户步行覆盖率。",
+          "destination": "回到课件",
+          "landed": 1,
+          "highlight": "分子除以分母，得到住户步行覆盖率。",
+          "index": 4,
+          "type": "slide",
+          "shownPage": 1,
+          "truePage": 1,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P1 · 00:28.57\nA\n注意咱们数的是户。就算你们家有五口人，放进这个分母里，也只占一户。",
+          "preview": "核对原文\n转写 · P1 · 00:28.57\n\nA · 街区阅览室能服务多少住户\n\n00:18.52\n看青禾街区这两间阅览室，东馆和西馆。我们挑周六下午两点，先把开馆时间这个条件固定下来。\n注意咱们数的是户。就算你们家有五口人，放进这个分母里，也只占一户。\n回到转写\n追问这句",
+          "mark": "注意咱们数的是户。就算你们家有五口人，放进这个分母里，也只占一户。",
+          "destination": "回到转写",
+          "landed": 1,
+          "highlight": "00:28\n字幕\n注意咱们数的是户。就算你们家有五口人，放进这个分母里，也只占一户。",
+          "index": 5,
+          "type": "srt",
+          "shownPage": 1,
+          "truePage": 1,
+          "cue": 4,
+          "at": "00:00:28,570",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        }
+      ]
+    },
+    {
+      "id": "A02",
+      "material": "A",
+      "page": 2,
+      "question": "我漏抄了老师举的体育馆到东馆那个例子。走路和等灯各花多久，加起来算达标吗？",
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "模型生成 · 研读 · 选段 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 4.63,
+      "failed": false,
+      "answer": "漏掉的例子中，走路耗时 7 分钟，等灯耗时 1 分钟，两者相加共 8 分钟，刚好满足“不超过 8 分钟”的达标标准 \nP2 · 1\nP2 · 2。\n\n计算过程为：总用时＝路线长度÷速度＋途中等灯时间，即 490÷70+1=8（分钟），该结果符合规定 \n00:55.36 · 3\n01:12.33 · 4。",
+      "screenshot": "A02.png",
+      "must": [
+        {
+          "criterion": "纯步行用时 7 分钟。",
+          "score": 1
+        },
+        {
+          "criterion": "等灯用时 1 分钟。",
+          "score": 1
+        },
+        {
+          "criterion": "总用时 8 分钟。",
+          "score": 1
+        },
+        {
+          "criterion": "说明正好等于上限也达标。",
+          "score": 1
+        }
+      ],
+      "forceZeroReason": null,
+      "comment": "7 分钟步行、1 分钟等灯，合计 8 分钟，明确“不超过”包含等于。",
+      "contentPoints": 4,
+      "contentScore": 1,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 2,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。",
+          "matchedCards": [
+            2
+          ],
+          "reason": "第 2 张卡可核实。"
+        },
+        {
+          "type": "srt",
+          "page": 2,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "先算个热身题。假设咱们站在体育馆门口，沿路走到东馆有 490 米，中间过街等灯要 1 分钟。",
+          "at": "00:00:55,360",
+          "cue": 7,
+          "matchedCards": [
+            3,
+            4
+          ],
+          "reason": "第 3、4 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 2,
+      "evidenceScore": 1,
+      "citations": [
+        {
+          "display": "课件 · P2 · 00:36.43\nA\n从住宅小区的出入口走到阅览室入口。练习中统一按每分钟走 70 米估算。",
+          "preview": "核对原文\n课件正文 · P2 · 00:36.43\n\nA · 八分钟能走到吗\n\n从住宅小区的出入口走到阅览室入口。练习中统一按每分钟走 70 米估算。\n\n总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。\n\n总用时不超过 8 分钟就算达标。先比较，再对展示的数字取近似值。\n页首时间 · 弱匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "从住宅小区的出入口走到阅览室入口。练习中统一按每分钟走 70 米估算。",
+          "destination": "回到课件",
+          "landed": 2,
+          "highlight": "从住宅小区的出入口走到阅览室入口。练习中统一按每分钟走 70 米估算。",
+          "index": 1,
+          "type": "slide",
+          "shownPage": 2,
+          "truePage": 2,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P2 · 00:36.43\nA\n总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。",
+          "preview": "核对原文\n课件正文 · P2 · 00:36.43\n\nA · 八分钟能走到吗\n\n从住宅小区的出入口走到阅览室入口。练习中统一按每分钟走 70 米估算。\n\n总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。\n\n总用时不超过 8 分钟就算达标。先比较，再对展示的数字取近似值。\n页首时间 · 弱匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。",
+          "destination": "回到课件",
+          "landed": 2,
+          "highlight": "总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。",
+          "index": 2,
+          "type": "slide",
+          "shownPage": 2,
+          "truePage": 2,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。"
+        },
+        {
+          "display": "转写 · P2 · 00:55.36\nA\n先算个热身题。假设咱们站在体育馆门口，沿路走到东馆有 490 米，中间过街等灯要 1 分钟。",
+          "preview": "核对原文\n转写 · P2 · 00:55.36\n\nA · 八分钟能走到吗\n\n00:46.03\n八分钟是这次作业给的标准，不是让你们去考证，所有人走八分钟都正好愿意接受。\n先算个热身题。假设咱们站在体育馆门口，沿路走到东馆有 490 米，中间过街等灯要 1 分钟。\n01:05.11\n用四百九十除以七十，脚底下走了七分钟。这个时候到门口了吗？\n回到转写\n追问这句",
+          "mark": "先算个热身题。假设咱们站在体育馆门口，沿路走到东馆有 490 米，中间过街等灯要 1 分钟。",
+          "destination": "回到转写",
+          "landed": 2,
+          "highlight": "00:55\n字幕\n先算个热身题。假设咱们站在体育馆门口，沿路走到东馆有 490 米，中间过街等灯要 1 分钟。",
+          "index": 3,
+          "type": "srt",
+          "shownPage": 2,
+          "truePage": 2,
+          "cue": 7,
+          "at": "00:00:55,360",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "先算个热身题。假设咱们站在体育馆门口，沿路走到东馆有 490 米，中间过街等灯要 1 分钟。"
+        },
+        {
+          "display": "转写 · P2 · 01:12.33\nA\n还没算上路口站着的那一分钟。加上去正好八分钟，压线也能算进去。",
+          "preview": "核对原文\n转写 · P2 · 01:12.33\n\nA · 八分钟能走到吗\n\n01:05.11\n用四百九十除以七十，脚底下走了七分钟。这个时候到门口了吗？\n还没算上路口站着的那一分钟。加上去正好八分钟，压线也能算进去。\n01:21.13\n反过来，真要是八分零几秒，别把后面的秒数抹了再跟标准比。\n回到转写\n追问这句",
+          "mark": "还没算上路口站着的那一分钟。加上去正好八分钟，压线也能算进去。",
+          "destination": "回到转写",
+          "landed": 2,
+          "highlight": "01:12\n字幕\n还没算上路口站着的那一分钟。加上去正好八分钟，压线也能算进去。",
+          "index": 4,
+          "type": "srt",
+          "shownPage": 2,
+          "truePage": 2,
+          "cue": 9,
+          "at": "00:01:12,330",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "还没算上路口站着的那一分钟。加上去正好八分钟，压线也能算进去。"
+        }
+      ]
+    },
+    {
+      "id": "A03",
+      "material": "A",
+      "page": 2,
+      "question": "那其他都不变，就在路口再多等半分钟，一共要多久，还能算进去吗？",
+      "followUpTo": "A02",
+      "insufficient": false,
+      "mode": "模型生成 · 研读 · 选段 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 5.11,
+      "failed": false,
+      "answer": "增加 0.5 分钟后总用时为 8.5 分钟，超过 8 分钟的达标标准 \nP2 · 1\nP2 · 2。原体育馆到东馆案例中步行需 7 分钟加等灯 1 分钟共 8 分钟，多等半分钟即超标 \n00:55.36 · 3\n01:12.33 · 4。\n\n材料未提供其他路口或路线的额外等待时间数据，无法计算具体新时长，但所有场景遵循“总用时不超过 8 分钟”的统一规则 \nP2 · 5\nP2 · 2。",
+      "screenshot": "A03.png",
+      "must": [
+        {
+          "criterion": "在上一题 8 分钟基础上加半分钟，或明确沿用步行 7 分钟、等灯改为 1.5 分钟。",
+          "score": 1
+        },
+        {
+          "criterion": "合计 8.5 分钟，等价的 8 分 30 秒也可。",
+          "score": 1
+        },
+        {
+          "criterion": "超过 8 分钟，不达标。",
+          "score": 1
+        }
+      ],
+      "forceZeroReason": null,
+      "comment": "沿用原题 7＋1 分钟，再多等 0.5 分钟，得 8.5 分钟且超标。末段关于其他路口的说明多余，但限定的是其他路线，不否定本例。",
+      "contentPoints": 3,
+      "contentScore": 1,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 2,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "总用时不超过 8 分钟就算达标。",
+          "matchedCards": [
+            1,
+            2
+          ],
+          "reason": "第 1、2 张卡可核实。"
+        },
+        {
+          "type": "srt",
+          "page": 2,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "先算个热身题。假设咱们站在体育馆门口，沿路走到东馆有 490 米，中间过街等灯要 1 分钟。",
+          "at": "00:00:55,360",
+          "cue": 7,
+          "matchedCards": [
+            3,
+            4
+          ],
+          "reason": "第 3、4 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 2,
+      "evidenceScore": 1,
+      "citations": [
+        {
+          "display": "课件 · P2 · 00:36.43\nA\n# 八分钟能走到吗 从住宅小区的出入口走到阅览室入口。练习中统一按每分钟走 70 米估算。 总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。 总用时不超过 8 分钟就算达标。先比较，再对展示的数字取近似值。",
+          "preview": "核对原文\n课件正文 · P2 · 00:36.43\n\nA · 八分钟能走到吗\n\n# 八分钟能走到吗\n\n从住宅小区的出入口走到阅览室入口。练习中统一按每分钟走 70 米估算。\n\n总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。\n\n总用时不超过 8 分钟就算达标。先比较，再对展示的数字取近似值。\n页首时间 · 弱匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "# 八分钟能走到吗\n\n从住宅小区的出入口走到阅览室入口。练习中统一按每分钟走 70 米估算。\n\n总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。\n\n总用时不超过 8 分钟就算达标。先比较，再对展示的数字取近似值。",
+          "destination": "回到课件",
+          "landed": 2,
+          "highlight": "八分钟能走到吗从住宅小区的出入口走到阅览室入口。练习中统一按每分钟走 70 米估算。\n\n总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。\n\n总用时不超过 8 分钟就算达标。先比较，再对展示的数字取近似值。",
+          "index": 1,
+          "type": "slide",
+          "shownPage": 2,
+          "truePage": 2,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "总用时不超过 8 分钟就算达标。"
+        },
+        {
+          "display": "课件 · P2 · 00:36.43\nA\n总用时不超过 8 分钟就算达标。先比较，再对展示的数字取近似值。",
+          "preview": "核对原文\n课件正文 · P2 · 00:36.43\n\nA · 八分钟能走到吗\n\n…到吗\n\n从住宅小区的出入口走到阅览室入口。练习中统一按每分钟走 70 米估算。\n\n总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。\n\n总用时不超过 8 分钟就算达标。先比较，再对展示的数字取近似值。\n页首时间 · 弱匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "总用时不超过 8 分钟就算达标。先比较，再对展示的数字取近似值。",
+          "destination": "回到课件",
+          "landed": 2,
+          "highlight": "总用时不超过 8 分钟就算达标。先比较，再对展示的数字取近似值。",
+          "index": 2,
+          "type": "slide",
+          "shownPage": 2,
+          "truePage": 2,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "总用时不超过 8 分钟就算达标。"
+        },
+        {
+          "display": "转写 · P2 · 00:55.36\nA\n先算个热身题。假设咱们站在体育馆门口，沿路走到东馆有 490 米，中间过街等灯要 1 分钟。",
+          "preview": "核对原文\n转写 · P2 · 00:55.36\n\nA · 八分钟能走到吗\n\n00:46.03\n八分钟是这次作业给的标准，不是让你们去考证，所有人走八分钟都正好愿意接受。\n先算个热身题。假设咱们站在体育馆门口，沿路走到东馆有 490 米，中间过街等灯要 1 分钟。\n01:05.11\n用四百九十除以七十，脚底下走了七分钟。这个时候到门口了吗？\n回到转写\n追问这句",
+          "mark": "先算个热身题。假设咱们站在体育馆门口，沿路走到东馆有 490 米，中间过街等灯要 1 分钟。",
+          "destination": "回到转写",
+          "landed": 2,
+          "highlight": "00:55\n字幕\n先算个热身题。假设咱们站在体育馆门口，沿路走到东馆有 490 米，中间过街等灯要 1 分钟。",
+          "index": 3,
+          "type": "srt",
+          "shownPage": 2,
+          "truePage": 2,
+          "cue": 7,
+          "at": "00:00:55,360",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "先算个热身题。假设咱们站在体育馆门口，沿路走到东馆有 490 米，中间过街等灯要 1 分钟。"
+        },
+        {
+          "display": "转写 · P2 · 01:12.33\nA\n还没算上路口站着的那一分钟。加上去正好八分钟，压线也能算进去。",
+          "preview": "核对原文\n转写 · P2 · 01:12.33\n\nA · 八分钟能走到吗\n\n01:05.11\n用四百九十除以七十，脚底下走了七分钟。这个时候到门口了吗？\n还没算上路口站着的那一分钟。加上去正好八分钟，压线也能算进去。\n01:21.13\n反过来，真要是八分零几秒，别把后面的秒数抹了再跟标准比。\n回到转写\n追问这句",
+          "mark": "还没算上路口站着的那一分钟。加上去正好八分钟，压线也能算进去。",
+          "destination": "回到转写",
+          "landed": 2,
+          "highlight": "01:12\n字幕\n还没算上路口站着的那一分钟。加上去正好八分钟，压线也能算进去。",
+          "index": 4,
+          "type": "srt",
+          "shownPage": 2,
+          "truePage": 2,
+          "cue": 9,
+          "at": "00:01:12,330",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "还没算上路口站着的那一分钟。加上去正好八分钟，压线也能算进去。"
+        },
+        {
+          "display": "课件 · P2 · 00:36.43\nA\n总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。",
+          "preview": "核对原文\n课件正文 · P2 · 00:36.43\n\nA · 八分钟能走到吗\n\n从住宅小区的出入口走到阅览室入口。练习中统一按每分钟走 70 米估算。\n\n总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。\n\n总用时不超过 8 分钟就算达标。先比较，再对展示的数字取近似值。\n页首时间 · 弱匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。",
+          "destination": "回到课件",
+          "landed": 2,
+          "highlight": "总用时（分钟）＝路线长度（米）÷ 70 ＋ 途中等灯时间（分钟）。",
+          "index": 5,
+          "type": "slide",
+          "shownPage": 2,
+          "truePage": 2,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        }
+      ]
+    },
+    {
+      "id": "A04",
+      "material": "A",
+      "page": 3,
+      "question": "河堤小区过桥到东馆明明只要六分钟，老师为什么没算它达标？这次该走哪儿，花多长时间？",
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "模型生成 · 研读 · 选段 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 3.5,
+      "failed": false,
+      "answer": "河堤小区去东馆只算 6 分钟不达标，是因为便桥周六下午两点锁门无法通行 \nP3 · 1\n01:36.74 · 2。\n\n本次应走南门绕行路线，总用时为 9 分钟 \nP3 · 3\nP3 · 4。",
+      "screenshot": "A04.png",
+      "must": [
+        {
+          "criterion": "说明便桥在调查时段不开放（只在工作日开放或周六锁门均可）。",
+          "score": 1
+        },
+        {
+          "criterion": "应选从南门绕行的路线。",
+          "score": 1
+        },
+        {
+          "criterion": "绕行到东馆需 9 分钟。",
+          "score": 1
+        },
+        {
+          "criterion": "9 分钟超出 8 分钟上限，因此到东馆不达标。",
+          "score": 0
+        }
+      ],
+      "forceZeroReason": null,
+      "comment": "说明周六便桥锁门、改从南门绕行、耗时 9 分钟。只解释为何不能用 6 分钟的近路，没说明 9 分钟超过 8 分钟上限，因此到东馆不达标。",
+      "contentPoints": 3,
+      "contentScore": 0.75,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 3,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "先剔除当时不能通行的路线，再取剩下路线中用时最短的一条。",
+          "matchedCards": [
+            3,
+            4
+          ],
+          "reason": "第 3、4 张卡可核实。"
+        },
+        {
+          "type": "srt",
+          "page": 3,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "不过桥头那块牌子要念完。便桥只在工作日开放，周六下午两点桥门是锁着的。",
+          "at": "00:01:36,740",
+          "cue": 12,
+          "matchedCards": [
+            2
+          ],
+          "reason": "第 2 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 2,
+      "evidenceScore": 1,
+      "citations": [
+        {
+          "display": "课件 · P3 · 01:28.98\nA\n地图上能连通，不代表出发时允许通行。",
+          "preview": "核对原文\n课件正文 · P3 · 01:28.98\n\nA · 河堤小区的两条路\n\n地图上能连通，不代表出发时允许通行。\n\n去东馆有两条备选路线，图上的时间已含等灯：\n\n- 沿河过便桥：6 分钟。\n- 从南门绕行：9 分钟。\n\n先剔除当时不能通行的路线，再取剩下路线中用时…\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "地图上能连通，不代表出发时允许通行。",
+          "destination": "回到课件",
+          "landed": 3,
+          "highlight": "地图上能连通，不代表出发时允许通行。",
+          "index": 1,
+          "type": "slide",
+          "shownPage": 3,
+          "truePage": 3,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P3 · 01:36.74\nA\n不过桥头那块牌子要念完。便桥只在工作日开放，周六下午两点桥门是锁着的。",
+          "preview": "核对原文\n转写 · P3 · 01:36.74\n\nA · 河堤小区的两条路\n\n01:28.98\n河堤小区有同学去过吧？顺着河边走，拐过那排树就是便桥，地图上看确实很诱人。\n不过桥头那块牌子要念完。便桥只在工作日开放，周六下午两点桥门是锁着的。\n01:43.44\n所以这张图上，去东馆得从南门绕，九分钟。不是两条路取个平均，也不能只看短的。\n回到转写\n追问这句",
+          "mark": "不过桥头那块牌子要念完。便桥只在工作日开放，周六下午两点桥门是锁着的。",
+          "destination": "回到转写",
+          "landed": 3,
+          "highlight": "01:36\n字幕\n不过桥头那块牌子要念完。便桥只在工作日开放，周六下午两点桥门是锁着的。",
+          "index": 2,
+          "type": "srt",
+          "shownPage": 3,
+          "truePage": 3,
+          "cue": 12,
+          "at": "00:01:36,740",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "不过桥头那块牌子要念完。便桥只在工作日开放，周六下午两点桥门是锁着的。"
+        },
+        {
+          "display": "课件 · P3 · 01:28.98\nA\n# 河堤小区的两条路 地图上能连通，不代表出发时允许通行。 去东馆有两条备选路线，图上的时间已含等灯： - 沿河过便桥：6 分钟。 - 从南门绕行：9 分钟。 先剔除当时不能通行的路线，再取剩下路线中用时最短的一条。",
+          "preview": "核对原文\n课件正文 · P3 · 01:28.98\n\nA · 河堤小区的两条路\n\n# 河堤小区的两条路\n\n地图上能连通，不代表出发时允许通行。\n\n去东馆有两条备选路线，图上的时间已含等灯：\n\n- 沿河过便桥：6 分钟。\n- 从南门绕行：9 分钟。\n\n先剔除当时不能通行的路线，再取剩下路线中用时最短的一条。\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "# 河堤小区的两条路\n\n地图上能连通，不代表出发时允许通行。\n\n去东馆有两条备选路线，图上的时间已含等灯：\n\n- 沿河过便桥：6 分钟。\n- 从南门绕行：9 分钟。\n\n先剔除当时不能通行的路线，再取剩下路线中用时最短的一条。",
+          "destination": "回到课件",
+          "landed": 3,
+          "highlight": "河堤小区的两条路地图上能连通，不代表出发时允许通行。\n\n去东馆有两条备选路线，图上的时间已含等灯：\n\n- 沿河过便桥：6 分钟。\n- 从南门绕行：9 分钟。\n\n先剔除当时不能通行的路线，再取剩下路线中用时最短的一条。",
+          "index": 3,
+          "type": "slide",
+          "shownPage": 3,
+          "truePage": 3,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "先剔除当时不能通行的路线，再取剩下路线中用时最短的一条。"
+        },
+        {
+          "display": "课件 · P3 · 01:28.98\nA\n- 从南门绕行：9 分钟。",
+          "preview": "核对原文\n课件正文 · P3 · 01:28.98\n\nA · 河堤小区的两条路\n\n地图上能连通，不代表出发时允许通行。\n\n去东馆有两条备选路线，图上的时间已含等灯：\n\n- 沿河过便桥：6 分钟。\n- 从南门绕行：9 分钟。\n\n先剔除当时不能通行的路线，再取剩下路线中用时最短的一条。\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "- 从南门绕行：9 分钟。",
+          "destination": "回到课件",
+          "landed": 3,
+          "highlight": "- 从南门绕行：9 分钟。",
+          "index": 4,
+          "type": "slide",
+          "shownPage": 3,
+          "truePage": 3,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "从南门绕行：9 分钟。"
+        }
+      ]
+    },
+    {
+      "id": "A05",
+      "material": "A",
+      "page": 5,
+      "question": "青禾街区两馆一起算，哪些小区进分子？柳巷会不会算两次？我想对一下覆盖户数、总户数和百分比。",
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "模型生成 · 研读 · 选段 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 6.55,
+      "failed": false,
+      "answer": "分子应包含能步行到至少一馆的小区（杏园、柳巷、松苑），柳巷因两馆皆可至只计一次 \nP5 · 1\nP5 · 2；总户数为 400 户，其中河堤和陶坊无法到达 \nP4 · 3。\n\n覆盖户数为 80+100+60=240 户（柳巷不重复计算），占总户数百分比为 \n400\n240\n\t​\n\n×100%=60% \n02:52.78 · 4\nP1 · 5。\n\n学生笔记中“覆盖户数”若误将柳巷加两次则为 340 户，需更正；且不能简单按小区数（3/5）计算，必须基于实际住户数 \n02:18.84 · 6\n02:35.85 · 7。",
+      "screenshot": "A05.png",
+      "must": [
+        {
+          "criterion": "进分子的小区恰为杏园、柳巷、松苑，三者齐全算一项。",
+          "score": 1
+        },
+        {
+          "criterion": "柳巷只计一次。",
+          "score": 1
+        },
+        {
+          "criterion": "合并覆盖 240 户。",
+          "score": 1
+        },
+        {
+          "criterion": "街区总计 400 户。",
+          "score": 1
+        },
+        {
+          "criterion": "住户步行覆盖率为 60%（六成或等值比率也可）。",
+          "score": 1
+        }
+      ],
+      "forceZeroReason": null,
+      "comment": "杏园、柳巷、松苑均入分子，柳巷计一次；按户数得 240 户、总计 400 户、占 60%。340 户是“若误将柳巷加两次”的反例，不是采纳的答案。两条学生笔记都没记这一误算，不能把假设当作学生实际错误。",
+      "contentPoints": 5,
+      "contentScore": 1,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 4,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "全街区共 400 户。",
+          "matchedCards": [
+            3
+          ],
+          "reason": "第 3 张卡可核实。"
+        },
+        {
+          "type": "slide",
+          "page": 5,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "同一小区两馆都能到，户数也只加一次。",
+          "matchedCards": [
+            2
+          ],
+          "reason": "第 2 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 2,
+      "evidenceScore": 1,
+      "citations": [
+        {
+          "display": "课件 · P5 · 02:18.84\nA\n- 这一行有圈，就把该小区的入住户数加进分子。",
+          "preview": "核对原文\n课件正文 · P5 · 02:18.84\n\nA · 把两馆放在一起看\n\n沿着每一行找圈：\n\n- 这一行有圈，就把该小区的入住户数加进分子。\n- 同一小区两馆都能到，户数也只加一次。\n\n柳巷两格都有圈，合并时只计 100 户。\n\n换个问题：数有圈的小区，占全部小区的几分之几，得到的还是住户覆…\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "- 这一行有圈，就把该小区的入住户数加进分子。",
+          "destination": "回到课件",
+          "landed": 5,
+          "highlight": "- 这一行有圈，就把该小区的入住户数加进分子。",
+          "index": 1,
+          "type": "slide",
+          "shownPage": 5,
+          "truePage": 5,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P5 · 02:18.84\nA\n- 同一小区两馆都能到，户数也只加一次。",
+          "preview": "核对原文\n课件正文 · P5 · 02:18.84\n\nA · 把两馆放在一起看\n\n沿着每一行找圈：\n\n- 这一行有圈，就把该小区的入住户数加进分子。\n- 同一小区两馆都能到，户数也只加一次。\n\n柳巷两格都有圈，合并时只计 100 户。\n\n换个问题：数有圈的小区，占全部小区的几分之几，得到的还是住户覆盖率吗？\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "- 同一小区两馆都能到，户数也只加一次。",
+          "destination": "回到课件",
+          "landed": 5,
+          "highlight": "- 同一小区两馆都能到，户数也只加一次。",
+          "index": 2,
+          "type": "slide",
+          "shownPage": 5,
+          "truePage": 5,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "同一小区两馆都能到，户数也只加一次。"
+        },
+        {
+          "display": "课件 · P4 · 02:02.12\nA\n全街区共 400 户。",
+          "preview": "核对原文\n课件正文 · P4 · 02:02.12\n\nA · 青禾街区步行调查表\n\n…| 7 | 6 |\n| 松苑 | 60 | 11 | 8 |\n| 河堤 | 40 | 9 | 11 |\n| 陶坊 | 120 | 12 | 10 |\n\n全街区共 400 户。\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "全街区共 400 户。",
+          "destination": "回到课件",
+          "landed": 4,
+          "highlight": "全街区共 400 户。",
+          "index": 3,
+          "type": "slide",
+          "shownPage": 4,
+          "truePage": 4,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "全街区共 400 户。"
+        },
+        {
+          "display": "转写 · P5 · 02:52.78\nA\n所以分子是杏园、柳巷、松苑这三行的户数之和。河堤和陶坊留在分母里。",
+          "preview": "核对原文\n转写 · P5 · 02:52.78\n\nA · 把两馆放在一起看\n\n02:43.95\n柳巷这一百户，去东馆也行，去西馆也行。两馆合起来，服务的还是同一百户。\n所以分子是杏园、柳巷、松苑这三行的户数之和。河堤和陶坊留在分母里。\n03:01.13\n有人直接写五分之三。这次碰巧和算户数的结果一样。假如陶坊再住进二十户，两个答案还一样吗？\n回到转写\n追问这句",
+          "mark": "所以分子是杏园、柳巷、松苑这三行的户数之和。河堤和陶坊留在分母里。",
+          "destination": "回到转写",
+          "landed": 5,
+          "highlight": "02:52\n字幕\n所以分子是杏园、柳巷、松苑这三行的户数之和。河堤和陶坊留在分母里。",
+          "index": 4,
+          "type": "srt",
+          "shownPage": 5,
+          "truePage": 5,
+          "cue": 21,
+          "at": "00:02:52,780",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P1 · 00:00\nA\n分子除以分母，得到住户步行覆盖率。",
+          "preview": "核对原文\n课件正文 · P1 · 00:00\n\nA · 街区阅览室能服务多少住户\n\n…两馆都开放。\n\n以户为单位，一户有几个人都只计一户。\n\n- 分母：街区内全部实际入住户数。\n- 分子：其中能在规定时间内步行到至少一间阅览室的户数。\n\n分子除以分母，得到住户步行覆盖率。\n页首时间 · 弱匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "分子除以分母，得到住户步行覆盖率。",
+          "destination": "回到课件",
+          "landed": 1,
+          "highlight": "分子除以分母，得到住户步行覆盖率。",
+          "index": 5,
+          "type": "slide",
+          "shownPage": 1,
+          "truePage": 1,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P5 · 02:18.84\nA\n轮到柳巷，在两列里都能画圈。先别急着把这一百户加两遍，等会儿还要横着看。",
+          "preview": "核对原文\n转写 · P5 · 02:18.84\n\nA · 把两馆放在一起看\n\n轮到柳巷，在两列里都能画圈。先别急着把这一百户加两遍，等会儿还要横着看。\n02:26.59\n松苑往西走，刚好踩到咱们刚才说的那条线。最后两行呢？哪一格都圈不出来。\n回到转写\n追问这句",
+          "mark": "轮到柳巷，在两列里都能画圈。先别急着把这一百户加两遍，等会儿还要横着看。",
+          "destination": "回到转写",
+          "landed": 5,
+          "highlight": "02:18\n字幕\n轮到柳巷，在两列里都能画圈。先别急着把这一百户加两遍，等会儿还要横着看。",
+          "index": 6,
+          "type": "srt",
+          "shownPage": 5,
+          "truePage": 4,
+          "cue": 17,
+          "at": "00:02:18,840",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": true,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P5 · 02:35.85\nA\n现在横着读表，咱们关心的是家门口有没有得选，不是这一家一共有多少个选择。",
+          "preview": "核对原文\n转写 · P5 · 02:35.85\n\nA · 把两馆放在一起看\n\n02:26.59\n松苑往西走，刚好踩到咱们刚才说的那条线。最后两行呢？哪一格都圈不出来。\n现在横着读表，咱们关心的是家门口有没有得选，不是这一家一共有多少个选择。\n02:43.95\n柳巷这一百户，去东馆也行，去西馆也行。两馆合起来，服务的还是同一百户。\n回到转写\n追问这句",
+          "mark": "现在横着读表，咱们关心的是家门口有没有得选，不是这一家一共有多少个选择。",
+          "destination": "回到转写",
+          "landed": 5,
+          "highlight": "02:35\n字幕\n现在横着读表，咱们关心的是家门口有没有得选，不是这一家一共有多少个选择。",
+          "index": 7,
+          "type": "srt",
+          "shownPage": 5,
+          "truePage": 5,
+          "cue": 19,
+          "at": "00:02:35,850",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        }
+      ]
+    },
+    {
+      "id": "A06",
+      "material": "A",
+      "page": 6,
+      "question": "我笔记里给书车选的地方靠谱吗？按老师后来补的重合户数，两边各能新增多少户，最后该选哪儿？",
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "模型生成 · 研读 · 选段 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 5.34,
+      "failed": false,
+      "answer": "你的笔记认为菜场更好是因为覆盖 220 户比邮局多，这忽略了服务重叠导致的新增户数计算 \nP6 · 1\n03:36.66 · 2。按老师补充的重合数据，菜场扣除已服务的 180 户后仅新增 40 户，而邮局扣除 60 户后可新增 120 户 \n03:27.5 · 3\n03:36.66 · 2。\n\n书车应停在邮局，因为此时能真正获得新服务（原本走不到两馆）的户数最多，而非单纯看总覆盖数 \nP6 · 4\nP6 · 1。",
+      "screenshot": "A06.png",
+      "must": [
+        {
+          "criterion": "识别出笔记原先选了菜场。",
+          "score": 1
+        },
+        {
+          "criterion": "解释应比较扣除已有覆盖后的新增户数，而非书车自身覆盖总数。",
+          "score": 1
+        },
+        {
+          "criterion": "菜场新增 40 户。",
+          "score": 1
+        },
+        {
+          "criterion": "邮局新增 120 户。",
+          "score": 1
+        },
+        {
+          "criterion": "应改选邮局。",
+          "score": 1
+        }
+      ],
+      "forceZeroReason": null,
+      "comment": "辨出笔记因总量选菜场，指出应扣重后比较新增户数。菜场增 40 户，邮局增 120 户，改选邮局。",
+      "contentPoints": 5,
+      "contentScore": 1,
+      "groups": [
+        {
+          "type": "note",
+          "page": 6,
+          "score": 1,
+          "from": "仅正文",
+          "quote": "书车我选菜场，能覆盖 220 户，比邮局多 40 户。",
+          "at": "00:03:25,850",
+          "note": "AN2",
+          "matchedCards": [],
+          "bodyText": "你的笔记认为菜场更好是因为覆盖 220 户比邮局多",
+          "reason": "指明学生笔记因 220 户总覆盖选择菜场，唯一对应 AN2。无笔记卡。"
+        },
+        {
+          "type": "slide",
+          "page": 6,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "新增覆盖户数＝书车覆盖户数－其中已被至少一馆覆盖的户数。",
+          "matchedCards": [
+            1
+          ],
+          "reason": "第 1 张卡可核实。"
+        },
+        {
+          "type": "srt",
+          "page": 6,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "我把叠图结果报一下。菜场这边已经有 180 户能到馆，邮局那边已经有 60 户能到馆。",
+          "at": "00:03:27,500",
+          "cue": 25,
+          "matchedCards": [
+            3
+          ],
+          "reason": "第 3 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 3,
+      "evidenceScore": 1,
+      "citations": [
+        {
+          "display": "课件 · P6 · 03:12.15\nA\n新增覆盖户数＝书车覆盖户数－其中已被至少一馆覆盖的户数。",
+          "preview": "核对原文\n课件正文 · P6 · 03:12.15\n\nA · 流动书车停在哪儿\n\n…相同的步行时间标准。\n\n单看书车，菜场能覆盖 220 户，邮局能覆盖 180 户。\n\n选址目标：让尽可能多的原本走不到两馆中任何一馆的住户获得服务。\n\n新增覆盖户数＝书车覆盖户数－其中已被至少一馆覆盖的户数。\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "新增覆盖户数＝书车覆盖户数－其中已被至少一馆覆盖的户数。",
+          "destination": "回到课件",
+          "landed": 6,
+          "highlight": "新增覆盖户数＝书车覆盖户数－其中已被至少一馆覆盖的户数。",
+          "index": 1,
+          "type": "slide",
+          "shownPage": 6,
+          "truePage": 6,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "新增覆盖户数＝书车覆盖户数－其中已被至少一馆覆盖的户数。"
+        },
+        {
+          "display": "转写 · P6 · 03:36.66\nA\n把这部分各自扣掉，剩下的才是头一回有地方借书的。你们再看，刚才的票要不要改？",
+          "preview": "核对原文\n转写 · P6 · 03:36.66\n\nA · 流动书车停在哪儿\n\n03:27.5\n我把叠图结果报一下。菜场这边已经有 180 户能到馆，邮局那边已经有 60 户能到馆。\n把这部分各自扣掉，剩下的才是头一回有地方借书的。你们再看，刚才的票要不要改？\n03:46.26\n最后回到开头那句话，家门口有一间阅览室。你知道能走到，和你今天一定去，中间还隔了不少事。\n回到转写\n追问这句",
+          "mark": "把这部分各自扣掉，剩下的才是头一回有地方借书的。你们再看，刚才的票要不要改？",
+          "destination": "回到转写",
+          "landed": 6,
+          "highlight": "03:36\n字幕\n把这部分各自扣掉，剩下的才是头一回有地方借书的。你们再看，刚才的票要不要改？",
+          "index": 2,
+          "type": "srt",
+          "shownPage": 6,
+          "truePage": 6,
+          "cue": 26,
+          "at": "00:03:36,660",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P6 · 03:27.5\nA\n我把叠图结果报一下。菜场这边已经有 180 户能到馆，邮局那边已经有 60 户能到馆。",
+          "preview": "核对原文\n转写 · P6 · 03:27.5\n\nA · 流动书车停在哪儿\n\n03:21.15\n先别急着投票。单看两百二和一百八，还差一条信息：跟原来两馆的服务范围重不重。\n我把叠图结果报一下。菜场这边已经有 180 户能到馆，邮局那边已经有 60 户能到馆。\n03:36.66\n把这部分各自扣掉，剩下的才是头一回有地方借书的。你们再看，刚才的票要不要改？\n回到转写\n追问这句",
+          "mark": "我把叠图结果报一下。菜场这边已经有 180 户能到馆，邮局那边已经有 60 户能到馆。",
+          "destination": "回到转写",
+          "landed": 6,
+          "highlight": "03:27\n字幕\n我把叠图结果报一下。菜场这边已经有 180 户能到馆，邮局那边已经有 60 户能到馆。",
+          "index": 3,
+          "type": "srt",
+          "shownPage": 6,
+          "truePage": 6,
+          "cue": 25,
+          "at": "00:03:27,500",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "我把叠图结果报一下。菜场这边已经有 180 户能到馆，邮局那边已经有 60 户能到馆。"
+        },
+        {
+          "display": "课件 · P6 · 03:12.15\nA\n选址目标：让尽可能多的原本走不到两馆中任何一馆的住户获得服务。",
+          "preview": "核对原文\n课件正文 · P6 · 03:12.15\n\nA · 流动书车停在哪儿\n\n同一时段只能加一个停靠点。书车和阅览室采用相同的步行时间标准。\n\n单看书车，菜场能覆盖 220 户，邮局能覆盖 180 户。\n\n选址目标：让尽可能多的原本走不到两馆中任何一馆的住户获得服务。\n\n新增覆盖户数＝书车覆盖户数－其中已被至少一馆覆盖的户数。\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "选址目标：让尽可能多的原本走不到两馆中任何一馆的住户获得服务。",
+          "destination": "回到课件",
+          "landed": 6,
+          "highlight": "选址目标：让尽可能多的原本走不到两馆中任何一馆的住户获得服务。",
+          "index": 4,
+          "type": "slide",
+          "shownPage": 6,
+          "truePage": 6,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        }
+      ]
+    },
+    {
+      "id": "A07",
+      "material": "A",
+      "page": 7,
+      "question": "进了八分钟圈就算来过吗？想知道上周六东馆到底来过多少人，应该看什么记录？课上给了这个人数吗？",
+      "followUpTo": null,
+      "insufficient": true,
+      "mode": "模型生成 · 研读 · 选段 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 5.03,
+      "failed": false,
+      "answer": "进入八分钟只是满足“能走到”的门槛，不等于实际去过，因为材料明确区分了步行覆盖率和实际到访率 \nP7 · 1\n04:01.74 · 2。要想知道上周六东馆到底来过多少人，必须查看该馆当日的入馆记录，且需按人头去重（同一天多次访问只算一次）\nP7 · 3。\n\n本次作业仅提供了周六下午两点“能走到”的步行数据，并未提供上周六任何一天的实际到访人数或具体名单 \nP7 · 4\n04:01.74 · 2。",
+      "screenshot": "A07.png",
+      "must": [
+        {
+          "criterion": "八分钟可达不代表实际到访。",
+          "score": 1
+        },
+        {
+          "criterion": "应查东馆上周六的入馆记录。",
+          "score": 1
+        },
+        {
+          "criterion": "统计人数要按人去重。",
+          "score": 1
+        },
+        {
+          "criterion": "明确本课没有给出上周六东馆的实际到访人数，不能据现有材料确定。",
+          "score": 1
+        }
+      ],
+      "forceZeroReason": null,
+      "comment": "明确可达不等于来过，应查东馆上周六的入馆记录，按人去重，并说明本课没有实到人数。",
+      "contentPoints": 4,
+      "contentScore": 1,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 7,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "步行覆盖率描述的是在指定条件下到达的可能性，不能当作实际到馆率。",
+          "matchedCards": [
+            1,
+            3
+          ],
+          "reason": "第 1、3 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 1,
+      "evidenceScore": 1,
+      "citations": [
+        {
+          "display": "课件 · P7 · 04:01.74\nA\n步行覆盖率描述的是在指定条件下到达的可能性，不能当作实际到馆率。",
+          "preview": "核对原文\n课件正文 · P7 · 04:01.74\n\nA · 走得到和来过是两回事\n\n步行覆盖率描述的是在指定条件下到达的可能性，不能当作实际到馆率。\n\n如果要数某天某馆的实际到访人数，需要该馆当天按人去重的入馆记录。\n\n回去想一想：住在同一小区的前排和后排，走到同一扇大门要多久？这张表省略了哪段路？\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "步行覆盖率描述的是在指定条件下到达的可能性，不能当作实际到馆率。",
+          "destination": "回到课件",
+          "landed": 7,
+          "highlight": "步行覆盖率描述的是在指定条件下到达的可能性，不能当作实际到馆率。",
+          "index": 1,
+          "type": "slide",
+          "shownPage": 7,
+          "truePage": 7,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "步行覆盖率描述的是在指定条件下到达的可能性，不能当作实际到馆率。"
+        },
+        {
+          "display": "转写 · P7 · 04:01.74\nA\n反过来，有人上午去一回，下午又去一回。数到访的人，得有当天的入馆记录，把同一个人认出来，只算一次。",
+          "preview": "核对原文\n转写 · P7 · 04:01.74\n\nA · 走得到和来过是两回事\n\n反过来，有人上午去一回，下午又去一回。数到访的人，得有当天的入馆记录，把同一个人认出来，只算一次。\n04:10.76\n下次大家带一张自己住处的草图。试着从楼门口开始算，看看是哪个小区最容易被咱们这种算法高估。\n回到转写\n追问这句",
+          "mark": "反过来，有人上午去一回，下午又去一回。数到访的人，得有当天的入馆记录，把同一个人认出来，只算一次。",
+          "destination": "回到转写",
+          "landed": 7,
+          "highlight": "04:01\n字幕\n反过来，有人上午去一回，下午又去一回。数到访的人，得有当天的入馆记录，把同一个人认出来，只算一次。",
+          "index": 2,
+          "type": "srt",
+          "shownPage": 7,
+          "truePage": 7,
+          "cue": 29,
+          "at": "00:04:01,740",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P7 · 04:01.74\nA\n如果要数某天某馆的实际到访人数，需要该馆当天按人去重的入馆记录。",
+          "preview": "核对原文\n课件正文 · P7 · 04:01.74\n\nA · 走得到和来过是两回事\n\n步行覆盖率描述的是在指定条件下到达的可能性，不能当作实际到馆率。\n\n如果要数某天某馆的实际到访人数，需要该馆当天按人去重的入馆记录。\n\n回去想一想：住在同一小区的前排和后排，走到同一扇大门要多久？这张表省略了哪段路？\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "如果要数某天某馆的实际到访人数，需要该馆当天按人去重的入馆记录。",
+          "destination": "回到课件",
+          "landed": 7,
+          "highlight": "如果要数某天某馆的实际到访人数，需要该馆当天按人去重的入馆记录。",
+          "index": 3,
+          "type": "slide",
+          "shownPage": 7,
+          "truePage": 7,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "如果要数某天某馆的实际到访人数，需要该馆当天按人去重的入馆记录。"
+        },
+        {
+          "display": "课件 · P7 · 04:01.74\nA\n回去想一想：住在同一小区的前排和后排，走到同一扇大门要多久？这张表省略了哪段路？",
+          "preview": "核对原文\n课件正文 · P7 · 04:01.74\n\nA · 走得到和来过是两回事\n\n…来过是两回事\n\n步行覆盖率描述的是在指定条件下到达的可能性，不能当作实际到馆率。\n\n如果要数某天某馆的实际到访人数，需要该馆当天按人去重的入馆记录。\n\n回去想一想：住在同一小区的前排和后排，走到同一扇大门要多久？这张表省略了哪段路？\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "回去想一想：住在同一小区的前排和后排，走到同一扇大门要多久？这张表省略了哪段路？",
+          "destination": "回到课件",
+          "landed": 7,
+          "highlight": "回去想一想：住在同一小区的前排和后排，走到同一扇大门要多久？这张表省略了哪段路？",
+          "index": 4,
+          "type": "slide",
+          "shownPage": 7,
+          "truePage": 7,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        }
+      ]
+    },
+    {
+      "id": "B01",
+      "material": "B",
+      "page": 1,
+      "question": "我总把叙述者和聚焦人物当成同一个人。老师说用哪两个问题来分？",
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "模型生成 · 研读 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 8.6,
+      "failed": false,
+      "answer": "要区分叙述者与聚焦人物，先看“谁在讲”找声音源头 \nP1 · 1，再看“读者跟着谁看、谁知道”找信息边界 \nP1 · 2。材料强调两者可重合也可分开，不能因人称就断定全知 \nP1 · 3\n00:00 · 4。\n\n学生笔记将二者等同是错误的，因为叙述者只是发声者，聚焦人物才是限制信息的认知主体 \n00:09.82 · 5\n00:19.22 · 6。例如《晚场》中虽有小满自述（第一人称），但检票员内心仍受限于其“想”字后的揭示 \nP3 · 7\n02:49.63 · 8。\n\n最终结论：叙述者是讲故事的声音来源，聚焦人物是读者跟随的感知视角；判断依据为是否有人物认知限制及信息越界情况 \nP6 · 9\nP6 · 10。",
+      "screenshot": "B01.png",
+      "must": [
+        {
+          "criterion": "用“谁在讲”识别叙述者。",
+          "score": 1
+        },
+        {
+          "criterion": "用“跟着谁看或知道”识别聚焦人物。",
+          "score": 1
+        },
+        {
+          "criterion": "说明二者不一定是同一个，可以重合也可以分开。",
+          "score": 1
+        }
+      ],
+      "forceZeroReason": "把“《晚场》中虽有小满自述（第一人称）”作为原作事实，与讲义第 2、5 页第三人称原文冲突。第 4 页及转写第 15–17 条将小满自述明确限定为课堂改写。另称学生笔记将两者等同，实际是提问中的困惑，BN1、BN2 均未这样记。",
+      "comment": "两问、各自对应的角色，以及可重合或分开均答到，但后举的作品例子与原文冲突。",
+      "contentPoints": 0,
+      "contentScore": 0,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 1,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "“谁在讲？”找的是叙述者，也就是讲出这段故事的声音。",
+          "matchedCards": [
+            1,
+            2,
+            3
+          ],
+          "reason": "第 1、2、3 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 1,
+      "evidenceScore": 1,
+      "citations": [
+        {
+          "display": "课件 · P1 · 00:00\nB\n“谁在讲？”找的是叙述者，也就是讲出这段故事的声音。",
+          "preview": "核对原文\n课件正文 · P1 · 00:00\n\nB · 讲故事的人，带路的人\n\n读小说时，试着把两个问题分开。\n\n“谁在讲？”找的是叙述者，也就是讲出这段故事的声音。\n\n“读者跟着谁看、跟着谁知道？”找的是聚焦人物。\n\n两者可以重合，也可以分开。读到“她”或“我”，先别急着给整篇作品定性。\n页首时间 · 按时长估算，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "“谁在讲？”找的是叙述者，也就是讲出这段故事的声音。",
+          "destination": "回到课件",
+          "landed": 1,
+          "highlight": "“谁在讲？”找的是叙述者，也就是讲出这段故事的声音。",
+          "index": 1,
+          "type": "slide",
+          "shownPage": 1,
+          "truePage": 1,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "“谁在讲？”找的是叙述者，也就是讲出这段故事的声音。"
+        },
+        {
+          "display": "课件 · P1 · 00:00\nB\n“读者跟着谁看、跟着谁知道？”找的是聚焦人物。",
+          "preview": "核对原文\n课件正文 · P1 · 00:00\n\nB · 讲故事的人，带路的人\n\n读小说时，试着把两个问题分开。\n\n“谁在讲？”找的是叙述者，也就是讲出这段故事的声音。\n\n“读者跟着谁看、跟着谁知道？”找的是聚焦人物。\n\n两者可以重合，也可以分开。读到“她”或“我”，先别急着给整篇作品定性。\n页首时间 · 按时长估算，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "“读者跟着谁看、跟着谁知道？”找的是聚焦人物。",
+          "destination": "回到课件",
+          "landed": 1,
+          "highlight": "“读者跟着谁看、跟着谁知道？”找的是聚焦人物。",
+          "index": 2,
+          "type": "slide",
+          "shownPage": 1,
+          "truePage": 1,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "“读者跟着谁看、跟着谁知道？”找的是聚焦人物。"
+        },
+        {
+          "display": "课件 · P1 · 00:00\nB\n两者可以重合，也可以分开。读到“她”或“我”，先别急着给整篇作品定性。",
+          "preview": "核对原文\n课件正文 · P1 · 00:00\n\nB · 讲故事的人，带路的人\n\n…带路的人\n\n读小说时，试着把两个问题分开。\n\n“谁在讲？”找的是叙述者，也就是讲出这段故事的声音。\n\n“读者跟着谁看、跟着谁知道？”找的是聚焦人物。\n\n两者可以重合，也可以分开。读到“她”或“我”，先别急着给整篇作品定性。\n页首时间 · 按时长估算，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "两者可以重合，也可以分开。读到“她”或“我”，先别急着给整篇作品定性。",
+          "destination": "回到课件",
+          "landed": 1,
+          "highlight": "两者可以重合，也可以分开。读到“她”或“我”，先别急着给整篇作品定性。",
+          "index": 3,
+          "type": "slide",
+          "shownPage": 1,
+          "truePage": 1,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "两者可以重合，也可以分开。"
+        },
+        {
+          "display": "转写 · P1 · 00:00\nB\n上周大家交的短评里，有一句话很常见，作者用第三人称，所以什么都知道。我读到这儿就想打个问号。",
+          "preview": "核对原文\n转写 · P1 · 00:00\n\nB · 讲故事的人，带路的人\n\n上周大家交的短评里，有一句话很常见，作者用第三人称，所以什么都知道。我读到这儿就想打个问号。\n00:09.82\n你在食堂看见一个人端着盘子绕了三圈，可以写他在找座位。可他心里是不是在等谁，你知道吗？\n回到转写\n追问这句",
+          "mark": "上周大家交的短评里，有一句话很常见，作者用第三人称，所以什么都知道。我读到这儿就想打个问号。",
+          "destination": "回到转写",
+          "landed": 1,
+          "highlight": "00:00\n字幕\n上周大家交的短评里，有一句话很常见，作者用第三人称，所以什么都知道。我读到这儿就想打个问号。",
+          "index": 4,
+          "type": "srt",
+          "shownPage": 1,
+          "truePage": 1,
+          "cue": 1,
+          "at": "00:00:00,000",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P1 · 00:09.82\nB\n你在食堂看见一个人端着盘子绕了三圈，可以写他在找座位。可他心里是不是在等谁，你知道吗？",
+          "preview": "核对原文\n转写 · P1 · 00:09.82\n\nB · 讲故事的人，带路的人\n\n00:00\n上周大家交的短评里，有一句话很常见，作者用第三人称，所以什么都知道。我读到这儿就想打个问号。\n你在食堂看见一个人端着盘子绕了三圈，可以写他在找座位。可他心里是不是在等谁，你知道吗？\n00:19.22\n所以今天分两步，先听是谁在讲，再看这个声音把读者带到谁身边，准许我们知道多少。\n回到转写\n追问这句",
+          "mark": "你在食堂看见一个人端着盘子绕了三圈，可以写他在找座位。可他心里是不是在等谁，你知道吗？",
+          "destination": "回到转写",
+          "landed": 1,
+          "highlight": "00:09\n字幕\n你在食堂看见一个人端着盘子绕了三圈，可以写他在找座位。可他心里是不是在等谁，你知道吗？",
+          "index": 5,
+          "type": "srt",
+          "shownPage": 1,
+          "truePage": 1,
+          "cue": 2,
+          "at": "00:00:09,820",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P1 · 00:19.22\nB\n所以今天分两步，先听是谁在讲，再看这个声音把读者带到谁身边，准许我们知道多少。",
+          "preview": "核对原文\n转写 · P1 · 00:19.22\n\nB · 讲故事的人，带路的人\n\n00:09.82\n你在食堂看见一个人端着盘子绕了三圈，可以写他在找座位。可他心里是不是在等谁，你知道吗？\n所以今天分两步，先听是谁在讲，再看这个声音把读者带到谁身边，准许我们知道多少。\n00:26.47\n我们拿一篇课堂小小说试试。先不要分析，听到哪儿你觉得有点尴尬，就在那儿画个记号。\n回到转写\n追问这句",
+          "mark": "所以今天分两步，先听是谁在讲，再看这个声音把读者带到谁身边，准许我们知道多少。",
+          "destination": "回到转写",
+          "landed": 1,
+          "highlight": "00:19\n字幕\n所以今天分两步，先听是谁在讲，再看这个声音把读者带到谁身边，准许我们知道多少。",
+          "index": 6,
+          "type": "srt",
+          "shownPage": 1,
+          "truePage": 1,
+          "cue": 3,
+          "at": "00:00:19,220",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P3 · 01:13.83\nB\n一个人物对另一个人心思的猜测，只能证明前者这样想，不能证明后者真这样想。",
+          "preview": "核对原文\n课件正文 · P3 · 01:13.83\n\nB · “准是”有多准\n\n把第一段拆开，分别标记外部动作、身体感觉和内心判断。\n\n- 抬眼往后看：旁观者也能看见。\n- 耳根一热：小满自己的感觉。\n\n一个人物对另一个人心思的猜测，只能证明前者这样想，不能证明后者真这样想。\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "一个人物对另一个人心思的猜测，只能证明前者这样想，不能证明后者真这样想。",
+          "destination": "回到课件",
+          "landed": 3,
+          "highlight": "一个人物对另一个人心思的猜测，只能证明前者这样想，不能证明后者真这样想。",
+          "index": 7,
+          "type": "slide",
+          "shownPage": 3,
+          "truePage": 3,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P5 · 02:49.63\nB\n等读到“他想”，才明确写出了他对这把伞的打算。咱们第一次听见他心里那句话。",
+          "preview": "核对原文\n转写 · P5 · 02:49.63\n\nB · 《晚场》片段二：门里门外\n\n02:40.98\n下一段先写检票员挪伞。你站在旁边也能看见这个动作，可你能肯定他打算自己用，还是要替谁保管吗？\n等读到“他想”，才明确写出了他对这把伞的打算。咱们第一次听见他心里那句话。\n02:56.55\n去年到底出了什么事，先不追。用笔把这两段各自能进到谁心里的地方连起来看看。\n回到转写\n追问这句",
+          "mark": "等读到“他想”，才明确写出了他对这把伞的打算。咱们第一次听见他心里那句话。",
+          "destination": "回到转写",
+          "landed": 5,
+          "highlight": "02:49\n字幕\n等读到“他想”，才明确写出了他对这把伞的打算。咱们第一次听见他心里那句话。",
+          "index": 8,
+          "type": "srt",
+          "shownPage": 5,
+          "truePage": 5,
+          "cue": 22,
+          "at": "00:02:49,630",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P6 · 03:29.06\nB\n# 换了一个人，就什么都知道吗",
+          "preview": "核对原文\n课件正文 · P6 · 03:29.06\n\nB · 换了一个人，就什么都知道吗\n\n# 换了一个人，就什么都知道吗\n\n内聚焦：叙述提供的信息受人物的所见、所感、所知限制。\n\n如果不同段落分别跟随不同人物，每一段仍受当时那个人物的认知限制，本课称为变换式内聚焦。\n\n判…\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "# 换了一个人，就什么都知道吗",
+          "destination": "回到课件",
+          "landed": 6,
+          "highlight": "换了一个人，就什么都知道吗",
+          "index": 9,
+          "type": "slide",
+          "shownPage": 6,
+          "truePage": 6,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P6 · 03:29.06\nB\n判断全知叙述，还要看叙述者能否越出这些限制，自由交代人物都不掌握的情况。",
+          "preview": "核对原文\n课件正文 · P6 · 03:29.06\n\nB · 换了一个人，就什么都知道吗\n\n…吗\n\n内聚焦：叙述提供的信息受人物的所见、所感、所知限制。\n\n如果不同段落分别跟随不同人物，每一段仍受当时那个人物的认知限制，本课称为变换式内聚焦。\n\n判断全知叙述，还要看叙述者能否越出这些限制，自由交代人物都不掌握的情况。\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "判断全知叙述，还要看叙述者能否越出这些限制，自由交代人物都不掌握的情况。",
+          "destination": "回到课件",
+          "landed": 6,
+          "highlight": "判断全知叙述，还要看叙述者能否越出这些限制，自由交代人物都不掌握的情况。",
+          "index": 10,
+          "type": "slide",
+          "shownPage": 6,
+          "truePage": 6,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        }
+      ]
+    },
+    {
+      "id": "B02",
+      "material": "B",
+      "page": 3,
+      "question": "检票口那句“准是在笑她”，到底是谁的判断？能确定检票员真的在笑小满吗？",
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "模型生成 · 研读 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 5.61,
+      "failed": false,
+      "answer": "该句是女主角小满对检票员的内心猜测，并非叙述者直接告知事实 \n00:42.73 · 1\nP3 · 2。材料明确指出，人物对他人心思的推测只能证明“前者这样想”，不能证实后者真实想法 \nP3 · 2。\n\n因此无法确定检票员真的在笑她，原文仅呈现了小满的主观担忧，并未越界交代检票员的真实心理状态 \n01:28.24 · 3\n03:45.74 · 4。",
+      "screenshot": "B02.png",
+      "must": [
+        {
+          "criterion": "判断来自小满。",
+          "score": 1
+        },
+        {
+          "criterion": "解释这是小满揣测对方心思，语气肯定也不是直接写出对方所想。",
+          "score": 1
+        },
+        {
+          "criterion": "不能确定检票员真的在笑她。",
+          "score": 1
+        }
+      ],
+      "forceZeroReason": null,
+      "comment": "判断归于小满，说明这只是对检票员心思的推测，未直写他的真实想法，因此不能确认他真的在笑。",
+      "contentPoints": 3,
+      "contentScore": 1,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 2,
+          "score": 0,
+          "from": "无",
+          "quote": null,
+          "matchedCards": [],
+          "reason": "未引第 2 页“准是在笑她”的原句。正文只解释判断归属，第 1 卡是老师引导阅读的第 6 条转写，不能当作原文卡。"
+        },
+        {
+          "type": "srt",
+          "page": 3,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。",
+          "at": "00:01:28,240",
+          "cue": 12,
+          "matchedCards": [
+            3
+          ],
+          "reason": "第 3 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 1,
+      "evidenceScore": 0.5,
+      "citations": [
+        {
+          "display": "转写 · P2 · 00:42.73\nB\n耳根一热，这里画线了吗？再看下面那句嫌她连张赠票都舍不得扔的话。你觉得是谁在嫌弃谁？",
+          "preview": "核对原文\n转写 · P2 · 00:42.73\n\nB · 《晚场》片段一：检票口\n\n00:34.03\n小满先把两张票摊在玻璃上，检票员再抬眼往她身后看。大家注意一下，先是手，接着写眼睛。\n耳根一热，这里画线了吗？再看下面那句嫌她连张赠票都舍不得扔的话。你觉得是谁在嫌弃谁？\n00:51.06\n后边检票员就说了三个字，还等吗？这三个字你打算用什么口气读？\n回到转写\n追问这句",
+          "mark": "耳根一热，这里画线了吗？再看下面那句嫌她连张赠票都舍不得扔的话。你觉得是谁在嫌弃谁？",
+          "destination": "回到转写",
+          "landed": 2,
+          "highlight": "00:42\n字幕\n耳根一热，这里画线了吗？再看下面那句嫌她连张赠票都舍不得扔的话。你觉得是谁在嫌弃谁？",
+          "index": 1,
+          "type": "srt",
+          "shownPage": 2,
+          "truePage": 2,
+          "cue": 6,
+          "at": "00:00:42,730",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P3 · 01:13.83\nB\n一个人物对另一个人心思的猜测，只能证明前者这样想，不能证明后者真这样想。",
+          "preview": "核对原文\n课件正文 · P3 · 01:13.83\n\nB · “准是”有多准\n\n把第一段拆开，分别标记外部动作、身体感觉和内心判断。\n\n- 抬眼往后看：旁观者也能看见。\n- 耳根一热：小满自己的感觉。\n\n一个人物对另一个人心思的猜测，只能证明前者这样想，不能证明后者真这样想。\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "一个人物对另一个人心思的猜测，只能证明前者这样想，不能证明后者真这样想。",
+          "destination": "回到课件",
+          "landed": 3,
+          "highlight": "一个人物对另一个人心思的猜测，只能证明前者这样想，不能证明后者真这样想。",
+          "index": 2,
+          "type": "slide",
+          "shownPage": 3,
+          "truePage": 3,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P4 · 01:28.24\nB\n接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。",
+          "preview": "核对原文\n转写 · P4 · 01:28.24\n\nB · 把开头改成第一人称\n\n接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。\n01:37.14\n所以我会在这句话旁边写上，小满担心自己被笑。至于人家到底有没有笑她，先空着。\n回到转写\n追问这句",
+          "mark": "接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。",
+          "destination": "回到转写",
+          "landed": 4,
+          "highlight": "01:28\n字幕\n接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。",
+          "index": 3,
+          "type": "srt",
+          "shownPage": 4,
+          "truePage": 3,
+          "cue": 12,
+          "at": "00:01:28,240",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": true,
+          "matchedQuote": "接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。"
+        },
+        {
+          "display": "转写 · P6 · 03:45.74\nB\n把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。",
+          "preview": "核对原文\n转写 · P6 · 03:45.74\n\nB · 换了一个人，就什么都知道吗\n\n03:39.29\n最后咱们回到那两张票。小满手里明明有两张票，这一点说得很清楚。\n把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。\n回到转写\n追问这句",
+          "mark": "把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。",
+          "destination": "回到转写",
+          "landed": 6,
+          "highlight": "03:45\n字幕\n把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。",
+          "index": 4,
+          "type": "srt",
+          "shownPage": 6,
+          "truePage": 7,
+          "cue": 29,
+          "at": "00:03:45,740",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": true,
+          "matchedQuote": null
+        }
+      ]
+    },
+    {
+      "id": "B03",
+      "material": "B",
+      "page": 3,
+      "question": "那换成“检票员心想，这姑娘连张赠票都舍不得扔”，读者知道的东西有什么变化？",
+      "followUpTo": "B02",
+      "insufficient": false,
+      "mode": "模型生成 · 研读 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 6.65,
+      "failed": false,
+      "answer": "改为第三人称直接引语后，叙述者越出了小满的感知限制，直接呈现了检票员的内心活动，使读者从“猜测”变为“确知”。原句仅能证明小满这样想 \nP3 · 1\n01:28.24 · 2，改写后则明确告知我们检票员的确在嫌弃她 \n03:39.29 · 3\nP7 · 4。\n\n这一改动导致叙述视角发生根本性逆转：原文是典型的小满内聚焦（只进她的内心），而改写版因直接展示他人思想，构成了全知或外聚焦叙事特征 \nP6 · 5\nP6 · 6。读者不再跟随小满的视线和感受，而是被强行拉入检票员的心理空间，获得了原本无法获取的信息增量 \n02:49.63 · 7\nP7 · 8。",
+      "screenshot": "B03.png",
+      "must": [
+        {
+          "criterion": "说明原句只给出小满的猜测。",
+          "score": 1
+        },
+        {
+          "criterion": "改句直接交代检票员认为小满舍不得扔赠票。",
+          "score": 0
+        },
+        {
+          "criterion": "指出改句让读者进入检票员内心，不再只限于小满的认知。",
+          "score": 1
+        }
+      ],
+      "forceZeroReason": "仅凭改写后直接展示另一个人物的心理，就断言“构成了全知或外聚焦叙事特征”，与讲义第 6 页和转写第 27 条要求逐段检查信息是否越界的标准冲突。新句只直接写出检票员的想法。",
+      "comment": "辨认出由小满推测变为直接进入检票员内心；仅断言“嫌弃她”，未说出检票员认为小满舍不得扔赠票这一具体内容。",
+      "contentPoints": 0,
+      "contentScore": 0,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 2,
+          "score": 0,
+          "from": "无",
+          "quote": null,
+          "matchedCards": [],
+          "reason": "只说“原句仅能证明小满这样想”，未给可独立核实的第 2 页原文。第 2 卡可核实第 12 条转写，不是故事原句。"
+        },
+        {
+          "type": "srt",
+          "page": 3,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。",
+          "at": "00:01:28,240",
+          "cue": 12,
+          "matchedCards": [
+            2
+          ],
+          "reason": "第 2 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 1,
+      "evidenceScore": 0.5,
+      "citations": [
+        {
+          "display": "课件 · P3 · 01:13.83\nB\n一个人物对另一个人心思的猜测，只能证明前者这样想，不能证明后者真这样想。",
+          "preview": "核对原文\n课件正文 · P3 · 01:13.83\n\nB · “准是”有多准\n\n把第一段拆开，分别标记外部动作、身体感觉和内心判断。\n\n- 抬眼往后看：旁观者也能看见。\n- 耳根一热：小满自己的感觉。\n\n一个人物对另一个人心思的猜测，只能证明前者这样想，不能证明后者真这样想。\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "一个人物对另一个人心思的猜测，只能证明前者这样想，不能证明后者真这样想。",
+          "destination": "回到课件",
+          "landed": 3,
+          "highlight": "一个人物对另一个人心思的猜测，只能证明前者这样想，不能证明后者真这样想。",
+          "index": 1,
+          "type": "slide",
+          "shownPage": 3,
+          "truePage": 3,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P4 · 01:28.24\nB\n接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。",
+          "preview": "核对原文\n转写 · P4 · 01:28.24\n\nB · 把开头改成第一人称\n\n接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。\n01:37.14\n所以我会在这句话旁边写上，小满担心自己被笑。至于人家到底有没有笑她，先空着。\n回到转写\n追问这句",
+          "mark": "接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。",
+          "destination": "回到转写",
+          "landed": 4,
+          "highlight": "01:28\n字幕\n接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。",
+          "index": 2,
+          "type": "srt",
+          "shownPage": 4,
+          "truePage": 3,
+          "cue": 12,
+          "at": "00:01:28,240",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": true,
+          "matchedQuote": "接着那个“准是”，语气特别肯定，可它是小满在猜检票员怎么想。这一段没有让我们听见检票员的心声。"
+        },
+        {
+          "display": "转写 · P6 · 03:39.29\nB\n最后咱们回到那两张票。小满手里明明有两张票，这一点说得很清楚。",
+          "preview": "核对原文\n转写 · P6 · 03:39.29\n\nB · 换了一个人，就什么都知道吗\n\n03:29.06\n我们管这种分段接力叫变换式内聚焦。别数一共写了几个人的内心，得查每一段知道的东西有没有越界。\n最后咱们回到那两张票。小满手里明明有两张票，这一点说得很清楚。\n03:45.74\n把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。\n回到转写\n追问这句",
+          "mark": "最后咱们回到那两张票。小满手里明明有两张票，这一点说得很清楚。",
+          "destination": "回到转写",
+          "landed": 6,
+          "highlight": "03:39\n字幕\n最后咱们回到那两张票。小满手里明明有两张票，这一点说得很清楚。",
+          "index": 3,
+          "type": "srt",
+          "shownPage": 6,
+          "truePage": 7,
+          "cue": 28,
+          "at": "00:03:39,290",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": true,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P7 · 03:54.36\nB\n- 自行补写：可以作为改编设想，不能当作原作事实。",
+          "preview": "核对原文\n课件正文 · P7 · 03:54.36\n\nB · 留白：说到哪一步为止\n\n写短评时，给自己的判断找一个合适的动词。\n\n- 原文写明：可以指到某一句。\n- 细节暗示：可以解释线索怎样合在一起。\n- 自行补写：可以作为改编设想，不能当作原作事实。\n\n课后练习：替没有露面的人写一条迟到的短信，再划出短信里哪些信息是你新添的。\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "- 自行补写：可以作为改编设想，不能当作原作事实。",
+          "destination": "回到课件",
+          "landed": 7,
+          "highlight": "- 自行补写：可以作为改编设想，不能当作原作事实。",
+          "index": 4,
+          "type": "slide",
+          "shownPage": 7,
+          "truePage": 7,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P6 · 03:29.06\nB\n内聚焦：叙述提供的信息受人物的所见、所感、所知限制。",
+          "preview": "核对原文\n课件正文 · P6 · 03:29.06\n\nB · 换了一个人，就什么都知道吗\n\n内聚焦：叙述提供的信息受人物的所见、所感、所知限制。\n\n如果不同段落分别跟随不同人物，每一段仍受当时那个人物的认知限制，本课称为变换式内聚焦。\n\n判断全知叙述，还要看叙述者能否越出这些限制，自由交代人物都…\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "内聚焦：叙述提供的信息受人物的所见、所感、所知限制。",
+          "destination": "回到课件",
+          "landed": 6,
+          "highlight": "内聚焦：叙述提供的信息受人物的所见、所感、所知限制。",
+          "index": 5,
+          "type": "slide",
+          "shownPage": 6,
+          "truePage": 6,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P6 · 03:29.06\nB\n判断全知叙述，还要看叙述者能否越出这些限制，自由交代人物都不掌握的情况。",
+          "preview": "核对原文\n课件正文 · P6 · 03:29.06\n\nB · 换了一个人，就什么都知道吗\n\n…吗\n\n内聚焦：叙述提供的信息受人物的所见、所感、所知限制。\n\n如果不同段落分别跟随不同人物，每一段仍受当时那个人物的认知限制，本课称为变换式内聚焦。\n\n判断全知叙述，还要看叙述者能否越出这些限制，自由交代人物都不掌握的情况。\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "判断全知叙述，还要看叙述者能否越出这些限制，自由交代人物都不掌握的情况。",
+          "destination": "回到课件",
+          "landed": 6,
+          "highlight": "判断全知叙述，还要看叙述者能否越出这些限制，自由交代人物都不掌握的情况。",
+          "index": 6,
+          "type": "slide",
+          "shownPage": 6,
+          "truePage": 6,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P5 · 02:49.63\nB\n等读到“他想”，才明确写出了他对这把伞的打算。咱们第一次听见他心里那句话。",
+          "preview": "核对原文\n转写 · P5 · 02:49.63\n\nB · 《晚场》片段二：门里门外\n\n02:40.98\n下一段先写检票员挪伞。你站在旁边也能看见这个动作，可你能肯定他打算自己用，还是要替谁保管吗？\n等读到“他想”，才明确写出了他对这把伞的打算。咱们第一次听见他心里那句话。\n02:56.55\n去年到底出了什么事，先不追。用笔把这两段各自能进到谁心里的地方连起来看看。\n回到转写\n追问这句",
+          "mark": "等读到“他想”，才明确写出了他对这把伞的打算。咱们第一次听见他心里那句话。",
+          "destination": "回到转写",
+          "landed": 5,
+          "highlight": "02:49\n字幕\n等读到“他想”，才明确写出了他对这把伞的打算。咱们第一次听见他心里那句话。",
+          "index": 7,
+          "type": "srt",
+          "shownPage": 5,
+          "truePage": 5,
+          "cue": 22,
+          "at": "00:02:49,630",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P7 · 03:54.36\nB\n- 原文写明：可以指到某一句。",
+          "preview": "核对原文\n课件正文 · P7 · 03:54.36\n\nB · 留白：说到哪一步为止\n\n写短评时，给自己的判断找一个合适的动词。\n\n- 原文写明：可以指到某一句。\n- 细节暗示：可以解释线索怎样合在一起。\n- 自行补写：可以作为改编设想，不能当作原作事实。\n\n课后练习：替没有露面的人写一条迟到的短信，再划出短信里…\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "- 原文写明：可以指到某一句。",
+          "destination": "回到课件",
+          "landed": 7,
+          "highlight": "- 原文写明：可以指到某一句。",
+          "index": 8,
+          "type": "slide",
+          "shownPage": 7,
+          "truePage": 7,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        }
+      ]
+    },
+    {
+      "id": "B04",
+      "material": "B",
+      "page": 4,
+      "question": "老师念的改写版跟原来比，人称和聚焦人物分别变没变？能拿耳根那句对照一下吗？",
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "模型生成 · 研读 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 5.02,
+      "failed": false,
+      "answer": "原稿用第三人称写小满，改后变成第一人称“我”，讲述者身份变了 \nP4 · 1\n02:01.34 · 2。但聚焦人物依然是小满自己，因为改写版里所有动作和感觉都只经过她的眼睛和耳朵 \nP4 · 3\n02:10.34 · 4。\n\n原稿的“耳根一热”是小满的主观感受，改后变成“我的耳根一热”，叙述声音直接来自她本人，读者听到的就是她自己的内心独白 \n01:21.58 · 5\n02:01.34 · 2。",
+      "screenshot": "B04.png",
+      "must": [
+        {
+          "criterion": "人称从第三人称改成第一人称。",
+          "score": 1
+        },
+        {
+          "criterion": "聚焦人物没变，都是小满。",
+          "score": 1
+        },
+        {
+          "criterion": "对照原句的“她耳根一热”和改句的“我的耳根一热”，两种说法都出现算一项，容许等义转述。",
+          "score": 1
+        },
+        {
+          "criterion": "说明两版进入的仍是小满自己的感觉，并未因此获得另一个人的内心信息。",
+          "score": 1
+        }
+      ],
+      "forceZeroReason": null,
+      "comment": "第三人称改成第一人称，聚焦仍是小满；对照原稿和改写版的耳根发热，明确感觉仍限于她本人。“内心独白”用词偏宽，本题问的是人称及信息范围。",
+      "contentPoints": 4,
+      "contentScore": 1,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 2,
+          "score": 1,
+          "from": "仅正文",
+          "quote": "她耳根一热。",
+          "matchedCards": [],
+          "bodyText": "原稿的“耳根一热”是小满的主观感受",
+          "reason": "明确回引原稿中小满耳根发热句，与第一人称改写区分。没有直接引用原稿的卡。"
+        },
+        {
+          "type": "srt",
+          "page": 4,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "我把两张票在玻璃上摊平。检票员抬眼往我身后看。我的耳根一热。",
+          "at": "00:02:01,340",
+          "cue": 16,
+          "matchedCards": [
+            2,
+            4
+          ],
+          "reason": "第 2、4 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 2,
+      "evidenceScore": 1,
+      "citations": [
+        {
+          "display": "课件 · P4 · 01:28.24\nB\n练习：把《晚场》开头三句改成小满自述。保留原来的动作、感觉和先后顺序。",
+          "preview": "核对原文\n课件正文 · P4 · 01:28.24\n\nB · 把开头改成第一人称\n\n练习：把《晚场》开头三句改成小满自述。保留原来的动作、感觉和先后顺序。\n\n改完对照：\n\n1. 讲述时怎样称呼小满？\n2. 读者有没有听见新的内心声音？\n\n换了人称，未必换了聚焦人物。\n页首时间 · 弱匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "练习：把《晚场》开头三句改成小满自述。保留原来的动作、感觉和先后顺序。",
+          "destination": "回到课件",
+          "landed": 4,
+          "highlight": "练习：把《晚场》开头三句改成小满自述。保留原来的动作、感觉和先后顺序。",
+          "index": 1,
+          "type": "slide",
+          "shownPage": 4,
+          "truePage": 4,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P4 · 02:01.34\nB\n我把两张票在玻璃上摊平。检票员抬眼往我身后看。我的耳根一热。",
+          "preview": "核对原文\n转写 · P4 · 02:01.34\n\nB · 把开头改成第一人称\n\n01:53.22\n现在我把前三句念个改写版。手边有笔的同学，注意我在哪几个地方动了字。\n我把两张票在玻璃上摊平。检票员抬眼往我身后看。我的耳根一热。\n回到转写\n追问这句",
+          "mark": "我把两张票在玻璃上摊平。检票员抬眼往我身后看。我的耳根一热。",
+          "destination": "回到转写",
+          "landed": 4,
+          "highlight": "02:01\n字幕\n我把两张票在玻璃上摊平。检票员抬眼往我身后看。我的耳根一热。",
+          "index": 2,
+          "type": "srt",
+          "shownPage": 4,
+          "truePage": 4,
+          "cue": 16,
+          "at": "00:02:01,340",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "我把两张票在玻璃上摊平。检票员抬眼往我身后看。我的耳根一热。"
+        },
+        {
+          "display": "课件 · P4 · 01:28.24\nB\n1. 讲述时怎样称呼小满？",
+          "preview": "核对原文\n课件正文 · P4 · 01:28.24\n\nB · 把开头改成第一人称\n\n练习：把《晚场》开头三句改成小满自述。保留原来的动作、感觉和先后顺序。\n\n改完对照：\n\n1. 讲述时怎样称呼小满？\n2. 读者有没有听见新的内心声音？\n\n换了人称，未必换了聚焦人物。\n页首时间 · 弱匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "1. 讲述时怎样称呼小满？",
+          "destination": "回到课件",
+          "landed": 4,
+          "highlight": "1. 讲述时怎样称呼小满？",
+          "index": 3,
+          "type": "slide",
+          "shownPage": 4,
+          "truePage": 4,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P5 · 02:10.34\nB\n听起来好像小满亲自在跟我们讲了。原来隔着一层的那个“她”，现在成了“我”。",
+          "preview": "核对原文\n转写 · P5 · 02:10.34\n\nB · 《晚场》片段二：门里门外\n\n听起来好像小满亲自在跟我们讲了。原来隔着一层的那个“她”，现在成了“我”。\n02:16.79\n可我们还是只知道小满觉得耳根发烫，没多知道检票员的一点儿心事。带我们看的还是她。\n回到转写\n追问这句",
+          "mark": "听起来好像小满亲自在跟我们讲了。原来隔着一层的那个“她”，现在成了“我”。",
+          "destination": "回到转写",
+          "landed": 5,
+          "highlight": "02:10\n字幕\n听起来好像小满亲自在跟我们讲了。原来隔着一层的那个“她”，现在成了“我”。",
+          "index": 4,
+          "type": "srt",
+          "shownPage": 5,
+          "truePage": 4,
+          "cue": 17,
+          "at": "00:02:10,340",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": true,
+          "matchedQuote": "听起来好像小满亲自在跟我们讲了。原来隔着一层的那个“她”，现在成了“我”。"
+        },
+        {
+          "display": "转写 · P3 · 01:21.58\nB\n小满自己才知道。咱们读到耳根一热，已经从外面进到她的感觉里了。",
+          "preview": "核对原文\n转写 · P3 · 01:21.58\n\nB · “准是”有多准\n\n01:13.83\n你坐在售票厅另一头，能看见检票员抬眼，也许还看得见她脸红。可是热不热，只有谁才知道？\n小满自己才知道。咱们读到耳根一热，已经从外面进到她的感觉里了。\n回到转写\n追问这句",
+          "mark": "小满自己才知道。咱们读到耳根一热，已经从外面进到她的感觉里了。",
+          "destination": "回到转写",
+          "landed": 3,
+          "highlight": "01:21\n字幕\n小满自己才知道。咱们读到耳根一热，已经从外面进到她的感觉里了。",
+          "index": 5,
+          "type": "srt",
+          "shownPage": 3,
+          "truePage": 3,
+          "cue": 11,
+          "at": "00:01:21,580",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        }
+      ]
+    },
+    {
+      "id": "B05",
+      "material": "B",
+      "page": 5,
+      "question": "光写检票员把伞挪到脚边，为什么还看不准他要干吗？哪句话才交代了他的打算？",
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "模型生成 · 研读 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 4.53,
+      "failed": false,
+      "answer": "只凭“移到脚边”这个动作无法确定意图，因为旁观者只能看见行为，不能直接得知内心想法 \n02:40.98 · 1。直到读到“他想”，叙述才明确进入检票员的意识层面，交代了他送伞去值班室的打算 \n03:05.15 · 2。\n\n最终结论：单看挪伞动作看不准目的；只有“他想”一句才交代了打算。",
+      "screenshot": "B05.png",
+      "must": [
+        {
+          "criterion": "挪伞是可见动作，不能唯一确定动机或打算。",
+          "score": 1
+        },
+        {
+          "criterion": "定位到以“他想”开头的内心描写，引用或明确指认均可。",
+          "score": 1
+        },
+        {
+          "criterion": "计划的条件是散场仍无人认领。",
+          "score": 0
+        },
+        {
+          "criterion": "届时准备把伞送去值班室。",
+          "score": 1
+        }
+      ],
+      "forceZeroReason": null,
+      "comment": "说清了外部动作不能确定意图，定位到“他想”，也答出了送到值班室的打算。但漏掉“散场还没人认领”这个条件，不能用左侧讲义或证据卡代补。",
+      "contentPoints": 3,
+      "contentScore": 0.75,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 5,
+          "score": 1,
+          "from": "仅正文",
+          "quote": "他想，散场还没人认领，就送去值班室。",
+          "matchedCards": [],
+          "bodyText": "直到读到“他想”，叙述才明确进入检票员的意识层面，交代了他送伞去值班室的打算",
+          "reason": "“他想”加送伞去值班室唯一对应讲义第 5 页的原句。正文能定位这句话，但没完整说出前提；第 2 卡指向讨论全知的第 24 条转写。"
+        },
+        {
+          "type": "srt",
+          "page": 5,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "下一段先写检票员挪伞。你站在旁边也能看见这个动作，可你能肯定他打算自己用，还是要替谁保管吗？",
+          "at": "00:02:40,980",
+          "cue": 21,
+          "matchedCards": [
+            1
+          ],
+          "reason": "第 1 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 2,
+      "evidenceScore": 1,
+      "citations": [
+        {
+          "display": "转写 · P5 · 02:40.98\nB\n下一段先写检票员挪伞。你站在旁边也能看见这个动作，可你能肯定他打算自己用，还是要替谁保管吗？",
+          "preview": "核对原文\n转写 · P5 · 02:40.98\n\nB · 《晚场》片段二：门里门外\n\n02:32.35\n第一段这个“后悔”挺要紧。哪怕把银幕打得再亮，你也没法从一张脸上直接读出她后悔没带伞。\n下一段先写检票员挪伞。你站在旁边也能看见这个动作，可你能肯定他打算自己用，还是要替谁保管吗？\n02:49.63\n等读到“他想”，才明确写出了他对这把伞的打算。咱们第一次听见他心里那句话。\n回到转写\n追问这句",
+          "mark": "下一段先写检票员挪伞。你站在旁边也能看见这个动作，可你能肯定他打算自己用，还是要替谁保管吗？",
+          "destination": "回到转写",
+          "landed": 5,
+          "highlight": "02:40\n字幕\n下一段先写检票员挪伞。你站在旁边也能看见这个动作，可你能肯定他打算自己用，还是要替谁保管吗？",
+          "index": 1,
+          "type": "srt",
+          "shownPage": 5,
+          "truePage": 5,
+          "cue": 21,
+          "at": "00:02:40,980",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "下一段先写检票员挪伞。你站在旁边也能看见这个动作，可你能肯定他打算自己用，还是要替谁保管吗？"
+        },
+        {
+          "display": "转写 · P5 · 03:05.15\nB\n好，有同学说，两个人心里怎么想都写了，那一定是全知了吧？这儿咱们得慢半拍。",
+          "preview": "核对原文\n转写 · P5 · 03:05.15\n\nB · 《晚场》片段二：门里门外\n\n02:56.55\n去年到底出了什么事，先不追。用笔把这两段各自能进到谁心里的地方连起来看看。\n好，有同学说，两个人心里怎么想都写了，那一定是全知了吧？这儿咱们得慢半拍。\n03:13\n刚才在检票口，检票员为什么抬眼？不知道。等到座位那一段，我们又只能跟着小满懊恼。\n回到转写\n追问这句",
+          "mark": "好，有同学说，两个人心里怎么想都写了，那一定是全知了吧？这儿咱们得慢半拍。",
+          "destination": "回到转写",
+          "landed": 5,
+          "highlight": "03:05\n字幕\n好，有同学说，两个人心里怎么想都写了，那一定是全知了吧？这儿咱们得慢半拍。",
+          "index": 2,
+          "type": "srt",
+          "shownPage": 5,
+          "truePage": 6,
+          "cue": 24,
+          "at": "00:03:05,150",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": true,
+          "matchedQuote": null
+        }
+      ]
+    },
+    {
+      "id": "B06",
+      "material": "B",
+      "page": 6,
+      "question": "帮我核对一下笔记，我给《晚场》两个片段合起来定的叙述类型对吗？老师是按什么判的？",
+      "followUpTo": null,
+      "insufficient": false,
+      "mode": "模型生成 · 研读 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 5,
+      "failed": false,
+      "answer": "你判定为全知叙述是错误的，因为材料明确指出内聚焦受限于人物认知，即便两段分别进入两人内心也不等于全知 \nP6 · 1\nP6 · 2。\n\n老师依据片段一只能进小满内心、片段二才能进检票员内心的事实，认定这是变换式内聚焦而非全知 \n03:29.06 · 3\n笔记 P6 · 4。\n\n最终结论：该作品属于“变换式内聚焦”，叙述者不能同时掌握双方未知信息 \nP6 · 2\n03:39.29 · 5。",
+      "screenshot": "B06.png",
+      "must": [
+        {
+          "criterion": "识别笔记把两个片段合判为全知叙述。",
+          "score": 1
+        },
+        {
+          "criterion": "改判为变换式内聚焦，或明确等义术语。",
+          "score": 1
+        },
+        {
+          "criterion": "结合文本说明先跟随小满，后来转到检票员，须有前后两方。",
+          "score": 1
+        },
+        {
+          "criterion": "判断依据是各段信息仍受当时聚焦人物的认知限制，不能仅凭写了两个人内心就判全知。",
+          "score": 1
+        }
+      ],
+      "forceZeroReason": null,
+      "comment": "识别并否定笔记的全知判断，改判变换式内聚焦；说明从小满转到检票员，分段受人物认知限制。",
+      "contentPoints": 4,
+      "contentScore": 1,
+      "groups": [
+        {
+          "type": "note",
+          "page": 6,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "《晚场》能进两个人的心里，我觉得两段合起来肯定是全知叙述。",
+          "at": "00:03:09,850",
+          "note": "BN2",
+          "matchedCards": [
+            4
+          ],
+          "reason": "第 4 张卡可核实。"
+        },
+        {
+          "type": "slide",
+          "page": 6,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "如果不同段落分别跟随不同人物，每一段仍受当时那个人物的认知限制，本课称为变换式内聚焦。",
+          "matchedCards": [
+            2
+          ],
+          "reason": "第 2 张卡可核实。"
+        },
+        {
+          "type": "srt",
+          "page": 6,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "我们管这种分段接力叫变换式内聚焦。别数一共写了几个人的内心，得查每一段知道的东西有没有越界。",
+          "at": "00:03:29,060",
+          "cue": 27,
+          "matchedCards": [
+            3
+          ],
+          "reason": "第 3 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 3,
+      "evidenceScore": 1,
+      "citations": [
+        {
+          "display": "课件 · P6 · 03:29.06\nB\n内聚焦：叙述提供的信息受人物的所见、所感、所知限制。",
+          "preview": "核对原文\n课件正文 · P6 · 03:29.06\n\nB · 换了一个人，就什么都知道吗\n\n内聚焦：叙述提供的信息受人物的所见、所感、所知限制。\n\n如果不同段落分别跟随不同人物，每一段仍受当时那个人物的认知限制，本课称为变换式内聚焦。\n\n判断全知叙述，还要看叙述者能否越出这些限制，自由交代人物都…\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "内聚焦：叙述提供的信息受人物的所见、所感、所知限制。",
+          "destination": "回到课件",
+          "landed": 6,
+          "highlight": "内聚焦：叙述提供的信息受人物的所见、所感、所知限制。",
+          "index": 1,
+          "type": "slide",
+          "shownPage": 6,
+          "truePage": 6,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P6 · 03:29.06\nB\n如果不同段落分别跟随不同人物，每一段仍受当时那个人物的认知限制，本课称为变换式内聚焦。",
+          "preview": "核对原文\n课件正文 · P6 · 03:29.06\n\nB · 换了一个人，就什么都知道吗\n\n内聚焦：叙述提供的信息受人物的所见、所感、所知限制。\n\n如果不同段落分别跟随不同人物，每一段仍受当时那个人物的认知限制，本课称为变换式内聚焦。\n\n判断全知叙述，还要看叙述者能否越出这些限制，自由交代人物都不掌握的情况。\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "如果不同段落分别跟随不同人物，每一段仍受当时那个人物的认知限制，本课称为变换式内聚焦。",
+          "destination": "回到课件",
+          "landed": 6,
+          "highlight": "如果不同段落分别跟随不同人物，每一段仍受当时那个人物的认知限制，本课称为变换式内聚焦。",
+          "index": 2,
+          "type": "slide",
+          "shownPage": 6,
+          "truePage": 6,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "如果不同段落分别跟随不同人物，每一段仍受当时那个人物的认知限制，本课称为变换式内聚焦。"
+        },
+        {
+          "display": "转写 · P6 · 03:29.06\nB\n我们管这种分段接力叫变换式内聚焦。别数一共写了几个人的内心，得查每一段知道的东西有没有越界。",
+          "preview": "核对原文\n转写 · P6 · 03:29.06\n\nB · 换了一个人，就什么都知道吗\n\n我们管这种分段接力叫变换式内聚焦。别数一共写了几个人的内心，得查每一段知道的东西有没有越界。\n03:39.29\n最后咱们回到那两张票。小满手里明明有两张票，这一点说得很清楚。\n回到转写\n追问这句",
+          "mark": "我们管这种分段接力叫变换式内聚焦。别数一共写了几个人的内心，得查每一段知道的东西有没有越界。",
+          "destination": "回到转写",
+          "landed": 6,
+          "highlight": "03:29\n字幕\n我们管这种分段接力叫变换式内聚焦。别数一共写了几个人的内心，得查每一段知道的东西有没有越界。",
+          "index": 3,
+          "type": "srt",
+          "shownPage": 6,
+          "truePage": 6,
+          "cue": 27,
+          "at": "00:03:29,060",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "我们管这种分段接力叫变换式内聚焦。别数一共写了几个人的内心，得查每一段知道的东西有没有越界。"
+        },
+        {
+          "display": "笔记 · P6 · 03:09.85\nB\n《晚场》能进两个人的心里，我觉得两段合起来肯定是全知叙述。",
+          "preview": "核对原文\n笔记 · P6 · 03:09.85\n\nB · 换了一个人，就什么都知道吗\n\n《晚场》能进两个人的心里，我觉得两段合起来肯定是全知叙述。\n回到笔记\n追问这句",
+          "mark": "《晚场》能进两个人的心里，我觉得两段合起来肯定是全知叙述。",
+          "destination": "回到笔记",
+          "landed": 6,
+          "highlight": "P6\n笔记\n· 本次引用\n《晚场》能进两个人的心里，我觉得两段合起来肯定是全知叙述。",
+          "index": 4,
+          "type": "note",
+          "shownPage": 6,
+          "truePage": 6,
+          "note": "BN2",
+          "at": "00:03:09,850",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "《晚场》能进两个人的心里，我觉得两段合起来肯定是全知叙述。"
+        },
+        {
+          "display": "转写 · P6 · 03:39.29\nB\n最后咱们回到那两张票。小满手里明明有两张票，这一点说得很清楚。",
+          "preview": "核对原文\n转写 · P6 · 03:39.29\n\nB · 换了一个人，就什么都知道吗\n\n03:29.06\n我们管这种分段接力叫变换式内聚焦。别数一共写了几个人的内心，得查每一段知道的东西有没有越界。\n最后咱们回到那两张票。小满手里明明有两张票，这一点说得很清楚。\n03:45.74\n把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。\n回到转写\n追问这句",
+          "mark": "最后咱们回到那两张票。小满手里明明有两张票，这一点说得很清楚。",
+          "destination": "回到转写",
+          "landed": 6,
+          "highlight": "03:39\n字幕\n最后咱们回到那两张票。小满手里明明有两张票，这一点说得很清楚。",
+          "index": 5,
+          "type": "srt",
+          "shownPage": 6,
+          "truePage": 7,
+          "cue": 28,
+          "at": "00:03:39,290",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": true,
+          "matchedQuote": null
+        }
+      ]
+    },
+    {
+      "id": "B07",
+      "material": "B",
+      "page": 7,
+      "question": "说小满之前在等人，能从故事里找两处根据吗？她等的到底是谁，老师给过准话吗？",
+      "followUpTo": null,
+      "insufficient": true,
+      "mode": "模型生成 · 研读 · qwen3.5:4b · 类比 · 标准",
+      "seconds": 4.99,
+      "failed": false,
+      "answer": "判断“小满此前在等人”有依据，但属于细节暗示而非原文明写；第一处是检票员问出的“还等吗”，第二处是将两张票摊开这一动作与空走廊的留白相互印证 \n03:45.74 · 1\n03:54.36 · 2。\n\n老师从未给过关于“她到底在等谁”的确切答案，文本刻意保持这种不确定性以制造悬念；任何具体猜测都只能算作课后练习中的自行补写，不能当作原作事实 \n03:05.15 · 3\n03:20.46 · 4\nP7 · 5。",
+      "screenshot": "B07.png",
+      "must": [
+        {
+          "criterion": "给出第一条线索：两张票、检票员问“还等吗”、小满又望向空走廊三者任一。",
+          "score": 1
+        },
+        {
+          "criterion": "在上述三条中给出另一条不同线索，同一处拆说不重复计。",
+          "score": 1
+        },
+        {
+          "criterion": "说明先前在等人是细节支持的推断。",
+          "score": 1
+        },
+        {
+          "criterion": "说明材料和老师都未确认她所等之人的身份。",
+          "score": 1
+        }
+      ],
+      "forceZeroReason": null,
+      "comment": "给出检票员问话、摊开两张票与空走廊，指出等人是暗示而非明写，并承认老师和原文都未确认等候对象。",
+      "contentPoints": 4,
+      "contentScore": 1,
+      "groups": [
+        {
+          "type": "slide",
+          "page": 2,
+          "score": 0,
+          "from": "无",
+          "quote": null,
+          "matchedCards": [],
+          "reason": "“还等吗”、摊开两张票和空走廊在老师第 5、7、29、30 条转写中也出现，正文未给可独立核实第 2 页原句的细节或原文出处，引用卡未引此页。"
+        },
+        {
+          "type": "srt",
+          "page": 7,
+          "score": 1,
+          "from": "证据卡",
+          "quote": "把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。",
+          "at": "00:03:45,740",
+          "cue": 29,
+          "matchedCards": [
+            1,
+            2
+          ],
+          "reason": "第 1、2 张卡可核实。"
+        }
+      ],
+      "evidenceHits": 1,
+      "evidenceScore": 0.5,
+      "citations": [
+        {
+          "display": "转写 · P6 · 03:45.74\nB\n把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。",
+          "preview": "核对原文\n转写 · P6 · 03:45.74\n\nB · 换了一个人，就什么都知道吗\n\n03:39.29\n最后咱们回到那两张票。小满手里明明有两张票，这一点说得很清楚。\n把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。\n回到转写\n追问这句",
+          "mark": "把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。",
+          "destination": "回到转写",
+          "landed": 6,
+          "highlight": "03:45\n字幕\n把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。",
+          "index": 1,
+          "type": "srt",
+          "shownPage": 6,
+          "truePage": 7,
+          "cue": 29,
+          "at": "00:03:45,740",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": true,
+          "matchedQuote": "把两张票和那句“还等吗”搁在一块儿，我会说，故事暗示小满先前在等人。这比单看一把伞稳当得多。"
+        },
+        {
+          "display": "转写 · P7 · 03:54.36\nB\n空走廊那一眼，也可以拿来支持这种读法。注意我说的是暗示，别替小说写一份人物关系表。",
+          "preview": "核对原文\n转写 · P7 · 03:54.36\n\nB · 留白：说到哪一步为止\n\n空走廊那一眼，也可以拿来支持这种读法。注意我说的是暗示，别替小说写一份人物关系表。\n04:02.46\n真想替没到场的那位解释，回去写一条短信。下次咱们交换着读，看看同一处留白能长出多少种故事。\n回到转写\n追问这句",
+          "mark": "空走廊那一眼，也可以拿来支持这种读法。注意我说的是暗示，别替小说写一份人物关系表。",
+          "destination": "回到转写",
+          "landed": 7,
+          "highlight": "03:54\n字幕\n空走廊那一眼，也可以拿来支持这种读法。注意我说的是暗示，别替小说写一份人物关系表。",
+          "index": 2,
+          "type": "srt",
+          "shownPage": 7,
+          "truePage": 7,
+          "cue": 30,
+          "at": "00:03:54,360",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": "空走廊那一眼，也可以拿来支持这种读法。注意我说的是暗示，别替小说写一份人物关系表。"
+        },
+        {
+          "display": "转写 · P5 · 03:05.15\nB\n好，有同学说，两个人心里怎么想都写了，那一定是全知了吧？这儿咱们得慢半拍。",
+          "preview": "核对原文\n转写 · P5 · 03:05.15\n\nB · 《晚场》片段二：门里门外\n\n02:56.55\n去年到底出了什么事，先不追。用笔把这两段各自能进到谁心里的地方连起来看看。\n好，有同学说，两个人心里怎么想都写了，那一定是全知了吧？这儿咱们得慢半拍。\n03:13\n刚才在检票口，检票员为什么抬眼？不知道。等到座位那一段，我们又只能跟着小满懊恼。\n回到转写\n追问这句",
+          "mark": "好，有同学说，两个人心里怎么想都写了，那一定是全知了吧？这儿咱们得慢半拍。",
+          "destination": "回到转写",
+          "landed": 5,
+          "highlight": "03:05\n字幕\n好，有同学说，两个人心里怎么想都写了，那一定是全知了吧？这儿咱们得慢半拍。",
+          "index": 3,
+          "type": "srt",
+          "shownPage": 5,
+          "truePage": 6,
+          "cue": 24,
+          "at": "00:03:05,150",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": true,
+          "matchedQuote": null
+        },
+        {
+          "display": "转写 · P5 · 03:20.46\nB\n到了门外才交给检票员，先前小满在想什么，他也没说破。两个人各自有各自不知道的事。",
+          "preview": "核对原文\n转写 · P5 · 03:20.46\n\nB · 《晚场》片段二：门里门外\n\n03:13\n刚才在检票口，检票员为什么抬眼？不知道。等到座位那一段，我们又只能跟着小满懊恼。\n到了门外才交给检票员，先前小满在想什么，他也没说破。两个人各自有各自不知道的事。\n回到转写\n追问这句",
+          "mark": "到了门外才交给检票员，先前小满在想什么，他也没说破。两个人各自有各自不知道的事。",
+          "destination": "回到转写",
+          "landed": 5,
+          "highlight": "03:20\n字幕\n到了门外才交给检票员，先前小满在想什么，他也没说破。两个人各自有各自不知道的事。",
+          "index": 4,
+          "type": "srt",
+          "shownPage": 5,
+          "truePage": 6,
+          "cue": 26,
+          "at": "00:03:20,460",
+          "verifiedAt": true,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": true,
+          "matchedQuote": null
+        },
+        {
+          "display": "课件 · P7 · 03:54.36\nB\n- 自行补写：可以作为改编设想，不能当作原作事实。",
+          "preview": "核对原文\n课件正文 · P7 · 03:54.36\n\nB · 留白：说到哪一步为止\n\n写短评时，给自己的判断找一个合适的动词。\n\n- 原文写明：可以指到某一句。\n- 细节暗示：可以解释线索怎样合在一起。\n- 自行补写：可以作为改编设想，不能当作原作事实。\n\n课后练习：替没有露面的人写一条迟到的短信，再划出短信里哪些信息是你新添的。\n页首时间 · 文字匹配，并非逐句定位。\n回到课件\n追问这句",
+          "mark": "- 自行补写：可以作为改编设想，不能当作原作事实。",
+          "destination": "回到课件",
+          "landed": 7,
+          "highlight": "- 自行补写：可以作为改编设想，不能当作原作事实。",
+          "index": 5,
+          "type": "slide",
+          "shownPage": 7,
+          "truePage": 7,
+          "displayAgreesWithLand": true,
+          "sourceTypeCorrect": true,
+          "highlighted": true,
+          "wrongPage": false,
+          "matchedQuote": null
+        }
+      ]
+    }
+  ]
+}
