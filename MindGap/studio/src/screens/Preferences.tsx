@@ -48,6 +48,7 @@ import {
 } from '../ui/common.tsx';
 import { notificationSettings } from './Planner.tsx';
 import { AccountRow } from '../network/AccountUI.tsx';
+import { ClientDownload } from '../pwa/Downloads.tsx';
 import { WebOffline } from '../pwa/index.tsx';
 import '../styles/settings.css';
 
@@ -239,6 +240,7 @@ function StorageCard() {
     <div className="surface pad">
       <Section title="资料与设备" icon={HardDrive} />
       <AccountRow />
+      <ClientDownload row />
       <WebOffline />
       <Row
         icon={ArrowLeftRight}

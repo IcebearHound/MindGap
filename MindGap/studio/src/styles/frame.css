@@ -188,9 +188,25 @@
   align-items: center;
   gap: 10px;
 }
+.utilities:has(.client-download) {
+  flex: none;
+}
 .utilities .btn {
   font-size: 0.9rem;
   font-weight: 525;
+}
+.client-file {
+  align-items: center;
+}
+.client-file b {
+  color: var(--ink);
+}
+.client-file .row-icon {
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.client-file > svg {
+  flex: none;
 }
 .agenda-bell {
   position: relative;
@@ -359,6 +375,11 @@
   }
   .utilities {
     gap: 6px;
+  }
+}
+@media (max-width: 920px) {
+  .titlebar:has(.client-download) :is(.user-profile b, .command kbd) {
+    display: none;
   }
 }
 

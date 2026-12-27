@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { publicAsset } from './pwa.mjs';
-import { bridgeOrigin, serviceOrigin } from '../studio/src/network/site.ts';
+import { bridgeOrigin, latestRelease, serviceOrigin } from '../studio/src/network/site.ts';
 
 const root = fileURLToPath(new URL('../dist/', import.meta.url));
 const read = (file) => readFileSync(join(root, file), 'utf8');
@@ -11,7 +11,8 @@ if (
   !/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(serviceOrigin) ||
   !/^wss:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(bridgeOrigin) ||
   read('network.txt').trim() !== serviceOrigin + '\n' + bridgeOrigin ||
-  !html.includes("connect-src 'self' blob: data: " + serviceOrigin + ' ' + bridgeOrigin + ';') ||
+  latestRelease !== 'https://api.github.com/repos/IcebearHound/MindGap/releases/latest' ||
+  !html.includes(`connect-src 'self' blob: data: ${serviceOrigin} ${bridgeOrigin} ${latestRelease};`) ||
   !html.includes('name="mindgap-release"') ||
   html.includes('127.0.0.1') ||
   html.includes('localhost')

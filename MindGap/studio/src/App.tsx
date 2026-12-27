@@ -78,6 +78,7 @@ import { transferPending, useLink } from './link/session.ts';
 import { cloudEvents, useCloud } from './network/sync.ts';
 import { ContinuationBar } from './study/Bar.tsx';
 import { useVisibleViewport } from './ui/viewport.ts';
+import { ClientDownload } from './pwa/Downloads.tsx';
 import './styles/frame.css';
 
 const nav = [
@@ -149,6 +150,7 @@ function sideMenu() {
           </button>
         ))}
       </div>
+      <ClientDownload row />
       <Row title="使用指南" icon={CircleHelp} onClick={guide} />
     </div>,
     's',
@@ -394,6 +396,7 @@ function Header({ screen }: { screen: Screen }) {
       </button>
       <span className="grow desktop-only" />
       <div className="utilities">
+        <ClientDownload />
         <Btn className="desktop-only" icon={PenLine} small tone="quiet" onClick={quickNote}>
           记一笔
         </Btn>
