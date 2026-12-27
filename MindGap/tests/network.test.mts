@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blank, newLesson, newAttachment, uid } from '../studio/src/core/model.ts';
-import { keyCard, keysOf, type Session } from '../studio/src/network/account.ts';
+import { accountName, checkPassword, workspaceKeys, type Session } from '../studio/src/network/account.ts';
 import { reconcile, portable, onDevice } from '../studio/src/network/reconcile.ts';
 import { type Head, type Portal, applySync, readCloud } from '../studio/src/network/remote.ts';
 import { type Bytes, encode, fresh, open, seal, utf8 } from '../studio/src/network/codec.ts';
@@ -38,8 +38,13 @@ function make() {
   return w;
 }
 async function setup() {
-  const card = keyCard('learner_3');
-  const session: Session = { ...(await keysOf(card)), token: encode(fresh()), expires: Date.now() + 30000 };
+  const name = 'learner_3';
+  const session: Session = {
+    name,
+    ...(await workspaceKeys(name, fresh())),
+    token: encode(fresh()),
+    expires: Date.now() + 30000,
+  };
   const store = new Map<string, Bytes>();
   let head: Head = { revision: 0, blocks: [], size: 0, limit: 128 * 1024 * 1024 };
   const api: Portal = {
@@ -75,22 +80,29 @@ async function setup() {
     beforeCommit: async () => {},
   };
   const read = () => readCloud(session, api, ctrl.signal);
-  return { store, run, read, ctrl, card };
+  return { store, run, read, ctrl };
 }
-test('账号密钥可迁移；认证凭据与应用密钥分开，错误账号或附加数据无法解密', async () => {
-  const card = keyCard('StUdy_id');
-  const a = await keysOf(card),
-    b = await keysOf(card);
-  assert.equal(a.name, 'study_id');
-  assert.equal(a.proof, b.proof);
+test('账号名不分大小写；密码按字符计长，支持中文、空格和表情', () => {
+  assert.equal(accountName('  StUdy_id '), 'study_id');
+  assert.throws(() => accountName('张三@学校'));
+  assert.throws(() => checkPassword('abc'));
+  assert.throws(() => checkPassword('🌲🍂'.repeat(7)));
+  assert.throws(() => checkPassword(' '.repeat(15)));
+  assert.throws(() => checkPassword('a'.repeat(129)));
+  checkPassword('夏天傍晚 去图书馆借一本新书📖🌳');
+  checkPassword('🌲🍂'.repeat(64));
+});
+test('工作区密钥不可导出；账号和附加数据必须一致才能解密', async () => {
+  const raw = fresh();
+  const a = await workspaceKeys('study_id', raw),
+    b = await workspaceKeys('study_id', raw);
   assert.equal(a.key.extractable, false);
   assert.equal(a.index.extractable, false);
   const packet = await seal(a.key, utf8('本节课'), 'dir:1');
   assert.deepEqual(await open(b.key, packet, 'dir:1'), utf8('本节课'));
   await assert.rejects(open(b.key, packet, 'dir:2'));
-  await assert.rejects(open((await keysOf(card.replace('study_id', 'other_id'))).key, packet, 'dir:1'));
-  await assert.rejects(keysOf(card.slice(0, -1)));
-  assert.notEqual(a.proof, a.tag);
+  await assert.rejects(open((await workspaceKeys('other_id', raw)).key, packet, 'dir:1'));
+  assert.notEqual(a.tag, (await workspaceKeys('study_id', fresh())).tag);
 });
 test('两台设备分别新增、修改、删除；只有同一项发生不可合并编辑才要求核对', () => {
   const original = make(),

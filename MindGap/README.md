@@ -93,7 +93,7 @@ py -X utf8 tests/phone_lists_smoke.py --port 4177 --output ../.work/mobile
 | `studio/src/screens`、`ui` | 响应式工作台、笔记编辑、课程与日程交互 |
 | `studio/src/intelligence`、`grounding`、`perception` | 资料检索、题型复算、个性化解释和本机识别 |
 | `studio/src/study`、`partner`、`arithmetic` | 本机研读、两端看题、原文编号与算式复核 |
-| `studio/src/link`、`network`、`pwa` | 近端传输、密钥账号和同步、前端离线缓存 |
+| `studio/src/link`、`network`、`pwa` | 近端传输、密码账号和加密同步、前端离线缓存 |
 | `native` | Windows WinForms/WebView2、Android 原生服务和 WebView |
 | `cloud` | 专用 Cloudflare Worker、D1 schema 与本地测试 |
 | `tools`、`tests`、`docs` | 打包、授权、专项回归与使用文档 |

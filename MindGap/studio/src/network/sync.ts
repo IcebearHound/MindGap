@@ -84,7 +84,7 @@ export async function restoreAccount() {
     if (state().session || !saved || saved.site !== endpoint) return;
     if (saved.session.expires <= Date.now()) {
       await box.delete('link', 'login');
-      set({ problem: '上次登录已过期，请使用账号密钥登录。' });
+      set({ problem: '上次登录已过期，请重新登录。' });
       return;
     }
     let auto = saved.auto;
@@ -160,15 +160,46 @@ export async function setAccount(s: Session, remember: boolean) {
     set({ remember: false, problem: '此设备无法保留登录，本次仅在打开期间有效。' });
   }
 }
-export async function disconnectAccount(mode: 'logout' | 'revoke' | 'delete' | 'forget', key?: string) {
+// A stale tab receiving a 401 after a password change must not clear the
+// replacement session saved by the tab that changed the password.
+async function clearLogin(s: Session, mode: 'expired' | 'logout' | 'revoke' | 'delete' | 'forget') {
+  const tx = (await db).transaction('link', 'readwrite');
+  const saved: Cached | undefined = await tx.store.get('login');
+  if (mode === 'delete') await tx.store.delete(selectionKey(endpoint, s));
+  if (!saved || (saved.site === endpoint && saved.session.token === s.token)) {
+    await tx.store.delete('login');
+    if (mode !== 'expired') await tx.store.delete('base');
+  }
+  await tx.done;
+}
+export async function renewAccount(s: Session, update: () => Promise<Session>) {
+  if (state().busy || state().session !== s) throw Error('请等同步结束并核对当前账号。');
+  set({ busy: true });
+  try {
+    const session = await update();
+    if (session.tag !== s.tag) throw Error('账号已变化，请重新登录。');
+    set({ session, problem: '' });
+    try {
+      await persistLogin();
+    } catch {
+      set({ remember: false, problem: '密码已更新，重新打开应用时请用新密码登录。' });
+    }
+  } finally {
+    set({ busy: false });
+  }
+}
+export async function disconnectAccount(mode: 'logout' | 'revoke' | 'delete' | 'forget', password?: string) {
   const { session, busy } = state();
   if (busy) throw Error('请等同步结束。');
   if (!session) return;
-  if (mode !== 'forget') await invalidate(session, mode, key);
-  const storage = await db;
-  const tx = storage.transaction('link', 'readwrite');
-  if (mode === 'delete') await tx.store.delete(selectionKey(endpoint, session));
-  await Promise.all([tx.store.delete('login'), tx.store.delete('base'), tx.done]);
+  if (mode !== 'forget') {
+    try {
+      await invalidate(session, mode, password);
+    } catch (error) {
+      if (mode !== 'logout' || !(error instanceof ServiceError && error.status === 401)) throw error;
+    }
+  }
+  await clearLogin(session, mode);
   baseline = undefined;
   set({
     session: undefined,
@@ -228,7 +259,8 @@ async function protect<T>(signal: AbortSignal, job: (signal: AbortSignal) => Pro
     });
   } catch (error) {
     if (error instanceof ServiceError && error.status === 401) {
-      await db.then((store) => store.delete('link', 'login')).catch(() => {});
+      const session = state().session;
+      if (session) await clearLogin(session, 'expired').catch(() => {});
       baseline = undefined;
       set({ auto: false, session: undefined, remember: false, selection: allLessons, receipt: undefined });
     }

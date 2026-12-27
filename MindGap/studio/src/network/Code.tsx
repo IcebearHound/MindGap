@@ -1,22 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Check, ClipboardCopy, Download, Image, ScanLine, ZoomIn } from 'lucide-react';
+import { Camera, Check, ClipboardCopy, Image, ScanLine, ZoomIn } from 'lucide-react';
 import { Btn, ErrorLine, useLayer } from '../ui/common.tsx';
-import { exportText, platform } from '../core/native.ts';
-import { close, pick, sheet, toast, ui, work } from '../core/navigation.ts';
+import { platform } from '../core/native.ts';
+import { close, pick, sheet, toast, ui } from '../core/navigation.ts';
 import { useLink } from '../link/session.ts';
 import { bridgePrefix } from '../link/room.ts';
 import { Live } from './scan/Live.tsx';
 import { label, readValue, type Target } from './scan/value.ts';
 
-export function Code({
-  value,
-  caption,
-  secret = false,
-}: {
-  value: string;
-  caption: string;
-  secret?: boolean;
-}) {
+export function Code({ value, caption }: { value: string; caption: string }) {
   const [src, image] = useState(''),
     [error, warn] = useState(''),
     [copied, set] = useState(false);
@@ -75,7 +67,7 @@ export function Code({
           <textarea
             spellCheck={false}
             readOnly
-            rows={secret ? 3 : 2}
+            rows={2}
             onFocus={(e) => e.currentTarget.select()}
             aria-label={caption}
             value={value}
@@ -83,13 +75,8 @@ export function Code({
         )}
         <div className="actions">
           <Btn icon={copied ? Check : ClipboardCopy} small tone="soft" onClick={() => void copy()}>
-            {copied ? '已复制' : secret ? '复制密钥' : '复制配对码'}
+            {copied ? '已复制' : '复制配对码'}
           </Btn>
-          {secret && (
-            <Btn icon={Download} small onClick={() => work(() => exportText('MindGap-账号密钥.txt', value))}>
-              保存密钥文件
-            </Btn>
-          )}
         </div>
         <ErrorLine message={error} />
       </div>

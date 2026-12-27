@@ -65,11 +65,15 @@ async function spend(db, name, period, limit, cost = 1, gate = '', ceiling = 0) 
     );
 }
 
-export async function limitPublic(db, identity, action) {
+export async function limitPublic(db, identity, action, loginName) {
   const pair = action === 'pair';
   const scope = pair ? 'pair' : 'auth';
   const ceiling = pair ? 800 : 1200;
   await spend(db, scope + ':' + identity, minute, pair ? 16 : 20, 1, scope, ceiling);
+  if (loginName) {
+    const account = await digest('attempt/v1:' + loginName);
+    await spend(db, 'attempt:' + account, minute, 10, 1, scope, ceiling);
+  }
   if (action === 'register') {
     await spend(db, 'signup:' + identity, minute, 5, 1, 'signup', 100);
     await spend(db, 'signup', day, 100);
