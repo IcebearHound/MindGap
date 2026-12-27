@@ -6,6 +6,31 @@ import { luminance, writing, scoreInk, type Mono, type WritingModel } from './bo
 
 type Edge = { slope: number; intercept: number; support: number };
 
+// The first two limits are spans on the half-resolution plane; width,
+// height and side are measured on the original thumbnail. Dark pixels,
+// connected mass and quadrilateral area are fractions of their planes.
+const standard = {
+  spanX: 42,
+  spanY: 14,
+  width: 90,
+  height: 34,
+  side: 27,
+  dark: 0.024,
+  mass: 0.025,
+  area: 0.034,
+};
+const distant = {
+  spanX: 30,
+  spanY: 12,
+  width: 66,
+  height: 29,
+  side: 24,
+  dark: 0.015,
+  mass: 0.012,
+  area: 0.016,
+};
+type Limits = typeof standard;
+
 // An occluder can break a side, or push the outside contour beyond the
 // real corner. Fit the dominant straight section, not its extreme point.
 // Input is ordered along a side. Bound the number of trial pairs.
@@ -75,7 +100,7 @@ function envelope(front: Int16Array, lo: number, hi: number, end: boolean) {
   return robust(samples, 3.2, 20);
 }
 
-function contour(region: Int32Array, w: number, h: number) {
+function contour(region: Int32Array, w: number, h: number, min: Limits) {
   const left = new Int16Array(h).fill(w),
     right = new Int16Array(h);
   const top = new Int16Array(w).fill(h),
@@ -96,7 +121,7 @@ function contour(region: Int32Array, w: number, h: number) {
     y0 = Math.min(y, y0);
     y1 = Math.max(y, y1);
   }
-  if (x1 - x0 < 42 || y1 - y0 < 14 || region.length < (x1 - x0) * (y1 - y0) * 0.32) return;
+  if (x1 - x0 < min.spanX || y1 - y0 < min.spanY || region.length < (x1 - x0) * (y1 - y0) * 0.32) return;
   const t = envelope(top, x0, x1, false),
     b = envelope(bottom, x0, x1, true);
   const l = envelope(left, y0, y1, false),
@@ -104,15 +129,15 @@ function contour(region: Int32Array, w: number, h: number) {
   if (t && b && l && r) return corners([t, r, b, l]);
 }
 
-function shape({ width: w, height: h }: Mono, q: Quad) {
+function shape({ width: w, height: h }: Mono, q: Quad, min = standard) {
   const [a, b, c, d] = q;
   if (q.some((p) => p.x < 2 || p.y < 2 || p.x > w - 2 || p.y > h - 2)) return;
   const width = (b.x - a.x + c.x - d.x) / 2,
     height = (c.y - b.y + d.y - a.y) / 2;
-  if (width < 90 || height < 34 || Math.min(c.y - b.y, d.y - a.y) < 27) return;
+  if (width < min.width || height < min.height || Math.min(c.y - b.y, d.y - a.y) < min.side) return;
   const area = ((c.x - a.x) * (d.y - b.y) - (c.y - a.y) * (d.x - b.x)) / (2 * w * h);
   const ratio = width / height;
-  if (area < 0.034 || area > 0.84 || ratio < 1.08 || ratio > 5.8) return;
+  if (area < min.area || area > 0.84 || ratio < 1.08 || ratio > 5.8) return;
   const points = q.map((p) => ({ x: p.x / w, y: p.y / h })) as Quad;
   if (!valid(points, { width: w, height: h })) return;
   return { area, ratio, points };
@@ -160,8 +185,8 @@ function refit(image: Mono, a: Point, b: Point, vertical: boolean) {
   return winner;
 }
 
-function refine(image: Mono, seed: Quad) {
-  if (!shape(image, seed)) return;
+function refine(image: Mono, seed: Quad, min: Limits) {
+  if (!shape(image, seed, min)) return;
   const sides: Edge[] = [];
   for (let k = 0; k < 4; k++) {
     const side = refit(image, seed[k], seed[(k + 1) % 4], !!(k % 2));
@@ -169,7 +194,7 @@ function refine(image: Mono, seed: Quad) {
     sides.push(side);
   }
   const q = corners(sides);
-  const proposal = shape(image, q);
+  const proposal = shape(image, q, min);
   if (!proposal) return;
   const support = sides.reduce((s, line) => s + line.support, 0) / (4 * 48);
   if (support < 0.76) return;
@@ -185,7 +210,7 @@ function distinct(a: Candidate, b: Candidate, image: Mono) {
 // The strongest lines in a classroom need not be on the board. Sweep a
 // few exposure levels looking for broad connected dark surfaces instead
 // of taking every pair of lines in the room as possible corners.
-function slateCandidates(image: Mono, known: Candidate[], colour = false) {
+function slateCandidates(image: Mono, known: Candidate[], colour = false, min = standard) {
   const { width, height, values } = image;
   const w = width >> 1,
     h = height >> 1,
@@ -203,7 +228,7 @@ function slateCandidates(image: Mono, known: Candidate[], colour = false) {
       plane[y * w + x] = v;
       if (v <= 155) dark++;
     }
-  if (dark < n * 0.024) return [];
+  if (dark < n * min.dark) return [];
   const candidates: Candidate[] = [];
   function add(c: Candidate | undefined) {
     if (!c) return;
@@ -214,7 +239,7 @@ function slateCandidates(image: Mono, known: Candidate[], colour = false) {
   for (const c of known) {
     if (c.enclosed) continue;
     const q = pixels(c.points, image);
-    if (shape(image, q)) add({ ...c, score: 1 });
+    if (shape(image, q, min)) add({ ...c, score: 1 });
   }
   const queue = new Int32Array(n),
     mask = new Uint8Array(n);
@@ -249,9 +274,9 @@ function slateCandidates(image: Mono, known: Candidate[], colour = false) {
           mask[k + w] = 0;
         }
       }
-      if (tail < n * 0.025 || tail > n * 0.86) continue;
-      const q = contour(queue.subarray(0, tail), w, h);
-      if (q) add(refine(image, q));
+      if (tail < n * min.mass || tail > n * 0.86) continue;
+      const q = contour(queue.subarray(0, tail), w, h, min);
+      if (q) add(refine(image, q, min));
     }
   }
   return candidates.sort((a, b) => b.score * b.area - a.score * a.area);
@@ -289,7 +314,7 @@ function colourDistance({ width: w, height: h, data }: Raster, mono: Mono) {
 
 // Estimate how much of the apparent "room" looks like a single sheet.
 // Use the whole exterior rather than one bright patch (often a window).
-function paper(image: Mono, q: Quad) {
+export function paper(image: Mono, q: Quad) {
   const { width: w, height: h, values: z } = image;
   const lines = q.map((a, i) => {
     const b = q[(i + 1) % 4],
@@ -384,6 +409,12 @@ function view(image: Mono, c: Candidate, median: number) {
     odd = Math.max(odd, change / 36);
   }
   return { edge, similar, odd, sharp: sharp / 144, x: Math.abs(cx - 0.5), y: Math.abs(cy - 0.5) };
+}
+
+// Used only by the signed-boundary review. Manual hints and the original
+// detector continue to use the original shape and area requirements.
+export function surfaceContours(image: Mono) {
+  return slateCandidates(image, [], false, distant);
 }
 
 // A dark, ruled table can pass the generic V2 mask if resizing makes

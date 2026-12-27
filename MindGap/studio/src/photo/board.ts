@@ -4,6 +4,7 @@ import { boardFeatures } from './boardFeatures.ts';
 import { decide } from './boardPolicy.ts';
 import { model } from './boardModel.ts';
 import { slateReview } from './boardSlate.ts';
+import { checkSurface } from './boardSurface.ts';
 import { writingModel } from './boardWritingModel.ts';
 
 // Try a second interpretation only when V2 abstained and there was no
@@ -61,7 +62,8 @@ export function detectBoard(image: Raster): Suggestion {
   const { result, considered } = boardAssessment(image);
   const review = slateReview(image, result, considered, writingModel);
   if (review === 'unclear') return review;
-  return review && review.margin >= writingModel.threshold ? review.points : result;
+  if (review && review.margin >= writingModel.threshold) return review.points;
+  return checkSurface(image, result, considered);
 }
 
 export function boardFrame(image: ImageBitmap): Suggestion {
