@@ -19,7 +19,7 @@ runInNewContext(readFileSync(new URL('../lecture.js', import.meta.url), 'utf8'),
 const seconds = (time: string) =>
   time.split(':').reduce((sum, part) => sum * 60 + Number(part.replace(',', '.')), 0);
 
-for (const suite of ['studio-field', 'transfer-quiz']) {
+for (const suite of ['studio-field', 'transfer-quiz', 'field-lesson']) {
   const dir = new URL('./classroom/' + suite + '/', import.meta.url);
   const { materials } = JSON.parse(readFileSync(new URL('cases.json', dir), 'utf8'));
   const file = (name: string) => new File([readFileSync(new URL(name, dir))], name);
@@ -50,6 +50,34 @@ for (const suite of ['studio-field', 'transfer-quiz']) {
         if (row.method !== 'text') continue;
         assert.ok(row.evidenceAt! >= row.start && row.evidenceAt! < row.end);
         assert.ok(cues.some((c) => c.start === row.evidenceAt));
+        if (row.reason.includes('停顿')) assert.ok(row.confidence < 0.55);
+      }
+      if (suite === 'field-lesson') {
+        // Pin a proposed start, not a timestamp read from the answer key.
+        const page = Math.floor(rows.length / 2);
+        const pinned = align(slides, cues, { anchors: { [page]: rows[page].start } });
+        assert.equal(pinned[page].method, 'manual');
+        assert.deepEqual(
+          pinned.map((r) => r.start),
+          rows.map((r) => r.start),
+        );
+        // Keep every word and start; remove only the gaps on a separate copy.
+        const continuous = cues.map((c, i) => ({ ...c, end: cues[i + 1]?.start ?? c.end }));
+        const control = align(slides, continuous);
+        assert.ok(!control.some((r) => r.reason.includes('停顿')));
+        if (process.env.ALIGNMENT_REPORT === '1') {
+          const correct = cues.filter(
+            (c) =>
+              control.findLastIndex((r) => r.start <= c.start) === starts.findLastIndex((t) => t <= c.start),
+          ).length;
+          const strongErrors = control.filter((r, i) => r.start !== starts[i] && r.confidence >= 0.55).length;
+          console.log(
+            suite,
+            material.id,
+            '无空档',
+            JSON.stringify({ correct, strongErrors, starts: control.map((r) => r.start) }),
+          );
+        }
       }
     });
 }
@@ -158,4 +186,84 @@ test('弱片段需要上下文：单字替换仅弱匹配，只有一个重合�
   assert.doesNotMatch(row.reason, /按下印章|按下图章/);
   const other = input.map((c, i) => (i === 2 ? { ...c, text: '备用纸上按下按钮。' } : c));
   assert.equal(align(slides, other)[2].start, 25);
+});
+
+const workshop = [
+  { title: '勘察场地', text: '木板' },
+  { title: '清洁表面', text: '污垢' },
+  { title: '固定支架', text: '螺栓、背衬' },
+  { title: '检查平衡', text: '重心。水平仪。调整四个角的高度。' },
+];
+function practice(
+  lines: Record<number, string> = {},
+  gaps: Record<number, number> = { 4: 1, 8: 1.5, 12: 2 },
+) {
+  const script = [
+    '勘察场地',
+    '先别动',
+    '还有呢',
+    '可以了',
+    '清洁表面',
+    '这样行吗',
+    '还有呢',
+    '可以了',
+    '固定支架',
+    '听到了吧',
+    '摆好了吗',
+    '可以了',
+    '重心往哪儿跑？',
+    '手先松开试试看。',
+    '检查平衡，调整四个角的高度。',
+    '下课。',
+  ];
+  let tail = 0;
+  return script.map((line, i) => {
+    const start = tail + (i ? (gaps[i] ?? 0.25) : 0);
+    tail = start + 3 + (i % 3) / 5;
+    return { start, end: tail, text: lines[i] ?? line };
+  });
+}
+
+test('两次独立换页印证本课节奏；额外的停顿不占页，回找只算弱线索', () => {
+  const cues = practice({}, { 2: 1, 4: 1.1, 8: 1.5, 12: 2 });
+  const rows = align(workshop, cues);
+  assert.deepEqual(
+    rows.map((r) => r.start),
+    [0, 4, 8, 12].map((i) => cues[i].start),
+  );
+  assert.equal(rows[3].evidenceAt, cues[14].start);
+  assert.match(rows[3].reason, /停顿.*检查平衡/);
+  assert.ok(rows[3].confidence < 0.55);
+  const pin = cues[12].start + 0.7;
+  const manual = align(workshop, cues, { anchors: { 3: pin } })[3];
+  assert.equal(manual.start, pin);
+  assert.equal(manual.confidence, 1);
+  assert.equal(align(workshop, cues, { anchors: { 2: pin } })[3].start, cues[14].start);
+});
+
+test('孤立停顿、沉默、预告、准备动作、前页内容和无关对话都不能代替证据', () => {
+  for (const cues of [
+    practice({}, { 8: 1.5, 12: 2 }),
+    practice({}, { 4: 1, 8: 1.5, 12: 8 }),
+    practice({ 12: '稍后再讲重心。' }),
+    practice({ 12: '大家先拿出量重心的仪器。' }),
+    practice({ 13: '固定支架用的是螺栓。' }),
+    practice({ 12: '这两位同学先放下包。' }),
+  ])
+    assert.equal(align(workshop, cues)[3].start, cues[14].start);
+  const omitted = align(workshop, practice({ 14: '打铃了吗？' }))[3];
+  assert.equal(omitted.method, 'estimate');
+  assert.equal(omitted.confidence, 0);
+});
+
+test('句中停顿不截断明确标题或独有正文，远隔几句的正文匹配提示复核', () => {
+  for (const line of ['检查平衡。', '调整四个角的高度。']) {
+    const cues = practice({ 11: line });
+    assert.equal(align(workshop, cues)[3].start, cues[11].start);
+  }
+  const cues = practice({ 10: '调整四个角。', 11: '水平仪。' });
+  const row = align(workshop, cues)[3];
+  assert.equal(row.start, cues[10].start);
+  assert.equal(row.evidenceAt, cues[14].start);
+  assert.ok(row.confidence < 0.55);
 });

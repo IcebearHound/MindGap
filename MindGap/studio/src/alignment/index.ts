@@ -44,10 +44,15 @@ function cadence(cues: Cue[], duration: number) {
   for (let i = 1; i < cues.length && cues[i].start < duration; i++) {
     gaps.push(Math.max(0, cues[i].start - cues[i - 1].end));
   }
-  if (gaps.length < 4) return pause;
+  if (gaps.length < 4) return { spacing: pause, fence: Infinity };
   gaps.sort((a, b) => a - b);
-  const typical = gaps[Math.floor((gaps.length - 1) / 2)];
-  return Math.max(pause, Math.min(1.5 * typical, horizon / 2));
+  const quantile = (q: number) => gaps[Math.floor((gaps.length - 1) * q)];
+  const typical = quantile(0.5);
+  // A topic break is a relative outlier, not an absolute number of
+  // seconds. Do not infer a rhythm from contiguous or overlapping cues.
+  const upper = quantile(0.75);
+  const fence = typical > 0 ? Math.max(2 * typical, upper + 1.5 * (upper - quantile(0.25))) : Infinity;
+  return { spacing: Math.max(pause, Math.min(1.5 * typical, horizon / 2)), fence };
 }
 
 function continuous(left: Cue, right: Cue, spacing: number) {
@@ -202,11 +207,13 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link, spacing: nu
     if (hit && supports(hit) && margin >= -0.65 && (margin >= 0 || hit.unique || hit.heading >= 0.48)) {
       // A disconnected earlier mention may belong to the previous slide.
       if (i + 1 < start && !bridges && previous && previous.mass * 2 > hit.mass) break;
+      const distantBody = !hit.heading && !hit.identifier && (i + 1 < start || cue - i > lookback);
       start = nearest = i;
       bridges = 0;
       weakToken = '';
       lead = '';
-      const weak = hit.count === 1 || (peak.start - current.start > horizon && margin < 0.15);
+      const weak =
+        hit.count === 1 || (peak.start - current.start > horizon && (margin < 0.15 || distantBody));
       confidence = Math.min(link.peak.confidence, strength(hit, margin) + 0.12, weak ? 0.53 : 0.95);
       continue;
     }
@@ -269,6 +276,112 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link, spacing: nu
   };
 }
 
+// A pause never creates a match. Two existing text or manual starts must
+// agree with this recording's cadence before it gets a vote. Only the
+// cadence is shared across pins, never the search for an individual cue.
+function refineTurns(index: Index, cues: Cue[], starts: Start[], fence: number) {
+  if (fence >= pause) return;
+  function isTurn(i: number) {
+    if (i === 0) return false;
+    const left = cues[i - 1],
+      right = cues[i];
+    const gap = right.start - left.end;
+    return gap > fence && gap <= Math.min(pause, left.end - left.start, right.end - right.start);
+  }
+  const pending: [number, number][] = [];
+  let cursor = 0,
+    confirmed = 0;
+  for (let page = 1; page < starts.length - 1; page++) {
+    const row = starts[page];
+    if (!row) continue;
+    while (cursor < cues.length && cues[cursor].start < row.start) cursor++;
+    if (cues[cursor]?.start !== row.start) continue;
+    if (isTurn(cursor)) {
+      if (row.confidence >= 0.55) confirmed++;
+    } else if (row.method === 'text') pending.push([page, cursor]);
+  }
+  if (confirmed < 2) return;
+
+  function evidenceFor(page: number, original: number, turn: number, until: number) {
+    const row = starts[page];
+    if (cues[turn].start > row.evidenceAt! && row.confidence >= 0.55) return;
+    const first = Math.min(turn, original);
+    let related = turn > original;
+    let earlierWins = 0;
+    for (let i = first; i <= turn + lookback && i < cues.length && cues[i].start < until; i++) {
+      const current = cues[i];
+      if (i > first) {
+        const last = cues[i - 1];
+        if (current.start - last.start > horizon || (i !== turn && current.start - last.end > fence)) break;
+      }
+      if (!current.text || setup.test(current.text) || example.test(current.text)) break;
+      const ranked = index.search(current.text);
+      const win = ranked[0];
+      if (!win) continue;
+      const score = strength(win, relative(win, ranked));
+      const direct = win.page === page && win.unique && supports(win) && score >= 0.55;
+      // Don't cut off a title, uniquely supported phrase or sustained
+      // explanation. An isolated mixture of old and new terms can be a preview.
+      if (i < turn) {
+        if (direct && (win.heading || win.identifier || win.unique === win.count || ++earlierWins > 1)) break;
+        continue;
+      }
+      if (i === turn && win.page === page - 1 && score >= 0.55) break;
+      // Rewinding requires both a related introduction and the original
+      // peak. Moving forward can find a better peak in the new passage.
+      if (i < original) {
+        const hit = ranked.find((h) => h.page === page);
+        if (win.page === page - 1 && score >= 0.55 && !(hit && supports(hit))) break;
+        if (hit && (supports(hit) || hit.fragment)) related = true;
+      }
+      if (!related || (turn < original && current.start !== row.evidenceAt)) continue;
+      if (direct && score >= row.confidence) return current;
+      // A lone opening word can break an existing weak tie only when it
+      // is distinctive and no other page matches the sentence.
+      if (
+        i === turn &&
+        current.start > row.evidenceAt! &&
+        !earlierWins &&
+        ranked.length === 1 &&
+        win.page === page &&
+        win.count === 1 &&
+        win.fragment
+      )
+        return current;
+    }
+  }
+
+  for (const [page, original] of pending) {
+    const prior = starts[page - 1],
+      next = starts[page + 1];
+    if (!prior || !next) continue;
+    const floor = prior.evidenceAt ?? prior.start;
+    let candidate: Start | undefined;
+    for (let i = Math.max(1, original - lookback); i < cues.length && i <= original + lookback; i++) {
+      const start = cues[i].start;
+      if (!isTurn(i) || start <= floor || start >= next.start) continue;
+      const evidence = evidenceFor(page, original, i, next.start);
+      if (!evidence) continue;
+      if (candidate) {
+        candidate = undefined; // two plausible breaks, keep the textual onset
+        break;
+      }
+      candidate = {
+        start,
+        confidence: Math.min(0.45, starts[page].confidence),
+        method: 'text',
+        reason:
+          '按本课的停顿节奏推测页首；' +
+          (start === evidence.start ? '' : '后续') +
+          '转写与本页共有' +
+          index.quote(page, evidence.text),
+        evidenceAt: evidence.start,
+      };
+    }
+    if (candidate) starts[page] = candidate;
+  }
+}
+
 function prepare(cues: Cue[]) {
   const maxChars = Math.max(64, Math.min(2048, Math.floor(6000000 / Math.max(1, cues.length))));
   const ordered: Cue[] = [];
@@ -323,7 +436,7 @@ export function align(slides: Slide[], cues: Cue[] = [], options: Options = {}):
   if (!Number.isFinite(duration) || duration <= 0) throw new Error('请检查录音时长。');
   if (lastPin >= duration) throw new Error(conflict);
   starts[n] = estimate(duration);
-  const spacing = cadence(ordered, duration);
+  const { spacing, fence } = cadence(ordered, duration);
 
   let index: Index | undefined;
   let left = -1,
@@ -345,6 +458,7 @@ export function align(slides: Slide[], cues: Cue[] = [], options: Options = {}):
   if (!starts[0] || (starts[0].method === 'text' && starts[0].start > 0)) {
     starts[0] = { ...estimate(0), reason: '未固定开场，从录音起点开始' };
   }
+  if (index) refineTurns(index, ordered, starts, fence);
   let from = 0;
   for (let i = 1; i <= n; i++) {
     if (!starts[i]) continue;
