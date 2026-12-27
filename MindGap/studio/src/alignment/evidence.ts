@@ -1,4 +1,5 @@
 import type { Slide } from '../core/model.ts';
+import { functionWord } from './english.ts';
 
 // Keep Latin identifiers intact and use overlapping pairs for Han scripts.
 // Collapse artificial CJK spacing left by OCR/PDF extraction.
@@ -53,7 +54,7 @@ export interface Hit {
 
 // A singleton posting is just a page number. A negative sign marks headings.
 // Zero means the term is too common; later occurrences cost no extra memory.
-export function indexPages(slides: Slide[]) {
+export function indexPages(slides: Slide[], english = false) {
   const postings = new Map<string, number | number[]>();
   const n = slides.length;
   const size = Math.max(64, Math.min(6144, Math.floor(1500000 / n)));
@@ -66,6 +67,7 @@ export function indexPages(slides: Slide[]) {
     const words = tokens(body);
     for (const t of heading) words.add(t);
     for (const t of words) {
+      if (english && functionWord(t)) continue;
       const entry = postings.get(t);
       const p = heading.has(t) ? -i - 1 : i + 1;
       if (entry === undefined) postings.set(t, p);
@@ -99,7 +101,9 @@ export function indexPages(slides: Slide[]) {
         if (hit.count === 1 && p > 0 && idf >= 0.48 && !generic.test(token)) hit.fragment = token;
         if (single) {
           hit.unique++;
-          if (token.length >= 4 && !han(token)) hit.identifier = true;
+          // Ordinary prose also has long, unique words. An isolated one
+          // shouldn't act like a distinctive identifier in spoken English.
+          if (token.length >= 4 && !han(token) && (!english || /[\d_]/.test(token))) hit.identifier = true;
         }
         if (p < 0) hit.heading += idf;
         hit.mass += (p < 0 ? 2 : 1) * idf;
@@ -236,7 +240,7 @@ export function indexPages(slides: Slide[]) {
     };
   }
 
-  return { search, quote, sharedTerms, firstHeading, nearPhrase, leansForward, reorderedTitle };
+  return { english, search, quote, sharedTerms, firstHeading, nearPhrase, leansForward, reorderedTitle };
 }
 export type Index = ReturnType<typeof indexPages>;
 

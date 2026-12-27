@@ -1,6 +1,7 @@
 import type { Anchor, Cue, Slide } from '../core/model.ts';
 import { indexPages, mentions, relative, strength, supports, type Index } from './evidence.ts';
 import { reconsiderOnsets, setup, type Span } from './pace.ts';
+import { spokenEnglish } from './english.ts';
 export { suggestPhoto } from './evidence.ts';
 
 export type AlignedAnchor = Anchor & { reason: string; evidenceAt?: number };
@@ -194,13 +195,14 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link, spacing: nu
     weakToken = '',
     lead = '',
     afterSetup = false,
+    extended = false,
     confidence = link.peak.confidence;
   const floor = Math.max(begin, prev ? prev.peak.cue + 1 : 0);
   for (let i = start - 1; i >= floor; i--) {
     const current = cues[i];
+    const distant = nearest - i > lookback || cues[nearest].start - current.end > horizon;
     if (
-      nearest - i > lookback ||
-      cues[nearest].start - current.end > horizon ||
+      (distant && (!index.english || nearest - i > 4 || cues[nearest].start - current.end > 36)) ||
       !continuous(current, cues[i + 1], spacing) ||
       (page && current.start === 0) ||
       !current.text
@@ -219,6 +221,13 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link, spacing: nu
     }
     const margin = hit ? relative(hit, ranked) : -Infinity;
     const previous = ranked.find((h) => h.page === page - 1);
+    // A run of English conference captions can include a long explanation
+    // between two mentions of a term. Bridge only with multiple literal
+    // matches and a distinctive word; stop at competing evidence.
+    if (distant) {
+      if (previous && previous === ranked[0] && supports(previous)) break;
+      if (!hit || !supports(hit) || hit.count < 2 || !hit.unique || margin < 0.15) continue;
+    }
     if (hit && supports(hit) && margin >= -0.65 && (margin >= 0 || hit.unique || hit.heading >= 0.48)) {
       // A shared title word buried in a recap is not an introduction.
       if (
@@ -240,6 +249,7 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link, spacing: nu
       }
       const distantBody = !hit.heading && !hit.identifier && (i + 1 < start || cue - i > lookback);
       start = nearest = i;
+      extended ||= distant;
       bridges = 0;
       weakToken = '';
       lead = '';
@@ -309,7 +319,7 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link, spacing: nu
     (corroboration && quote !== corroboration ? '，随后提到' + corroboration : '');
   return {
     start: lead ? cues[start - 1].start : first.start,
-    confidence: lead ? Math.min(confidence, 0.45) : confidence,
+    confidence: lead ? Math.min(confidence, 0.45) : extended ? Math.min(confidence, 0.53) : confidence,
     method: 'text',
     reason,
     evidenceAt: evidence.start,
@@ -531,7 +541,7 @@ export function align(slides: Slide[], cues: Cue[] = [], options: Options = {}):
     let end = begin;
     while (end < ordered.length && ordered[end].start < starts[right].start) end++;
     if (right > left + 1 && end > begin) {
-      index ??= indexPages(slides);
+      index ??= indexPages(slides, spokenEnglish(ordered));
       const { last, literal } = chain(index, ordered, begin, end, left + 1, right, spacing);
       if (right - Math.max(0, left) >= 4) spans.push({ left: Math.max(0, left), right, begin, end, literal });
       for (let link = last; link; link = link.prev) {
