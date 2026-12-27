@@ -19,16 +19,20 @@ import {
   type Size,
 } from './geometry.ts';
 
+import { inside, middle } from './tapFrame.ts';
+
 type Props = {
   image: ImageBitmap;
   size: Size;
   points: Quad;
   turn: number;
   drawing: boolean;
+  hints: Quad[];
+  pick: (q: Quad) => void;
   update: (points: Quad) => void;
   finish: (message?: string) => void;
 };
-type Gesture = { id: number; start: Point; initial: Quad; corner: number };
+type Gesture = { id: number; start: Point; initial: Quad; corner: number; tap?: Quad };
 const labels = ['左上角', '右上角', '右下角', '左下角'];
 
 function Guides({ points }: { points: Quad }) {
@@ -70,17 +74,48 @@ function Guides({ points }: { points: Quad }) {
     </svg>
   );
 }
-const inside = (q: Quad, p: Point) =>
-  q.every((a, i) => {
-    const b = q[(i + 1) % 4];
-    return (b.x - a.x) * (p.y - a.y) >= (b.y - a.y) * (p.x - a.x);
-  });
+function Hint({ quad, index, pick }: { quad: Quad; index: number; pick: (q: Quad) => void }) {
+  const pos = middle(quad);
+  const corners = quad.map((p) => [p.x * 100, p.y * 100].join(',')).join(' ');
+  return (
+    <>
+      <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="pc-hint">
+        <polygon
+          points={corners}
+          fill="#092b3a26"
+          stroke="#102335"
+          strokeWidth="3.5"
+          vectorEffect="non-scaling-stroke"
+        />
+        <polygon
+          points={corners}
+          fill="none"
+          stroke="#91ffe5"
+          strokeWidth="2"
+          strokeDasharray="6 4"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <button
+        type="button"
+        className="pc-pick"
+        style={{ left: pos.x * 100 + '%', top: pos.y * 100 + '%' }}
+        aria-label={'选中边框 ' + index}
+        title={'选中边框 ' + index}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => pick(quad)}
+      >
+        <span>{index}</span>
+      </button>
+    </>
+  );
+}
 function position(e: PointerEvent<HTMLDivElement>) {
   const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
   return { x: (e.clientX - left) / width, y: (e.clientY - top) / height };
 }
 
-export function Frame({ image, size, turn, points, drawing, update, finish }: Props) {
+export function Frame({ image, size, turn, points, drawing, hints, pick, update, finish }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null),
     lens = useRef<HTMLCanvasElement>(null);
   const action = useRef<Gesture | null>(null);
@@ -116,6 +151,7 @@ export function Frame({ image, size, turn, points, drawing, update, finish }: Pr
     if (action.current || !e.isPrimary || e.button !== 0) return;
     const p = position(e),
       bounds = e.currentTarget.getBoundingClientRect();
+    let tap: Quad | undefined;
     let corner = -1,
       distance = 30;
     if (!drawing) {
@@ -126,17 +162,37 @@ export function Frame({ image, size, turn, points, drawing, update, finish }: Pr
           distance = delta;
         }
       });
-      if (corner < 0 && !inside(points, p)) return;
+      if (corner < 0) {
+        tap = hints.find((q) => inside(q, p));
+        if (!inside(points, p) && !tap) return;
+      }
     }
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    action.current = { id: e.pointerId, initial: points, start: p, corner };
+    action.current = { id: e.pointerId, initial: points, start: p, corner, tap };
     hold(corner);
   }
   function move(e: PointerEvent<HTMLDivElement>, done = false) {
     const a = action.current;
     if (!a || e.pointerId !== a.id) return;
     const p = position(e);
+    if (a.tap) {
+      // Let a deliberate drag win over tapping the dashed frame. In
+      // particular, a small finger wobble must not move the whole crop.
+      const rect = e.currentTarget.getBoundingClientRect();
+      if (Math.hypot((p.x - a.start.x) * rect.width, (p.y - a.start.y) * rect.height) < 7) {
+        if (done) {
+          action.current = null;
+          pick(a.tap);
+        }
+        return;
+      }
+      a.tap = undefined;
+      if (!inside(a.initial, a.start)) {
+        action.current = null;
+        return;
+      }
+    }
     let message: string | undefined;
     if (drawing) {
       const q = rectangle(a.start, { x: clamp(p.x), y: clamp(p.y) });
@@ -154,7 +210,7 @@ export function Frame({ image, size, turn, points, drawing, update, finish }: Pr
   }
   function cancel(e: PointerEvent<HTMLDivElement>) {
     if (action.current?.id !== e.pointerId) return;
-    update(action.current.initial);
+    if (!action.current.tap) update(action.current.initial);
     action.current = null;
     hold(-1);
   }
@@ -181,6 +237,9 @@ export function Frame({ image, size, turn, points, drawing, update, finish }: Pr
       >
         <canvas ref={canvas} aria-label="原照片" />
         <Guides points={points} />
+        {hints.map((q, i) => (
+          <Hint key={i} quad={q} index={i + 1} pick={pick} />
+        ))}
         {points.map((p, i) => (
           <button
             type="button"

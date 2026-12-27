@@ -354,7 +354,9 @@ function NoteForm({
       // Preserve a correction to this exact board. Never copy OCR of a
       // wider view into a file meant to exclude the surroundings.
       const same = next && next === board?.file;
-      const value = same ? (next === readFrom.current ? originalOcr : auto.result?.value) : '';
+      // A confirmed new crop gets its own recognition job, not the
+      // original's text. An empty string means the user already edited it.
+      const value = same ? (next === readFrom.current ? originalOcr : auto.result?.value) : undefined;
       if (same && auto.result?.value) setOcr(auto.result.value);
       frame(next ? { file: next, ocr: value } : undefined);
       error('');
@@ -418,6 +420,24 @@ function NoteForm({
       setProgress('');
     }
   }
+  const alignment = photo && (
+    <PhotoClock
+      l={l}
+      text={ocr}
+      onInspect={() => {
+        touched.current = true;
+      }}
+      page={pin === -1 ? mapped : pin}
+      time={at}
+      disabled={!!progress}
+      restore={pickedTime ? () => manualTime(pickedTime.before) : undefined}
+      apply={({ time }) => {
+        touched.current = true;
+        setPickedTime({ source: l, before: pickedTime?.before ?? stamp, at: time });
+        setStamp(String(time));
+      }}
+    />
+  );
   return (
     <Form
       className={photo ? 'photo-editor' : 'note-editor'}
@@ -653,24 +673,7 @@ function NoteForm({
               </Btn>
             </div>
           )}
-          {photo && (
-            <PhotoClock
-              l={l}
-              text={ocr}
-              onInspect={() => {
-                touched.current = true;
-              }}
-              page={pin === -1 ? mapped : pin}
-              time={at}
-              disabled={!!progress}
-              restore={pickedTime ? () => manualTime(pickedTime.before) : undefined}
-              apply={({ time }) => {
-                touched.current = true;
-                setPickedTime({ source: l, before: pickedTime?.before ?? stamp, at: time });
-                setStamp(String(time));
-              }}
-            />
-          )}
+          {phone && alignment}
           {(progress || auto.result?.status) && (
             <small className="brand-ink" role="status">
               {progress || auto.result?.status}
@@ -680,7 +683,7 @@ function NoteForm({
           {framed && (
             <small className="sub" role="status">
               {copy ? '校正版将另存为新笔记，原笔记不变。' : '这条笔记将只保存矫正后的照片。'}
-              {originalOcr?.trim() && !ocr.trim() && '未沿用原图文字，请重新识别或手动填写。'}
+              {originalOcr?.trim() && !ocr.trim() && !auto.result?.running && '未沿用原图文字。'}
             </small>
           )}
         </div>
@@ -706,6 +709,7 @@ function NoteForm({
             />
           </Field>
         )}
+        {!phone && alignment}
         {match && (
           <Callout
             icon={Link}

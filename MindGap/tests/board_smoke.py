@@ -49,8 +49,12 @@ def compare(a, size, *, saved=False):
     photo = panel.locator("img")
     expect(photo).to_be_visible()
     assert dimensions(photo) == size
+    window = panel.locator(".board-compare-window")
+    initial = window.bounding_box()["height"]
     a.tap("原图选区", panel)
     expect(photo).to_have_js_property("naturalWidth", 1440)
+    expect(window).to_have_attribute("aria-busy","false")
+    assert window.bounding_box()["height"] >= initial - 1
     assert dimensions(photo) == [1440, 960]
     # The polygon must cover the image itself, not any letterbox around it.
     for zoom in [False, True]:
@@ -345,7 +349,21 @@ def local_ocr(a, folder, picture):
     expect(a.b("重新提取文字",form)).to_be_enabled()
     a.page.wait_for_timeout(650)
     expect(ocr).to_have_value("我校正的术语")
-    print("PASS automatic local OCR on board only, writing stops OCR and wins")
+    # Adopt a separately rendered manual crop after correcting text on
+    # the first view. It should run OCR again on those exact new bytes.
+    a.tap("框选矫正",form)
+    a.top.locator(".pc-image").wait_for()
+    a.b("左上角",a.top).press("ArrowRight")
+    a.tap("预览矫正",a.top)
+    a.tap("使用这张",a.top)
+    expect(ocr).to_have_value(re.compile("二分查找"),timeout=120000)
+    assert "目标值" in ocr.input_value() and "通知" not in ocr.input_value()
+    a.shot("board-adjusted-ocr")
+    ocr.fill("我在新选区的校订")
+    a.tap("恢复原图",form)
+    a.tap("恢复原图",a.top)
+    expect(ocr).to_have_value("我校正的术语")
+    print("PASS automatic OCR on initial and adjusted boards; typed text wins on restore")
 
 
 if __name__ == "__main__":

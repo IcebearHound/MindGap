@@ -17,6 +17,7 @@ import { Btn, ErrorLine, useLayer } from '../ui/common.tsx';
 import { close } from '../core/navigation.ts';
 import { Frame } from './Frame.tsx';
 import { frame, original, rotate, type Quad, type Ratio, type Size } from './geometry.ts';
+import { turned } from './tapFrame.ts';
 import { suggestFrame } from './autoFrame.ts';
 import type { Reply, Request } from './decode.ts';
 import './photo.css';
@@ -25,7 +26,7 @@ type Props = { file: Blob; start?: Quad | false } & (
   | { boardOnly?: false; onUse: (result: File) => void | Promise<void> }
   | { boardOnly: true; onUse: (result: File, points: Quad) => void | Promise<void> }
 );
-type Source = { image: ImageBitmap; size: Size };
+type Source = { image: ImageBitmap; size: Size; hints: Quad[] };
 type Result = { photo: Blob; size: Size; url: string; points?: Quad };
 const initial = { ratio: 'auto' as Ratio, enhance: false };
 
@@ -36,6 +37,7 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
   const [turn, setTurn] = useState(0);
   const [points, setPoints] = useState(() => frame());
   const [previous, setPrevious] = useState<Quad>();
+  const [showHints, setHints] = useState(false);
   const [notice, setNotice] = useState('');
   const [drawing, setDrawing] = useState(false);
   const [message, setMessage] = useState('');
@@ -48,6 +50,7 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
   const view = useRef<HTMLDivElement>(null);
 
   function reset() {
+    setHints(false);
     setPoints(frame());
     setPrevious(undefined);
     setNotice('');
@@ -87,6 +90,8 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
             setPrevious(frame());
             setPoints(suggested);
             setNotice(boardOnly ? '拖动四角，避开旁人和无关内容。' : '已自动框选。拖动四角可微调。');
+          } else if (data.hints.length) {
+            setHints(true);
           } else if (suggested === 'several') {
             setNotice('画面里有多个边框，请手动框选。');
           }
@@ -96,7 +101,12 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
           setPreview({ ...data, url: URL.createObjectURL(data.photo) });
         }
       };
-      current.postMessage({ kind: 'open', file, suggest: start === undefined } satisfies Request);
+      current.postMessage({
+        kind: 'open',
+        file,
+        suggest: start === undefined,
+        hints: !start,
+      } satisfies Request);
     } catch {
       fail();
     }
@@ -113,6 +123,14 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
     [preview],
   );
 
+  function pick(q: Quad) {
+    setPrevious(points);
+    setHints(false);
+    setPoints(q);
+    setDrawing(false);
+    setMessage('');
+    setNotice(boardOnly ? '请核对框内人物和文字，拖动四角可调整。' : '已选中边框。拖动四角可微调。');
+  }
   function locate() {
     if (!source || busy) return;
     setMessage('');
@@ -120,21 +138,19 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
       setPoints(previous);
       setPrevious(undefined);
       setDrawing(false);
+      setHints(source.hints.length > 0);
       setNotice('已恢复找框前的选区。');
       return;
     }
     try {
       const found = suggestFrame(source.image, turn);
-      if (found === 'several') {
-        setNotice('有多个边框，已保留原框。请手动框选。');
-      } else if (found === 'unclear') {
-        setNotice('边框不够清晰，已保留原框。请手动框选。');
-      } else {
-        setPrevious(points);
-        setPoints(found);
+      if (typeof found === 'string' || source.hints.length > 1) {
+        const several = found === 'several' || source.hints.length > 1;
+        const why = several ? '有多个边框' : '边框不够清晰';
         setDrawing(false);
-        setNotice('请核对边框，拖动四角可微调。');
-      }
+        setHints(source.hints.length > 0);
+        setNotice(why + '，已保留原框。' + (source.hints.length ? '' : '请手动框选。'));
+      } else pick(found);
     } catch {
       setNotice('找框失败，已保留原框。请手动框选。');
     }
@@ -186,6 +202,13 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
       </div>
     );
 
+  // In "only send board", the default inset is a drawing aid, not
+  // evidence that the owner selected a safe area of the original.
+  const unselected =
+    boardOnly &&
+    !previous &&
+    frame().every((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y) < 1e-6);
+  const hints = showHints && !drawing ? source.hints.map((q) => turned(q, turn)) : [];
   return (
     <div className="pc-sheet" data-board-only={boardOnly}>
       {!preview ? (
@@ -215,6 +238,7 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
                 disabled={busy}
                 onClick={() => {
                   setDrawing(false);
+                  setHints(false);
                   setPoints(frame(0));
                   setPrevious(undefined);
                   setNotice('');
@@ -251,7 +275,10 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
               points={points}
               turn={turn}
               drawing={drawing}
+              hints={hints}
+              pick={pick}
               update={(next) => {
+                setHints(false);
                 setNotice('');
                 setPoints(next);
               }}
@@ -263,15 +290,22 @@ export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
             />
           </div>
           <div className="pc-tip" role="status">
-            {notice ||
-              (drawing ? '沿对角线拖出选框，松手后可微调四角。' : '拖动四角对准板面，拖动框内可整体移动。')}
+            {hints.length
+              ? (notice || (hints.length > 1 ? '有多个边框。' : '边框待确认。')) +
+                '点要保留的虚线框，或拖动四角。'
+              : notice ||
+                (drawing
+                  ? '沿对角线拖出选框，松手后可微调四角。'
+                  : unselected
+                    ? '请拖动四角或重画选框，再预览要发送的板面。'
+                    : '拖动四角对准板面，拖动框内可整体移动。')}
           </div>
           <ErrorLine message={message} />
           <div className="between pc-actions">
             <Btn tone="quiet" onClick={() => id && close(id)}>
               取消
             </Btn>
-            <Btn tone="accent" spin={busy} onClick={() => render()}>
+            <Btn tone="accent" spin={busy} disabled={!!unselected} onClick={() => render()}>
               {busy ? '正在矫正' : '预览矫正'}
               {!busy && <ArrowRight size={17} />}
             </Btn>

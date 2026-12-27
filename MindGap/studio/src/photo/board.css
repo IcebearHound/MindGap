@@ -48,6 +48,7 @@
   font-size: 0.88rem;
 }
 .board-compare {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -71,15 +72,33 @@
 }
 .board-compare-window {
   --picture-limit: max(180px, min(64dvh, calc(var(--pane-height, 100dvh) - 222px)));
+  display: flex;
+  position: relative;
+  min-height: clamp(180px, 75cqi, var(--picture-limit));
   max-height: var(--picture-limit);
   border-radius: 12px;
   background: var(--wash);
   overflow: auto;
 }
+.board-reading {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: var(--sub);
+  font-size: 0.92rem;
+}
+.board-compare-window[aria-busy='true'] .board-compare-image {
+  visibility: hidden;
+}
 .board-compare-image {
   position: relative;
+  flex: none;
+  max-width: 100%;
   width: fit-content;
-  margin-inline: auto;
+  margin: auto;
 }
 .board-compare-image .note-image {
   display: block;
@@ -90,6 +109,7 @@
   border-radius: 0;
 }
 .board-compare-image.zoomed {
+  max-width: none;
   user-select: none;
   cursor: grab;
 }

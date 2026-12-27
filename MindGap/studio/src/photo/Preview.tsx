@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 import { Callout } from '../ui/common.tsx';
 
-export function PhotoPreview({ file, alt }: { file?: Blob | null; alt: string }) {
+type Props = { file?: Blob | null; alt: string; onReady?: (visible: boolean) => void };
+export function PhotoPreview({ file, alt, onReady }: Props) {
   const [url, set] = useState(''),
     [err, setError] = useState(false);
   useEffect(() => {
@@ -18,7 +19,17 @@ export function PhotoPreview({ file, alt }: { file?: Blob | null; alt: string })
   ) : err ? (
     <Callout tone="peach">无法预览这张图片，可在课堂文件中导出原件。</Callout>
   ) : url ? (
-    <img src={url} className="note-image" onError={() => setError(true)} alt={alt} loading="lazy" />
+    <img
+      src={url}
+      className="note-image"
+      onLoad={onReady ? () => onReady(true) : undefined}
+      onError={() => {
+        setError(true);
+        onReady?.(false);
+      }}
+      alt={alt}
+      loading={onReady ? 'eager' : 'lazy'}
+    />
   ) : (
     <div className="image-loading">
       <ImageIcon size={25} />

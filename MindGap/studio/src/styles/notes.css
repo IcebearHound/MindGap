@@ -175,7 +175,18 @@
     gap: 14px;
   }
   .photo-editor .note-image {
-    max-height: min(380px, 42dvh);
+    max-height: min(380px, 42dvh, max(154px, calc(var(--pane-height) * 0.88 - 353px)));
+  }
+  .sheet-content:has(> .photo-editor) {
+    padding-bottom: 0;
+    scroll-padding-bottom: 78px;
+  }
+  .photo-editor .form-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--paper);
+    z-index: 1;
+    padding-block: 12px;
   }
   .photo-editor .note-form-img {
     position: sticky;

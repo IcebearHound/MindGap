@@ -175,7 +175,37 @@ def exercise(page, photos, target):
         expect(page.locator(".pc-tip")).to_contain_text("保留原框")
         assert points(page) == before
         shoot(page, target, tag)
+        if tag == "two":
+            # When detection abstains: choose the right-hand panel with a
+            # direct finger tap, then the left-hand one by keyboard. Neither
+            # interaction commits a photo, overwrites text or disables redraw.
+            expect(page.locator(".pc-pick")).to_have_count(2)
+            box = page.locator(".pc-image").bounding_box()
+            page.touchscreen.tap(box["x"]+box["width"]*.64,box["y"]+box["height"]*.51)
+            expect(button(page, "撤销找框")).to_be_visible()
+            assert .51 < points(page)[0][0] < .56 and .92 < points(page)[2][0] < .97
+            assert not page.locator(".pc-result").count()
+            shoot(page,target,"picked-right")
+            button(page,"撤销找框").tap()
+            assert points(page)==before
+            button(page,"旋转").click()
+            button(page,"选中边框 1").press("Enter")
+            assert .03 < points(page)[0][1] < .08 and .43 < points(page)[2][1] < .49
+            button(page,"旋转").click()
+            button(page,"撤销找框").click()
+            button(page,"选中边框 2").tap()
+            assert .03 < points(page)[0][0] < .08 and .30 < points(page)[1][1] < .35
+            button(page,"预览矫正").click()
+            expect(button(page,"使用这张")).to_be_enabled()
+            sz=page.get_by_alt_text("矫正后预览").evaluate("e=>[e.naturalWidth,e.naturalHeight]")
+            assert 380 < sz[0] < 420 and 260 < sz[1] < 300,sz
+            button(page,"继续调整").click()
+            button(page,"撤销找框").tap()
+            assert page.locator(".photo-editor textarea").first.input_value()=="原图文字"
+        else:
+            expect(page.locator(".pc-pick")).to_have_count(0)
         button(page, "重画").click()
+        expect(page.locator(".pc-pick")).to_have_count(0)
         box = page.locator(".pc-image").bounding_box()
         page.mouse.move(box["x"] + 0.12 * box["width"], box["y"] + 0.12 * box["height"])
         page.mouse.down()

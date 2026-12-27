@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ZoomIn, ZoomOut } from 'lucide-react';
+import { LoaderCircle, ZoomIn, ZoomOut } from 'lucide-react';
 import { sheet } from '../core/navigation.ts';
 import { Btn, Segments } from '../ui/common.tsx';
 import type { Quad } from './geometry.ts';
@@ -22,6 +22,8 @@ export function inspectBoard(photo: Blob, selection?: Selection, originalFirst?:
 function BoardCompare({ photo, selection, originalFirst }: Inspection) {
   const [source, select] = useState(!!originalFirst);
   const [width, zoom] = useState(0);
+  const [reserve, setReserve] = useState(0);
+  const [visible, ready] = useState<boolean>();
   const windowRef = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -44,7 +46,14 @@ function BoardCompare({ photo, selection, originalFirst }: Inspection) {
               { id: 'source', label: '原图选区' },
             ]}
             onChange={(id) => {
-              select(id === 'source');
+              const next = id === 'source';
+              if (next !== source) {
+                // Hold the inspected photo's space during decode. A mask
+                // belongs to just one bitmap, never to a loading placeholder.
+                if (!width) setReserve(windowRef.current?.clientHeight ?? 0);
+                ready(undefined);
+                select(next);
+              }
               zoom(0);
             }}
           />
@@ -52,8 +61,12 @@ function BoardCompare({ photo, selection, originalFirst }: Inspection) {
         <Btn
           small
           tone="quiet"
+          disabled={!visible}
           icon={width ? ZoomOut : ZoomIn}
-          onClick={() => zoom(width ? 0 : (picture.current?.clientWidth ?? 0) * 2)}
+          onClick={() => {
+            if (!width) setReserve(windowRef.current?.clientHeight ?? 0);
+            zoom(width ? 0 : (picture.current?.clientWidth ?? 0) * 2);
+          }}
         >
           {width ? '适应' : '放大'}
         </Btn>
@@ -61,6 +74,8 @@ function BoardCompare({ photo, selection, originalFirst }: Inspection) {
       <div
         className="board-compare-window"
         ref={windowRef}
+        aria-busy={visible === undefined}
+        style={reserve ? { minHeight: 'min(var(--picture-limit), ' + reserve + 'px)' } : undefined}
         tabIndex={width ? 0 : undefined}
         role="region"
         aria-label="照片细节"
@@ -83,6 +98,12 @@ function BoardCompare({ photo, selection, originalFirst }: Inspection) {
           drag.current = null;
         }}
       >
+        {visible === undefined && (
+          <span className="board-reading" role="status">
+            <LoaderCircle size={21} className="spin" />
+            {source ? '正在读取原图…' : '正在读取照片…'}
+          </span>
+        )}
         <div
           className={'board-compare-image' + (width ? ' zoomed' : '')}
           ref={picture}
@@ -91,9 +112,10 @@ function BoardCompare({ photo, selection, originalFirst }: Inspection) {
           <PhotoPreview
             key={source ? 'source' : 'photo'}
             file={source && selection ? selection.original : photo}
+            onReady={ready}
             alt={mask ? '框线内为选中的板面' : selection ? '校正后的板面' : '课堂照片'}
           />
-          {mask && (
+          {visible && mask && (
             <svg className="board-mask" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden>
               <path fillRule="evenodd" fill="#080f23a6" d={`M0 0H1000V1000H0Z M${mask}Z`} />
               <polygon
