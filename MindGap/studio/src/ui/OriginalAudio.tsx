@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Headphones, Pause, Play, RotateCcw } from 'lucide-react';
 import type { Lesson } from '../core/model.ts';
 import { playbackRates } from '../core/media.ts';
@@ -16,13 +16,31 @@ export function OriginalAudio({ l, time }: { l: Lesson; time: number }) {
   return <Excerpt key={[l.id, l.audio, time, end].join(':')} lesson={l} start={time} end={end} />;
 }
 
-function Excerpt({ lesson, start, end }: { lesson: Lesson; start: number; end: number }) {
+export type ClipControl = { seek: (t: number) => void };
+type ClipProps = {
+  lesson: Lesson;
+  start: number;
+  end: number;
+  initial?: number;
+  active?: boolean;
+  ref?: Ref<ClipControl>;
+  onPosition?: (t: number) => void;
+};
+export function Excerpt({ lesson, start, end, initial = start, active = true, ref, onPosition }: ClipProps) {
   const audio = useRef<HTMLAudioElement>(null);
-  const [at, move] = useState(start);
+  const [at, move] = useState(initial);
+  const pending = useRef(initial);
   const [ready, enable] = useState(false);
   const [playing, playingNow] = useState(false);
   const [error, warn] = useState('');
   const [attempt, retry] = useState(0);
+  useImperativeHandle(ref, () => ({ seek }));
+  useEffect(() => onPosition?.(at), [at, onPosition]);
+  // Opening a related record suspends the excerpt; coming back must not
+  // unexpectedly start sound or lose the current second.
+  useEffect(() => {
+    if (!active) audio.current?.pause();
+  }, [active]);
   useEffect(() => {
     const a = audio.current!;
     const cancel = new AbortController();
@@ -53,7 +71,7 @@ function Excerpt({ lesson, start, end }: { lesson: Lesson; start: number; end: n
     document.addEventListener('visibilitychange', hide);
     a.onloadedmetadata = () => {
       if (a.duration <= start) return failed();
-      a.currentTime = start;
+      a.currentTime = pending.current;
       enable(true);
     };
     a.onplay = () => {
@@ -97,7 +115,9 @@ function Excerpt({ lesson, start, end }: { lesson: Lesson; start: number; end: n
     const t = clamp(time, start, end);
     if (t === end) a.pause();
     move(t);
-    a.currentTime = t;
+    // A timestamp in the transcript is usable even before metadata arrives.
+    pending.current = t;
+    if (a.readyState && !a.error) a.currentTime = t;
   }
   return (
     <div className="memory-audio">
@@ -111,7 +131,8 @@ function Excerpt({ lesson, start, end }: { lesson: Lesson; start: number; end: n
             onClick={() => {
               enable(false);
               warn('');
-              move(start);
+              pending.current = initial;
+              move(initial);
               retry(attempt + 1);
             }}
           >

@@ -36,6 +36,7 @@ import { sheet, toast, work, dismiss, pick } from '../core/navigation.ts';
 import { openLesson } from '../core/open.ts';
 import { exportText, saveAs } from '../core/native.ts';
 import { recognizePhoto } from '../perception/index.ts';
+import { MomentLink } from '../moment/Moment.tsx';
 import { PhotoCrop } from '../photo/index.ts';
 import { openHandout } from '../handout/index.ts';
 import { suggestPhoto } from '../alignment/index.ts';
@@ -185,6 +186,15 @@ function usePhotoFile(id?: string, file?: Blob) {
 export function Photo({ id, file, alt }: { id?: string; file?: Blob; alt: string }) {
   const source = usePhotoFile(id, file);
   return <PhotoPreview file={source} alt={alt} />;
+}
+export function showPhoto(id: string, text: string) {
+  sheet(
+    '查看原图',
+    <div className="full-photo">
+      <Photo id={id} alt={text} />
+    </div>,
+    'xl',
+  );
 }
 function PhotoPreview({ file, alt }: { file?: Blob | null; alt: string }) {
   const [url, set] = useState(''),
@@ -576,19 +586,9 @@ function Details({ id, note }: { id: string; note: string }) {
           )}
         </div>
       </div>
+      <MomentLink l={l} n={n} />
       {n.file && (
-        <button
-          className="enlarge"
-          onClick={() =>
-            sheet(
-              '查看原图',
-              <div className="full-photo">
-                <Photo id={n.file} alt={n.text} />
-              </div>,
-              'xl',
-            )
-          }
-        >
+        <button className="enlarge" onClick={() => showPhoto(n.file!, n.text)}>
           <Photo id={n.file} alt={n.text} />
           <Expand size={19} />
         </button>

@@ -1,0 +1,381 @@
+.moment-link,
+.moment-return,
+.moment-open span {
+  color: var(--brand-text);
+  font-weight: 600;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  flex: none;
+}
+.moment-link {
+  background: var(--brand-soft);
+  padding: 10px 13px;
+  min-height: 44px;
+  gap: 9px;
+}
+.moment-link time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.moment {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.moment time,
+.moment-return,
+.moment-time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.moment-mark,
+.moment-open,
+.moment-scrub,
+.moment-scrub span {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+}
+.moment-scrub span,
+.moment time {
+  flex: none;
+}
+.moment-scrub {
+  font-size: 0.88rem;
+  color: var(--brand-text);
+  background: var(--brand-soft);
+  padding: 5px 13px;
+  border-radius: 13px;
+}
+.moment-scrub input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  height: 34px;
+}
+.moment-mark > svg {
+  color: var(--brand-text);
+  flex: none;
+}
+.moment-mark > div,
+.moment-open > div {
+  flex: 1;
+  min-width: 0;
+}
+.moment-mark small,
+.moment-open small,
+.moment-text small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sub);
+  line-height: 1.45;
+  font-size: 0.79rem;
+}
+.moment-mark strong,
+.moment-open b,
+.moment-text span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.moment-mark strong {
+  font-size: 1.04rem;
+}
+.moment-thumb {
+  flex: none;
+  border-radius: 8px;
+  width: 52px;
+  height: 50px;
+  overflow: hidden;
+}
+.moment .note-image,
+.moment .image-loading {
+  margin: 0;
+  border-radius: 8px;
+  object-fit: cover;
+  height: 100%;
+}
+.moment-return {
+  padding: 9px 12px;
+  background: var(--wash);
+  min-height: 40px;
+}
+.moment-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.moment-left {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.moment-still {
+  position: relative;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  height: clamp(112px, 22dvh, 236px);
+}
+.moment-still .note-image {
+  object-fit: contain;
+}
+.moment-still span {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  top: 9px;
+  left: 10px;
+  color: white;
+  border-radius: 7px;
+  background: #111629c9;
+  font-size: 0.81rem;
+  padding: 4px 9px;
+}
+.moment-deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.moment-open {
+  width: 100%;
+  gap: 8px;
+  padding: 13px 15px;
+  border-radius: 15px;
+}
+.moment-open b {
+  margin-top: 3px;
+  font-size: 1.06rem;
+}
+.moment-open span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.moment-open small {
+  font-weight: 600;
+  color: var(--brand-text);
+}
+.moment-paper:not(:empty) {
+  padding: 0 15px 15px;
+  max-height: clamp(145px, 36dvh, 372px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.moment-paper > .rich {
+  font-size: 0.94rem;
+  line-height: 1.7;
+}
+.moment-sequence {
+  position: relative;
+  overflow: auto;
+  max-height: clamp(210px, 45dvh, 461px);
+  padding-right: 3px;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+.moment-empty {
+  display: flex;
+  color: var(--sub);
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 27px 12px;
+  font-size: 0.9rem;
+}
+.moment-sequence > .link {
+  display: flex;
+  width: 100%;
+  min-height: 38px;
+}
+.moment-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 5px 4px;
+  border-radius: 12px;
+}
+.moment-row + .moment-row {
+  margin-top: 4px;
+}
+.moment-time {
+  flex: none;
+  min-width: 4.2em;
+  font-size: 0.84rem;
+  margin-top: 1px;
+  color: var(--sub);
+  min-height: 38px;
+  border-radius: 8px;
+}
+.moment-text {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  font-size: 0.93rem;
+  border-radius: 8px;
+  line-height: 1.58;
+  text-align: left;
+  min-height: 40px;
+  padding: 7px 5px;
+}
+.moment-text span {
+  -webkit-line-clamp: 5;
+}
+.moment-text .note-image,
+.moment-text .image-loading {
+  height: 55px;
+  width: 65px;
+  float: right;
+  margin-left: 6px;
+}
+.moment-text small {
+  margin-bottom: 4px;
+}
+.moment-row.is-note {
+  background: var(--successbg);
+}
+.moment-row.is-note small,
+.moment-row.is-note .moment-time {
+  color: var(--success);
+}
+.moment-row.is-page {
+  background: var(--wash);
+}
+.moment-row.is-page .moment-text {
+  font-weight: 600;
+}
+.moment-row .ico-btn {
+  flex: none;
+  color: var(--sub);
+  margin-top: 1px;
+}
+.moment-row[aria-current] {
+  background: var(--brand-soft);
+}
+.moment-row[aria-current] .moment-time {
+  background: var(--brand);
+  color: white;
+  font-weight: 600;
+}
+.moment-row[aria-current] .ico-btn {
+  color: var(--brand-text);
+}
+@media (hover: hover) {
+  .moment-link:hover,
+  .moment-return:hover,
+  .moment-text:hover,
+  .moment-time:hover,
+  .moment-open:hover {
+    background: var(--hover);
+    color: var(--brand-text);
+  }
+}
+@media (min-width: 753px) {
+  .moment-left:has(.moment-still) .moment-paper:not(:has(.mg-reader)) {
+    max-height: clamp(103px, 15dvh, 192px);
+  }
+  .moment-left:has(.mg-reader) .moment-still {
+    display: none;
+  }
+}
+@media (max-width: 752px) {
+  .moment-still {
+    display: none;
+  }
+  .moment {
+    gap: 10px;
+  }
+  .moment-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .moment-open {
+    padding: 10px 12px;
+  }
+  .moment-mark {
+    gap: 7px;
+  }
+  .moment-mark strong,
+  .moment-open b {
+    font-size: 0.96rem;
+  }
+  .moment-return {
+    padding: 7px 9px;
+  }
+  .moment-paper:not(:empty) {
+    max-height: 24dvh;
+    padding: 0 12px 10px;
+  }
+  .moment-paper:not(:has(.mg-reader)) {
+    max-height: none;
+  }
+  .moment-paper > .rich {
+    overflow-y: auto;
+    max-height: 5.1em;
+    max-height: 3lh;
+    scrollbar-width: thin;
+  }
+  .moment-sequence {
+    max-height: clamp(143px, calc(85dvh - 392px), 40dvh);
+    scrollbar-gutter: auto;
+    padding-right: 0;
+  }
+  .moment-row {
+    gap: 1px;
+    padding: 3px;
+  }
+  .moment .memory-audio > span {
+    margin-bottom: 1px;
+  }
+  .moment-scrub,
+  .moment-scrub span {
+    gap: 6px;
+  }
+}
+@media (max-width: 399px) {
+  .moment time,
+  .moment-time,
+  .moment-return {
+    font-size: 0.82rem;
+  }
+  .moment .excerpt-controls {
+    gap: 6px;
+  }
+  .moment-mark > svg {
+    display: none;
+  }
+  .moment-text {
+    font-size: 0.9rem;
+  }
+  .moment-open span {
+    font-size: 0.81rem;
+  }
+}
+@media (max-height: 650px) and (max-width: 752px) {
+  .moment {
+    gap: 6px;
+  }
+  .moment-open b {
+    -webkit-line-clamp: 1;
+  }
+  .moment-open {
+    padding: 7px 12px;
+  }
+  .moment-paper > .rich {
+    max-height: 3.4em;
+    max-height: 2lh;
+  }
+}
