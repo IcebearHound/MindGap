@@ -72,8 +72,7 @@ try{
 '@
   Set-Content -LiteralPath "$publish\使用说明.txt" -Value $brief -Encoding utf8BOM
   if(!$PortableOnly){
-    & $Compiler '/Qp' "/DAppVersion=$version" "/DReleaseRoot=$publish" "/DPackageRoot=$bundle" "$project\native\windows\installer.iss"
-    if($LASTEXITCODE){throw '安装程序构建失败。'}
+    & "$PSScriptRoot\setup\Build.ps1" -Compiler $Compiler -SourceDir $publish -OutputDir $bundle
   }
   $name="MindGap-Windows-x64-$version"
   $portable="$name.zip"

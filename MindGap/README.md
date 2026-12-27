@@ -56,7 +56,7 @@ npm run preview
 先完成上面的生产构建。在 Windows 上使用 PowerShell 7.2+，产物默认位于仓库根的 `release`。两端打包直接复用同一份 `dist`。只需安装要构建的平台工具：
 
 ```powershell
-# Windows：.NET 10 SDK、Inno Setup 7（含简体中文语言文件）
+# Windows：.NET 10 SDK、Inno Setup 7（含简体中文语言文件）、系统自带的 .NET Framework 4.x
 ./tools/windows.ps1 -Compiler 'C:\Program Files\Inno Setup 7\ISCC.exe'
 # 只构建解压包，无需 Inno Setup
 ./tools/windows.ps1 -PortableOnly
@@ -65,6 +65,12 @@ npm run preview
 ```
 
 不要将签名密钥、个人备份、真实二维码或安装包提交到源代码仓库。安装包通过 [GitHub Releases](https://github.com/IcebearHound/MindGap/releases/latest) 分发。Android 正式签名说明见 [ANDROID.md](docs/ANDROID.md)。网页端按[静态分支发布流程](docs/WEB.md#发布到-github-pages)从本地构建，只向 `gh-pages` 分支上传检查后的网页资源。提交到 `main` 不会自动部署网页或 Worker；后端独立使用 [D1 迁移与 Worker 发布](docs/CLOUD-SERVER.md)和[跨网接力 Worker](cloud/bridge/README.md)。
+
+### Windows 安装和卸载
+
+[从本分支构建的安装包](tools/setup/README.md)可以选择安装位置、桌面快捷方式和安装完成后是否启动。已有安装时会沿用原目录，可直接更新或重装。更改安装位置前，先备份学习资料并卸载原程序。
+
+在 Windows「设置 → 应用」中找到「知隙 MindGap」，或从开始菜单选择「卸载知隙 MindGap」。默认只移除程序和快捷方式。清理浏览缓存、删除窗口设置均需主动勾选并再次确认。学习资料、登录信息和便携目录 `MindGapData` 不在清理范围内。
 
 ### 回归验证
 
