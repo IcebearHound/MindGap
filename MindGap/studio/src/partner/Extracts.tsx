@@ -2,7 +2,7 @@ import { Badge } from '../ui/common.tsx';
 import type { Brief } from '../study/partner.ts';
 import './partner.css';
 
-export function Topic({ brief }: { brief: Brief }) {
+export function Topic({ brief }: { brief: Omit<Brief, 'text' | 'partial'> }) {
   return (
     <div className="partner-topic">
       <div className="row">

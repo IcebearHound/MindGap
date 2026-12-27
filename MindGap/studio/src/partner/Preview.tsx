@@ -2,16 +2,25 @@ import { useEffect, useState } from 'react';
 import { LoaderCircle, Send } from 'lucide-react';
 import { revisions } from '../core/corrections.ts';
 import { usePlayer } from '../core/media.ts';
-import { toast } from '../core/navigation.ts';
+import { excerpt } from '../core/time.ts';
 import { useData } from '../core/vault.ts';
 import { inFlight, useLink } from '../link/session.ts';
 import { prepareBrief } from '../study/partner.ts';
 import { ErrorLine, Form, Toggle, useLayer } from '../ui/common.tsx';
 import type { Question } from './Ask.tsx';
 import { sendQuestion } from './hub.ts';
+import type { Ticket } from './follow.ts';
 import { Extracts, Topic } from './Extracts.tsx';
 
-export function Preview({ input, pair }: { input: Question; pair: string }) {
+export function Preview({
+  input,
+  pair,
+  sent,
+}: {
+  input: Question;
+  pair: string;
+  sent: (ticket: Ticket) => void;
+}) {
   const layer = useLayer();
   const { lesson, page, question, profile } = input;
   const [notes, include] = useState(false);
@@ -22,7 +31,7 @@ export function Preview({ input, pair }: { input: Question; pair: string }) {
   const held = useLink((s) => inFlight(s.to));
   const w = useData();
   const busy = usePlayer((s) => s.recording !== 'off') || !!w.pending;
-  const stale = w.lessons.find((l) => l.id === lesson.id) !== lesson;
+  const stale = !lesson.slides[page] || w.lessons.find((l) => l.id === lesson.id) !== lesson;
   const stop = !live
     ? '连接已结束，请重新配对。'
     : stale
@@ -49,19 +58,29 @@ export function Preview({ input, pair }: { input: Question; pair: string }) {
     <Form
       label="发送问题和选段"
       icon={Send}
-      disabled={!preview || held}
+      disabled={!preview || held || sending}
       onSubmit={async () => {
-        if (!preview) return false;
+        if (!preview || held) return false;
         send(true);
         try {
-          await sendQuestion(pair, lesson, preview, layer);
-          toast('已发出看题邀请。到「设备互联」查看进度和答复。', 'info');
+          sent(await sendQuestion(pair, lesson, preview, layer));
         } finally {
           send(false);
         }
       }}
     >
-      {brief && <Topic brief={brief} />}
+      <Topic
+        brief={
+          brief ?? {
+            page,
+            title: excerpt(lesson.slides[page].title, 60),
+            question: question.trim(),
+            style: profile.style,
+            depth: profile.depth,
+            level: profile.level,
+          }
+        }
+      />
       {lesson.notes.some((n) => n.type === 'note' && !n.sample && !revisions(lesson).current.has(n.id)) && (
         <Toggle
           title="带上我的文字笔记"
@@ -79,16 +98,19 @@ export function Preview({ input, pair }: { input: Question; pair: string }) {
         <Extracts brief={brief} expand={notes} />
       ) : (
         !error && (
-          <p className="row sub" role="status">
+          <div
+            className={'row sub partner-extracts partner-loading' + (notes ? ' expanded' : '')}
+            role="status"
+          >
             <LoaderCircle className="spin" size={16} />
             正在找原文…
-          </p>
+          </div>
         )
       )}
       <ErrorLine message={error} />
       <p className="sub">{live}。只发上述文字，不发文件和问答历史。对方可手写或用本机模型起草。</p>
       <small className="sub">接收后最多 15 分钟内可保存答复，断开或刷新即结束。</small>
-      {held && <small className="sub">请等上一项传送完成。</small>}
+      {held && !sending && <small className="sub">请等上一项传送完成。</small>}
     </Form>
   );
 }

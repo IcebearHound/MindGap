@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
+import { create } from 'zustand';
 import { currentPlace, isBusy } from '../core/media.ts';
 import { uid, type Lesson, type Source, type Turn } from '../core/model.ts';
 import { ui } from '../core/navigation.ts';
 import { timeline } from '../core/timeline.ts';
 import { today } from '../core/time.ts';
 import { change, confirmCurrentWorkspace, data, flush } from '../core/vault.ts';
-import { clearInbox, inFlight, link, useLink, type Inbox } from '../link/session.ts';
+import { clearInbox, link, useLink, type Inbox } from '../link/session.ts';
 import { readAnswer } from '../study/marks.ts';
 import type { Brief } from '../study/partner.ts';
 import { makeFile, readFile, type Answer, type Question } from './message.ts';
+import { sameDraft, type Ticket } from './follow.ts';
 
 const lifetime = 15 * 60_000;
 export const ended = '本次看题已结束。请在当前连接中重新发题。';
@@ -17,7 +19,7 @@ export const changed = '课堂材料已变化。请回到原页重新发题。';
 
 type Preview = { brief: Brief; evidence: Source[] };
 type Request = Preview & {
-  pair: string;
+  ticket: Ticket;
   id: string;
   source: Lesson;
   time: number;
@@ -30,30 +32,56 @@ type State = ReturnType<typeof useLink.getState>;
 const state = useLink.getState;
 // A request nonce travels inside the accepted file. The file id travels in
 // the offer. A valid reply needs both *and* the still-live local connection.
-const requests = new Map<string, Request>();
+const useRequests = create(() => new Map<string, Request>());
+const requests = useRequests.getState;
 const reviews = new Map<string, Review>();
 
+function publish(key: string, request: Request) {
+  useRequests.setState(new Map(requests()).set(key, request), true);
+}
+
+function finish(key: string, outcome: Ticket['end']) {
+  const next = new Map(requests());
+  const request = next.get(key);
+  if (!request) return;
+  request.ticket.end = outcome;
+  next.delete(key);
+  useRequests.setState(next, true);
+}
+
+function current(list: Map<string, Request>, lesson: Lesson, page: number, question: string) {
+  for (const r of list.values())
+    if (sameDraft(r, lesson.id, page, question) && original(r, [lesson])) return r;
+}
+
+export function useQuestion(lesson: Lesson, page: number, question: string) {
+  return current(useRequests(), lesson, page, question);
+}
+
 function completed(transfer: State['to']) {
-  if (!transfer || inFlight(transfer)) return;
+  if (!transfer || transfer.state === 'waiting' || transfer.state === 'progress') return;
   const id = transfer.file.id;
-  const request = requests.get(id);
+  const request = requests().get(id);
   if (transfer.state === 'delivered') {
-    if (request) request.delivered ??= Date.now();
+    if (request && !request.delivered) {
+      request.delivered = Date.now();
+      publish(id, request);
+    }
   } else {
-    requests.delete(id);
+    if (request) finish(id, transfer.state);
     for (const review of reviews.values()) if (review.sent === id) review.sent = undefined;
   }
 }
 useLink.subscribe((s, prev) => {
   if (s.pairId !== prev.pairId) {
-    requests.clear();
+    useRequests.setState(new Map(), true);
     reviews.clear();
     return;
   }
   if (s.to !== prev.to) completed(s.to);
   if (s.inbox !== prev.inbox) {
-    for (const [key, r] of requests)
-      if (r.reply && !s.inbox.some((i) => i.file === r.reply)) requests.delete(key);
+    for (const [key, r] of requests())
+      if (r.reply && !s.inbox.some((i) => i.file === r.reply)) finish(key, r.ticket.end ?? 'removed');
     // Keep a tombstone for the nonce even after the recipient removes a file.
     for (const review of reviews.values())
       if (review.file && !s.inbox.some((i) => i.offer.id === review.file)) review.file = undefined;
@@ -65,15 +93,23 @@ function expired(start: number) {
   return age < 0 || age >= lifetime;
 }
 
-export function useDeadline(start: number) {
+// Once expiry is observed, correcting the device clock must not make an
+// old reply eligible again or prevent a fresh invitation for the same text.
+function forgetExpired() {
+  for (const [key, r] of requests()) if (r.delivered && expired(r.delivered)) finish(key, 'expired');
+}
+
+export function useDeadline(start?: number) {
   const bridge = useLink((s) => s.expires);
-  const end = Math.min(start + lifetime, bridge ?? Infinity);
+  const end = start === undefined ? undefined : Math.min(start + lifetime, bridge ?? Infinity);
   const [elapsed, finish] = useState<number>();
   useEffect(() => {
+    if (end === undefined) return;
     const timer = setTimeout(() => finish(end), Math.max(0, end - Date.now()));
     return () => clearTimeout(timer);
   }, [end]);
-  if (elapsed === end || Date.now() >= end || expired(start)) return;
+  if (start === undefined || end === undefined || elapsed === end || Date.now() >= end || expired(start))
+    return;
   return new Date(end).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
 }
 
@@ -102,17 +138,20 @@ export async function sendQuestion(pair: string, source: Lesson, preview: Previe
   check(layer);
   if (pair !== state().pairId) throw Error(ended);
   if (!data().lessons.includes(source)) throw Error(changed);
-  for (const [key, r] of requests) if (r.delivered && expired(r.delivered)) requests.delete(key);
-  if (requests.size >= 12) throw Error('还有 12 道题在等答复。请先处理收件箱，或重新配对。');
+  forgetExpired();
   const { brief } = preview;
+  if (current(requests(), source, brief.page, brief.question)) throw Error('这题已发出，请查看看题进度。');
+  if (requests().size >= 12) throw Error('还有 12 道题在等答复。请先处理收件箱，或重新配对。');
   const id = uid();
   const here = currentPlace(source);
   const time = here.page === brief.page ? here.time : timeline(source)[brief.page].start;
   const file = makeFile({ v: 1, kind: 'question', id, brief });
   const key = await link().offer(file, 'file');
   if (pair !== state().pairId || state().to?.file.id !== key) throw Error(ended);
-  requests.set(key, { ...preview, pair, id, source, time });
+  const ticket = { pair, transfer: key };
+  publish(key, { ...preview, id, source, time, ticket });
   completed(state().to);
+  return ticket;
 }
 
 // Immer preserves immutable source owners when the user merely turns a page,
@@ -140,6 +179,7 @@ export function original(r: Request, lessons: Lesson[]) {
 
 export async function inspect(item: Inbox) {
   const packet = await readFile(item.offer, item.file);
+  forgetExpired();
   if (!paired(state(), item) || expired(item.received)) throw Error(ended);
   if (packet.kind === 'question') {
     let review = reviews.get(packet.id);
@@ -151,10 +191,10 @@ export async function inspect(item: Inbox) {
     }
     return { kind: 'question' as const, packet, review };
   }
-  const request = requests.get(packet.replyTo);
+  const request = requests().get(packet.replyTo);
   if (
     !request ||
-    request.pair !== item.pairId ||
+    request.ticket.pair !== item.pairId ||
     request.id !== packet.id ||
     !request.delivered ||
     expired(request.delivered)
@@ -162,7 +202,10 @@ export async function inspect(item: Inbox) {
     throw Error('找不到本次连接中待答的原题，可能已保存或过期。');
   if (request.reply && request.reply !== item.file) throw Error('本题已有答复，请查看先收到的那一份。');
   const parsed = readAnswer(packet.answer, request.evidence);
-  request.reply = item.file;
+  if (!request.reply) {
+    request.reply = item.file;
+    publish(packet.replyTo, request);
+  }
   return { kind: 'answer' as const, packet, request, parsed };
 }
 
@@ -197,8 +240,9 @@ export async function keep(item: Inbox, result: Response, layer: string) {
   const { packet, parsed, request: r } = result;
   permitted(item, layer);
   if (!r.written) await confirmCurrentWorkspace(data());
+  forgetExpired();
   permitted(item, layer);
-  if (requests.get(packet.replyTo) !== r || r.reply !== item.file || !r.delivered || expired(r.delivered))
+  if (requests().get(packet.replyTo) !== r || r.reply !== item.file || !r.delivered || expired(r.delivered))
     throw Error(ended);
   const lesson = original(r, data().lessons);
   if (!lesson) throw Error(changed);
@@ -227,6 +271,9 @@ export async function keep(item: Inbox, result: Response, layer: string) {
     .lessons.find((l) => l.id === lesson.id)
     ?.history.find((h) => h.id === r.written);
   if (!saved) throw Error('原答复已移除，不能重复保存。');
-  if (paired(state(), item)) clearInbox(item.offer.id);
+  if (paired(state(), item)) {
+    r.ticket.end = 'saved';
+    clearInbox(item.offer.id);
+  }
   return saved;
 }

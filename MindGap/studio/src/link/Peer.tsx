@@ -845,6 +845,19 @@ function Deliveries({ items }: { items: Delivery[] }) {
     </div>
   );
 }
+export function viewReply(item: Delivery) {
+  if (ui().layers.at(-1)?.title === labels.answer) return;
+  const s = useLink.getState();
+  const received = s.inbox.find((i) => i.file === item.file);
+  if (
+    s.stage !== 'ready' ||
+    !received ||
+    received.pairId !== s.pairId ||
+    partnerKind(received.offer) !== 'answer'
+  )
+    return toast('答复已移除或连接已结束。', 'info');
+  showItem(received);
+}
 function showItem(item: Delivery) {
   seenInbox(item.offer.id);
   const partner = partnerKind(item.offer);

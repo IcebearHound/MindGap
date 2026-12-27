@@ -27,6 +27,39 @@
   font-weight: 600;
   color: var(--brand-text);
 }
+.partner-loading {
+  padding: 12px;
+  font-size: 0.92rem;
+}
+.partner-loading.expanded {
+  padding-bottom: calc(12px + min(23dvh, 240px));
+}
+.partner-track {
+  font-size: 0.92rem;
+  color: var(--fore);
+  overflow-wrap: anywhere;
+}
+.partner-track b {
+  gap: 6px;
+  font-weight: 620;
+}
+.partner-track b svg {
+  color: var(--brand-text);
+  flex: none;
+}
+.partner-track .btn {
+  flex: none;
+  min-height: 38px;
+}
+.partner-track small {
+  font-size: 0.88rem;
+}
+.partner-arrival {
+  margin-top: 10px;
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--brand-soft);
+}
 .partner-extracts summary small {
   color: var(--sub);
   font-weight: 450;
