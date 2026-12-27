@@ -27,6 +27,10 @@ test('Only explicit HTTPS or device loopback. No secrets in URLs or extra header
   assert.equal(configure(api).url, 'http://127.0.0.1:11434/v1/chat/completions');
   assert.deepEqual(configure(configure(api)), configure(api));
   assert.equal(
+    configure({ ...api, url: 'http://127.0.0.1:8080' }).url,
+    'http://127.0.0.1:8080/chat/completions',
+  );
+  assert.equal(
     configure({ ...api, url: 'https://api.deepseek.com', token: 'demo' }).url,
     'https://api.deepseek.com/chat/completions',
   );

@@ -259,6 +259,8 @@ internal sealed class StudyWindow : Form
                     response=await updates.Run(op,value,InstallUpdate);break;
                 case "models": response=await LocalTutor.List(lifetime.Token);break;
                 case "model.post":
+                case "codex.status":
+                case "codex.ask":
                 case "chat":
                     using (var generation=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token))
                     {
@@ -268,9 +270,11 @@ internal sealed class StudyWindow : Form
                                 Send(new{id,stage});
                         });
                         try {
-                            response=op=="model.post"
-                                ? await ModelService.Post(value,generation.Token)
-                                : await LocalTutor.Generate(value,generation.Token,progress);
+                            response=op switch {
+                                "model.post" => await ModelService.Post(value,generation.Token),
+                                "codex.status" or "codex.ask" => await CodexTutor.Request(value,op=="codex.status",generation.Token),
+                                _ => await LocalTutor.Generate(value,generation.Token,progress)
+                            };
                         }
                         catch(OperationCanceledException) when(generation.IsCancellationRequested) {return;}
                         finally {chats.Remove(request);}

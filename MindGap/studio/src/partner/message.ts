@@ -50,27 +50,33 @@ function numbered(s: string) {
     })
   );
 }
-const brief = z.strictObject({
-  page: z.int().min(0).max(19999),
-  title: text(60),
-  question: nonempty(1800),
-  level: z.enum(levels),
-  style: z.enum(styles),
-  depth: z.enum(depths),
-  text: nonempty(maxText).refine(numbered),
-  partial: z.boolean(),
-}) satisfies z.ZodType<Brief>;
+const brief = z
+  .strictObject({
+    page: z.int().min(0).max(19999),
+    title: text(60),
+    question: nonempty(1800),
+    level: z.enum(levels),
+    style: z.enum(styles),
+    depth: z.enum(depths),
+    text: nonempty(maxText).refine(numbered),
+    partial: z.boolean(),
+    allowCodex: z.literal(true).optional(),
+  })
+  .refine((b) => !b.allowCodex || !/^\[E\d+\] 约?P\d+我的笔记/m.test(b.text)) satisfies z.ZodType<Brief>;
 const header = { v: z.literal(1), id: z.uuidv4() };
-const message = z.discriminatedUnion('kind', [
-  z.strictObject({ ...header, kind: z.literal('question'), brief }),
-  z.strictObject({
-    ...header,
-    kind: z.literal('answer'),
-    replyTo: z.uuidv4(),
-    answer: nonempty(maxAnswer),
-    model: z.boolean(),
-  }),
-]);
+const message = z
+  .discriminatedUnion('kind', [
+    z.strictObject({ ...header, kind: z.literal('question'), brief }),
+    z.strictObject({
+      ...header,
+      kind: z.literal('answer'),
+      replyTo: z.uuidv4(),
+      answer: nonempty(maxAnswer),
+      model: z.boolean(),
+      codex: z.literal(true).optional(),
+    }),
+  ])
+  .refine((m) => m.kind !== 'answer' || !m.codex || m.model);
 export type Message = z.infer<typeof message>;
 export type Question = Extract<Message, { kind: 'question' }>;
 export type Answer = Extract<Message, { kind: 'answer' }>;

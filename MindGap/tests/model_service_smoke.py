@@ -8,8 +8,11 @@ from client_smoke import App
 
 bridge = """
 window.posts = [];
+window.codexCalls = [];
 window.cancelled = [];
 function receive({id, op, data}, finish) {
+  if(op==='codex.status')return finish({id,ok:true,data:['test-model']});
+  if(op==='codex.ask'){codexCalls.push(data);return finish({id,ok:true,data:'电脑端的讲解。'});}
   if (op==='model.post') {
     const reply = (status, body, session) => finish({id,ok:true,data:{status,body:JSON.stringify(body),session}});
     posts.push({id,...data,reply});
@@ -37,9 +40,10 @@ window.chrome.webview = {addEventListener(_,fn){this.finish=fn;},
 
 def run(a, mobile):
     p = a.page
+    service = 'API / MCP' if mobile else 'Codex / API / MCP'
     a.l('.cover-title').click()
     a.tab('AI 讲解')
-    expect(a.b('API / MCP')).to_have_count(0)
+    expect(a.l('.service-button')).to_have_count(0)
     p.add_init_script(bridge + (android if mobile else windows))
     p.reload()
     a.l('.cover-title').click()
@@ -47,10 +51,10 @@ def run(a, mobile):
     a.shot('android-blank' if mobile else 'windows-blank')
     field = a.l('.chat-input textarea')
     field.fill('只给提示，不要告诉我答案')
-    expect(a.b('API / MCP')).to_have_count(0)
+    expect(a.b(service)).to_have_count(0)
     q = '课程号重复时怎样计数？'
     field.fill(q)
-    a.tap('API / MCP')
+    a.tap(service)
     a.tap('DeepSeek', a.top)
     secret = a.top.locator('input[type=password]')
     secret.fill('test-only-key')
@@ -81,7 +85,7 @@ def run(a, mobile):
     a.shot('android-result' if mobile else 'windows-result')
     a.tap('新提问')
     field.fill('解释对照实验')
-    a.tap('API / MCP')
+    a.tap(service)
     a.tap('更改', a.top)
     a.tap('MCP', a.top)
     a.tap('预览本题', a.top)
@@ -96,9 +100,22 @@ def run(a, mobile):
     p.reload()
     a.l('.cover-title').click()
     a.tab('AI 讲解')
-    a.tap('API / MCP')
+    a.tap(service)
     expect(a.top.locator('input[type=password]')).to_have_value('')
     expect(a.top.locator('input').nth(1)).to_have_value('')
+    if not mobile:
+        a.tap('Codex', a.top)
+        a.tap('一键连接 Codex', a.top)
+        a.top.locator('select').select_option('test-model')
+        a.shot('windows-codex')
+        a.tap('预览本题', a.top)
+        a.top.locator('.toggle').click()
+        assert p.evaluate('codexCalls.length') == 0
+        a.tap('确认发送', a.top)
+        expect(a.l('.answer-head')).to_contain_text('模型生成 · Codex')
+        assert p.evaluate("codexCalls.length===1 && codexCalls[0].model==='test-model'")
+    else:
+        expect(a.b('Codex', a.top)).to_have_count(0)
     assert not a.failures, a.failures
 
 

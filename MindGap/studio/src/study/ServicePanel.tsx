@@ -16,17 +16,21 @@ import { readAnswer } from './marks.ts';
 import { classroomLines, verifyRequirements } from './facts.ts';
 import { settleQuestion } from './continue.ts';
 import { askService, configure, type Service } from './service.ts';
+import { askCodex, CodexChoice, type Codex } from './Codex.tsx';
 import './service.css';
 
 // Keep even the endpoint out of the workspace, sync, archives and lesson history.
-const useConnection = create<{ service?: Service }>(() => ({}));
+type Connection = Service | Codex;
+const useConnection = create<{ service?: Connection }>(() => ({}));
 const clear = () => useConnection.setState({ service: undefined });
 window.addEventListener('pagehide', clear);
 
 const local: Service = { kind: 'API', url: 'http://127.0.0.1:11434/v1', name: '', token: '' };
 function Editor({ done, preview = false }: { done: () => void; preview?: boolean }) {
   const saved = useConnection((s) => s.service);
-  const [draft, edit] = useState(saved ?? local);
+  const [draft, edit] = useState(saved && saved.kind !== 'Codex' ? saved : local);
+  const [kind, choose] = useState<Connection['kind']>(saved?.kind ?? 'API');
+  const [codex, connect] = useState<Codex | undefined>(saved?.kind === 'Codex' ? saved : undefined);
   const [error, problem] = useState('');
   const mcp = draft.kind === 'MCP';
   function update(patch: Partial<Service>) {
@@ -35,7 +39,8 @@ function Editor({ done, preview = false }: { done: () => void; preview?: boolean
   }
   function save() {
     try {
-      useConnection.setState({ service: configure(draft) });
+      if (kind === 'Codex' && !codex) return;
+      useConnection.setState({ service: kind === 'Codex' ? codex : configure(draft) });
       done();
     } catch (e) {
       problem((e as Error).message);
@@ -45,68 +50,82 @@ function Editor({ done, preview = false }: { done: () => void; preview?: boolean
     <div className="stack service-editor">
       <Segments
         label="接入方式"
-        value={draft.kind}
-        options={[{ id: 'API', label: 'LLM API' }, 'MCP']}
-        onChange={(kind) =>
-          update(kind === 'MCP' ? { kind, url: 'http://127.0.0.1:8000/mcp', name: 'explain' } : local)
-        }
+        value={kind}
+        options={[
+          ...(platform === 'windows' ? ['Codex' as const] : []),
+          { id: 'API', label: 'LLM API' },
+          'MCP',
+        ]}
+        onChange={(next: Connection['kind']) => {
+          if (next === kind) return;
+          choose(next);
+          update(next === 'MCP' ? { kind: next, url: 'http://127.0.0.1:8000/mcp', name: 'explain' } : local);
+        }}
       />
-      {!mcp && (
-        <div className="actions">
-          <Btn small onClick={() => update(local)}>
-            本机
-          </Btn>
-          <Btn small onClick={() => update({ url: 'https://api.openai.com/v1', name: '' })}>
-            OpenAI
-          </Btn>
-          <Btn small onClick={() => update({ url: 'https://api.deepseek.com', name: 'deepseek-flash' })}>
-            DeepSeek
-          </Btn>
-        </div>
+      {kind === 'Codex' ? (
+        <CodexChoice choice={codex} change={connect} />
+      ) : (
+        <>
+          {!mcp && (
+            <div className="actions">
+              <Btn small onClick={() => update(local)}>
+                本机
+              </Btn>
+              <Btn small onClick={() => update({ url: 'https://api.openai.com/v1', name: '' })}>
+                OpenAI
+              </Btn>
+              <Btn small onClick={() => update({ url: 'https://api.deepseek.com', name: 'deepseek-flash' })}>
+                DeepSeek
+              </Btn>
+            </div>
+          )}
+          <Field
+            label={mcp ? 'MCP 地址' : 'API 地址'}
+            hint={
+              mcp
+                ? 'Streamable HTTP · 只调用你指定的讲解工具。'
+                : 'OpenAI 兼容接口，自动补全 /chat/completions。'
+            }
+          >
+            <input
+              type="url"
+              spellCheck={false}
+              autoComplete="off"
+              maxLength={512}
+              value={draft.url}
+              onChange={(e) => update({ url: e.target.value })}
+            />
+          </Field>
+          <Field
+            label={mcp ? '工具名' : '模型 ID'}
+            hint={mcp ? '工具须接受 prompt 文本，返回纯文字。' : '填写服务里的完整模型名。'}
+          >
+            <input
+              spellCheck={false}
+              autoComplete="off"
+              maxLength={mcp ? 128 : 160}
+              placeholder={mcp ? 'explain' : '例如 deepseek-r1:7b'}
+              value={draft.name}
+              onChange={(e) => update({ name: e.target.value })}
+            />
+          </Field>
+          <Field label={mcp ? '访问令牌' : 'API Key'}>
+            <input
+              type="password"
+              spellCheck={false}
+              autoComplete="off"
+              placeholder="无需鉴权可留空"
+              maxLength={4096}
+              value={draft.token}
+              onChange={(e) => update({ token: e.target.value })}
+            />
+          </Field>
+          <p className="sub small-text">
+            127.0.0.1 指这台{platform === 'android' ? '手机' : '电脑'}，其他设备请填 HTTPS
+            地址。配置只在当前窗口有效，修改地址会清空密钥。
+          </p>
+        </>
       )}
-      <Field
-        label={mcp ? 'MCP 地址' : 'API 地址'}
-        hint={
-          mcp ? 'Streamable HTTP · 只调用你指定的讲解工具。' : 'OpenAI 兼容接口，自动补全 /chat/completions。'
-        }
-      >
-        <input
-          type="url"
-          spellCheck={false}
-          autoComplete="off"
-          maxLength={512}
-          value={draft.url}
-          onChange={(e) => update({ url: e.target.value })}
-        />
-      </Field>
-      <Field
-        label={mcp ? '工具名' : '模型 ID'}
-        hint={mcp ? '工具须接受 prompt 文本，返回纯文字。' : '填写服务里的完整模型名。'}
-      >
-        <input
-          spellCheck={false}
-          autoComplete="off"
-          maxLength={mcp ? 128 : 160}
-          placeholder={mcp ? 'explain' : '例如 deepseek-r1:7b'}
-          value={draft.name}
-          onChange={(e) => update({ name: e.target.value })}
-        />
-      </Field>
-      <Field label={mcp ? '访问令牌' : 'API Key'}>
-        <input
-          type="password"
-          spellCheck={false}
-          autoComplete="off"
-          placeholder="无需鉴权可留空"
-          maxLength={4096}
-          value={draft.token}
-          onChange={(e) => update({ token: e.target.value })}
-        />
-      </Field>
-      <p className="sub small-text">
-        127.0.0.1 指这台{platform === 'android' ? '手机' : '电脑'}，其他设备请填 HTTPS
-        地址。配置只在当前窗口有效，修改地址会清空密钥。
-      </p>
       <ErrorLine message={error} />
       <div className="partner-foot">
         {saved && (
@@ -122,7 +141,7 @@ function Editor({ done, preview = false }: { done: () => void; preview?: boolean
             清除连接
           </Btn>
         )}
-        <Btn tone="accent" icon={Cable} onClick={save}>
+        <Btn tone="accent" disabled={kind === 'Codex' && !codex} icon={Cable} onClick={save}>
           {preview ? '预览本题' : '本次使用'}
         </Btn>
       </div>
@@ -135,10 +154,10 @@ export function ServiceSettings() {
   return platform === 'web' ? null : (
     <Row
       icon={Cable}
-      title="LLM API / MCP"
+      title={platform === 'windows' ? 'Codex / LLM API / MCP' : 'LLM API / MCP'}
       sub={
         service
-          ? service.kind + ' · ' + service.name + ' · 每题确认后发送'
+          ? service.kind + ' · ' + (service.name || 'CLI 默认') + ' · 每题确认后发送'
           : '可选。在「AI 讲解」逐题选择服务，默认仍在本机讲解。'
       }
       onClick={() => sheet('连接模型服务', <Editor done={() => close()} />, 's')}
@@ -160,7 +179,7 @@ export function ServiceButton({ prepare }: { prepare: () => Ask }) {
       }}
     >
       <Cable size={16} />
-      API / MCP
+      {platform === 'windows' ? 'Codex / API / MCP' : 'API / MCP'}
     </button>
   );
 }
@@ -174,7 +193,7 @@ function Review({ input }: { input: Ask }) {
   return <Preview input={input} service={service} change={() => edit(true)} />;
 }
 
-function Preview({ input, service, change }: { input: Ask; service: Service; change: () => void }) {
+function Preview({ input, service, change }: { input: Ask; service: Connection; change: () => void }) {
   const { lesson, page, question, profile } = input;
   const layer = useLayer();
   const [attach, setAttach] = useState(true);
@@ -215,12 +234,15 @@ function Preview({ input, service, change }: { input: Ask; service: Service; cha
             system: '你是大学助教，请用中文回答。不确定之处请明确说明，不要捏造课堂依据。',
             question,
           };
-      const raw = await askService(
-        service,
-        prompt,
-        (req, signal) => call('model.post', req, 185000, signal),
-        ctl.signal,
-      );
+      const raw =
+        service.kind === 'Codex'
+          ? await askCodex(service, prompt, ctl.signal)
+          : await askService(
+              service,
+              prompt,
+              (req, signal) => call('model.post', req, 185000, signal),
+              ctl.signal,
+            );
       ctl.signal.throwIfAborted();
       if (
         data().lessons.find((l) => l.id === lesson.id) !== lesson ||
@@ -269,9 +291,11 @@ function Preview({ input, service, change }: { input: Ask; service: Service; cha
       <div className="between">
         <div className="service-receiver">
           <b>
-            {service.kind} · {service.name}
+            {service.kind} · {service.name || 'CLI 默认'}
           </b>
-          <small dir="ltr">{service.url}</small>
+          <small dir="ltr">
+            {service.kind === 'Codex' ? '本机 CLI → Codex 服务 · 使用当前账号额度' : service.url}
+          </small>
         </div>
         <Btn small disabled={busy} onClick={change}>
           更改

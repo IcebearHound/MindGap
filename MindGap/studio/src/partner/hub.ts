@@ -27,7 +27,7 @@ type Request = Preview & {
   reply?: File;
   written?: string;
 };
-type Review = { file?: string; model: boolean; sent?: string };
+type Review = { file?: string; model: boolean; codex?: true; sent?: string };
 type State = ReturnType<typeof useLink.getState>;
 const state = useLink.getState;
 // A request nonce travels inside the accepted file. The file id travels in
@@ -196,6 +196,7 @@ export async function inspect(item: Inbox) {
     !request ||
     request.ticket.pair !== item.pairId ||
     request.id !== packet.id ||
+    (packet.codex && (!packet.model || !request.brief.allowCodex)) ||
     !request.delivered ||
     expired(request.delivered)
   )
@@ -221,13 +222,20 @@ export function compose(item: Inbox, question: Question, review: Review, answer:
     replyTo: item.offer.id,
     answer: answer.trim(),
     model: review.model,
+    ...(review.codex && { codex: review.codex }),
   };
 }
 
 export async function reply(item: Inbox, message: Answer, layer: string) {
   permitted(item, layer);
   const review = reviews.get(message.id);
-  if (!review || review.file !== item.offer.id || review.model !== message.model || review.sent)
+  if (
+    !review ||
+    review.file !== item.offer.id ||
+    review.model !== message.model ||
+    review.codex !== message.codex ||
+    review.sent
+  )
     throw Error('本题已答复或状态已改变，请重新查看。');
   const file = makeFile(message);
   const id = await link().offer(file, 'file');
@@ -257,7 +265,11 @@ export async function keep(item: Inbox, result: Response, layer: string) {
       time: r.time,
       day: today(),
       createdAt: new Date().toISOString(),
-      mode: packet.model ? '模型生成 · 研读 · 对端' : '同伴答复 · 对端',
+      mode: packet.codex
+        ? '模型生成 · 研读 · 对端 Codex'
+        : packet.model
+          ? '模型生成 · 研读 · 对端'
+          : '同伴答复 · 对端',
       answer: parsed.answer,
       refs: parsed.refs,
     };

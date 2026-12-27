@@ -24,6 +24,7 @@ export function Preview({
   const layer = useLayer();
   const { lesson, page, question, profile } = input;
   const [notes, include] = useState(false);
+  const [codex, allow] = useState(false);
   const [sending, send] = useState(false);
   const [preview, set] = useState<Awaited<ReturnType<typeof prepareBrief>>>();
   const [error, problem] = useState('');
@@ -63,7 +64,11 @@ export function Preview({
         if (!preview || held) return false;
         send(true);
         try {
-          sent(await sendQuestion(pair, lesson, preview, layer));
+          const selected =
+            codex && !notes
+              ? { ...preview, brief: { ...preview.brief, allowCodex: true as const } }
+              : preview;
+          sent(await sendQuestion(pair, lesson, selected, layer));
         } finally {
           send(false);
         }
@@ -90,8 +95,18 @@ export function Preview({
           onChange={(yes) => {
             set(undefined);
             problem('');
+            allow(false);
             include(yes);
           }}
+        />
+      )}
+      {!notes && (
+        <Toggle
+          title="允许对方用 Codex 起草"
+          checked={codex}
+          disabled={sending}
+          sub="仅本题。对方确认后会将问题和选段发给 Codex 服务。两端都需支持此功能。"
+          onChange={allow}
         />
       )}
       {brief ? (

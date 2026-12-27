@@ -66,7 +66,7 @@ export function call<T = unknown>(
     waiting.delete(id);
     clearTimeout(pending.timer);
     pending.reject(reason);
-    if ((desktop && op === 'chat') || op === 'model.post') {
+    if ((desktop && ['chat', 'codex.ask', 'codex.status'].includes(op)) || op === 'model.post') {
       try {
         const message = {
           id: uid(),

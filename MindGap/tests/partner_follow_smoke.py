@@ -64,17 +64,18 @@ def run(a, b):
     expect(a.dlg.locator(".partner-topic")).to_contain_text(QUESTION)
     expect(a.dlg).to_contain_text("正在找原文")
     shot(a, "preview-loading")
-    before = [el.bounding_box()["y"] for el in [a.dlg.locator(".toggle"), send_button]]
+    before = [el.bounding_box()["y"] for el in [*a.dlg.locator(".toggle").all(), send_button]]
     a.p.evaluate("test.release()")
     expect(send_button).to_be_enabled(timeout=90000)
     shot(a, "preview-ready")
-    after = [el.bounding_box()["y"] for el in [a.dlg.locator(".toggle"), send_button]]
+    after = [el.bounding_box()["y"] for el in [*a.dlg.locator(".toggle").all(), send_button]]
+    assert len(before) == len(after) == 3
     assert all(abs(x-y)<=1 for x,y in zip(before,after)), (before,after)
     assert b.p.evaluate("!test.state().from")
     a.click("关闭")
     expect(editor).to_have_value(QUESTION)
     a.click("请对方看题")
-    a.dlg.get_by_role("switch").check()
+    a.dlg.get_by_role("switch").first.check()
     expect(a.dlg).to_contain_text(NOTE)
     expect(send_button).to_be_enabled()
     send_button.evaluate("b=>{b.form.requestSubmit();b.form.requestSubmit()}")
@@ -87,7 +88,7 @@ def run(a, b):
     b.click("拒绝接收")
     expect(track).to_contain_text("对方拒收")
     a.click("请对方看题")
-    expect(a.dlg.get_by_role("switch")).not_to_be_checked()
+    expect(a.dlg.get_by_role("switch").first).not_to_be_checked()
     expect(send_button).to_be_enabled()
     expect(a.dlg).not_to_contain_text(NOTE)
     a.click("发送问题和选段")

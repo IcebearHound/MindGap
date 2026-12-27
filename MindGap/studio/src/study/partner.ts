@@ -13,6 +13,7 @@ import { readLocal } from './desk.ts';
 export type Brief = Pick<Reading, 'page' | 'question' | 'title' | 'level' | 'style' | 'depth'> & {
   text: string;
   partial: boolean;
+  allowCodex?: true;
 };
 
 export async function prepareBrief(

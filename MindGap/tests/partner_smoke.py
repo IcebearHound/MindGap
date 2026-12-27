@@ -12,12 +12,15 @@ ANSWER = "平均速率看路程。"
 NOTE = "往返的位移可以为零。"
 WIN = """
 window.pendingChats = [];
+window.codexCalls = [];
 window.cancelledChats = [];
 window.chrome.webview = {
   addEventListener(_,fn) { this.reply = fn; },
   postMessage({id,op,data}) {
     const reply = data => this.reply({data:{id,ok:true,data}});
-    if (op === 'chat') pendingChats.push({id, data, reply});
+    if (op === 'codex.status') reply(['demo-model']);
+    else if (op === 'codex.ask') { codexCalls.push(data);reply('模型答复 [E2]'); }
+    else if (op === 'chat') pendingChats.push({id, data, reply});
     else {
       if (op === 'chat.cancel') cancelledChats.push(data.request);
       queueMicrotask(() => reply(op==='models' ? ['fixture:tiny'] : {}));
@@ -143,7 +146,8 @@ def run(a, b):
     assert b.p.evaluate("!test.state().from")
     a.dlg.locator("summary").click()
     expect(a.dlg).not_to_contain_text(NOTE)
-    a.dlg.get_by_role("switch").check()
+    a.dlg.get_by_role("switch").first.check()
+    expect(a.dlg).not_to_contain_text("允许对方用 Codex 起草")
     expect(a.dlg).to_contain_text(NOTE)
     a.shot("send-notes")
     a.click("发送问题和选段")
@@ -153,12 +157,14 @@ def run(a, b):
     b.click("拒绝接收")
     a.p.wait_for_function("test.state().to.state==='declined'")
     a.ask()
-    expect(a.dlg.get_by_role("switch")).not_to_be_checked()
+    expect(a.dlg.get_by_role("switch").first).not_to_be_checked()
+    expect(a.dlg.get_by_role("switch").last).not_to_be_checked()
     a.shot("preview")
     a.click("发送问题和选段")
     b.receive("看题邀请")
     invitation = b.received_bytes()
     b.shot("manual")
+    expect(b.button("一键连接 Codex")).to_have_count(0)
     expect(b.button("用本机模型起草")).to_have_count(0)
     packet = b.p.evaluate("async()=>JSON.parse(await test.state().inbox[0].file.text())")
     assert set(packet) == {"v", "id", "kind", "brief"}
@@ -313,6 +319,30 @@ def run(a, b):
     assert len(a.p.evaluate("test.turns()")) == 2
     a.remove()
     a.click("关闭")
+    a.ask()
+    a.dlg.locator(".toggle").filter(has_text="允许对方用 Codex 起草").click()
+    a.click("发送问题和选段")
+    b.receive("看题邀请")
+    b.click("一键连接 Codex")
+    b.dlg.locator("select").select_option("demo-model")
+    assert b.p.evaluate('codexCalls.length') == 0
+    b.shot("codex-review")
+    b.click("确认发给 Codex 起草")
+    expect(b.dlg.locator("textarea")).to_have_value("模型答复 [E2]")
+    calls = b.p.evaluate("codexCalls")
+    assert len(calls) == 1 and calls[0]["model"] == "demo-model"
+    assert QUESTION in calls[0]["question"] and NOTE not in str(calls) and "私人姓名" not in str(calls)
+    b.click("预览答复")
+    expect(b.dlg).to_contain_text("会标注 Codex 参与")
+    b.click("确认回传")
+    a.open()
+    a.receive("看题答复")
+    expect(a.dlg).to_contain_text("对方使用了 Codex")
+    a.click("保存到问答")
+    expect(a.dlg.locator(".answer-head")).to_contain_text("对端 Codex")
+    a.click("关闭")
+    a.click("关闭")
+    print("PASS: explicit Codex consent, no notes, reviewed model draft and receipt", flush=True)
     a.ask()
     a.click("发送问题和选段")
     b.receive("看题邀请")

@@ -7,6 +7,7 @@ import { useData } from '../core/vault.ts';
 import { inFlight, useLink, type Inbox } from '../link/session.ts';
 import { readAnswer } from '../study/marks.ts';
 import { draftBrief } from '../study/partner.ts';
+import { CodexChoice, partnerCodex, type Codex } from '../study/Codex.tsx';
 import { Pace } from '../study/Pace.tsx';
 import {
   Badge,
@@ -49,7 +50,9 @@ function Confirm({ item, message, editor }: { item: Inbox; message: Answer; edit
     >
       <div className="row">
         <Badge tone="jade">仅回传下方文字</Badge>
-        <small className="sub">{message.model ? '会标注模型参与' : '同伴答复'}</small>
+        <small className="sub">
+          {message.codex ? '会标注 Codex 参与' : message.model ? '会标注模型参与' : '同伴答复'}
+        </small>
       </div>
       <p className="partner-text" tabIndex={0}>
         {message.answer}
@@ -67,6 +70,8 @@ export function Reply({ item, invitation }: { item: Inbox; invitation: Invitatio
   const w = useData();
   const busy = usePlayer((s) => s.recording !== 'off') || !!w.pending;
   const local = platform === 'windows' && !!w.prefs.model && w.prefs.model !== '@qwen';
+  const permittedCodex = platform === 'windows' && !!brief.allowCodex;
+  const [codex, connect] = useState<Codex>();
   const [text, edit] = useState('');
   const [error, problem] = useState('');
   const [drafting, setDrafting] = useState(false);
@@ -93,13 +98,13 @@ export function Reply({ item, invitation }: { item: Inbox; invitation: Invitatio
     setDrafting(false);
   }
   useEffect(() => {
-    if (busy || !local) stop();
+    if (busy || (!local && !permittedCodex)) stop();
     return () => active.current?.abort();
-  }, [busy, local]);
+  }, [busy, local, permittedCodex]);
 
-  async function draft() {
+  async function draft(choice?: Codex) {
     permitted(item, layer);
-    if (!local || active.current || review.sent || text) return;
+    if (!(choice ? permittedCodex : local) || active.current || review.sent || text) return;
     const ctl = new AbortController();
     active.current = ctl;
     setDrafting(true);
@@ -107,8 +112,11 @@ export function Reply({ item, invitation }: { item: Inbox; invitation: Invitatio
     // Origin belongs to the accepted question, not to the editable text.
     // Clearing, discarding or reopening a draft must never strip it.
     review.model = true;
+    if (choice) review.codex = true;
     try {
-      const result = await draftBrief(brief, ctl.signal, quick);
+      const result = choice
+        ? await partnerCodex(choice, brief, ctl.signal)
+        : await draftBrief(brief, ctl.signal, quick);
       ctl.signal.throwIfAborted();
       if (!result.trim() || result.length > maxAnswer) throw Error('模型草稿为空或过长，请改用手写答复。');
       edit(result.trim());
@@ -167,15 +175,30 @@ export function Reply({ item, invitation }: { item: Inbox; invitation: Invitatio
           maxLength={maxAnswer}
         />
       </Field>
-      {review.model && <small className="sub">本题已请求本机模型。手动修改后也会标注模型参与。</small>}
+      {review.model && (
+        <small className="sub">
+          本题已请求{review.codex ? ' Codex ' : '本机模型'}。手动修改后也会标注模型参与。
+        </small>
+      )}
       {busy && <ErrorLine message={recording} />}
       <ErrorLine message={error} />
+      {permittedCodex && !busy && !drafting && !text && (
+        <div className="box stack">
+          <b>对方允许本题使用 Codex</b>
+          <CodexChoice choice={codex} change={connect} />
+          {codex && (
+            <Btn tone="soft" icon={Sparkles} onClick={() => work(() => draft(codex))}>
+              确认发给 Codex 起草
+            </Btn>
+          )}
+        </div>
+      )}
       {local && !busy && !drafting && !text && <Pace quick={quick} change={setQuick} />}
       {drafting ? (
         <div className="partner-foot">
           <span className="ai-wait" role="status">
             <Sparkles size={16} />
-            本机模型正在起草…
+            模型正在起草…
           </span>
           <Btn icon={Square} onClick={stop}>
             停止

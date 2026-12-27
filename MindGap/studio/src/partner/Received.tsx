@@ -42,7 +42,9 @@ function Save({ item, result }: { item: Inbox; result: Response }) {
     >
       <Topic brief={request.brief} />
       <div className="row">
-        <Badge tone={packet.model ? 'iris' : 'jade'}>{packet.model ? '对方使用了模型' : '同伴答复'}</Badge>
+        <Badge tone={packet.model ? 'iris' : 'jade'}>
+          {packet.codex ? '对方使用了 Codex' : packet.model ? '对方使用了模型' : '同伴答复'}
+        </Badge>
         <small className="sub">
           {parsed.refs.length ? '已匹配 ' + parsed.refs.length + ' 条原文' : '未标出可回查的原文'}
         </small>
