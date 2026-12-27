@@ -10,7 +10,7 @@ export const wasHint = (t: Turn) => t.mode.startsWith('条件提示') || t.mode.
 // Read back the actual turn, not the current defaults: the learner may have
 // asked for an analogy just once, or set the hint switch without typing it.
 export function reteachPlan(l: Lesson, t: Turn, prefs: Prefs, choice?: Reteach) {
-  const { profile, hint } = turnVoice(prefs, l, t.page, t.question, wasHint(t));
+  const { profile, hint } = turnVoice(prefs, l, t.page, t.question, wasHint(t), undefined, t);
   const previous = t.mode.split(' · ').at(-2) ?? prefs.style;
   const available = styles.filter((s) => s !== '启发' && !(s === '类比' && /不要类比/.test(t.question)));
   const suggested = previous === '类比' ? '推导' : available.find((s) => s !== previous)!;

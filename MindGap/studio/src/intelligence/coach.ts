@@ -166,7 +166,7 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
   const { l, page, time, question, prefs, parentId, note, onText, onStage, signal } = params;
   const { profile, hint } = prior
     ? { profile: prefs, hint: prefs.style === '启发' }
-    : turnVoice(prefs, l, page, question, params.hint, params.once);
+    : turnVoice(prefs, l, page, question, params.hint, params.once, { note, parentId });
   const slide = l.slides[page];
   const supplement = params.purpose === 'supplement';
   const path = parents(l, parentId);

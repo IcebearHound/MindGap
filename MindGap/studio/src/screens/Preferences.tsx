@@ -30,6 +30,7 @@ import { label, platform, call, saveAs } from '../core/native.ts';
 import { sizeOf } from '../core/time.ts';
 import { go, work, sheet, pick, toast } from '../core/navigation.ts';
 import { engineName } from '../intelligence/coach.ts';
+import { recentPoints } from '../intelligence/boundary.ts';
 import { ProfileFields } from '../ui/Chat.tsx';
 import {
   Btn,
@@ -309,12 +310,65 @@ function about() {
     </div>,
   );
 }
+function LearningRecord() {
+  const { lessons, prefs } = useData();
+  const recent = recentPoints(lessons);
+  return (
+    <div className="learning-record">
+      <h3>{recent.length ? '最近的调整' : '知隙如何调整讲解'}</h3>
+      {recent.length ? (
+        recent.map((p, i) => (
+          <div className="learning-point" key={i}>
+            <div className="between">
+              <small className="sub cut">
+                {p.lesson} · P{p.page + 1}
+              </small>
+              <Badge tone={p.depth === '详细' ? 'iris' : 'jade'}>
+                {prefs.style === '启发' ? '启发' : p.style} · {p.depth}
+              </Badge>
+            </div>
+            <b className="clamp">{p.title}</b>
+            <small className="sub">{p.why}</small>
+          </div>
+        ))
+      ) : (
+        <>
+          <div className="learning-rule">
+            <BookOpen size={19} />
+            <span className="item-text">
+              <b>卡住时，先补基础</b>
+              <small>答错、看过提示或留下疑问时，举例拆开讲。</small>
+            </span>
+          </div>
+          <div className="learning-rule">
+            <Check size={19} />
+            <span className="item-text">
+              <b>会做了，就少讲</b>
+              <small>独立答对后讲关键步骤，连续答对后只讲重点。</small>
+            </span>
+          </div>
+          <div className="learning-rule">
+            <Sparkles size={19} />
+            <span className="item-text">
+              <b>记住有用的讲法</b>
+              <small>点「有帮助」会沿用这种讲法，点「没看懂」会换一种。</small>
+            </span>
+          </div>
+        </>
+      )}
+      <p className="sub small-text">只想改一道题？发送前点输入框下方的讲法，选「只改本次」。</p>
+    </div>
+  );
+}
 export default function Preferences() {
   const w = useData(),
     p = w.prefs;
   return (
     <div className="page preferences">
-      <PageHeader title="学习画像" sub="下次提问时，知隙会按你的偏好调整讲解。" />
+      <PageHeader
+        title="学习画像"
+        sub={p.adaptive ? '知隙会根据你的知识边界，决定从哪一步开始讲。' : '正在使用固定讲法。'}
+      />
       <div className="preferences-grid">
         <div className="stack">
           <section className="surface pad profile-info">
@@ -328,10 +382,9 @@ export default function Preferences() {
             </button>
           </section>
           <section className="surface pad">
-            <Section title="讲解偏好" icon={SlidersHorizontal}>
-              <small className="sub">自动保存</small>
-            </Section>
+            <Section title="讲解偏好" icon={SlidersHorizontal} />
             <ProfileFields value={p} onChange={apply} />
+            {p.adaptive && <LearningRecord />}
           </section>
         </div>
         <div className="stack">

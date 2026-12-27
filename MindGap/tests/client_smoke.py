@@ -142,13 +142,16 @@ def class_case(a, folder):
 
 def coach_case(a, folder):
     a.tap("学习画像")
-    a.tap("推导")
-    a.tap("详细")
+    expect(a.b("自动学习")).to_have_attribute("aria-pressed", "true")
     a.shot("test-profile")
     a.tap("今日学习")
     a.l(".cover-title").click()
     a.tab("AI 讲解")
     a.l(".chat-input textarea").fill("重修一门课，怎么区分记录数和课程数？")
+    a.l(".profile-link").first.click()
+    a.tap("推导", a.top)
+    a.tap("详细", a.top)
+    a.tap("应用到本次", a.top)
     a.tap("发送问题")
     expect(a.l(".answer-head")).to_contain_text("推导 · 详细", timeout=95000)
     expect(a.l(".thread")).to_contain_text("COUNT")

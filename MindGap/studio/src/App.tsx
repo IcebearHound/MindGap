@@ -116,7 +116,7 @@ function brand(date?: string) {
   );
 }
 function sideMenu() {
-  const { name, level, style, depth } = data().prefs;
+  const { name, level, style, depth, adaptive } = data().prefs;
   const shortcuts = [
     { title: '学习日报', hint: '回顾今天', icon: Sunrise, tone: 'peach', action: () => go('digest') },
     { title: '对话地图', hint: '沿着问题探索', icon: Waypoints, tone: 'iris', action: () => go('map') },
@@ -136,9 +136,7 @@ function sideMenu() {
         <Avatar name={name} />
         <span>
           <b className="cut">{name || '学习画像'}</b>
-          <small>
-            {level} · {style}讲解 · {depth}
-          </small>
+          <small>{adaptive ? '讲解偏好 · 自动学习' : level + ' · ' + style + '讲解 · ' + depth}</small>
         </span>
         {name && <em>学习画像</em>}
         <ChevronRight size={18} />
@@ -237,7 +235,7 @@ function guide() {
         <Row
           icon={Sparkles}
           title="让讲解更适合自己"
-          sub="调整基础、风格和详细程度，也可以导入本机生成模型"
+          sub="查看知隙如何根据作答和反馈调整讲解，也可以导入本机模型"
           onClick={() => go('prefs')}
         />
         <Row

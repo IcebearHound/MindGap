@@ -380,7 +380,8 @@ export function Composer({
     if (q.trim() || hint || once) drafts.set(slide, { text: q, hint, once });
     else drafts.delete(slide);
   }, [inline, slide, q, hint, once]);
-  const { profile, why, hint: guiding } = turnVoice(prefs, l, page, options.supplement ? '' : q, hint, once);
+  const question = options.supplement ? '帮我补充这页遗漏的要点。' : q.trim() || '请讲解这页：' + slide.title;
+  const { profile, why, hint: guiding } = turnVoice(prefs, l, page, question, hint, once, options);
   const preset = !options.supplement && !q && examplePrompt(l.sample, slide.title, slide.text);
   const task = !options.supplement && !options.checkNote && parseExample(q);
   function fill(text: string) {
@@ -388,7 +389,6 @@ export function Composer({
     input.current?.focus();
   }
   const previous = options.parentId ? l.history.find((h) => h.id === options.parentId) : null;
-  const question = options.supplement ? '帮我补充这页遗漏的要点。' : q.trim() || '请讲解这页：' + slide.title;
   const plan = previous && retry ? reteachPlan(l, previous, w.prefs, retry) : undefined;
   const onlyHint = !options.supplement && (plan?.hint ?? guiding);
   const engine = task
@@ -808,6 +808,7 @@ export function Composer({
         </span>
         <div className="item-text">
           <b>
+            {prefs.adaptive && !once && '自动 · '}
             {profile.level} · {profile.style} · {profile.depth}
           </b>
           <small>{why}</small>
@@ -1169,52 +1170,66 @@ export function ProfileFields({
   lockHint?: boolean;
 }) {
   const p = value;
+  const auto = !single && p.adaptive;
   return (
     <div className="stack profile-fields">
-      <div className="field">
-        <span>当前基础</span>
-        <Segments
-          label="当前基础"
-          value={p.level}
-          options={levels}
-          onChange={(level) => onChange({ ...p, level })}
-        />
-      </div>
-      <div className="field">
-        <span>讲解风格</span>
-        {lockHint ? (
-          <Callout icon={Lightbulb}>你要求只给提示。这次用启发式提问，不展示答案。</Callout>
-        ) : (
-          <Segments
-            label="讲解风格"
-            value={p.style}
-            options={styles}
-            onChange={(style) => onChange({ ...p, style })}
-          />
-        )}
-      </div>
-      <div className="field">
-        <span>详细程度</span>
-        <Segments
-          label="详细程度"
-          value={p.depth}
-          options={depths}
-          onChange={(depth) => onChange({ ...p, depth })}
-        />
-      </div>
       {!single && (
-        <Toggle
-          title="按本页表现调整"
-          sub="卡住时拆开讲，连续两次独立答对后先讲重点。不修改默认偏好。"
-          checked={p.adaptive}
-          onChange={(adaptive) => onChange({ ...p, adaptive })}
+        <Segments
+          label="偏好来源"
+          options={['自动学习', '固定讲法']}
+          value={auto ? '自动学习' : '固定讲法'}
+          onChange={(mode) => onChange({ ...p, adaptive: mode === '自动学习' })}
         />
       )}
-      {preview && (
-        <div className="preview box">
-          <small>风格预览 · 为什么重修仍是一门课？</small>
-          <p className="pre">{tutor.explain({ profile: p, question: '重修为什么要去重？' })}</p>
-        </div>
+      {auto ? (
+        <>
+          <p className="sub">根据每个知识点的练习、疑问和讲解反馈，自动调整讲法和详略。</p>
+          <Toggle
+            title="默认只给提示"
+            checked={p.style === '启发'}
+            onChange={(on) => onChange({ ...p, style: on ? '启发' : '类比' })}
+          />
+        </>
+      ) : (
+        <>
+          <div className="field">
+            <span>当前基础</span>
+            <Segments
+              label="当前基础"
+              value={p.level}
+              options={levels}
+              onChange={(level) => onChange({ ...p, level })}
+            />
+          </div>
+          <div className="field">
+            <span>讲解风格</span>
+            {lockHint ? (
+              <Callout icon={Lightbulb}>你要求只给提示。这次用启发式提问，不展示答案。</Callout>
+            ) : (
+              <Segments
+                label="讲解风格"
+                value={p.style}
+                options={styles}
+                onChange={(style) => onChange({ ...p, style })}
+              />
+            )}
+          </div>
+          <div className="field">
+            <span>详细程度</span>
+            <Segments
+              label="详细程度"
+              value={p.depth}
+              options={depths}
+              onChange={(depth) => onChange({ ...p, depth })}
+            />
+          </div>
+          {preview && (
+            <div className="preview box">
+              <small>风格预览 · 为什么重修仍是一门课？</small>
+              <p className="pre">{tutor.explain({ profile: p, question: '重修为什么要去重？' })}</p>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -1248,7 +1263,7 @@ function QuickProfile({ context }: { context?: Context }) {
               requestClose();
             }}
           >
-            恢复自动
+            {draft.adaptive ? '恢复自动' : '恢复固定讲法'}
           </Btn>
         )
       }
@@ -1276,7 +1291,7 @@ function QuickProfile({ context }: { context?: Context }) {
           <p className="sub">
             {single
               ? context.once
-                ? '收到回答后，下一题恢复自动调整。'
+                ? '收到回答后，下一题恢复默认讲法。'
                 : '当前建议：' + context.why + '。你可以为这一题单独选讲法。'
               : '保存后用于这道题和以后的提问。题目里的明确要求仍然优先。'}
           </p>

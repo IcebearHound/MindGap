@@ -101,8 +101,58 @@ def default(a, folder):
     expect(a.l(".tree-node")).to_have_count(2)
 
 
+def automatic(a, folder):
+    path = folder / "运动.md"
+    path.write_text("# 运动\n平均速度是位移与时间的比值。平均速率是路程与时间的比值。", encoding="utf-8")
+    a.enter(path)
+    a.tab("AI 讲解")
+    link = a.l(".profile-link").first
+    prompt = a.l(".chat-input textarea")
+    prompt.fill("平均速度是什么？")
+    link.click()
+    a.tap("推导", a.top)
+    a.tap("应用到本次", a.top)
+    a.tap("发送问题")
+    expect(a.l(".answer-head")).to_contain_text("推导 · 标准", timeout=95000)
+    a.tap("有帮助")
+    a.tap("新提问")
+    prompt.fill("平均速率是什么？")
+    expect(link).to_contain_text("类比 · 标准")
+    a.tap("发送问题")
+    expect(a.l(".answer-head")).to_contain_text("类比 · 标准", timeout=95000)
+    expect(a.l(".thread .rich")).to_contain_text("上下两格")
+    a.tap("没看懂")
+    a.tap("新提问")
+    prompt.fill("什么是平均速率？")
+    expect(link).to_contain_text("案例 · 详细")
+    a.shot("auto-explain")
+    a.tap("发送问题")
+    expect(a.l(".answer-head")).to_contain_text("案例 · 详细", timeout=95000)
+    expect(a.l(".thread .rich")).to_contain_text("前一项是分子")
+    expect(a.l(".thread .rich")).to_contain_text("自测")
+    a.tap("新提问")
+    prompt.fill("什么是平均速度？")
+    expect(link).to_contain_text("推导 · 标准")
+    expect(link).to_contain_text("有帮助")
+    prompt.fill("")
+    a.page.reload(timeout=65000)
+    a.tap("学习画像")
+    points = a.l(".learning-point")
+    expect(points).to_have_count(2)
+    expect(points.first).to_contain_text("平均速率")
+    expect(points.first).to_contain_text("案例 · 详细")
+    expect(points.last).to_contain_text("推导 · 标准")
+    a.shot("auto-points")
+    a.tap("深色")
+    a.tap("大字")
+    a.page.set_viewport_size({"width": 360, "height": 800})
+    a.l(".learning-record").scroll_into_view_if_needed()
+    a.shot("auto-points-mobile")
+
+
 def personalized(a, folder):
     a.tap("学习画像")
+    a.tap("固定讲法")
     a.tap("推导")
     a.tap("详细")
     a.tap("今日学习")
@@ -268,11 +318,12 @@ def temporary(a, folder):
     a.tap("新提问")
     link.click()
     a.tap("默认画像", a.top)
+    a.tap("固定讲法", a.top)
     a.tap("推导", a.top)
     a.tap("详细", a.top)
     a.tap("保存默认画像", a.top)
     expect(link).to_contain_text("入门 · 推导 · 详细")
-    assert snapshot(a, prompt)["prefs"] == {**before["prefs"], "style": "推导", "depth": "详细"}
+    assert snapshot(a, prompt)["prefs"] == {**before["prefs"], "adaptive": False, "style": "推导", "depth": "详细"}
 
 
 def main():
@@ -285,7 +336,8 @@ def main():
         args.output.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(prefix="mindgap-reteach-") as folder, sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True, channel="chrome")
-        cases = [(temporary, (340, 760)), (default, (1400, 940)), (personalized, (1280, 850)), (phone, (360, 800))]
+        cases = [(automatic, (1280, 910)), (temporary, (340, 760)), (default, (1400, 940)),
+                 (personalized, (1280, 850)), (phone, (360, 800))]
         if args.stub_model:
             cases.append((engine, (1200, 840)))
         for case, size in cases:

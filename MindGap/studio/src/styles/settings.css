@@ -18,8 +18,42 @@
   margin-bottom: 9px;
 }
 .preferences .profile-fields {
-  margin-top: 20px;
-  gap: 20px;
+  margin-top: 14px;
+  gap: 16px;
+}
+.learning-record {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.learning-record h3 {
+  font-size: 1rem;
+  margin-bottom: 4px;
+}
+.learning-rule {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+}
+.learning-rule > svg {
+  margin-top: 2px;
+  color: var(--brand-text);
+}
+.learning-point {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.learning-point + .learning-point {
+  border-top: 1px solid var(--line);
+}
+.learning-record > p {
+  margin-top: 6px;
+  background: var(--surface);
+  padding: 12px;
+  border-radius: var(--small-r);
 }
 .profile-info > button {
   width: 100%;

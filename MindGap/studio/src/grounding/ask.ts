@@ -1,6 +1,6 @@
 import type { Lesson, Prefs, Source } from '../core/model.ts';
 import { queryOf } from '../intelligence/search/rank.ts';
-import { asksForHint, subject, voice } from '../intelligence/voice.ts';
+import { asksForHint, subject, voice } from '../intelligence/instructions.ts';
 
 export type GuideInput = {
   lesson: Lesson;
@@ -59,7 +59,7 @@ const lead =
   /^(?:你好|请问|麻烦你?|请你?|帮我|想问|我想知道|告诉我|那[么]?|能不能|能否|能给我|可不可以|可以|再|继续|给我|用生活中的|用一个|用具体的|结合|依据|根据|上面|前面|刚才|这里的?|这个|这(?:一)?页(?:课件)?的?|本页的?|这条(?:课堂)?笔记|我的笔记(?:里|中)?的?|课件(?:里|中)?的?|老师(?:讲的|说的|提到的)|讲解|解释|讲讲|讲一讲|说说|说明|介绍|详细|简单|具体|重新|一下|一遍|换个说法|换一种方式|一个|什么是|什么叫(?:做)?|为何|为什么|怎么理解|如何理解|怎样理解|怎么|如何|比较|区分|对比|辨析|关于|什么时候|什么情况下?|何时|[，,:：\s])/;
 const tail =
   /(?:的|有|吗|呢|啊|吧|呀|是否|怎么理解|如何理解|是什么意思|什么意思|是什么|是指什么|指什么|是为什么|为什么|为何|说的什么|讲的什么|讲了什么|有哪些|什么|哪[些里]|怎么做|怎么操作|怎么办|怎么回事|的?过程|有何|有啥|方法|含义|定义|概念|区别|区分|差别|不同|不一样|异同|原因|前提|关键|适用|成立|条件|结论|要点|重点|步骤|流程|顺序|先后|举(?:一|一?个)?[反]?例(?:子)?|再来个例子|举例说明|例子|案例|简短|详细|说明|讲解|一下|一遍|讲|说|是?怎么|如何|需要满足|需要|反例|[,，：:\s])$/;
-function topic(s: string, title: string) {
+export function topic(s: string, title: string) {
   if (s === '请按步骤推导这页，说明每一步的条件。') return '';
   const raw = subject(s);
   if (!raw || raw === '请讲解这页：' + title) return '';

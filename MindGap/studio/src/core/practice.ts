@@ -1,4 +1,4 @@
-import type { Lesson, Card, Attempt, Prefs, Activity, Note } from './model.ts';
+import type { Lesson, Card, Attempt, Activity, Note } from './model.ts';
 import { uid } from './model.ts';
 import { reviewTime, shift, today, excerpt } from './time.ts';
 import { freshVariant } from '../questions/index.ts';
@@ -259,46 +259,4 @@ export function nextVariant(l: Lesson, c: Card, current: Challenge) {
     !l.attempts.some((a) => a.card === c.id && a.question === next.question)
   );
 }
-// Adapt to evidence for this page, not to a student's single global score.
-export function personalized(prefs: Prefs, l: Lesson, page: number) {
-  const attempts = l.attempts.filter((x) => x.page === page);
-  const last = attempts.at(-1);
-  // A student can revisit an older answer after today's practice. Neither
-  // its creation date nor its position in a merged thread dates that feedback.
-  let response: Lesson['history'][number] | undefined;
-  let latest = -Infinity;
-  for (const turn of l.history) {
-    if (turn.page !== page || !turn.help) continue;
-    const time = turn.feedbackAt ?? Date.parse(turn.createdAt);
-    const at = Number.isFinite(time) ? time : -Infinity;
-    if (at >= latest) {
-      response = turn;
-      latest = at;
-    }
-  }
-  const need = Boolean(last && (!last.correct || last.hint));
-  const explicit = response?.help === '没看懂' && (!last || latest > last.answerAt);
-  const profile = { ...prefs };
-  let why = '按你的学习画像讲解';
-  if (prefs.adaptive && (need || explicit)) {
-    profile.level = '入门';
-    profile.depth = '详细';
-    why = explicit
-      ? '你反馈上次没看懂，换一种方式拆解'
-      : last?.support === 'solution'
-        ? '上次对照过答案，这次拆开讲'
-        : last?.hint && last.correct
-          ? '上次借助了提示，补全中间步骤'
-          : '这页上次有遗漏，先从基础开始';
-    if (explicit) profile.style = prefs.style === '类比' ? '案例' : '类比';
-  } else if (
-    prefs.adaptive &&
-    attempts.length >= 2 &&
-    attempts.slice(-2).every((x) => x.correct && !x.hint && !x.self)
-  ) {
-    profile.level = '熟练';
-    profile.depth = '简短';
-    why = '这页连续两次独立答对，先讲关键条件';
-  }
-  return { profile, why };
-}
+export { personalized } from '../intelligence/boundary.ts';
