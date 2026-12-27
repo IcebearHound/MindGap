@@ -258,6 +258,7 @@ internal sealed class StudyWindow : Form
                 case "update.check" or "update.download" or "update.cancel" or "update.install" or "update.open":
                     response=await updates.Run(op,value,InstallUpdate);break;
                 case "models": response=await LocalTutor.List(lifetime.Token);break;
+                case "model.post":
                 case "chat":
                     using (var generation=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token))
                     {
@@ -266,11 +267,16 @@ internal sealed class StudyWindow : Form
                             if(chats.TryGetValue(request,out var current) && current==generation && !current.IsCancellationRequested)
                                 Send(new{id,stage});
                         });
-                        try {response=await LocalTutor.Generate(value,generation.Token,progress);}
+                        try {
+                            response=op=="model.post"
+                                ? await ModelService.Post(value,generation.Token)
+                                : await LocalTutor.Generate(value,generation.Token,progress);
+                        }
                         catch(OperationCanceledException) when(generation.IsCancellationRequested) {return;}
                         finally {chats.Remove(request);}
                     }
                     break;
+                case "model.cancel":
                 case "chat.cancel":
                     if(Guid.TryParse(value.GetProperty("request").GetString(),out var target) &&
                        chats.TryGetValue(target,out var active))active.Cancel();

@@ -1,0 +1,30 @@
+.chat-input .chat-buttons:has(.service-button) {
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.chat-buttons .service-button {
+  color: var(--brand-text);
+  margin-right: auto;
+  white-space: nowrap;
+}
+.service-receiver {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.service-receiver small {
+  display: block;
+  margin-top: 5px;
+  color: var(--sub);
+}
+.service-review > .between .btn {
+  flex: none;
+}
+.service-editor input {
+  min-width: 0;
+}
+@media (max-width: 370px) {
+  .chat-buttons:has(.service-button) .send span,
+  .chat-buttons .service-button svg {
+    display: none;
+  }
+}

@@ -31,6 +31,7 @@ import { sizeOf } from '../core/time.ts';
 import { go, work, sheet, pick, toast } from '../core/navigation.ts';
 import { engineName } from '../intelligence/coach.ts';
 import { recentPoints } from '../intelligence/boundary.ts';
+import { ServiceSettings } from '../study/ServicePanel.tsx';
 import { ProfileFields } from '../ui/Chat.tsx';
 import {
   Btn,
@@ -136,7 +137,7 @@ function Engine() {
   return (
     <div className="stack engine-panel">
       <Callout tone="jade" icon={ShieldCheck}>
-        识别、检索、讲解在设备上完成。回答可能有误，重要结论请回到课件和原声核对。
+        识别、检索和默认讲解在设备上完成。重要结论请回到课件和原声核对。
       </Callout>
       <Row
         title="语义导学"
@@ -146,6 +147,7 @@ function Engine() {
         side={!p.model ? <Check size={18} /> : undefined}
         onClick={() => configure('')}
       />
+      <ServiceSettings />
       <div className="box stack">
         <div className="row">
           <Cpu size={20} className="brand-ink" />
