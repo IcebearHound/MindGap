@@ -46,6 +46,7 @@ function WriteLine({ mark }: { mark: RecentMark }) {
   return (
     <Form
       protect
+      className="mark-form"
       label="发送补充"
       icon={Send}
       disabled={!open || busy || !live || !text.trim()}
@@ -83,7 +84,12 @@ export function LastMark({ mark }: { mark: RecentMark }) {
     <div className="mark-last" role="status">
       <div className="row">
         <Check size={16} />
-        {pressLabel[mark.kind]} · 对方已标记 · P{mark.at.page + 1} · {clock(mark.at.time)}
+        <span>
+          {pressLabel[mark.kind]} · 对方已标记 ·{' '}
+          <span className="nowrap">
+            P{mark.at.page + 1} · {clock(mark.at.time)}
+          </span>
+        </span>
       </div>
       {mark.transfer ? (
         <>

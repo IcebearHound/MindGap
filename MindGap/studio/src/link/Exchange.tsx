@@ -195,7 +195,7 @@ function PeerReview({ view }: { view: Plan }) {
     if (!reply)
       return confirmAction(
         '将合并后的全部资料发回？',
-        '所有合并结果都会先保存在本机，再通过当前连接发回另一端。请只在自己的设备之间这样做。' +
+        '合并会更新本机资料，冲突项只保留选中的版本。所有合并结果将发回另一端。请只在自己的设备之间这样做。' +
           (result && hasAnswerSources(result.lessons) ? readerNotice : ''),
         launch,
         '确认回传全部',
@@ -211,7 +211,7 @@ function PeerReview({ view }: { view: Plan }) {
     launch();
   }
   return (
-    <div className="stack sync-preview">
+    <div className="stack sync-preview peer-review">
       <div className="between wrap">
         <Badge tone="jade" icon={ShieldCheck}>
           {view.item.mode === 'bridge' ? '跨网接力' : '设备直连'} · 加密传输
@@ -220,7 +220,12 @@ function PeerReview({ view }: { view: Plan }) {
       </div>
       <Overview left={local} right={remote} result={result} peer="对方" />
       {problem && <ErrorLine message={problem + ' 可以查看学习包并另存副本。'} />}
-      {!!conflicts.length && <Conflicts conflicts={conflicts} choose={choose} peer="对方" />}
+      {!!conflicts.length && (
+        <>
+          <p>冲突项只保留选中的版本，另一版会被覆盖。请逐项核对，或为全部冲突选择同一端。</p>
+          <Conflicts conflicts={conflicts} choose={choose} peer="对方" />
+        </>
+      )}
       {!pending && <ChangeList peer="对方" value={diff} both={!reply} />}
       <Callout tone="jade" icon={ArrowLeftRight}>
         {reply

@@ -41,8 +41,8 @@ export function Pad({ pairId }: { pairId: string }) {
       await link().mark(kind);
     });
   return (
-    <div className="stack">
-      <p>让另一台设备打开课堂。点一下，在对方收到请求的位置留个标记。</p>
+    <div className="stack peer-pad">
+      <p>请让对方打开课堂。标记会落在对方收到请求时的位置。</p>
       <div className="press-pad">
         <button type="button" className="tone-peach" disabled={disabled} onClick={() => send('question')}>
           <Flag size={28} />
@@ -64,15 +64,17 @@ export function Pad({ pairId }: { pairId: string }) {
             ? pressLabel[last.file.mark] + ' · ' + markStatus(last)
             : inFlight(s.to)
               ? '请先完成正在传送的内容。'
-              : '这里只发送按键，不发送本机课堂内容。'}
+              : '只发送按键，不发送本机课堂内容。'}
         </div>
       )}
-      <small className="sub">
-        {s.recentMark && !s.recentMark.transfer
-          ? '只能给最近的标记补一次。请在 5 分钟内让对方确认保存。'
-          : '「没跟上」有录音时最多回退 4 秒，不越过本次翻页。连续标记可让对方开启「标记直入本课」。'}
-        {left > 0 ? '本次连接还可请求 ' + left + ' 次。' : '本次次数已用完，请重新配对。'}
-      </small>
+      <div className="press-notes">
+        <small>
+          {s.recentMark && !s.recentMark.transfer
+            ? '只能给最近的标记补一次，请在 5 分钟内让对方确认保存。'
+            : '有录音时，「没跟上」最多回退 4 秒，不越过本次翻页。'}
+        </small>
+        <small>{left > 0 ? '本次连接还可请求 ' + left + ' 次。' : '本次次数已用完，请重新配对。'}</small>
+      </div>
     </div>
   );
 }

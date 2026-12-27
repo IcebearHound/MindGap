@@ -57,6 +57,7 @@ export function MemoEditor({ send }: { send: (file: File) => Promise<string> }) 
   }
   return (
     <Form
+      className="peer-memo"
       icon={Send}
       label="发给对方"
       protect

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
   ArrowLeftRight,
@@ -6,6 +6,8 @@ import {
   BookOpen,
   Camera,
   Check,
+  CheckCircle2,
+  ChevronDown,
   Cloud,
   CloudOff,
   Download,
@@ -97,6 +99,7 @@ import { readMemo } from './position.ts';
 import type { PhotoQuestion } from './photoInvite.ts';
 import { labels, partnerKind } from '../partner/message.ts';
 import { Received } from '../partner/Received.tsx';
+import './peer.css';
 
 const known: Record<Offer['kind'], string> = {
   photo: '课堂照片',
@@ -194,14 +197,26 @@ function CountDown({ until, label = '' }: { until: number; label?: string }) {
     </small>
   );
 }
+function onPhone() {
+  return isAndroid || (platform === 'web' && matchMedia('(pointer:coarse) and (max-width: 820px)').matches);
+}
+
 function PairPanel() {
   const s = useLink();
   const [channel, choose] = useState<'wifi' | 'bluetooth' | 'bridge'>(s.mode === 'offline' ? 'wifi' : s.mode);
   const crossing = channel === 'bridge';
+  const phone = onPhone();
   const [ble, available] = useState<boolean>();
   const [input, setInput] = useState('');
   const [showJoin, join] = useState(false);
   const busy = !['idle', 'error', 'ready'].includes(s.stage);
+  const panel = useRef<HTMLDivElement>(null);
+  // A response or a new request can replace a long, scrolled pairing form.
+  // Reveal the decision, without moving focus or scrolling on each progress tick.
+  const recovery = s.photoDraft?.stage === 'held' ? s.photoDraft : undefined;
+  useLayoutEffect(() => {
+    panel.current?.scrollIntoView({ block: 'start' });
+  }, [s.stage, s.from?.file.id, s.to?.file.id, s.asked, recovery, showJoin]);
   useEffect(() => {
     if (s.stage !== 'ready') return;
     // A picker can return straight to the reconnect screen. Don't expose or
@@ -244,14 +259,15 @@ function PairPanel() {
   }
   const reader = (answer: boolean) => (
     <div className="stack code-entry">
+      <ReadCode accept={setInput} bridge={crossing} />
       <Field
         label={answer ? '填入另一端的回应码' : crossing ? '输入跨网接力码' : '输入配对码'}
         hint={
           answer
-            ? '请从加入方复制完整回应码，或拍摄它的二维码。'
+            ? '也可以从加入端复制完整回应码。'
             : crossing
-              ? '请使用「跨网」里生成的四组字符，也可以粘贴完整接力码。'
-              : '可输入 16 位短码，也可以粘贴 MGW1. 开头的离线邀请。'
+              ? '输入另一端「跨网」下的四组字符，或粘贴完整接力码。'
+              : '输入 16 位短码，或粘贴 MGW1. 开头的离线邀请。'
         }
       >
         <textarea
@@ -266,19 +282,18 @@ function PairPanel() {
           placeholder={answer ? 'MGW1.…' : 'XXXX-XXXX-XXXX-XXXX'}
         />
       </Field>
-      <ReadCode accept={setInput} bridge={crossing} />
       <Btn tone="accent" icon={Link2} disabled={!input.trim()} onClick={enter}>
         {answer ? '核对回应' : crossing ? '加入跨网接力' : '加入连接'}
       </Btn>
     </div>
   );
   return (
-    <div className="stack peer-panel">
+    <div className="stack peer-panel" ref={panel}>
       {s.stage === 'ready' ? (
         <Connected />
       ) : !busy ? (
         <>
-          <PhotoRecovery />
+          {!showJoin && <PhotoRecovery />}
           <ErrorLine message={s.stage === 'error' ? s.status : undefined} />
           <Segments
             label="连接方式"
@@ -295,113 +310,104 @@ function PairPanel() {
               ...(bridgeURL ? [{ id: 'bridge' as const, label: '跨网', icon: Cloud }] : []),
             ]}
           />
-          {crossing ? (
+          {channel !== 'bluetooth' ? (
             <>
-              <Callout icon={ShieldCheck}>
-                <b>校园网不能互访，或手机在用流量？</b>
-                <p>
-                  选择跨网后，资料在设备上加密，由 Cloudflare
-                  临时转发，不保存到账号。两端都要在线，需核对六位数。
-                </p>
-              </Callout>
-              {showJoin ? (
-                <>
-                  {reader(false)}
-                  <Btn tone="quiet" small onClick={() => join(false)}>
-                    返回发起端
-                  </Btn>
-                </>
+              {crossing ? (
+                <Callout icon={ShieldCheck}>
+                  {!showJoin && <b>两台设备不在同一网络？</b>}
+                  <p>资料在本机加密，由 Cloudflare 临时转发，不存入账号。两端需在线，配对时核对六位数。</p>
+                </Callout>
               ) : (
-                <div className="peer-start">
-                  <Btn
-                    tone="accent"
-                    icon={QrCode}
-                    onClick={() => {
-                      setInput('');
-                      void startPair('bridge');
-                    }}
-                  >
-                    生成接力码
-                  </Btn>
-                  <Btn icon={ScanLine} onClick={() => join(true)}>
-                    扫码或输码加入
-                  </Btn>
-                </div>
+                !showJoin && (
+                  <>
+                    {!recovery && (
+                      <div className="pair-steps">
+                        <span>
+                          <Laptop />
+                          <b>一端发起</b>
+                        </span>
+                        <i />
+                        <QrCode />
+                        <i />
+                        <span>
+                          <Smartphone />
+                          <b>另一端加入</b>
+                        </span>
+                      </div>
+                    )}
+                    <p>两端连接同一个 Wi-Fi 或局域网。</p>
+                  </>
+                )
               )}
-              <small className="sub">
-                每份最多 16 MB。每次接力最多 12 分钟，双向合计 48 MB（含传输开销）。大文件请优先用 Wi-Fi
-                直传。
-              </small>
-            </>
-          ) : channel === 'wifi' ? (
-            <>
-              <div className="pair-steps">
-                <span>
-                  <Laptop />
-                  <b>一端发起</b>
-                </span>
-                <i />
-                <QrCode />
-                <i />
-                <span>
-                  <Smartphone />
-                  <b>另一端加入</b>
-                </span>
-              </div>
-              {!wifiSupported() ? (
+              {!crossing && !wifiSupported() ? (
                 <ErrorLine message="当前浏览器无法建立同网连接。请更新 WebView、使用新版浏览器或尝试蓝牙。" />
               ) : showJoin ? (
                 <>
                   {reader(false)}
-                  <Btn tone="quiet" small onClick={() => join(false)}>
+                  <Btn tone="quiet" onClick={() => join(false)}>
                     返回发起端
                   </Btn>
                 </>
               ) : (
                 <>
-                  <p className="sub">
-                    两台设备连接同一个 Wi-Fi 或局域网，任一端发起。支持 IPv4 /
-                    IPv6，校园网请检查是否允许设备互访。
-                  </p>
                   <div className="peer-start">
                     <Btn
-                      tone="accent"
+                      tone={phone ? 'outline' : 'accent'}
                       icon={QrCode}
                       onClick={() => {
                         setInput('');
-                        void startPair(endpoint ? 'wifi' : 'offline');
+                        void startPair(crossing ? 'bridge' : endpoint ? 'wifi' : 'offline');
                       }}
                     >
-                      发起配对
+                      {crossing ? '生成接力码' : '发起配对'}
                     </Btn>
-                    <Btn icon={ScanLine} onClick={() => join(true)}>
+                    <Btn tone={phone ? 'accent' : 'outline'} icon={ScanLine} onClick={() => join(true)}>
                       扫码或输码加入
                     </Btn>
                   </div>
-                  {endpoint && (
+                  {!crossing && endpoint && (
                     <Row
+                      className="peer-offline"
                       icon={CloudOff}
                       title="无外网，离线配对"
-                      sub="互扫两次，也可复制邀请与回应码"
+                      sub="互扫两次，或互发离线码"
                       onClick={() => {
                         setInput('');
                         void startPair('offline');
                       }}
                     />
                   )}
-                  <small className="sub">
-                    {endpoint ? '短码通过 Cloudflare 暂存加密的连接信息，资料不经过中转。' : ''}
-                    只和你身边信任的设备配对，核对两屏后再发送。
-                  </small>
                 </>
               )}
+              {crossing ? (
+                <small className="sub">
+                  每次接力最多 12 分钟，每份最多 16 MB。双向合计 48 MB，含传输开销。
+                </small>
+              ) : (
+                <small className="sub">
+                  {endpoint && 'Cloudflare 只暂存加密的连接信息，资料直传。'}
+                  仅与信任的设备配对，核对两屏数字。
+                </small>
+              )}
+              {!showJoin && !crossing && (
+                <details className="peer-help">
+                  <summary>
+                    同一 Wi-Fi 下也连不上？
+                    <ChevronDown size={17} />
+                  </summary>
+                  支持 IPv4 和 IPv6。请确认校园网允许设备互访，或在两端都选择
+                  {bridgeURL ? '「跨网」' : '「蓝牙」'}。
+                </details>
+              )}
+              {showJoin && <PhotoRecovery />}
             </>
           ) : (
             <>
               <Callout icon={Bluetooth}>
-                在知隙 Android
-                客户端打开「等待连接」，再在电脑端选择手机。配对后核对两屏数字。适合便笺和小图，课件与录音建议使用
-                Wi-Fi。
+                {isAndroid
+                  ? '点「等待连接」，再在电脑上选择这台手机。'
+                  : '在知隙 Android 客户端点「等待连接」，再在这里选择手机。'}
+                请核对两屏上的六位数。
               </Callout>
               {ble === false && (
                 <ErrorLine
@@ -424,7 +430,7 @@ function PairPanel() {
                 {isAndroid ? '等待连接' : '选择蓝牙手机'}
               </Btn>
               <small className="sub">
-                蓝牙每份上限 6 MB。「拍照传送」会缩小大图。需要原图可用「发送文件」。
+                蓝牙适合便笺和小图，每份最多 6 MB。「拍照传送」会压缩大图，传原件请用「发送文件」。
               </small>
             </>
           )}
@@ -447,12 +453,16 @@ function PairPanel() {
           </div>
           {s.stage === 'confirm' ? (
             <>
-              <h3>另一台设备也显示这组数字吗？</h3>
+              <h3 className="peer-check">另一台设备也显示这组数字吗？</h3>
               <div className="verify-pin" role="img" aria-label={'核对码 ' + s.token?.split('').join(' ')}>
                 <span>{s.token?.slice(0, 3)}</span>
                 <span>{s.token?.slice(3)}</span>
               </div>
-              <p className="sub">请在两台设备上确认。数字不一致时取消，重新配对。</p>
+              <p className="peer-check sub">
+                两屏数字一致时，请在两端确认。
+                <br />
+                若不一致，请取消配对。
+              </p>
               <Btn tone="accent" icon={Check} spin={s.checked} onClick={() => void confirmPair()}>
                 {s.checked ? '等待另一端确认' : '数字一致，确认连接'}
               </Btn>
@@ -507,6 +517,19 @@ function recipient(pairId: string | undefined) {
   if (!pairId || pairId !== useLink.getState().pairId) throw Error('连接已改变。请重新选择接收设备。');
   return link();
 }
+function PhotoRequest({ asked }: { asked: PhotoQuestion }) {
+  return (
+    <>
+      <div className="between wrap peer-request">
+        <b>对方希望你拍张课堂照片</b>
+        <Btn tone="quiet" onClick={() => work(() => ignorePhoto(asked))}>
+          忽略
+        </Btn>
+      </div>
+      {asked.anchored && <CountDown until={asked.expires} label="邀请剩余 " />}
+    </>
+  );
+}
 function PhotoRecovery() {
   const { photoDraft, pairId, asked, to, status } = useLink();
   if (photoDraft?.stage !== 'held') return null;
@@ -521,16 +544,20 @@ function PhotoRecovery() {
   function resend(invitation?: PhotoQuestion) {
     confirmAction(
       '发给当前配对设备？',
-      <div className="stack">
+      <div className="stack peer-resend">
         <p>
-          {pairId !== draft.pairId && '连接已改变。'}
-          {status}。请确认接收方是刚才核对过六位数的设备，再发送「<bdi>{file.name}</bdi>」。
+          {pairId !== draft.pairId && <strong className="bad">连接已改变。</strong>}
+          {status}。请确认接收方是刚才核对过六位数的设备。
         </p>
+        <div className="row box">
+          <Image size={19} />
+          <bdi>{file.name}</bdi>
+        </div>
         <p>
           {invitation?.anchored
             ? '回复当前邀请，按对方发出这次邀请时的位置对齐。'
             : '作为普通照片发送，按对方收到请求时的位置对齐，不绑定邀请。'}
-          对方开启「照片直入本课」时可能自动入课。
+          对方开启「照片直入本课」时可能自动入课。文件名和画面仍可见。
         </p>
       </div>,
       () => {
@@ -542,20 +569,17 @@ function PhotoRecovery() {
     );
   }
   return (
-    <div className="stack box link-status">
-      <div className="row" role="status">
-        <span className="row-icon">
-          <Image size={18} />
-        </span>
-        <div className="item-text">
-          <b>{label} · 原图已暂存</b>
-          <small>{sizeOf(file.size)} · 刷新或退出应用后丢失</small>
-        </div>
+    <div className="stack box link-status peer-recovery">
+      <div role="status">
+        <b className="row">
+          <Image size={19} />
+          {label} · 原图已暂存
+        </b>
+        <small className="sub">{sizeOf(file.size)} · 刷新或退出应用后丢失</small>
       </div>
       {reason === 'unconfirmed' && <small className="sub">重发前请查看对方收件箱和课堂，避免重复。</small>}
-      <div className="actions">
+      <div className="actions peer-original">
         <Btn
-          small
           icon={Download}
           onClick={() =>
             confirmAction(
@@ -570,7 +594,6 @@ function PhotoRecovery() {
           另存原图
         </Btn>
         <Btn
-          small
           onClick={() =>
             sheet(
               '暂存的原图',
@@ -584,7 +607,6 @@ function PhotoRecovery() {
           预览
         </Btn>
         <Btn
-          small
           tone="quiet"
           onClick={() =>
             confirmAction(
@@ -599,16 +621,29 @@ function PhotoRecovery() {
         </Btn>
       </div>
       {pairId ? (
-        <div className="actions">
+        <>
           {asked && (
-            <Btn small tone="accent" disabled={inFlight(to)} onClick={() => resend(asked)}>
-              回复当前邀请
-            </Btn>
+            <div className="peer-retry">
+              <PhotoRequest asked={asked} />
+              <small className="sub">可用暂存照片回图。放弃暂存后才能另拍或重选。</small>
+            </div>
           )}
-          <Btn small tone="soft" disabled={inFlight(to)} onClick={() => resend()}>
-            发普通照片
-          </Btn>
-        </div>
+          <div className="actions peer-replies">
+            {asked && (
+              <Btn tone="accent" disabled={inFlight(to)} onClick={() => resend(asked)}>
+                回复当前邀请
+              </Btn>
+            )}
+            <Btn
+              icon={asked ? undefined : Send}
+              tone={asked ? 'outline' : 'accent'}
+              disabled={inFlight(to)}
+              onClick={() => resend()}
+            >
+              发普通照片
+            </Btn>
+          </div>
+        </>
       ) : (
         <small className="sub">重新配对后可核对并发送，不会自动重发。</small>
       )}
@@ -624,8 +659,8 @@ function Connected() {
   const photoBusy = opening || held || !!photoDraft;
   useData();
   const target = currentClass();
-  const phone =
-    isAndroid || (platform === 'web' && matchMedia('(pointer:coarse) and (max-width: 820px)').matches);
+  const phone = onPhone();
+  const recovery = photoDraft?.stage === 'held';
   function choose(...args: Parameters<typeof pick>) {
     work(async () => {
       // Keep the original user activation in browsers and WebView2. Old
@@ -653,124 +688,96 @@ function Connected() {
   }
   return (
     <>
-      <div className="between wrap">
-        <Badge tone="jade" icon={ShieldCheck}>
+      <div className="peer-connection">
+        <span className="row">
+          <ShieldCheck size={18} />
           {s.status} · 加密传输
-        </Badge>
+        </span>
         {bridge && s.expires && <CountDown until={s.expires} />}
-        <Btn small tone="quiet" icon={Link2Off} onClick={end}>
+        <Btn tone="quiet" icon={Link2Off} onClick={end}>
           断开
         </Btn>
       </div>
+      {s.from && <Status lane="from" item={s.from} />}
       <PhotoRecovery />
-      {asked && (
-        <Callout tone="jade" icon={Camera}>
-          <div className="between wrap">
-            <b>对方希望你拍张课堂照片</b>
-            {asked.anchored && <CountDown until={asked.expires} label="剩余 " />}
-          </div>
-          {photoDraft?.stage === 'held' ? (
-            <p>点上方「回复当前邀请」可使用暂存照片。放弃暂存后可另拍或重选。</p>
-          ) : (
-            <p>
-              确认允许拍摄后再打开相机。
-              {asked.anchored && '在这里回一张，按对方邀请时的位置对齐。'}
-            </p>
-          )}
-          <div className="actions">
-            <Btn tone="accent" small disabled={photoBusy} onClick={() => photo(true, asked)}>
+      {asked && !recovery && (
+        <section className="peer-invitation">
+          <PhotoRequest asked={asked} />
+          <p>请先确认课堂允许拍摄。{asked.anchored && '从这里回图，照片会对齐到对方邀请时的位置。'}</p>
+          <div className="actions peer-replies">
+            <Btn icon={Camera} tone="accent" disabled={photoBusy} onClick={() => photo(true, asked)}>
               拍照传送
             </Btn>
             {asked.anchored && (
-              <Btn small disabled={photoBusy} onClick={() => photo(false, asked)}>
+              <Btn icon={Image} disabled={photoBusy} onClick={() => photo(false, asked)}>
                 相册回图
               </Btn>
             )}
-            <Btn small tone="quiet" onClick={() => work(() => ignorePhoto(asked))}>
-              忽略
-            </Btn>
           </div>
-        </Callout>
+        </section>
       )}
       {invite && (
-        <Callout tone="jade" icon={Smartphone}>
-          <div className="between wrap">
+        <section className="peer-invitation">
+          <div className="between">
             <b>
               等待回图 · P{invite.spot.page + 1} · {clock(invite.spot.time)}
             </b>
-            <CountDown until={invite.expires} label="剩余 " />
             <IconBtn icon={X} label="取消拍照邀请" onClick={() => work(() => cancelPhoto(invite.id))} />
           </div>
-          手机从邀请回图，翻页后仍落在「{invite.spot.title}」的邀请位置。旧版或另发的照片按收到请求时定位。
-        </Callout>
+          <CountDown until={invite.expires} label="邀请剩余 " />
+          <p>从邀请回图，翻页后仍放到「{invite.spot.title}」的邀请位置。旧版或另发的照片按收到请求时定位。</p>
+        </section>
       )}
-      {s.from && <Status lane="from" item={s.from} />}
-      <div className="peer-actions">
-        {phone && !asked && (
-          <Btn icon={Camera} tone="soft" disabled={photoBusy} onClick={() => photo(true)}>
-            拍照传送
-          </Btn>
-        )}
-        {!phone && !asked && (
-          <Btn icon={Smartphone} tone="soft" onClick={() => work(askPhoto)}>
-            {invite ? '在此重新邀请' : '请手机拍照'}
-          </Btn>
-        )}
-        <Btn icon={Image} disabled={photoBusy} onClick={() => photo(false)}>
-          传送照片
-        </Btn>
-        <Btn
-          icon={FileUp}
-          disabled={held || opening}
-          onClick={() => choose('', (f) => recipient(pairId).offer(f, 'file'))}
-        >
-          发送文件
-        </Btn>
-        <Btn icon={MessageSquare} disabled={held} onClick={sendMemo}>
-          发送便笺
-        </Btn>
-        {s.pairId && (
-          <Btn icon={Flag} tone="soft" onClick={() => sheet('随堂按键', <Pad pairId={s.pairId!} />, 's')}>
-            随堂按键
-          </Btn>
-        )}
-        <Btn icon={BookOpen} disabled={held} onClick={sendLibrary}>
-          传课堂与进度
-        </Btn>
-        <Btn icon={ArrowLeftRight} disabled={held} onClick={beginExchange}>
-          双向同步
-        </Btn>
-      </div>
       {photoDraft?.stage === 'preparing' ? (
         <small role="status" className="sub">
           正在移除照片的拍摄信息…
         </small>
-      ) : s.to && !(s.to.file.kind === 'photo' && photoDraft?.stage === 'held') ? (
+      ) : s.to && !(s.to.file.kind === 'photo' && recovery) ? (
         <Status lane="to" item={s.to} />
       ) : null}
+      <div className="peer-actions" role="group" aria-label="课堂互联">
+        {pairId && (
+          <Btn icon={Flag} tone="soft" onClick={() => sheet('随堂按键', <Pad pairId={pairId} />, 's')}>
+            随堂按键
+          </Btn>
+        )}
+        {phone && !asked && !recovery && (
+          <Btn icon={Camera} tone="accent" disabled={photoBusy} onClick={() => photo(true)}>
+            拍照传送
+          </Btn>
+        )}
+        {!phone && !asked && (
+          <Btn icon={Smartphone} tone="accent" onClick={() => work(askPhoto)}>
+            {invite ? '在此重新邀请' : '请手机拍照'}
+          </Btn>
+        )}
+      </div>
+      <small className="sub peer-privacy">
+        传照片会移除定位和设备信息，画面和文件名仍可见。「发送文件」保留原件。
+      </small>
       {target && (
-        <div className="peer-receiving">
+        <section className="peer-receiving" aria-label={'自动接收至' + target.title}>
+          <div className="peer-course">
+            <BookOpen size={18} />
+            <b>
+              自动接收至「<bdi>{target.title}</bdi>」
+            </b>
+          </div>
           <div className="peer-direct">
             <Toggle
               title="照片直入本课"
               checked={s.cameraTarget === target.id}
               onChange={(yes) => setCameraTarget(yes ? target.id : undefined)}
-              sub={
-                <>
-                  自动存入「{target.title}
-                  」。邀请回图按邀请时的页码和秒数，其他照片按收到请求时。切课或断开即关闭。
-                </>
-              }
+              sub="回图按邀请时的页码和秒数，其他照片按收到请求时的位置。"
             />
             {s.cameraTarget && (
               <small className="sub">
-                只自动接收 JPG、PNG、WebP。
+                仅接收照片通道的 JPG、PNG、WebP。
                 {s.mode === 'bluetooth'
                   ? '每张最多 6 MB。'
                   : bridge
                     ? '每张最多 16 MB，计入接力流量。'
                     : '每张最多 16 MB，本次连接合计最多 64 MB。'}
-                只影响照片通道。
               </small>
             )}
           </div>
@@ -779,25 +786,51 @@ function Connected() {
               title="标记直入本课"
               checked={s.markTarget === target.id}
               onChange={(yes) => setMarkTarget(yes ? target.id : undefined)}
-              sub={
-                <>
-                  只在「{target.title}
-                  」自动记疑问或重点。回传位置，不含课名。补充文字需另行确认，切课或断开即关闭。
-                </>
-              }
+              sub="只回传页码和秒数，不含课名。补充文字需另行确认。"
             />
           </div>
-        </div>
+          <small className="sub">切换课堂或断开连接即关闭。</small>
+        </section>
       )}
-      <small className="sub">
-        在课堂讲解中可「请对方看题」。未保存的看题和标记补充断开即清除。请保持两端在前台。
+      <div className="peer-share" role="group" aria-label="发送资料">
+        <div className="peer-tools">
+          <Btn tone="quiet" icon={Image} disabled={photoBusy} onClick={() => photo(false)}>
+            传送照片
+          </Btn>
+          <Btn
+            tone="quiet"
+            icon={FileUp}
+            disabled={held || opening}
+            onClick={() => choose('', (f) => recipient(pairId).offer(f, 'file'))}
+          >
+            发送文件
+          </Btn>
+          <Btn tone="quiet" icon={MessageSquare} disabled={held} onClick={sendMemo}>
+            发送便笺
+          </Btn>
+        </div>
+        <div className="peer-library">
+          <Btn icon={BookOpen} disabled={held} onClick={sendLibrary}>
+            传课堂与进度
+          </Btn>
+          <Btn icon={ArrowLeftRight} disabled={held} onClick={beginExchange}>
+            双向同步
+          </Btn>
+        </div>
+      </div>
+      <details className="peer-help">
+        <summary>
+          传输上限与临时收件
+          <ChevronDown size={17} />
+        </summary>
+        请保持两端在前台。
         {bridge
           ? 'Cloudflare 只转发加密内容，每份最多 16 MB，双向合计 48 MB（含开销）。'
           : s.mode === 'bluetooth'
             ? '每份不超过 6 MB，大图会压缩。'
             : '单个文件最多 512 MB。'}
-        照片直传会移除定位和拍摄设备信息，文件名和画面仍可见。「发送文件」保留原件。
-      </small>
+        在课堂讲解中可「请对方看题」。断开即清除未保存的看题和标记补充。
+      </details>
     </>
   );
 }
@@ -810,6 +843,8 @@ export async function askPhoto() {
 }
 function Status({ item, lane }: { item: FileState; lane: Lane }) {
   const from = lane === 'from';
+  const pending = from && item.state === 'waiting';
+  const delivered = item.state === 'delivered';
   const mark = item.file.mark;
   const line = !!item.file.markFor;
   const partner = partnerKind(item.file);
@@ -839,11 +874,13 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
     failed: item.file.photoFor ? '回图未送达，请核对邀请是否有效' : '传送中断，请检查连接和收件箱空间',
   };
   return (
-    <div className="stack box link-status" role="status">
-      <div className="row">
-        <span className="row-icon">{from ? <ArrowDownToLine size={18} /> : <Send size={17} />}</span>
+    <div className="stack box link-status" role="status" data-state={item.state}>
+      <div className="row peer-transfer">
+        <span className="row-icon">
+          {delivered ? <CheckCircle2 size={19} /> : from ? <ArrowDownToLine size={18} /> : <Send size={17} />}
+        </span>
         <div className="item-text">
-          <b className="cut">
+          <b className={pending ? undefined : 'clamp'} dir="auto">
             {line
               ? '标记补充'
               : mark
@@ -885,14 +922,8 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
             </Btn>
           )
         )}
-        {inFlight(item) && !(mark && item.state === 'progress') && (
-          <IconBtn
-            icon={X}
-            label={from && item.state === 'waiting' ? '拒绝接收' : '取消传送'}
-            onClick={() =>
-              work(() => link().stop(lane, from && item.state === 'waiting' ? 'declined' : 'cancelled'))
-            }
-          />
+        {!pending && inFlight(item) && !(mark && item.state === 'progress') && (
+          <IconBtn icon={X} label="取消传送" onClick={() => work(() => link().stop(lane, 'cancelled'))} />
         )}
       </div>
       {!mark && item.state === 'progress' && <progress value={item.bytes} max={item.file.size} />}
@@ -927,18 +958,21 @@ function Status({ item, lane }: { item: FileState; lane: Lane }) {
           仅接收文字。查看后再决定是否{partner === 'question' ? '答复' : '保存到问答'}。
         </small>
       )}
-      {from && item.state === 'waiting' && (
-        <Btn
-          icon={mark ? Flag : Download}
-          tone="accent"
-          onClick={() => work(() => (line ? receiveLine(item.file) : link().accept(item.file.id)))}
-        >
-          {mark
-            ? '确认标记'
-            : line
-              ? '接收并查看补充'
-              : '接收' + (partner ? labels[partner] : known[item.file.kind])}
-        </Btn>
+      {pending && (
+        <div className="actions peer-decision">
+          <Btn onClick={() => work(() => link().stop(lane, 'declined'))}>拒绝接收</Btn>
+          <Btn
+            icon={mark ? Flag : Download}
+            tone="accent"
+            onClick={() => work(() => (line ? receiveLine(item.file) : link().accept(item.file.id)))}
+          >
+            {mark
+              ? '确认标记'
+              : line
+                ? '接收并查看补充'
+                : '接收' + (partner ? labels[partner] : known[item.file.kind])}
+          </Btn>
+        </div>
       )}
     </div>
   );
@@ -995,7 +1029,7 @@ function sendLibrary() {
 }
 function Deliveries({ items }: { items: Delivery[] }) {
   return (
-    <div>
+    <section className="peer-inbox">
       <Section title="收件箱" count={items.length} icon={Inbox} />
       <small className="sub">看题和标记补充仅在本次连接中保留。其他收件请在关闭应用前保存。</small>
       {items.map((item) => {
@@ -1004,7 +1038,7 @@ function Deliveries({ items }: { items: Delivery[] }) {
           <Row
             key={item.offer.id}
             title={
-              <span className="cut">
+              <span className="clamp" dir="auto">
                 {item.offer.markFor ? '标记补充' : partner ? labels[partner] : item.file.name}
               </span>
             }
@@ -1026,7 +1060,7 @@ function Deliveries({ items }: { items: Delivery[] }) {
           />
         );
       })}
-    </div>
+    </section>
   );
 }
 export function viewReply(item: Delivery) {
@@ -1094,9 +1128,9 @@ function OpenItem({ item }: { item: Delivery }) {
     );
   const store = isPicture || isMemo;
   return (
-    <div className="stack">
+    <div className="stack peer-item">
       <div>
-        <h3>{file.name}</h3>
+        <h3 dir="auto">{file.name}</h3>
         <small className="sub">{sizeOf(file.size)} · 来自已配对设备</small>
       </div>
       {(offer.kind === 'sync' || offer.kind === 'reply') && (

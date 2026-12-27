@@ -4,17 +4,18 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
 }
 .mark-last .row {
   gap: 5px;
+  flex: 1 1 10em;
   color: var(--success);
   font-weight: 600;
 }
 .mark-last .btn {
-  flex: 1 0 auto;
-  min-height: 40px;
+  flex: 0 0 auto;
+  min-height: 44px;
 }
 .mark-last small {
   color: var(--fore);
