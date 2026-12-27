@@ -166,6 +166,115 @@ def board(a, deck, photo, folder):
     print("PASS automatic perspective and full-page pin, undo, saved corners, raw export, reload, full-only and board-only", size)
 
 
+def shared(a, folder, picture):
+    """Pre-0.10.0 full photos, and imported notes sharing an attachment."""
+    lecture = folder / "查找.md"
+    lecture.write_text("# 二分查找\n缩小边界前先看目标值。", "utf-8")
+    a.enter(lecture)
+    raw = b64encode(picture.read_bytes()).decode()
+    key = a.page.evaluate("""async raw => {
+      const {change, data, flush} = await import('/src/core/vault.ts');
+      const {newAttachment, uid} = await import('/src/core/model.ts');
+      const img = new File([Uint8Array.from(atob(raw),v=>v.charCodeAt(0))],'原件.jpg',{type:'image/jpeg'});
+      const file = newAttachment(img,img.name,'photo');
+      change(data().active, l => {
+        l.files.push(file);
+        l.notes.push({id:uid(),time:0,pinnedPage:0,text:'升级前的照片',star:false,
+                      file:file.id,type:'photo',created:l.date,updated:1});
+      },new Map([[file.id,img]]));
+      await flush();
+      return file.id;
+    }""", raw)
+    def duplicate():
+        a.page.evaluate("""async () => {
+          const {change, data, flush}=await import('/src/core/vault.ts');
+          const {uid}=await import('/src/core/model.ts');
+          change(data().active,l=>{
+            l.notes.push({...l.notes[0],id:uid(),text:'共用原件',board:false});
+          });
+          await flush();
+        }""")
+
+    def refresh():
+        a.page.reload()
+        a.l(".cover-title").click()
+        a.l(".lesson-head").wait_for()
+
+    def check(title, expected):
+        expect(a.l(".type-photo")).to_have_count(1)
+        thumb = a.l(".type-photo img")
+        expect(thumb).to_be_visible()
+        assert dimensions(thumb) == expected
+        assert dimensions(detail(a,title)) == expected
+        a.close()
+        ratio = a.page.evaluate("""async () => {
+          const {data,getLesson,readFile}=await import('/src/core/vault.ts');
+          const {pack,unpack,snapshot}=await import('/src/core/handoff.ts');
+          const {plan}=await import('/src/handout/plan.ts');
+          const {prepare}=await import('/src/handout/prepare.ts');
+          const l=getLesson(data().active), n=l.notes[0];
+          const file=await pack(snapshot(data(),l.id),readFile,'',()=>{},undefined,'lesson');
+          const {incoming}=await unpack(new File([file],'复查.mgpack'),'',()=>{});
+          const copy=incoming.lessons[0];
+          if(JSON.stringify(copy.notes[0].board)!==JSON.stringify(n.board)||
+             copy.files.filter(f=>f.id===n.file).length!==1)throw Error('Missing image');
+          const layout=plan(l,{title:'核对取景',audio:false,slides:false,photos:true,ids:new Set([n.id])});
+          const paper=await prepare(l,layout,new AbortController().signal,()=>{});
+          const image=paper.main.querySelector("img");
+          if(!image?.src.startsWith('data:image/'))throw Error('No embedded illustration');
+          const probe = new Image();
+          probe.src=image.src;
+          await probe.decode();
+          return probe.naturalWidth / probe.naturalHeight;
+        }""")
+        assert abs(ratio - expected[0] / expected[1]) < .01, (ratio, expected)
+
+    def remove(title, last=False):
+        detail(a,title)
+        a.tap("删除这条记录",a.top)
+        expect(a.top).to_contain_text("关联图片也会从本机移除" if last else "原件会保留")
+        a.tap("确认删除",a.top)
+        expect(a.l("dialog[open]")).to_have_count(0)
+        refresh()
+
+    refresh()
+    source = [1920,1200]
+    check("升级前的照片",source)
+    detail(a,"升级前的照片")
+    a.tap("整理照片与识字",a.top)
+    form=a.l(".photo-editor")
+    expect(a.b("用板面",form)).to_be_visible(timeout=25000)
+    form.locator("textarea").last.fill("只改标题")
+    a.tap("保存更改",form)
+    expect(form).to_have_count(0)
+    expect(a.b("看原图",a.top)).to_have_count(0)
+    assert dimensions(a.top.locator(".enlarge img")) == source
+    a.tap("整理照片与识字",a.top)
+    a.tap("用板面",form)
+    expect(form).to_contain_text("AI 已校正")
+    framed=dimensions(form.locator(".board-preview img"))
+    assert framed!=source
+    a.tap("保存更改",form)
+    expect(form).to_have_count(0)
+    expect(a.b("看原图",a.top)).to_be_visible()
+    a.close()
+    duplicate()
+    remove("共用原件")
+    check("只改标题",framed)
+    duplicate()
+    remove("只改标题")
+    check("共用原件",source)
+    remove("共用原件",last=True)
+    assert a.page.evaluate("""async key => {
+      const {data,getLesson,readFile}=await import('/src/core/vault.ts');
+      const l=getLesson(data().active);
+      if(l.notes.length||l.files.some(f=>f.id===key))return false;
+      try {await readFile(key);return false}
+      catch(e){return String(e).includes('未找到本机文件')}
+    }""",key)
+    print("PASS legacy full photo, shared raw/board scope in handouts and packages, last reference release")
+
+
 def timing(a, folder, picture):
     lesson = folder / "时间核对.md"
     lesson.write_text("# 物态变化\n在平面镜上观察水汽。", "utf-8")
@@ -243,7 +352,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=4177)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--only", nargs="+", choices=["desktop","phone","speech","ocr"],default=["desktop","phone"])
+    parser.add_argument("--only", nargs="+", choices=["desktop","phone","speech","ocr","shared"],default=["desktop","phone"])
     args = parser.parse_args()
     args.output.mkdir(exist_ok=True,parents=True)
     with TemporaryDirectory() as d, sync_playwright() as pw:
@@ -252,7 +361,7 @@ if __name__ == "__main__":
         if any(x in args.only for x in ["desktop","phone"]):
             pdf, images, *_ = slides(browser,folder)
             tilted = oblique(browser,folder,images[1])
-        if any(x in args.only for x in ["speech","ocr"]):
+        if any(x in args.only for x in ["speech","ocr","shared"]):
             setup = browser.new_page(locale="zh-CN")
             picture = folder/"教室.jpg"
             picture.write_bytes(b64decode(fixture(setup,"clutter")[0]))
@@ -265,6 +374,8 @@ if __name__ == "__main__":
             try:
                 if case == "speech":
                     timing(a,folder,picture)
+                elif case == "shared":
+                    shared(a,folder,picture)
                 elif case == "ocr":
                     local_ocr(a,folder,picture)
                 else:

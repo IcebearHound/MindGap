@@ -1,5 +1,5 @@
 import type { Workspace, Lesson } from '../core/model.ts';
-import { identity, same, short, source } from './reconcile.ts';
+import { describeNote, identity, same, short, source } from './reconcile.ts';
 
 export type Change = { action: '新增' | '更新' | '移除'; title: string };
 type Row = { id: string };
@@ -35,7 +35,8 @@ export function changes(before: Workspace | undefined, after: Workspace) {
     if (!same(identity(a), identity(b))) mark('课堂信息');
     if (!same(source(a), source(b))) mark('课件、录音或对齐');
     if (!same(a.masks, b.masks)) mark('挖空练习');
-    rows(a.notes, b.notes, idOf, (n) => start + '笔记：' + short(n.text));
+    const current = new Set(b.notes.map(idOf));
+    rows(a.notes, b.notes, idOf, (n) => start + '笔记：' + describeNote(current.has(n.id) ? b : a, n));
     rows(a.cards, b.cards, idOf, (c) => start + '复习：' + short(c.question));
     rows(a.history, b.history, idOf, (h) => start + '对话：' + short(h.question));
     rows(a.attempts, b.attempts, idOf, (t) => start + '作答：' + short(t.question));

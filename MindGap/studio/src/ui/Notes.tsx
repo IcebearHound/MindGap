@@ -784,6 +784,13 @@ export function showNote(l: Lesson, note: string) {
   if (!isBusy()) pause();
   sheet('课堂记录', <Details id={l.id} note={note} />);
 }
+function releasedImage(lesson: Lesson, note: Note) {
+  const file = note.file;
+  if (!file || lesson.deck === file || lesson.audio === file) return;
+  if (lesson.notes.some((other) => other.id !== note.id && other.file === file)) return;
+  return file;
+}
+
 function Details({ id, note }: { id: string; note: string }) {
   const w = useData(),
     l = w.lessons.find((x) => x.id === id)!,
@@ -806,6 +813,7 @@ function Details({ id, note }: { id: string; note: string }) {
     n.text.trim().length <= 900 &&
     (!!s.text.trim() || cues.some((c) => c.origin !== 'asr' && c.text.trim()));
   const isPhoto = n.type === 'photo' && !!n.file;
+  const removeImage = releasedImage(l, n);
   return (
     <div className="stack">
       <div className={isPhoto ? 'between photo-meta' : 'between'}>
@@ -1015,16 +1023,24 @@ function Details({ id, note }: { id: string; note: string }) {
                 ? '这是原笔记当前唯一的订正。删除后，原笔记会重新参与讲解。已创建的复习卡会保留。'
                 : corrections
                   ? '订正和核对时引用的原文会保留。'
-                  : '关联图片也会从本机移除，已创建的复习卡会保留。',
+                  : (removeImage
+                      ? '关联图片也会从本机移除。'
+                      : n.file
+                        ? '其他记录还在使用这张图片，原件会保留。'
+                        : '') + '已创建的复习卡会保留。',
               async () => {
+                // The confirmed scope may have changed during the dialog.
+                const latest = getLesson(id);
+                if (!latest.notes.includes(n) || releasedImage(latest, n) !== removeImage)
+                  throw Error('这条记录或关联图片有变化，请重新核对。');
                 change(
                   id,
                   (x) => {
                     x.notes = x.notes.filter((r) => r.id !== note);
-                    if (n.file) x.files = x.files.filter((f) => f.id !== n.file);
+                    if (removeImage) x.files = x.files.filter((f) => f.id !== removeImage);
                   },
                   new Map(),
-                  n.file ? [n.file] : [],
+                  removeImage ? [removeImage] : [],
                 );
                 await flush();
                 dismiss();

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blank, newLesson, newAttachment, uid } from '../studio/src/core/model.ts';
+import { frame } from '../studio/src/photo/geometry.ts';
 import { accountName, checkPassword, workspaceKeys, type Session } from '../studio/src/network/account.ts';
 import { reconcile, portable, onDevice } from '../studio/src/network/reconcile.ts';
 import { type Head, type Portal, applySync, readCloud } from '../studio/src/network/remote.ts';
@@ -136,6 +137,89 @@ test('两台设备分别新增、修改、删除；只有同一项发生不可�
   assert.equal(onDevice(portable(a), a).prefs.theme, 'dark');
   assert.equal(onDevice(portable(a), a).prefs.alert, true);
 });
+test('照片合并展示取景、页码和秒数；删图与改图冲突时，原件服从笔记选择', async () => {
+  const { run, read } = await setup();
+  const f = new Blob(['合成课堂照片'], { type: 'image/jpeg' });
+  const item = newAttachment(f, '课上.jpg', 'photo');
+  const raw = make(),
+    l = raw.lessons[0];
+  l.slides.push({ title: '另一页', text: '另一组条件' });
+  l.files.push(item);
+  l.notes = [{ ...l.notes[0], type: 'photo', file: item.id, text: '课堂照片', time: 3.25, pinnedPage: 0 }];
+  const base = portable(raw);
+  // Compare the entire serialized record: optional fields set to undefined
+  // during a merge have no representation in the cloud document.
+  const wire = (value: unknown) => JSON.parse(JSON.stringify(value));
+  const framed = structuredClone(base);
+  framed.lessons[0].notes[0].board = frame(0.1);
+  framed.lessons[0].notes[0].ocr = '分时复用';
+  const timed = structuredClone(base);
+  timed.lessons[0].notes[0].time = 17.125;
+  timed.lessons[0].notes[0].pinnedPage = 1;
+  const both = reconcile(base, framed, timed);
+  assert.equal(both.pending, 1);
+  assert.match(both.conflicts[0].device, /校正板面 · 固定 P1 · 00:03\.25.*分时复用/);
+  assert.match(both.conflicts[0].cloud, /整张照片 · 固定 P2 · 00:17\.125/);
+  const deleted = structuredClone(base);
+  deleted.lessons[0].notes = [];
+  deleted.lessons[0].files = [];
+  for (const [left, right, preserve] of [
+    [deleted, framed, 'cloud'],
+    [framed, deleted, 'device'],
+  ] as const) {
+    const plan = reconcile(base, left, right);
+    assert.equal(plan.problem, '');
+    assert.equal(plan.pending, 1);
+    const id = plan.conflicts[0].id;
+    const keep = reconcile(base, left, right, new Map([[id, preserve]]));
+    assert.equal(keep.pending, 0);
+    assert.deepEqual(wire(keep.result), wire(framed));
+    const gone = reconcile(base, left, right, new Map([[id, preserve === 'cloud' ? 'device' : 'cloud']]));
+    assert.deepEqual(wire(gone.result), wire(deleted));
+  }
+  await applySync({
+    ...run,
+    expected: framed,
+    desired: framed,
+    getLocal: async () => f,
+    remote: await read(),
+  });
+  const current = await read();
+  assert.deepEqual(wire(current.doc!.workspace), wire(framed));
+  const decision = new Map([[both.conflicts[0].id, 'cloud' as const]]);
+  const desired = reconcile(base, deleted, current.doc!.workspace, decision).result!;
+  const restored = await applySync({
+    ...run,
+    expected: deleted,
+    desired,
+    remote: current,
+    getLocal: async () => {
+      throw Error('本机已删除');
+    },
+  });
+  assert.equal(restored.downloaded, 1);
+  assert.equal(await restored.files.get(item.id)?.text(), await f.text());
+  assert.deepEqual(restored.workspace.lessons[0].notes[0].board, frame(0.1));
+});
+
+test('同一照片的两个视图各删一个后只释放该照片，独立附件不受影响', () => {
+  const original = make(),
+    l = original.lessons[0];
+  const file = newAttachment(new Blob(['x']), '原件.jpg', 'photo');
+  const extra = newAttachment(new Blob(['y']), '补充.txt', 'file');
+  l.files = [file, extra];
+  const photo = { ...l.notes[0], type: 'photo' as const, file: file.id };
+  l.notes = [photo, { ...photo, id: uid(), board: frame(0.15) }];
+  const a = structuredClone(original),
+    b = structuredClone(original);
+  a.lessons[0].notes.shift();
+  b.lessons[0].notes.pop();
+  const merged = reconcile(original, a, b);
+  assert.equal(merged.pending, 0);
+  assert.deepEqual(merged.result?.lessons[0].notes, []);
+  assert.deepEqual(merged.result?.lessons[0].files, [extra]);
+});
+
 test('跨多个加密目录和附件块；首次上传、断点续传、只改笔记、另一端接收均还原真实字节', async () => {
   const { store, run, read, ctrl } = await setup();
   const w = make(),

@@ -93,6 +93,8 @@
 }
 .conflict button {
   display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
   align-content: start;
   gap: 3px;
   border: 1px solid var(--border);

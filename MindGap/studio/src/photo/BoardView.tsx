@@ -102,7 +102,9 @@ export function BoardDetail({
   choice: Choice;
   enlarge: (view?: File) => void;
 }) {
-  const result = useBoard(file, choice);
+  // Display only what was saved. A suggestion for a legacy photo or a
+  // capture saved before analysis completed belongs in the editor.
+  const result = useBoard(file, choice ?? false);
   const [full, change] = useState(false);
   const corrected = result?.state === 'ready' ? result.file : undefined;
   const view = full ? undefined : corrected;

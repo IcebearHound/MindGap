@@ -1,4 +1,14 @@
-import { blank, defaults, parsePackage, type Workspace, type Lesson, type Prefs } from '../core/model.ts';
+import {
+  blank,
+  defaults,
+  parsePackage,
+  type Workspace,
+  type Lesson,
+  type Note,
+  type Prefs,
+} from '../core/model.ts';
+import { pageOf } from '../core/timeline.ts';
+import { precise } from '../core/time.ts';
 import { snapshot } from '../core/handoff.ts';
 export type Choice = 'device' | 'cloud';
 export type Decisions = Map<string, Choice>;
@@ -62,6 +72,22 @@ function describe(row: unknown) {
     .join(' · ');
   return short(val || '内容有变更 · ' + Object.keys(row).length + ' 项');
 }
+export function describeNote(lesson: Lesson, n: Note) {
+  if (n.type !== 'photo') return short(n.text);
+  const position = (n.pinnedPage == null ? '随时间轴 ' : '固定 ') + 'P' + (pageOf(lesson, n) + 1);
+  return short(
+    [
+      n.board ? '校正板面' : '整张照片',
+      position,
+      precise(n.time),
+      n.star ? '已收藏' : '',
+      n.text,
+      n.ocr?.replace(/\s+/g, ' ').trim(),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
+}
 export const source = (l: Lesson) => ({
   deck: l.deck,
   audio: l.audio,
@@ -101,11 +127,18 @@ export function reconcile(
     b: T | undefined,
     x: T | undefined,
     y: T | undefined,
+    summary: (value: T, side: Choice) => string = describe,
   ): T | undefined {
     if (same(x, y) || same(y, b)) return x;
     if (same(x, b)) return y;
     const decision = decisions.get(id);
-    conflicts.push({ id, title: label, device: describe(x), cloud: describe(y), decision });
+    conflicts.push({
+      id,
+      title: label,
+      device: x === undefined ? '已移除' : summary(x, 'device'),
+      cloud: y === undefined ? '已移除' : summary(y, 'cloud'),
+      decision,
+    });
     return decision === 'cloud' ? y : x;
   }
   function rows<T>(
@@ -115,8 +148,12 @@ export function reconcile(
     device: T[],
     other: T[],
     key: (v: T) => string,
-    both?: (b: T | undefined, d: T, c: T) => T,
+    options: {
+      both?: (b: T | undefined, d: T, c: T) => T;
+      summary?: (value: T, side: Choice) => string;
+    } = {},
   ) {
+    const { both, summary } = options;
     const dict = (items: T[]) => new Map(items.map((i) => [key(i), i]));
     const before = dict(base || []),
       left = dict(device),
@@ -130,7 +167,7 @@ export function reconcile(
         out.push(both(b, x, y));
         continue;
       }
-      const result = pick(prefix + '/' + id, title((x ?? y)!), b, x, y);
+      const result = pick(prefix + '/' + id, title((x ?? y)!), b, x, y, summary);
       if (result !== undefined) out.push(result);
     }
     return out;
@@ -168,6 +205,7 @@ export function reconcile(
       x.notes,
       y.notes,
       byId,
+      { summary: (n, side) => describeNote(side === 'device' ? x : y, n) },
     );
     const cards = rows(
       id + '/cards',
@@ -193,14 +231,26 @@ export function reconcile(
       y.history,
       byId,
     );
+    // A retained photo must bring its file, even if the other device
+    // deleted both. Compare file metadata against the common ancestor only
+    // when both copies still exist, or the merged lesson no longer needs it.
+    const needed = new Set([material.audio, material.deck, ...notes.map((n) => n.file)]);
+    const deviceFiles = new Set(x.files.map(byId));
+    const cloudFiles = new Set(y.files.map(byId));
+    const fileBase = b?.files.filter(
+      (f) => !needed.has(f.id) || (deviceFiles.has(f.id) && cloudFiles.has(f.id)),
+    );
+    // Two disjoint deletions can also remove the last references to one
+    // shared picture. Never remove an unrelated, standalone attachment.
+    const pictures = new Set([...x.notes, ...y.notes, ...(b?.notes ?? [])].map((n) => n.file));
     const files = rows(
       id + '/files',
       (f) => label + '附件 · ' + short(f.name),
-      b?.files,
+      fileBase,
       x.files,
       y.files,
       byId,
-    );
+    ).filter((f) => needed.has(f.id) || !pictures.has(f.id) || (f.kind !== 'photo' && f.kind !== 'ink'));
     const terms = rows(
       id + '/terms',
       (t) => label + '释义 · ' + t.term,
@@ -232,7 +282,7 @@ export function reconcile(
     local.lessons,
     cloud.lessons,
     byId,
-    lesson,
+    { both: lesson },
   );
   const events = rows('event', (e) => '日程 · ' + e.title, root.events, local.events, cloud.events, byId);
   const journals = rows(
