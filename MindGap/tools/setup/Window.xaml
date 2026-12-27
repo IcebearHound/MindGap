@@ -109,27 +109,39 @@
         <Button x:Name="Exit" Canvas.Left="936" Canvas.Top="9" Width="42" Height="38" ToolTip="关闭" AutomationProperties.Name="关闭" Foreground="White">
           <Path Data="M1,1 L13,13 M1,13 L13,1"/>
         </Button>
-        <Border Canvas.Left="443" Canvas.Top="57" Width="523" Height="549" Background="#66101436" CornerRadius="28">
-          <Border.Effect><DropShadowEffect BlurRadius="28" Opacity=".48" ShadowDepth="7" Color="#090C29"/></Border.Effect>
+        <Border Canvas.Left="443" Canvas.Top="57" Width="523" Height="549" Background="#40100C32" CornerRadius="28">
+          <Border.Effect><DropShadowEffect BlurRadius="38" Opacity=".54" ShadowDepth="10" Color="#090C29"/></Border.Effect>
         </Border>
         <Grid Canvas.Left="443" Canvas.Top="57" Width="523" Height="549">
           <Grid.Clip><RectangleGeometry Rect="0,0,523,549" RadiusX="28" RadiusY="28"/></Grid.Clip>
           <Canvas IsHitTestVisible="False" CacheMode="BitmapCache">
-            <Image x:Name="Frost" Canvas.Left="-443" Canvas.Top="-57" Width="1000" Height="640" Stretch="Fill">
-              <Image.Effect><BlurEffect Radius="24" KernelType="Gaussian"/></Image.Effect>
+            <Image x:Name="Frost" Canvas.Left="-443" Canvas.Top="-57" Width="1000" Height="640" Stretch="Fill"
+                   RenderTransformOrigin="0.7045,0.518">
+              <Image.RenderTransform><ScaleTransform ScaleX="1.05" ScaleY="1.05"/></Image.RenderTransform>
+              <Image.Effect><BlurEffect Radius="18" KernelType="Gaussian"/></Image.Effect>
             </Image>
           </Canvas>
           <Border CornerRadius="28" BorderThickness="1.3">
             <Border.BorderBrush>
-              <LinearGradientBrush EndPoint="0.85,1">
-                <GradientStop Color="#DDEAFF" Offset="0"/><GradientStop Color="#467297DE" Offset="0.58"/>
-                <GradientStop Color="#9AC6E2FF" Offset="1"/>
+              <LinearGradientBrush EndPoint="0.92,1">
+                <GradientStop Color="#EFEEFBFF" Offset="0"/><GradientStop Color="#8795CCFF" Offset="0.24"/>
+                <GradientStop Color="#49BAA3FF" Offset="0.53"/><GradientStop Color="#567AA9FF" Offset="0.75"/>
+                <GradientStop Color="#BCBBF7FF" Offset="1"/>
               </LinearGradientBrush>
             </Border.BorderBrush>
             <Border.Background>
-              <LinearGradientBrush StartPoint="0,0" EndPoint="0.45,1">
-                <GradientStop Color="#97504F98" Offset="0"/><GradientStop Color="#AB171E52" Offset="0.35"/>
-                <GradientStop Color="#CB131B48" Offset="1"/>
+              <LinearGradientBrush StartPoint="0.1,0" EndPoint="0.46,1">
+                <GradientStop Color="#723C327B" Offset="0"/><GradientStop Color="#A2141442" Offset="0.3"/>
+                <GradientStop Color="#AC15143F" Offset="0.74"/><GradientStop Color="#921B1649" Offset="1"/>
+              </LinearGradientBrush>
+            </Border.Background>
+          </Border>
+          <Border CornerRadius="28" IsHitTestVisible="False">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#43FFFFFF" Offset="0"/><GradientStop Color="#09ECF6FF" Offset="0.009"/>
+                <GradientStop Color="#00CEE7FF" Offset="0.12"/><GradientStop Color="#00C1FFFA" Offset="0.982"/>
+                <GradientStop Color="#19B5FFFF" Offset="1"/>
               </LinearGradientBrush>
             </Border.Background>
           </Border>
