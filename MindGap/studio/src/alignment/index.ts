@@ -103,31 +103,40 @@ function chain(
       const margin = relative(hit, ranked);
       if (margin < -0.65) continue;
       let prev = prefix(hit.page);
-      // Speech recognition often splits a list across two short captions.
-      // Only different, unambiguous terms from consecutive cues count.
+      const prior = recent[hit.page - lo];
+      // Two different terms can confirm a weak start. The first can
+      // also be a short title hit, not just an isolated body word.
       let from: number | undefined;
       if (!supports(hit)) {
         if (margin < 0.15 || !hit.fragment) continue;
         const last = fragment;
         fragment = { page: hit.page, cue, word: hit.fragment };
+        const pair = last?.page === hit.page && last.cue === cue - 1 && last.word !== hit.fragment;
+        const confirms =
+          prior?.cue === cue - 1 &&
+          prior.peak.confidence < 0.55 &&
+          !mentions(cues[prior.cue].text, hit.fragment);
         if (
-          !last ||
-          last.page !== hit.page ||
-          last.cue !== cue - 1 ||
-          timed.start - cues[last.cue].end > pause ||
-          last.cue <= (prev?.cue ?? -1) ||
-          last.word === hit.fragment ||
-          timed.start - cues[last.cue].start > horizon
+          !(pair || confirms) ||
+          timed.start - cues[cue - 1].end > pause ||
+          cue - 1 <= (prev?.cue ?? -1) ||
+          timed.start - cues[cue - 1].start > horizon
         )
           continue;
-        from = last.cue;
+        from = cue - 1;
       }
-      const certainty = Math.min(strength(hit, margin), preparing ? 0.45 : 1);
+      // Two scattered pairs in body text are less reliable than one
+      // contiguous phrase, even if no other page happens to contain them.
+      const scattered =
+        hit.count === 2 &&
+        !hit.heading &&
+        !hit.identifier &&
+        index.sharedTerms(hit.page, timed.text).length > 1;
+      const certainty = Math.min(strength(hit, margin), preparing ? 0.45 : scattered ? 0.53 : 1);
       const weight = Math.log1p(from == null ? hit.mass : 2) * certainty * (preparing ? 0.25 : 1);
       // Either advance to a new page, or continue the preceding run on this
       // one. A run keeps the path chosen at its beginning: a passing mention
       // of an earlier page midway cannot change that predecessor retroactively.
-      const prior = recent[hit.page - lo];
       const direct = !preparing && from == null;
       const adjacent = prior?.cue === cue - 1;
       let peak: Peak = { cue, weight, confidence: certainty, from };
@@ -173,6 +182,8 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link, spacing: nu
     prev,
   } = link;
   const peak = cues[cue];
+  let evidence = peak,
+    support = link.peak.confidence;
   let start = link.peak.from ?? cue,
     nearest = start,
     bridges = 0,
@@ -205,8 +216,24 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link, spacing: nu
     const margin = hit ? relative(hit, ranked) : -Infinity;
     const previous = ranked.find((h) => h.page === page - 1);
     if (hit && supports(hit) && margin >= -0.65 && (margin >= 0 || hit.unique || hit.heading >= 0.48)) {
+      // A shared title word buried in a recap is not an introduction.
+      if (
+        !hit.unique &&
+        (hit.count === 1 || margin < 0.15) &&
+        !index.firstHeading(page, current.text.split(/[，。！？；,;?!]/, 1)[0])
+      ) {
+        confidence = Math.min(confidence, 0.53);
+        break;
+      }
       // A disconnected earlier mention may belong to the previous slide.
       if (i + 1 < start && !bridges && previous && previous.mass * 2 > hit.mass) break;
+      // A later recap can have more words but less distinctive evidence.
+      // Keep the closer, clearer citation instead of blocking the next page.
+      const score = strength(hit, margin);
+      if (cue - i > lookback && hit.unique && margin >= 0.15 && score > support) {
+        evidence = current;
+        support = score;
+      }
       const distantBody = !hit.heading && !hit.identifier && (i + 1 < start || cue - i > lookback);
       start = nearest = i;
       bridges = 0;
@@ -214,7 +241,7 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link, spacing: nu
       lead = '';
       const weak =
         hit.count === 1 || (peak.start - current.start > horizon && (margin < 0.15 || distantBody));
-      confidence = Math.min(link.peak.confidence, strength(hit, margin) + 0.12, weak ? 0.53 : 0.95);
+      confidence = Math.min(link.peak.confidence, score + 0.12, weak ? 0.53 : 0.95);
       continue;
     }
     if (cues[i + 1].start - current.end > pause) break;
@@ -252,6 +279,15 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link, spacing: nu
     if (adjoining && !weakToken && !lead) {
       if (question.test(current.text)) lead = '提问';
       else if (transition.test(current.text)) lead = '转场';
+      else if (
+        start === cue &&
+        confidence < 0.55 &&
+        !hit &&
+        !previous &&
+        !example.test(current.text) &&
+        index.leansForward(page, current.text, peak.text)
+      )
+        lead = '相邻语句的用词';
     }
     // Allow at most two weak bridges between substantial overlaps.
     if (hit && margin >= -1.5 && bridges < 2 && (hit.count >= 2 || hit.fragment)) {
@@ -260,8 +296,8 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link, spacing: nu
     }
   }
   const first = cues[start];
-  const quote = index.quote(page, first.text, start === cue ? 2 : 1);
-  const corroboration = start !== cue ? index.quote(page, peak.text, 1) : '';
+  const quote = index.quote(page, first.text, first === evidence ? 2 : 1);
+  const corroboration = first !== evidence ? index.quote(page, evidence.text, 1) : '';
   const reason =
     (lead ? '根据' + lead + '推测页首；后续' : afterSetup ? '按准备动作后的讲解推测页首；' : '') +
     '转写与本页共有' +
@@ -272,15 +308,15 @@ function onset(index: Index, cues: Cue[], begin: number, link: Link, spacing: nu
     confidence: lead ? Math.min(confidence, 0.45) : confidence,
     method: 'text',
     reason,
-    evidenceAt: peak.start,
+    evidenceAt: evidence.start,
   };
 }
 
-// A pause never creates a match. Two existing text or manual starts must
-// agree with this recording's cadence before it gets a vote. Only the
-// cadence is shared across pins, never the search for an individual cue.
+// An explicit spoken transition can signal a change without silence.
+// A pause needs corroboration from two text or manual starts. Neither
+// signal creates a match or permits crossing a pinned boundary.
 function refineTurns(index: Index, cues: Cue[], starts: Start[], fence: number) {
-  if (fence >= pause) return;
+  const opening = /^(?:现在|接下来|下面|最后(?:我们|咱们)?(?:回|看|讲|说|请|来|做|[，,])|好[，,]|翻到)/;
   function isTurn(i: number) {
     if (i === 0) return false;
     const left = cues[i - 1],
@@ -300,7 +336,6 @@ function refineTurns(index: Index, cues: Cue[], starts: Start[], fence: number) 
       if (row.confidence >= 0.55) confirmed++;
     } else if (row.method === 'text') pending.push([page, cursor]);
   }
-  if (confirmed < 2) return;
 
   function evidenceFor(page: number, original: number, turn: number, until: number) {
     const row = starts[page];
@@ -312,18 +347,24 @@ function refineTurns(index: Index, cues: Cue[], starts: Start[], fence: number) 
       const current = cues[i];
       if (i > first) {
         const last = cues[i - 1];
-        if (current.start - last.start > horizon || (i !== turn && current.start - last.end > fence)) break;
+        const gap = current.start - last.end;
+        if (current.start - last.start > horizon || gap > pause || (i !== turn && gap > fence)) break;
       }
       if (!current.text || setup.test(current.text) || example.test(current.text)) break;
       const ranked = index.search(current.text);
       const win = ranked[0];
       if (!win) continue;
-      const score = strength(win, relative(win, ranked));
+      const margin = relative(win, ranked);
+      const score = strength(win, margin);
       const direct = win.page === page && win.unique && supports(win) && score >= 0.55;
       // Don't cut off a title, uniquely supported phrase or sustained
       // explanation. An isolated mixture of old and new terms can be a preview.
       if (i < turn) {
-        if (direct && (win.heading || win.identifier || win.unique === win.count || ++earlierWins > 1)) break;
+        if (current.start === row.evidenceAt && win.page === page && margin >= 0.15) break;
+        if (direct) {
+          earlierWins++;
+          if (win.heading || win.identifier || win.unique === win.count || earlierWins > 1) break;
+        }
         continue;
       }
       if (i === turn && win.page === page - 1 && score >= 0.55) break;
@@ -359,7 +400,9 @@ function refineTurns(index: Index, cues: Cue[], starts: Start[], fence: number) 
     let candidate: Start | undefined;
     for (let i = Math.max(1, original - lookback); i < cues.length && i <= original + lookback; i++) {
       const start = cues[i].start;
-      if (!isTurn(i) || start <= floor || start >= next.start) continue;
+      if (i === original) continue;
+      const timed = confirmed >= 2 && isTurn(i);
+      if (start <= floor || start >= next.start || (!timed && !opening.test(cues[i].text))) continue;
       const evidence = evidenceFor(page, original, i, next.start);
       if (!evidence) continue;
       if (candidate) {
@@ -371,7 +414,7 @@ function refineTurns(index: Index, cues: Cue[], starts: Start[], fence: number) 
         confidence: Math.min(0.45, starts[page].confidence),
         method: 'text',
         reason:
-          '按本课的停顿节奏推测页首；' +
+          (timed ? '按本课的停顿节奏推测页首；' : '按转场语推测页首；') +
           (start === evidence.start ? '' : '后续') +
           '转写与本页共有' +
           index.quote(page, evidence.text),
@@ -379,6 +422,43 @@ function refineTurns(index: Index, cues: Cue[], starts: Start[], fence: number) 
       };
     }
     if (candidate) starts[page] = candidate;
+  }
+}
+
+// Try a near title only for one missing page between two known starts.
+// The disjoint intervals and shared cursor keep this linear in the cues.
+function recoverTitles(index: Index, cues: Cue[], starts: Start[]) {
+  let cursor = 0;
+  for (let page = 1; page + 2 < starts.length; page++) {
+    const before = starts[page - 1],
+      after = starts[page + 1];
+    if (starts[page] || !before || !after || before.method === 'estimate') continue;
+    const nearTitle = index.reorderedTitle(page);
+    if (!nearTitle) continue;
+    const floor = before.evidenceAt ?? before.start;
+    while (cursor < cues.length && cues[cursor].start <= floor) cursor++;
+    let found: Start | undefined;
+    while (cursor < cues.length && cues[cursor].start < after.start) {
+      const { start, text } = cues[cursor++];
+      if (setup.test(text) || example.test(text)) continue;
+      const phrase = nearTitle(text);
+      if (!phrase) continue;
+      const ranked = index.search(text),
+        best = ranked[0];
+      if (best && best.page !== page && strength(best, relative(best, ranked)) >= 0.55) continue;
+      if (found) {
+        found = undefined;
+        break;
+      }
+      found = {
+        start,
+        evidenceAt: start,
+        confidence: 0.35,
+        method: 'text',
+        reason: '转写「' + phrase.spoken + '」与标题「' + phrase.title + '」字序不同，请回听核对',
+      };
+    }
+    if (found) starts[page] = found;
   }
 }
 
@@ -458,7 +538,10 @@ export function align(slides: Slide[], cues: Cue[] = [], options: Options = {}):
   if (!starts[0] || (starts[0].method === 'text' && starts[0].start > 0)) {
     starts[0] = { ...estimate(0), reason: '未固定开场，从录音起点开始' };
   }
-  if (index) refineTurns(index, ordered, starts, fence);
+  if (index) {
+    refineTurns(index, ordered, starts, fence);
+    recoverTitles(index, ordered, starts);
+  }
   let from = 0;
   for (let i = 1; i <= n; i++) {
     if (!starts[i]) continue;

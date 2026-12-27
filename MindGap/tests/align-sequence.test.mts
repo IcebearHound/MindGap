@@ -65,12 +65,14 @@ for (const suite of ['studio-field', 'transfer-quiz', 'field-lesson']) {
         const continuous = cues.map((c, i) => ({ ...c, end: cues[i + 1]?.start ?? c.end }));
         const control = align(slides, continuous);
         assert.ok(!control.some((r) => r.reason.includes('停顿')));
+        const correct = cues.filter(
+          (c) =>
+            control.findLastIndex((r) => r.start <= c.start) === starts.findLastIndex((t) => t <= c.start),
+        ).length;
+        const strongErrors = control.filter((r, i) => r.start !== starts[i] && r.confidence >= 0.55).length;
+        assert.ok(correct >= (material.id === 'A' ? 30 : 29));
+        assert.equal(strongErrors, 0);
         if (process.env.ALIGNMENT_REPORT === '1') {
-          const correct = cues.filter(
-            (c) =>
-              control.findLastIndex((r) => r.start <= c.start) === starts.findLastIndex((t) => t <= c.start),
-          ).length;
-          const strongErrors = control.filter((r, i) => r.start !== starts[i] && r.confidence >= 0.55).length;
           console.log(
             suite,
             material.id,
@@ -266,4 +268,89 @@ test('句中停顿不截断明确标题或独有正文，远隔几句的正文�
   assert.equal(row.start, cues[10].start);
   assert.equal(row.evidenceAt, cues[14].start);
   assert.ok(row.confidence < 0.55);
+});
+
+test('短标题后有独立正文词，比稍后孤立出现的另一页标题更可靠', () => {
+  const slides = [
+    { title: '班级公告', text: '' },
+    { title: '相机', text: '' },
+    { title: '夜景', text: '脚架' },
+    { title: '课后作业', text: '夜景' },
+  ];
+  const cues = spoken([
+    [0, 11, '班级公告。'],
+    [11, 16, '夜景。'],
+    [16, 20, '别忘记脚架。'],
+    [20, 24, '相机。'],
+    [24, 42, '随时可以来借。'],
+    [42, 50, '课后作业。'],
+  ]);
+  const rows = align(slides, cues);
+  assert.equal(rows[1].method, 'estimate');
+  assert.equal(rows[2].start, 11);
+  assert.equal(rows[2].evidenceAt, 16);
+  assert.ok(rows[2].confidence < 0.55);
+  assert.match(rows[2].reason, /夜景.*脚架/);
+  const gap = cues.map((c, i) => (i === 2 ? { ...c, text: '多云。' } : c));
+  assert.equal(align(slides, gap)[1].start, 20);
+});
+
+test('转场不依赖字幕空档；不能盖过仍在讲的上一页或明确正文', () => {
+  const cues = practice({ 12: '现在重心往哪儿跑？' }, {});
+  for (let i = 1; i < cues.length; i++) cues[i - 1].end = cues[i].start;
+  const row = align(workshop, cues)[3];
+  assert.equal(row.start, cues[12].start);
+  assert.equal(row.evidenceAt, cues[14].start);
+  assert.match(row.reason, /转场/);
+  assert.ok(row.confidence < 0.55);
+  const prior = cues.map((c, i) => (i === 12 ? { ...c, text: '现在给固定支架再加一个螺栓。' } : c));
+  assert.equal(align(workshop, prior)[3].start, cues[14].start);
+});
+
+test('单页缺少逐字命中时，邻字颠倒只作弱提示，重复或预告仍然留空', () => {
+  const slides = [
+    { title: '菜单设计', text: '' },
+    { title: '海鲜选购', text: '' },
+    { title: '鱼虾蟹', text: '' },
+    { title: '清洗步骤', text: '' },
+  ];
+  const cues = spoken([
+    [0, 5, '菜单设计。'],
+    [5, 12, '海鲜选购。'],
+    [12, 18, '大家记一下。'],
+    [18, 24, '先分一分鱼蟹虾。'],
+    [24, 31, '慢慢来。'],
+    [31, 39, '清洗步骤。'],
+  ]);
+  const row = align(slides, cues)[2];
+  assert.equal(row.start, 18);
+  assert.equal(row.evidenceAt, 18);
+  assert.ok(row.confidence < 0.55);
+  assert.match(row.reason, /鱼蟹虾.*鱼虾蟹/);
+  const repeated = cues.map((c, i) => (i === 4 ? { ...c, text: '鱼蟹虾。' } : c));
+  assert.equal(align(slides, repeated)[2].method, 'estimate');
+  const preview = cues.map((c, i) => (i === 3 ? { ...c, text: '稍后再讲鱼蟹虾。' } : c));
+  assert.equal(align(slides, preview)[2].method, 'estimate');
+  assert.equal(align(slides, cues, { anchors: { 1: 20 } })[2].method, 'estimate');
+});
+
+test('没有共同词组的引入句须更接近本页；不能把散字拼成引文', () => {
+  const slides = [
+    { title: '帐篷搭建', text: '' },
+    { title: '山林露营', text: '防风火种' },
+    { title: '整理行李', text: '' },
+  ];
+  const cues = spoken([
+    [0, 6, '帐篷搭建。'],
+    [6, 12, '山里林间入夜风大。'],
+    [12, 18, '露营。'],
+    [18, 23, '整理行李。'],
+  ]);
+  const row = align(slides, cues)[1];
+  assert.equal(row.start, 6);
+  assert.equal(row.evidenceAt, 12);
+  assert.ok(row.confidence < 0.55);
+  assert.doesNotMatch(row.reason, /山林|山里|防风/);
+  const other = cues.map((c, i) => (i === 1 ? { ...c, text: '山里林间。' } : c));
+  assert.equal(align(slides, other)[1].start, 12);
 });

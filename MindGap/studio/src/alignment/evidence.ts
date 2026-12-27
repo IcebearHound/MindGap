@@ -110,7 +110,7 @@ export function indexPages(slides: Slide[]) {
 
   // A reason must quote text actually found in both sources, not a generated
   // topic label. Prefer the longest contiguous matches with rare pairs.
-  function quote(page: number, text: string, maxTerms = 2) {
+  function sharedTerms(page: number, text: string, maxTerms = 2) {
     const { title, body } = pages[page];
     const includes = (term: string) => title.includes(term) || body.includes(term);
     const shared = new Set<string>();
@@ -153,6 +153,11 @@ export function indexPages(slides: Slide[]) {
       if (!result.some((t) => t.includes(term))) result.push(term);
       if (result.length === maxTerms) break;
     }
+    return result;
+  }
+
+  function quote(page: number, text: string, maxTerms = 2) {
+    const result = sharedTerms(page, text, maxTerms);
     const original = text.normalize('NFKC');
     const lower = original.toLowerCase();
     return result
@@ -189,7 +194,49 @@ export function indexPages(slides: Slide[]) {
     return false;
   }
 
-  return { search, quote, firstHeading, nearPhrase };
+  // Only compare the two neighbouring pages when a weak opening has no
+  // literal pair on either. Scattered characters cannot form a quote.
+  function leansForward(page: number, text: string, next: string) {
+    const here = pages[page],
+      prior = pages[page - 1];
+    const before = new Set(prior.title + prior.body);
+    const after = new Set(here.title + here.body);
+    let left = 0,
+      right = 0,
+      heading = 0;
+    for (const char of new Set(clean(text).match(/\p{Script=Han}/gu) ?? [])) {
+      if (after.has(char) && !before.has(char)) right++;
+      if (before.has(char) && !after.has(char)) left++;
+      if (here.title.includes(char)) heading++;
+    }
+    if (right < 3 || right < 2 * left) return false;
+    if (heading >= 2) return true;
+    const echo = tokens(next);
+    for (const term of tokens(text)) if (!generic.test(term) && echo.has(term)) return true;
+    return false;
+  }
+
+  // A local index for an otherwise unmatched heading. The spoken form
+  // may transpose two neighbours in a three-character Han phrase.
+  function reorderedTitle(page: number) {
+    const alternatives = new Map<string, string>();
+    for (const [, a, b, c] of pages[page].title.matchAll(
+      /(?=(\p{Script=Han})(\p{Script=Han})(\p{Script=Han}))/gu,
+    )) {
+      if (a === b || a === c || b === c) continue;
+      alternatives.set(a + c + b, a + b + c);
+      alternatives.set(b + a + c, a + b + c);
+    }
+    if (!alternatives.size) return;
+    return (text: string) => {
+      for (const [, spoken] of text.matchAll(/(?=(\p{Script=Han}{3}))/gu)) {
+        const title = alternatives.get(spoken);
+        if (title) return { spoken, title };
+      }
+    };
+  }
+
+  return { search, quote, sharedTerms, firstHeading, nearPhrase, leansForward, reorderedTitle };
 }
 export type Index = ReturnType<typeof indexPages>;
 
