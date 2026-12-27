@@ -23,7 +23,7 @@
 .input-search input:focus-visible {
   box-shadow: none;
 }
-.lookup form {
+.lookup-query {
   position: sticky;
   top: 0;
   background: var(--paper);
@@ -32,6 +32,112 @@
 }
 .lookup form > .btn {
   flex: none;
+}
+.compare-hit {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  scroll-margin-top: 145px;
+}
+.compare-hit .btn {
+  color: var(--brand-text);
+  min-height: 40px;
+}
+.compare-hit .btn:disabled {
+  opacity: 1;
+}
+.compare-held {
+  margin-top: 9px;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  border-radius: 12px;
+  padding: 9px 8px 9px 13px;
+  font-size: 0.9rem;
+}
+.compare-held small {
+  color: var(--fore);
+  overflow-wrap: anywhere;
+}
+.compare-held button {
+  color: inherit;
+}
+.compare-pair h2:focus {
+  outline: none;
+}
+.compare-pair h2 svg {
+  color: var(--brand-text);
+}
+.compare-pair > p {
+  margin-top: -10px;
+}
+.compare-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.compare-columns article {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 11px 16px 16px;
+  overflow-wrap: anywhere;
+}
+.compare-columns .between {
+  color: var(--sub);
+  margin-right: -7px;
+}
+.compare-label {
+  padding: 2px 9px;
+  background: var(--tint);
+  border-radius: 7px;
+  color: var(--ink);
+}
+.compare-columns blockquote {
+  flex: 1;
+  margin: 6px 0;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  line-height: 1.95;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.compare-columns mark {
+  background: var(--tint);
+  color: inherit;
+  border-radius: 3px;
+  padding-block: 1px;
+}
+.compare-columns mark.key {
+  font-weight: 690;
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 0.22em;
+}
+.compare-columns article > .btn {
+  align-self: flex-start;
+  margin-top: 5px;
+}
+@media (max-width: 650px) {
+  .compare-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .compare-columns article {
+    padding: 9px 13px 13px;
+  }
+  .compare-pair > .between:last-child > .btn {
+    flex: 1 0 auto;
+  }
+  .compare-hit > .btn {
+    padding-inline: 9px;
+  }
+  .compare-hit > .btn svg {
+    display: none;
+  }
+  .compare-hit .source-row > .row-icon {
+    display: none;
+  }
 }
 .lecture-row {
   display: flex;

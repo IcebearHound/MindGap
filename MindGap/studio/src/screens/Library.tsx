@@ -42,7 +42,9 @@ import {
   Segments,
   More,
 } from '../ui/common.tsx';
-import { SourceRow, explore } from '../ui/Rich.tsx';
+import { explore } from '../ui/Rich.tsx';
+import { Comparison, Held, SearchHit } from '../compare/Comparison.tsx';
+import { include, type Selection } from '../compare/excerpts.ts';
 import { showTurn } from '../ui/Chat.tsx';
 import { allNotes, showNote, NoteItem } from '../ui/Notes.tsx';
 import { filesFor, manageLesson, importCourse, newClass, quickStart } from '../ui/Resources.tsx';
@@ -57,7 +59,21 @@ function Lookup({ initial }: { initial: string }) {
     query = useDeferredValue(text).trim().toLowerCase();
   const [smart, setSmart] = useState<{ q: string; list: Source[]; warning?: string }>();
   const [busy, setBusy] = useState(false);
+  const [selected, choose] = useState<Selection>([]);
   const literal = useMemo(() => literalRefs(w.lessons, query, 35), [query, w.lessons]);
+  const [left, right] = selected;
+  if (left && right)
+    return (
+      <Comparison
+        pair={[left, right]}
+        clear={() => choose([])}
+        replace={(index) => choose(index ? [left] : [undefined, right])}
+      />
+    );
+  const held = left ?? right;
+  const result = (s: Source, i: number) => (
+    <SearchHit key={i} source={s} held={held} choose={(next) => choose((pair) => include(pair, next))} />
+  );
   const matches = (s: string) => s.toLowerCase().includes(query);
   const lessons = query
     ? w.lessons.filter((l) => matches(titleOf(l)) || l.files.some((f) => matches(f.name))).slice(0, 8)
@@ -96,44 +112,45 @@ function Lookup({ initial }: { initial: string }) {
   }
   return (
     <div className="stack lookup">
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          work(lookup);
-        }}
-      >
-        <div className="input-search grow">
-          <Search size={18} />
-          <input
-            type="search"
-            data-focus
-            autoFocus
-            maxLength={500}
-            value={text}
-            placeholder="搜课件、录音转写、笔记、问答和日程…"
-            onChange={(e) => setText(e.target.value)}
-          />
-        </div>
-        <Btn
-          icon={Sparkles}
-          tone="accent"
-          type="submit"
-          disabled={!text.trim() || !w.lessons.length}
-          spin={busy}
+      <div className="lookup-query">
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            work(lookup);
+          }}
         >
-          语义搜索
-        </Btn>
-      </form>
+          <div className="input-search grow">
+            <Search size={18} />
+            <input
+              type="search"
+              data-focus
+              autoFocus
+              maxLength={500}
+              value={text}
+              placeholder="搜课件、录音转写、笔记、问答和日程…"
+              onChange={(e) => setText(e.target.value)}
+            />
+          </div>
+          <Btn
+            icon={Sparkles}
+            tone="accent"
+            type="submit"
+            disabled={!text.trim() || !w.lessons.length}
+            spin={busy}
+          >
+            语义搜索
+          </Btn>
+        </form>
+        {held && <Held pick={held} clear={() => choose([])} />}
+      </div>
       {enabled && (
         <div>
           <Section title="意思相近的课堂片段" icon={Sparkles}>
             <More onClick={() => setSmart(undefined)}>按原文查找</More>
           </Section>
           {smart.warning && <Callout tone="peach">{smart.warning}</Callout>}
-          {smart.list.map((s, i) => (
-            <SourceRow source={s} key={i} />
-          ))}
+          {smart.list.map(result)}
           {!smart.list.length && <p className="sub">现有资料里没找到足够相关的片段。换一个说法试试？</p>}
         </div>
       )}
@@ -214,9 +231,7 @@ function Lookup({ initial }: { initial: string }) {
       {literal.length > 0 && (
         <div>
           <Section title="课堂原文" count={literal.length} />
-          {literal.map((s, i) => (
-            <SourceRow source={s} key={i} />
-          ))}
+          {literal.map(result)}
         </div>
       )}
       {!enabled &&
