@@ -210,7 +210,7 @@ function distinct(a: Candidate, b: Candidate, image: Mono) {
 // The strongest lines in a classroom need not be on the board. Sweep a
 // few exposure levels looking for broad connected dark surfaces instead
 // of taking every pair of lines in the room as possible corners.
-function slateCandidates(image: Mono, known: Candidate[], colour = false, min = standard) {
+function slateCandidates(image: Mono, known: Candidate[], colour = false, min = standard,contrast=0) {
   const { width, height, values } = image;
   const w = width >> 1,
     h = height >> 1,
@@ -229,6 +229,7 @@ function slateCandidates(image: Mono, known: Candidate[], colour = false, min = 
       if (v <= 155) dark++;
     }
   if (dark < n * min.dark) return [];
+  if(contrast)isolate(plane,w,h,contrast);
   const candidates: Candidate[] = [];
   function add(c: Candidate | undefined) {
     if (!c) return;
@@ -243,7 +244,7 @@ function slateCandidates(image: Mono, known: Candidate[], colour = false, min = 
   }
   const queue = new Int32Array(n),
     mask = new Uint8Array(n);
-  for (let threshold = 46; threshold < 190; threshold += colour ? 56 : 28) {
+  for (let threshold = 46; threshold < (contrast?47:190); threshold += colour ? 56 : 28) {
     mask.fill(0);
     for (let y = 1; y < h - 1; y++)
       for (let x = 1; x < w - 1; x++) {
@@ -415,6 +416,35 @@ function view(image: Mono, c: Candidate, median: number) {
 // detector continue to use the original shape and area requirements.
 export function surfaceContours(image: Mono) {
   return slateCandidates(image, [], false, distant);
+}
+
+// Absolute exposure thresholds can flood from a dim board into a dark
+// room. Stop the flood at local changes instead, while suppressing
+// isolated chalk strokes and noise. Work on the same half-size grid.
+function isolate(plane:Uint8Array,w:number,h:number,contrast:number) {
+  const barrier = new Uint8Array(plane.length);
+  const clean = new Uint8Array(plane.length);
+  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){
+    const p=y*w+x;
+    const a=plane[p-1],b=plane[p+1],c=plane[p-w],d=plane[p+w];
+    clean[p]=Math.min(plane[p],Math.max(a,b),Math.max(c,d));
+  }
+  for(let y=2;y<h-2;y++) for(let x=2;x<w-2;x++){
+    const p=y*w+x;
+    if(clean[p]>145||clean[p]<10) {barrier[p]=1;continue;}
+    const dx=clean[p+1]-clean[p-1],dy=clean[p+w]-clean[p-w];
+    if(Math.abs(dx)>=contrast||Math.abs(dy)>=contrast) barrier[p]=1;
+  }
+  for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){
+    const p=y*w+x;
+    plane[p]=(barrier[p]||barrier[p-1]&&barrier[p+1]||barrier[p-w]&&barrier[p+w])?255:0;
+  }
+}
+export function plateaus(image:Mono,contrast:number){
+ return slateCandidates(image,[],false,distant,contrast);
+}
+export function probeRefine(image:Mono, q:Quad) {
+ return refine(image,pixels(q,image),distant);
 }
 
 // A dark, ruled table can pass the generic V2 mask if resizing makes

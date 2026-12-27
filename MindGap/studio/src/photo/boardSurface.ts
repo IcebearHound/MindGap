@@ -244,3 +244,5 @@ export function checkSurface(image: Raster, prior: Suggestion, known: Candidate[
   }
   return nearbyInk(best.plane, best.plane === mono ? light : mono, c) ? prior : c.points;
 }
+
+export { reverse, possible, nearbyInk, assess, surround };

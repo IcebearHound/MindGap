@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>第 13 秒，老师改了一个数 · 知隙课堂实测</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}html{background:#f7f7fd;color:#171831;font:16px/1.66 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;--accent:#5540dc;--soft:#eae7ff;--ink:#171831;--muted:#626480}
+body{margin:0}button,a{font:inherit;color:inherit;text-decoration:none;cursor:pointer;touch-action:manipulation}button{border:0;background:none;padding:0}button:focus-visible,a:focus-visible{outline:3px solid #a593ff;outline-offset:3px}button:disabled{opacity:.4;cursor:auto}button:hover:not(:disabled),a:hover{filter:brightness(.93)}
+[hidden]{display:none!important}
+body{min-height:100svh;display:flex;flex-direction:column;justify-content:space-between}
+header,main,footer{width:min(1280px,91vw);align-self:center}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:88px;border-bottom:1px solid #e2e2ef;font-size:14px}
+header img{height:35px;width:35px;border-radius:10px}header b{font-size:21px;letter-spacing:.01em}
+header .by{color:var(--muted);border-left:1px solid #d8d8e6;padding-left:14px;margin-left:2px}
+header #try{color:var(--accent);display:inline-flex;min-height:44px;align-items:center;font-weight:600}
+header .row{justify-content:flex-start;gap:10px}
+main{display:grid;grid-template-columns:minmax(280px,.79fr) minmax(390px,1.21fr);gap:clamp(32px,5vw,84px);align-items:center;padding:clamp(28px,4vh,64px) 0}
+.copy{display:flex;flex-direction:column;justify-content:center;min-width:0}
+#eyebrow{color:var(--accent);font-weight:700;font-size:14px;display:flex;gap:10px;align-items:center}
+.dot{width:8px;height:8px;border-radius:50%;background:#634aec}
+h1{font-size:clamp(31px,3.1vw,53px);line-height:1.26;margin:.45em 0 .48em;letter-spacing:-.025em;text-wrap:balance}
+#detail{color:#454967;font-size:clamp(16px,1.28vw,20px);margin:0;line-height:1.85;max-width:29em;text-wrap:pretty}
+#detail strong{color:#241e51}code{font:600 .97em Consolas,monospace;color:#4433c1}
+#quote{font-weight:600;margin:1.25em 0 0;color:#343550;letter-spacing:.01em;border-left:3px solid #8065fb;padding:2px 0 2px 15px;line-height:1.65}
+#answers{display:flex;align-items:center;gap:12px;margin:20px 0 0}
+#answers button{font-size:18px;padding:9px 26px;min-height:48px;min-width:106px;font-weight:600;border:1px solid #ccc9e7;border-radius:13px;background:#fff}
+#answers button[aria-pressed="true"]{color:#4933ba;border:2px solid #6041f3;padding:8px 25px;background:#ede9ff}
+#reply{font-size:16px;color:#433d66;margin:13px 0 0;line-height:1.65}
+#reply:empty{display:none}
+.controls{display:flex;align-items:center;margin-top:34px;gap:14px}
+.primary,.previous{display:flex;align-items:center;justify-content:center;gap:14px;min-height:50px;min-width:50px;border-radius:15px;font-weight:600;line-height:1.4}
+.primary{background:var(--accent);color:#fff;padding:10px 22px;box-shadow:0 7px 14px #5540dc16}
+.previous{border:1px solid #d2d3e5;background:white;color:#474869}
+.primary svg,.previous svg{width:21px;height:21px;flex-shrink:0}
+#viz{margin:0;padding:0;min-width:0}
+.canvas{position:relative;display:grid;place-items:center;min-width:0;height:clamp(420px,63svh,685px);padding:18px;border-radius:28px;background:#eaeaf7;overflow:hidden}
+.canvas.portrait{background:radial-gradient(70% 97% at 50% 100%,#d9d4ff,#edecfa)}
+.canvas.diagram{background:#24254d}
+.canvas.flat{background:#1d1e2e;padding:12px}
+#photo{display:block;max-height:100%;max-width:100%;width:auto;height:auto;object-fit:contain;border-radius:14px;min-width:0;min-height:0;cursor:zoom-in}
+.portrait #photo{box-shadow:0 12px 38px #2b216122}
+#slice{display:none}
+@media(min-width:1020px) {
+ .canvas.portrait{grid-template-columns:37fr 63fr;gap:clamp(13px,2vw,36px);padding-inline:clamp(22px,3vw,57px)}
+ .portrait #slice{display:block;position:relative;width:100%;align-self:center;max-width:410px;cursor:zoom-in;text-align:left}
+ #slice span{display:block;font-weight:600;color:#514989;font-size:14px;margin:0 0 10px}
+ #slice div{position:relative;overflow:hidden;width:100%;aspect-ratio:var(--ratio);border-radius:16px;box-shadow:0 10px 30px #30257916}
+ #slice img{position:absolute;inset:0 auto auto 0;width:100%;height:auto;transform:translateY(var(--start))}
+}
+#zoom{position:absolute;top:12px;right:12px;padding:10px;border-radius:13px;color:#fff;background:rgba(18,19,47,.8);display:grid;place-items:center;backdrop-filter:blur(6px);min-height:44px;min-width:44px}
+#zoom svg{width:21px;height:21px}
+figcaption{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:12px 1px 0;color:var(--muted);font-size:14px;line-height:1.4;min-height:44px;flex-wrap:wrap}
+#views{display:flex;gap:3px;flex-wrap:wrap}
+#views button{font-size:14px;border-radius:11px;min-height:44px;padding:0 12px}
+#views button[aria-pressed="true"]{background:var(--soft);color:#4d39c4;font-weight:700}
+footer{flex-direction:column;align-items:stretch;padding-bottom:18px;gap:8px}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+nav button{display:flex;align-items:center;justify-content:flex-start;gap:10px;border-top:3px solid #dbdcec;padding:11px 1px 6px;color:#666882;text-align:left;font-size:15px;line-height:1.35;min-height:47px}
+nav button[aria-current=step]{border-top-color:#644df0;color:var(--accent);font-weight:700}
+nav button span{font:600 13px Consolas,monospace;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.fine{color:#636580;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fine a{color:var(--accent);line-height:34px}
+dialog{background:none;padding:0;margin:auto;border:0;color:white;width:100%;max-width:99vw;max-height:99svh;text-align:center}
+dialog::backdrop{background:rgba(14,13,32,.94)}
+dialog button{position:fixed;top:14px;right:16px;color:white;background:#292641;border:1px solid #ffffff70;line-height:1;padding:13px 16px;border-radius:13px;min-height:44px;z-index:5}
+dialog img{display:block;margin:auto;max-width:99vw;max-height:94svh;object-fit:contain}
+@media(max-width:940px) and (min-width:741px){main{grid-template-columns:.85fr 1.15fr;gap:25px}figcaption{justify-content:center}h1{font-size:30px}nav button{gap:5px}}
+@media(max-width:740px){
+ header,main,footer{width:min(92vw,530px)}
+ header{height:62px}header img{height:28px;width:28px}header .by{font-size:13px;padding-left:10px}header b{font-size:18px}header .row{gap:7px}
+ main{display:flex;flex-direction:column;padding:18px 0 14px;gap:16px;align-items:stretch}
+ .copy{display:contents}#text{order:0}#viz{order:1}.controls{order:2;margin:0;justify-content:flex-end}.primary{flex-grow:1}
+ h1{font-size:clamp(25px,6.2vw,31px);margin:6px 0 10px;line-height:1.3;text-wrap:pretty}h1 br{display:none}
+ #detail{line-height:1.7}#quote{font-size:15px;margin-top:12px}#answers{margin-top:14px}#answers button{flex:1;min-width:auto;font-size:16px}
+ .canvas{height:min(72vw,355px);padding:9px;border-radius:17px}.canvas.flat{height:auto;min-height:140px;padding:5px}.canvas.portrait{height:clamp(322px,49svh,520px)}
+ #photo{border-radius:10px}.flat #photo{border-radius:13px}#zoom{top:5px;right:5px}
+ figcaption{justify-content:center;min-height:0;margin-top:8px;text-align:center;gap:5px;font-size:13px}#views button{padding:0 11px}
+ nav{gap:5px}nav button{font-size:14px;display:block;text-align:center;padding:6px 0}nav button span{font-size:12px;display:block;line-height:1.65}
+ .fine{font-size:13px;line-height:1.55;gap:0}dialog img{max-width:98vw;max-height:94svh}dialog{overflow:auto}
+}
+@media(max-width:365px){header .by{display:none}#views button{font-size:13px}nav button{font-size:13px}}
+@media(min-width:741px) and (max-height:790px){header{height:64px}main{padding:18px 0}.canvas{height:clamp(355px,59svh,499px)}footer{padding-bottom:8px}figcaption{margin-top:8px}.controls{margin-top:22px}}
+#try{gap:8px}#try svg{width:18px;height:18px}
+#lab{color:var(--ink);background:#fff;width:min(695px,92vw);border-radius:24px;box-shadow:0 12px 75px #0e0e3245;text-align:left;overflow:auto;max-height:90svh}
+#lab .bar{position:sticky;top:0;z-index:2;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px 12px 26px;border-bottom:1px solid #ecebf9}
+#lab h2{font-size:22px;margin:0;line-height:1.3}#lab .bar button{position:static;padding-inline:15px;border:none;background:#eeedf7;color:#454164}
+#lab .lesson{display:grid;grid-template-columns:1fr 205px;gap:18px;align-items:center;padding:20px 26px 23px}
+#lab ol{margin:0;padding-left:1.3em;line-height:1.7;color:#38385c}#lab li::marker{color:var(--accent);font-weight:700}#lab li+li{margin-top:12px}
+#lab .scan{display:flex;align-items:center;justify-content:center;gap:10px;flex-direction:column;color:var(--muted);font-size:14px}
+#lab .scan img{width:100%;height:auto}
+#lab a{display:flex;align-items:center;justify-content:center;min-height:46px;color:var(--accent);font-size:16px;font-weight:600}
+#lab a.online{background:var(--accent);color:#fff;border-radius:13px;width:100%}
+#lab footer{width:auto;background:#f6f6fe;padding:8px 26px 10px;color:#454164;font-size:14px;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px}
+#lab footer a{font-size:14px}
+dialog#full button{position:sticky;top:0;right:auto}
+dialog#full{width:100vw;max-width:100vw;height:100svh;max-height:100svh;overflow:auto}
+#full .bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:8px;padding:6px}
+#full .stage{width:max-content;min-width:100%;min-height:calc(100svh - 58px);display:grid;place-items:center}
+#full img{max-height:calc(100svh - 60px);max-width:99vw;cursor:zoom-in}
+#full .unscaled img{width:auto;max-height:none;max-width:none;cursor:zoom-out}
+#full:has(.unscaled) .bar{left:0;width:100%}
+body:has(dialog[open]){overflow:hidden}
+@media(max-width:730px){
+ #lab .lesson{grid-template-columns:1fr;gap:17px;padding:18px}
+ #lab .bar{padding:10px 14px 10px 18px}
+ #lab h2{font-size:19px}
+ #lab footer{padding:12px 18px 6px}
+ #lab .scan img,#lab .scan span{display:none}
+}
+</style>
+<header><div class="row"><img alt="" src="::ICON::"><b>知隙</b><span class="by">课堂实测 · 第 13 秒</span></div>
+<button id="try" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M3 12h18"/></svg>自己试一遍</button></header>
+<main>
+<section class="copy">
+<div id="text">
+<div id="eyebrow"><i class="dot"></i><span id="step"></span></div>
+<h1 id="title" tabindex="-1"></h1>
+<p id="detail"></p>
+<blockquote id="quote" hidden></blockquote>
+<div id="answers" role="group" aria-label="选一个答案"><button data-key="0">队空</button><button data-key="1">队满</button></div>
+<p id="reply" aria-live="polite"></p>
+</div>
+<div class="controls">
+<button class="previous" aria-label="上一步"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M19 12H5m6 6-6-6 6-6"/></svg></button>
+<button class="primary"><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M5 12h14m-6 6 6-6-6-6"/></svg></button>
+</div>
+</section>
+<figure id="viz">
+<div class="canvas"><img id="photo" alt=""><div id="slice" aria-hidden="true"><span></span><div><img alt=""></div></div><button id="zoom" aria-label="放大实测图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 0v5h-5"/></svg></button></div>
+<figcaption><span id="legend"></span><div id="views"></div></figcaption>
+</figure>
+</main>
+<footer>
+<nav aria-label="演示步骤"></nav>
+<div class="fine"><span>自制课堂示例 · Android 36 模拟器与 Windows 分段实测 · 点图可放大</span><a href="https://github.com/IcebearHound/MindGap/releases/tag/v0.11.0" target="_blank" rel="noopener noreferrer">下载 0.11.0 ↗</a></div>
+</footer>
+<dialog id="full" aria-label="查看实测图"><div class="bar"><button id="size" aria-pressed="false">原尺寸</button><button class="dismiss" autofocus>关闭</button></div><div class="stage"><img alt=""></div></dialog>
+<dialog id="lab" aria-labelledby="task">
+ <div class="bar"><h2 id="task">在知隙里，试一次斜拍黑板</h2><button class="dismiss" autofocus>关闭</button></div>
+ <div class="lesson">
+  <ol>
+   <li>打开知隙，点电脑的问号或手机右上角头像，进入<b>使用指南 → 用半张投影找页</b>。</li>
+   <li>选<b>斜拍黑板</b>，点「新建练习并打开照片」。看原图选区：墙上的通知在框外吗？</li>
+   <li>核对板书文字，点「对齐讲解」，选中 <b>00:13</b> 的更正，确认并保存笔记。</li>
+   <li>打开<b>知隙 AI</b>（手机点「今日 → AI 日报」），发「板书里搜：front」。</li>
+  </ol>
+  <div class="scan"><img alt="知隙网页版二维码" src="::QR::" width="420" height="420"><span>扫码在手机上打开</span>
+  <a href="https://icebearhound.github.io/MindGap/" class="online" rel="noopener noreferrer" target="_blank">打开网页版 ↗</a></div>
+ </div>
+ <footer><span>练习自带课件、照片和模拟字幕。想试跨端传图？</span><a id="board" download="斜拍黑板.jpg">保存这张示例照片 ↓</a></footer>
+</dialog>
+<script>
+"use strict";
+const shots=::SHOTS::;
+const details={frame:[914,530,'原图选区'],crop:[666,494,'即将发送的板面'],search:[829,463,'在板书中找原词'],moment:[974,431,'00:13 的前后两句']};
+const steps=[
+ {label:"看投影",time:"P2 · 00:10",title:"只看投影，<br>你会选哪个？",
+ text:"打印机的循环队列有 8 格，留一格不用。<code>front</code> 指向队首，<code>rear</code> 指向下一个空位。投影上，<strong>两个指针都指向 0</strong>。",quiz:0,
+ next:"看第 13 秒的板书",views:[["project","原投影","课件 · 第 2 页","diagram","循环队列，front 和 rear 都在 0 号格"]]},
+ {label:"框板面",time:"P2 · 00:13",title:"三秒后，老师<br>改了一个数。",
+ text:"手机自动框出黑板，避开一旁的通知和桌椅。点「发送预览」，看看电脑会收到什么。",
+ quote:"“front 改为一，rear 还是零。”",next:"看电脑收到了什么",
+ views:[["frame","自动取景","Android · 对照原图","portrait","手机用青色四边形标出斜拍照片里的黑板"],["crop","发送预览","Android · 只发板面","portrait","本机拉正的板面，待确认回传"],["original","原照片","自制课堂示例 · 1440 × 960","plain","原照片里有讲台、黑板、墙钟和通知"]]},
+ {label:"传电脑",time:"Wi-Fi 直连 · P2 · 00:13",title:"电脑收到板面，<br>也记住了时间。",
+ text:"在电脑上点「请手机拍照」。手机确认回传后，<strong>1142 × 668 的板面</strong>直接存到发出邀请时的页码和时刻。即使中途翻页，也不用再找位置。",
+ quote:"电脑只收到板面，没有收到 1440 × 960 的原图。",next:"只记得一个词，怎么找？",
+ views:[["saved","课堂记录","Windows · 存入第 2 页","flat","Windows 上的课堂笔记里有校正后的板面和时间 00:13"],["stamp","送达回执","Windows · 设备互联","flat","Wi-Fi 直连已接收板面.jpg，按邀请位置存入"]]},
+ {label:"找原话",time:"AI 日报 · 搜原词",title:"只记得 front，<br>也能找回那句话。",
+ text:"在手机「今日 → AI 日报」点「搜原词」，输入 <code>front</code>。这里搜到的是升级前保存的板书识别文字。展开「看图」，点字幕就能对照前后文。",
+ quote:"00:10　投影有笔误。<br>00:13　front 改为一，rear 还是零。",next:"按更正后的条件再答一次",
+ views:[["search","查找结果","Android · 旧笔记检索","portrait","搜索 front，命中文字及页码时间"],["moment","同秒字幕","Android · 回看这一刻","portrait","回看 P2，00:13 的课堂字幕已高亮"]]},
+ {label:"再作答",time:"不改课件 · 只改判断条件",title:"现在，队空<br>还是队满？",
+ text:"仍然是 8 格、留一格。按黑板更正后的 <strong><code>front = 1</code>、<code>rear = 0</code></strong> 再判断一次。",
+ quiz:1,next:"从头再试",views:[["original","看板书","课堂示例 · 原照片","plain","黑板文字：front 改为一，rear 还是零。"],["explain","看讲解","Windows · 本机推演","flat","原课件与老师的更正并列对照，并给出判断依据"],["source","核对原话","Windows · 引文定位","flat","从这次讲解点回转写，00:13 的更正已高亮"]]}
+];
+let i=0,answers=[null,null]; const $=s=>document.querySelector(s), views=$('#views'),dlg=$('#full'), wheel=$('#photo'),lab=$('#lab'),fit=$('#size');
+$('#try').onclick=()=>{lab.showModal();lab.scrollTo(0,0)};
+$('#board').href=shots.original;
+function view(n){
+ const list=steps[i].views,[src,,caption,shape,alt]=list[n];
+ wheel.src=shots[src];wheel.alt=alt;$('.canvas').className='canvas '+shape;$('#legend').textContent=caption;
+ if(details[src]){
+  const [top,height,note]=details[src],slice=$('#slice');
+  slice.querySelector('span').textContent=note+' · 局部放大';
+  slice.style.setProperty('--ratio','720 / '+height);
+  slice.style.setProperty('--start',(-top/16)+'%');
+  slice.querySelector('img').src=wheel.src;
+ }
+ [...views.children].forEach((b,x)=>b.setAttribute('aria-pressed',x===n));
+}
+function response(){
+ const q=steps[i].quiz, choice=answers[q];
+ $('#answers').hidden=q===undefined;
+ for(const b of $('#answers').children)b.setAttribute('aria-pressed',choice===Number(b.dataset.key));
+ let s='';
+ if(choice!=null){
+ if(q===0)s=(choice===0?'按投影算，答对了。':'只看投影，队列还是空的。')+'两个指针相等，表示队空。';
+ else s=(choice===1?'对，改完就是队满。':'再看队首，它已经不在 0 了。')+'从 1 数到 7，已有 7 个任务。剩下的 0 号格必须留空，所以队满。';
+ }
+ $('#reply').textContent=s;
+}
+function go(n,focus=true){
+ i=n;const d=steps[i];$('#step').textContent=d.time;$('#title').innerHTML=d.title;$('#detail').innerHTML=d.text;
+ $('#quote').innerHTML=d.quote||'';$('#quote').hidden=!d.quote;
+ $('.previous').disabled=!i;$('.primary span').textContent=d.next;
+ for(const [j,button] of [...$('nav').children].entries()){
+  if(j===i)button.setAttribute('aria-current','step');else button.removeAttribute('aria-current')
+ }
+ views.replaceChildren();if(d.views.length>1)d.views.forEach((v,j)=>{const b=document.createElement('button');b.textContent=v[1];b.onclick=()=>view(j);views.append(b)});
+ view((i===4&&answers[1]!=null)?1:0);response();
+ if(focus){$('#title').focus({preventScroll:true});scrollTo(0,0)}
+}
+steps.forEach((s,n)=>{const b=document.createElement('button');b.innerHTML='<span>0'+(n+1)+'</span>'+s.label;b.onclick=()=>go(n);$('nav').append(b)});
+for (const b of $('#answers').children)b.onclick=()=>{answers[steps[i].quiz]=Number(b.dataset.key);response();if(i===4)view(1)};
+$('.previous').onclick=()=>go(Math.max(0,i-1));$('.primary').onclick=()=>{if(i===4)answers=[null,null];go((i+1)%steps.length)};
+function actual(active){
+ $('#full .stage').classList.toggle('unscaled',active);fit.textContent=active?'适合窗口':'原尺寸';fit.setAttribute('aria-pressed',active);dlg.scrollTo(0,0)
+}
+function openImage(){const img=dlg.querySelector('img');img.src=wheel.src;img.alt=wheel.alt;dlg.showModal();actual(false)}
+$('#zoom').onclick=wheel.onclick=$('#slice').onclick=openImage;
+fit.onclick=$('#full img').onclick=()=>actual(fit.getAttribute('aria-pressed')!=='true');
+for(const d of [lab,dlg]){
+ d.querySelector('.dismiss').onclick=()=>d.close();
+ d.onclick=e=>{if(e.target===d)d.close()};
+}
+document.addEventListener('keydown',e=>{if(dlg.open||lab.open||e.altKey||e.metaKey||e.ctrlKey||e.repeat)return; if(e.key==='ArrowLeft'&&i>0)go(i-1); if(e.key==='ArrowRight'&&i<steps.length-1)go(i+1)});
+go(0,false);
+</script>
+</html>
