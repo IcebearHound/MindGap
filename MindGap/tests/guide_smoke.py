@@ -87,10 +87,13 @@ def check(browser, width, height, args):
     chalk = p.locator(".crop-check")
     expect(chalk.locator(".chalk-frame")).to_be_visible()
     expect(chalk.locator(".chalk-result")).not_to_be_visible()
-    for name in ("chalk-text","chalk-raw"):
+    for name, image in (("chalk-text","result"), ("chalk-daily","message"), ("chalk-raw","frame")):
         chalk.locator(f'label[for="{name}"]').click()
-        expect(chalk.locator("img:visible")).to_have_js_property("naturalWidth",390)
-        expect(chalk.locator(".chalk-result" if name=="chalk-text" else ".chalk-frame")).to_be_visible()
+        expect(chalk.locator("img:visible")).to_have_count(1)
+        expect(chalk.locator(f".chalk-{image}:visible")).to_have_js_property("naturalWidth", 390)
+        if name == "chalk-daily" and width in (1366, 390):
+            chalk.evaluate("e=>e.scrollIntoView({block:'center'})")
+            pic("chalk-daily")
         assert p.evaluate("document.body.scrollWidth<=innerWidth")
     if width in (1366,390):
         chalk.evaluate("e=>e.scrollIntoView({block:'center'})")

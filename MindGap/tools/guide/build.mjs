@@ -23,6 +23,7 @@ const pictures = new Set([
   'projection-match-390',
   'chalk-compare',
   'chalk-read',
+  'chalk-message',
 ]);
 const examples = {
   deck: '数据库系统·聚合与分组.md',

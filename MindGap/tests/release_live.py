@@ -29,7 +29,7 @@ def read_public(url, *, sample=False):
     return result.stdout
 
 
-def verify(version, build, output):
+def verify(version, build, output, *, widths=(1366, 390)):
     tag = "v" + version
     exe, zip_name, apk = (
         f"MindGap-Windows-x64-{version}-Setup.exe",
@@ -40,7 +40,7 @@ def verify(version, build, output):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True)
         try:
-            for width in (1366, 390):
+            for width in widths:
                 phone = width < 720
                 options = {"has_touch": True, "is_mobile": True, "user_agent": "Mozilla/5.0 (Linux; Android 13)"} if phone else {}
                 page = browser.new_page(viewport={"width": width, "height": 844}, locale="zh-CN", **options)
@@ -50,8 +50,12 @@ def verify(version, build, output):
                 assert actual == build, (actual, build)
                 if phone:
                     page.get_by_role("button", name="更多功能").click()
+                # On phones the row's accessible name also includes both platforms.
+                entry = page.get_by_role("button", name="下载客户端", exact=not phone)
+                if phone:
+                    expect(entry).to_contain_text("Windows · Android")
                 with page.expect_response(API, timeout=20000) as event:
-                    page.get_by_role("button", name="下载客户端", exact=True).click()
+                    entry.click()
                 response = event.value
                 assert response.ok and "authorization" not in response.request.all_headers()
                 release = response.json()

@@ -85,13 +85,13 @@ figcaption {text-align:center;margin-top:15px}
 .more {display:grid;grid-template-columns:1.1fr .9fr;gap:5%;margin-top:54px;border-top:1px solid var(--line);padding-top:36px}
 .more p {font-size:15px}
 #projection figure {max-width:230px;margin:auto}
-.crop-check {min-width:0;align-self:center;justify-self:center;width:min(100%,278px);padding:0;margin:0;border:none;display:grid;grid-template-columns:1fr 1fr;gap:12px 4px}
+.crop-check {min-width:0;align-self:center;justify-self:center;width:min(100%,304px);padding:0;margin:0;border:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 4px}
 .crop-check input,.crop-check legend {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 .crop-check label {text-align:center;cursor:pointer;color:var(--body);border-radius:10px;padding:8px 4px;min-height:44px;font-size:15px;font-weight:600}
 .crop-check input:focus-visible+label {outline:3px solid #735df2;outline-offset:2px}
 .crop-check input:checked+label {background:var(--light);color:var(--purple)}
 .crop-check img {grid-column:1/-1;display:none;border-radius:18px;border:1px solid var(--line);box-shadow:0 12px 48px #352d6e14}
-#chalk-raw:checked~.chalk-frame,#chalk-text:checked~.chalk-result {display:block}
+#chalk-raw:checked~.chalk-frame,#chalk-text:checked~.chalk-result,#chalk-daily:checked~.chalk-message {display:block}
 #chalk>div {align-self:center}
 #projection img {display:block;width:100%;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 48px #352d6e14}
 .chance {min-width:0;border:1px solid var(--line);border-radius:18px;background:white;margin:0;padding:19px clamp(13px,2vw,26px);align-self:start;break-inside:avoid}
@@ -333,11 +333,12 @@ figcaption {text-align:center;margin-top:15px}
 <div class="more" id="chalk">
 <div>
 <h3>拍歪了，能只留下板书吗？</h3>
-<p>先切换两张截图：看看黑板旁的通知有没有进框，校正后还能读出哪几行字。</p>
+<p>切换三张截图：看通知有没有进框、校正后能读出哪些字，以及课后怎样找回这张照片。</p>
 <ol>
 <li><b>斜拍黑板。</b>在同一练习里选「斜拍黑板」，再点「新建练习并打开照片」。你也可以在自己的课堂里点「笔记 → 补照片」，打开下方示意图。</li>
-<li><b>核对四角。</b>点照片，对照「原图选区」和「校正后」。四角不全、有多块板或边缘不清时，点「框选矫正」手动调整。</li>
+<li><b>核对四角。</b>点照片，对照「原图选区」和「校正后」。投影和黑板都入镜时，点「框选矫正」里的虚线框或编号。如果没找到合适的框，点「重画」再调整四角。</li>
 <li><b>找回原话。</b>已安装识字模型时会自动读板书。网页上也可点「识别图中文字」。核对数字，再点引文，确认老师在 00:13 更正了哪个指针。</li>
+<li><b>课后再看。</b>保存笔记，在「知隙 AI」里问「今天的板书」。点文字核对笔记，点「回到 P2 · 00:13」回到老师更正的那一页。</li>
 </ol>
 <p>默认会保留原图，同步时也会带上四周的画面。若只想保存框内画面，在首次保存前点<b>「只存板面」</b>，再核对图片和文字。</p>
 <div class="actions"><a href="{{data:chalk}}" download="{{file:chalk}}">{{icon:Download}} 斜拍黑板 JPG</a></div>
@@ -345,9 +346,11 @@ figcaption {text-align:center;margin-top:15px}
 <fieldset class="crop-check">
 <legend>对照手机操作截图</legend>
 <input type="radio" name="chalk" id="chalk-raw" checked><label for="chalk-raw">原图选区</label>
-<input type="radio" name="chalk" id="chalk-text"><label for="chalk-text">校正与识字</label>
+<input type="radio" name="chalk" id="chalk-text"><label for="chalk-text">校正识字</label>
+<input type="radio" name="chalk" id="chalk-daily"><label for="chalk-daily">AI 日报</label>
 <img class="chalk-frame" src="{{image:chalk-compare}}" width="390" height="844" alt="课堂示意图中，黑板旁的通知被排除在四角连线外">
 <img class="chalk-result" src="{{image:chalk-read}}" width="390" height="844" alt="校正后的循环队列板书，识别文字匹配到 00:13 的原话">
+<img class="chalk-message" src="{{image:chalk-message}}" width="390" height="844" alt="问今天的板书，知隙 AI 回应一张课堂照片，可从消息跳回第二页 00:13">
 </fieldset>
 </div>
 <div class="more" id="probability">
@@ -456,8 +459,11 @@ figcaption {text-align:center;margin-top:15px}
 <p>Android 客户端点「等待连接」，Windows 客户端或支持 Web Bluetooth 的电脑浏览器选「选择蓝牙手机」。需 BLE 广播和附近设备权限，每份最多 6 MiB。两个普通网页不能互相广播。</p>
 <p class="prompt"><b>六位核对码一致，才在两端确认。</b> 电脑核对课名，开启「照片直入本课」。手机取得拍摄许可后点「拍照传送」，电脑会按收到请求时的页码和时间保存。如果电脑先点「请手机拍照」，手机用邀请回图，即使老师已翻页，也会记在发出邀请的位置。点「查看笔记 → 整理照片与识字」可以另存校正版。</p>
 <details><summary>拍完照片，回来发现断线了怎么办？</summary>
-<p>在手机「设备互联」查看暂存的原图。先确认电脑没有收到，再重新配对，点「发普通照片」；需要对齐到指定位置，请电脑重新邀请，点「回复当前邀请」。两种方式都要你确认，不会自动重发。</p>
+<p>在手机「设备互联」查看暂存的照片。选择「只发板面」时，这里只有校正后的副本。先确认电脑没有收到，再重新配对，点「发普通照片」；需要对齐到指定位置，请电脑重新邀请，点「回复当前邀请」。两种方式都要你确认，不会自动重发。</p>
 <p>刷新或退出前，请先「另存原图」。这份原图可能包含拍摄地点等信息。</p></details>
+<details><summary>发板书前，怎么去掉旁边的同学？</summary>
+<p>配对后，手机点「设备互联 → 只发板面」，拍板书或从相册选图。点「原图选区」看清边界，必要时逐角调整。检查框内是否还有人脸、姓名，确认后再发。</p>
+<p>这次只发校正后的副本。即使断线，暂存待发的也只有板面；没框出时不会改发原图。直接点「拍照传送」仍会发送整幅画面。</p></details>
 <details id="partner"><summary>手机没装模型，能请电脑一起看题吗？</summary>
 <p>能。两端升级到 0.9.8 或更高版本并配对。手机打开《采访收音》第 2 页，在「AI 讲解」问“录音怎么交，为什么改了？”，点<b>请对方看题</b>。检查会发出的原文，再点「发送问题和选段」。默认不带个人笔记。</p>
 <p>电脑点「接收看题邀请 → 查看」。写下答复，点原句插入出处编号。Windows 选好了本机 Ollama，也可以点「用本机模型起草」。核对后点「预览答复 → 确认回传」。手机在原问题里点「去接收 → 接收看题答复 → 查看 → 保存到问答」，点页码或时间核对原文。</p>
@@ -474,6 +480,9 @@ figcaption {text-align:center;margin-top:15px}
 <p>一时不方便同时打开两台设备？在「资料接力 → 云同步」创建账号，输入账号名和两次密码。先做本地备份，再点「立即同步」核对变更。另一端用同一账号名和密码登录，确认后就能同步。</p>
 <p>要保留可还原的板面，收发两端都需 0.10.0 或更高版本。个人作答和卡背来源需要 0.9.6 或以上。旧版遇到含新字段的学习包会提示版本不兼容。</p>
 <details open><summary>怎样修改密码或升级旧账号？</summary><p>在「管理账号 → 修改密码」验证当前密码，设置新密码后其他设备需重新登录。密码可用 15–128 个字符的长句，请用密码管理器保存。忘记密码无法重置，先备份本机资料。</p><p>旧用户点「登录 → 旧版账号升级」，用旧版保存的 MG1. 凭据验证一次，设置密码后原资料仍在。设备配对码只用来临时连接两端。</p></details>
+<details><summary>怎么用 AI 日报安排明天？</summary>
+<p>手机点「今日 → AI 日报」，电脑点「知隙 AI」。问「明天的日程和作业」，再问「后天呢？」。可以直接勾掉做完的作业，点错就撤销。用输入框旁的「＋」出题，看解析，回到课件原页。保存照片后，还可以问「今天的板书」。点照片标题查看原笔记，点页码或时间回到当时的课堂。</p>
+<p>点头像定制模块。今天的聊天在当前窗口里，刷新、关闭或换日后会重新开始。保存的作答、任务和课堂讲解不受影响。要写反思或回看某一天，点历史图标进「学习日报」。</p></details>
 <details><summary>同步会带走什么？</summary><p>课件、笔记、照片、录音、问答、练习、画像、日程和归档日报都可同步。默认手动，首次成功后可在「管理账号」打开自动同步。每份云端快照最多 128 MiB，试用池总容量有限。大文件优先同网直传。同步不保留历史版本；定期在「资料接力」备份全部。</p></details>
 <details><summary>录音太大，能先同步其他课吗？</summary><p>在「立即同步 → 选择课堂」取消勾选这节课，点「保存选择」。它的课堂资料、关联日程和引用该课的归档日报会暂停同步。先核对其余变更，再点「确认同步」。本机原件不动，已有云端副本仍占空间。</p><p>选择只对这台设备上的当前账号有效。恢复时重新勾选，保留「合并两端」，核对各自新增的内容。更改选择后先手动同步一次，再按需开启自动同步。</p></details>
 <details><summary>哪些资料可能被别人看到？</summary><p>拍照传送会移除支持格式的拍摄信息，但仍保留画面与文件名。「发送文件」保留原件及其元数据。退出账号不会清除本机学习库，网页的同域站点也共享存储边界。敏感材料优先用个人设备上的独立客户端。录音和拍照前要取得许可。</p></details>
