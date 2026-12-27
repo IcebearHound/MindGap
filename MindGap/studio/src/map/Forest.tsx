@@ -15,6 +15,7 @@ import { Empty, IconBtn } from '../ui/common.tsx';
 import { place } from './compare.ts';
 import { useBoard, useViewport } from './gestures.ts';
 import { windowTree, rowIndices, smallSet } from './window.ts';
+import { TrailRow, type TrailView } from './Trail.tsx';
 
 type Props = {
   l: Lesson;
@@ -139,11 +140,19 @@ export function Tree({
   );
 }
 
-export function Outline({ l, nodes, selected, select, first, seek }: Props & { nodes: TreePoint[] }) {
+export function Outline({
+  l,
+  nodes,
+  selected,
+  select,
+  first,
+  seek,
+  trail,
+}: Props & { nodes: TreePoint[]; trail?: TrailView }) {
   const { area, view, read } = useViewport();
   const selectedIndex = nodes.indexOf(selected);
   const index = selectedIndex < 0 ? 0 : selectedIndex;
-  const height = 103;
+  const height = trail ? 96 : 103;
   const virtual = nodes.length > smallSet;
   const rows = rowIndices(nodes.length, height, view, index);
   useLayoutEffect(() => {
@@ -157,7 +166,7 @@ export function Outline({ l, nodes, selected, select, first, seek }: Props & { n
     if (box.contains(document.activeElement))
       box.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus({ preventScroll: true });
     read();
-  }, [selectedIndex, seek, nodes, read, virtual]);
+  }, [selectedIndex, seek, nodes, read, virtual, height, view.height, view.width]);
   return (
     <div
       className="outline-list"
@@ -172,6 +181,26 @@ export function Outline({ l, nodes, selected, select, first, seek }: Props & { n
           {rows.map((i) => {
             const { node, level } = nodes[i];
             const active = i === selectedIndex;
+            if (trail)
+              return (
+                <div
+                  className={
+                    'branch-row trail-row' + (active ? ' selected' : '') + (virtual ? ' virtual' : '')
+                  }
+                  style={virtual ? { top: i * height, height } : undefined}
+                  key={node.id}
+                >
+                  <TrailRow
+                    {...trail}
+                    l={l}
+                    point={nodes[i]}
+                    active={active}
+                    pinned={first === node.id}
+                    tab={i === index}
+                    select={select}
+                  />
+                </div>
+              );
             return (
               <div
                 className={'branch-row' + (virtual ? ' virtual' : '')}

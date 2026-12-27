@@ -26,9 +26,12 @@ import { Btn, Badge, CourseIcon, PageHeader, Row, Empty, IconBtn, Segments, More
 import { ask, showTurn } from '../ui/Chat.tsx';
 import { Citations } from '../ui/Citations.tsx';
 import { Rich, SourceRow } from '../ui/Rich.tsx';
+import { usePhoneLayout } from '../ui/viewport.ts';
 import { Outline, Tree } from '../map/Forest.tsx';
 import { compareQuestions, MapAnswer } from '../map/Contrast.tsx';
 import { place } from '../map/compare.ts';
+import { TrailFocus } from '../map/Trail.tsx';
+import { indexTrails } from '../map/trails.ts';
 import '../styles/map.css';
 
 // Returning from a citation can reopen the pair with a single tap.
@@ -36,13 +39,16 @@ import '../styles/map.css';
 const lastPair = new WeakMap<Turn[], [string, string]>();
 
 function Paths({ l, start }: { l: Lesson; start?: string }) {
+  const phone = usePhoneLayout();
   const [id, point] = useState(start || l.history.at(-1)?.id || '');
   const [query, search] = useState('');
   const graph = useMemo(() => arrange(l.history), [l.history]);
   const selected = graph.byId.get(id) ?? graph.byId.get(l.history.at(-1)?.id || '')!;
   const [mode, layout] = useState<'地图' | '列表'>(() =>
-    innerWidth < 700 || graph.list.length > 700 ? '列表' : '地图',
+    phone || graph.list.length > 700 ? '列表' : '地图',
   );
+  const trails = useMemo(() => (phone ? indexTrails(graph) : undefined), [phone, graph]);
+  const trace = useMemo(() => selected && trails?.(selected), [trails, selected]);
   const [scope, within] = useState('');
   const [first, pick] = useState<string | null>(null);
   const [seek, locate] = useState(0);
@@ -78,10 +84,21 @@ function Paths({ l, start }: { l: Lesson; start?: string }) {
     );
   const h = selected.node;
   const children = graph.children.get(h.id)!;
-  const up = graph.byId.get(h.parentId || '')?.node;
+  const up = selected.level ? graph.byId.get(h.parentId!)?.node : undefined;
   const a = graph.byId.get(first ?? '')?.node;
   const choosing = first !== null;
   const saved = recent && graph.byId.has(recent[0]) && graph.byId.has(recent[1]) ? recent : null;
+  const focus =
+    phone &&
+    mode === '列表' &&
+    !choosing &&
+    (!matching || matching.has(h.id)) &&
+    (!group || h.parentId === scope);
+  const recentButton = saved && (
+    <button className="link" onClick={() => compareQuestions(l, fork(graph, ...saved)!)}>
+      上次对照
+    </button>
+  );
 
   function move(x: Turn) {
     point(x.id);
@@ -91,6 +108,16 @@ function Paths({ l, start }: { l: Lesson; start?: string }) {
     if (group && x.parentId !== scope) within('');
     if (matching && !matching.has(x.id)) search('');
     move(x);
+  }
+  function open(x: Turn) {
+    browse(x);
+    showTurn(l, x.id);
+  }
+  function follow() {
+    layout('列表');
+    within(h.id);
+    search('');
+    if (phone) move(children[0].node);
   }
   function startComparison() {
     pick('');
@@ -114,8 +141,9 @@ function Paths({ l, start }: { l: Lesson; start?: string }) {
       compareQuestions(l, pair);
       return;
     }
-    browse(x);
-    if (innerWidth < 1000 || (h.id === x.id && mode === '地图')) showTurn(l, x.id);
+    if (phone && mode === '列表' && h.id !== x.id) browse(x);
+    else if (innerWidth < 1000 || (h.id === x.id && mode === '地图')) open(x);
+    else browse(x);
   }
   function keys(e: KeyboardEvent<HTMLElement>) {
     if (e.defaultPrevented || e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -129,9 +157,9 @@ function Paths({ l, start }: { l: Lesson; start?: string }) {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-turn]');
     if (!el) return;
     const pos = graph.byId.get(el.dataset.turn!)!;
-    if (e.key === 'Enter' && !choosing && mode === '列表' && h.id === pos.node.id) {
+    if (e.key === 'Enter' && !choosing && mode === '列表' && (phone || h.id === pos.node.id)) {
       e.preventDefault();
-      showTurn(l, h.id);
+      open(pos.node);
       return;
     }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -174,7 +202,11 @@ function Paths({ l, start }: { l: Lesson; start?: string }) {
           if (nodes.length) move(nodes[(nodes.indexOf(selected) + 1) % nodes.length].node);
         }}
       >
-        <Search size={16} />
+        {phone && query ? (
+          <IconBtn icon={X} size={16} label="清除搜索" onClick={() => search('')} />
+        ) : (
+          <Search size={16} />
+        )}
         <input
           type="search"
           aria-label="搜索分支"
@@ -193,7 +225,7 @@ function Paths({ l, start }: { l: Lesson; start?: string }) {
   );
   const props = { l, selected, seek, first: a?.id, select };
   return (
-    <div className="conversation-grid">
+    <div className={'conversation-grid' + (phone ? ' phone-map' : '')}>
       <section className="surface tree-space" ref={space} onKeyDown={keys}>
         {mode === '地图' ? (
           <Tree {...props} graph={graph} matching={matching}>
@@ -206,10 +238,15 @@ function Paths({ l, start }: { l: Lesson; start?: string }) {
               <div className="map-group">
                 <GitFork size={16} />
                 <span className="cut">只看追问 · {group.node.question}</span>
+                {phone && !choosing && recentButton}
                 <IconBtn icon={X} label="查看全部问题" onClick={() => within('')} />
               </div>
             )}
-            <Outline {...props} nodes={nodes} />
+            <Outline
+              {...props}
+              nodes={nodes}
+              trail={trace ? { trace, choosing, filtered: !!term || !!group, open } : undefined}
+            />
           </>
         )}
         <div className={'tree-status' + (choosing ? ' choosing' : '')}>
@@ -240,12 +277,8 @@ function Paths({ l, start }: { l: Lesson; start?: string }) {
                     : graph.trees + ' 条主线 · ' + graph.list.length + ' 个问题'}
               </span>
               <div className="row map-compare">
-                {saved && (
-                  <button className="link" onClick={() => compareQuestions(l, fork(graph, ...saved)!)}>
-                    上次对照
-                  </button>
-                )}
-                {graph.list.length > 1 && (
+                {!(phone && group) && recentButton}
+                {!focus && graph.list.length > 1 && (
                   <Btn icon={Columns2} tone="soft" small onClick={startComparison}>
                     对照两问
                   </Btn>
@@ -254,79 +287,81 @@ function Paths({ l, start }: { l: Lesson; start?: string }) {
             </>
           )}
         </div>
+        {focus && (
+          <TrailFocus
+            l={l}
+            current={selected}
+            parent={up}
+            browse={browse}
+            follow={follow}
+            compare={graph.list.length > 1 ? startComparison : undefined}
+          />
+        )}
       </section>
-      <aside className="surface pad branch-panel" key={h.id}>
-        <div className="between">
-          <Badge tone={l.tone} icon={MessageCircle}>
-            {place(l, h)}
-          </Badge>
-          <More onClick={() => showTurn(l, h.id)}>查看详情</More>
-        </div>
-        <h3>
-          <Rich lesson={l} page={h.page} as="span" text={h.question} />
-        </h3>
-        <span className="sub small-text">{h.mode}</span>
-        <div className="map-copy">
-          <MapAnswer lesson={l} turn={h} />
-        </div>
-        {studyMode(h.mode) ? (
-          <Citations refs={h.refs} lesson={l.id} turn={h.id} folded />
-        ) : (
-          !!h.refs.length && (
-            <div className="actions">
-              {h.refs.map((s, i) => (
-                <SourceRow compact source={s} key={i} />
-              ))}
-            </div>
-          )
-        )}
-        <div className="actions">
-          <Btn
-            tone="accent"
-            small
-            icon={GitFork}
-            onClick={() => ask(l, h.page, '', { parentId: h.id, time: h.time, note: h.note })}
-          >
-            从这里追问
-          </Btn>
-          <Btn icon={BookOpen} small onClick={() => openLesson(l, { page: h.page, time: h.time })}>
-            回课堂
-          </Btn>
-        </div>
-        {(up || children.length > 0) && (
-          <div>
-            <hr />
-            {up && (
-              <Row
-                title={<span className="cut">{up.question}</span>}
-                sub="上一问"
-                icon={MessageCircle}
-                onClick={() => select(up)}
-              />
-            )}
-            {children.slice(0, 5).map(({ node: c }) => (
-              <Row
-                key={c.id}
-                icon={CornerDownRight}
-                title={<span className="cut">{c.question}</span>}
-                sub="追问"
-                onClick={() => select(c)}
-              />
-            ))}
-            {children.length > 5 && (
-              <More
-                onClick={() => {
-                  layout('列表');
-                  within(h.id);
-                  search('');
-                }}
-              >
-                查看全部 {children.length} 条追问
-              </More>
-            )}
+      {!phone && (
+        <aside className="surface pad branch-panel" key={h.id}>
+          <div className="between">
+            <Badge tone={l.tone} icon={MessageCircle}>
+              {place(l, h)}
+            </Badge>
+            <More onClick={() => showTurn(l, h.id)}>查看详情</More>
           </div>
-        )}
-      </aside>
+          <h3>
+            <Rich lesson={l} page={h.page} as="span" text={h.question} />
+          </h3>
+          <span className="sub small-text">{h.mode}</span>
+          <div className="map-copy">
+            <MapAnswer lesson={l} turn={h} />
+          </div>
+          {studyMode(h.mode) ? (
+            <Citations refs={h.refs} lesson={l.id} turn={h.id} folded />
+          ) : (
+            !!h.refs.length && (
+              <div className="actions">
+                {h.refs.map((s, i) => (
+                  <SourceRow compact source={s} key={i} />
+                ))}
+              </div>
+            )
+          )}
+          <div className="actions">
+            <Btn
+              tone="accent"
+              small
+              icon={GitFork}
+              onClick={() => ask(l, h.page, '', { parentId: h.id, time: h.time, note: h.note })}
+            >
+              从这里追问
+            </Btn>
+            <Btn icon={BookOpen} small onClick={() => openLesson(l, { page: h.page, time: h.time })}>
+              回课堂
+            </Btn>
+          </div>
+          {(up || children.length > 0) && (
+            <div>
+              <hr />
+              {up && (
+                <Row
+                  title={<span className="cut">{up.question}</span>}
+                  sub="上一问"
+                  icon={MessageCircle}
+                  onClick={() => select(up)}
+                />
+              )}
+              {children.slice(0, 5).map(({ node: c }) => (
+                <Row
+                  key={c.id}
+                  icon={CornerDownRight}
+                  title={<span className="cut">{c.question}</span>}
+                  sub="追问"
+                  onClick={() => select(c)}
+                />
+              ))}
+              {children.length > 5 && <More onClick={follow}>查看全部 {children.length} 条追问</More>}
+            </div>
+          )}
+        </aside>
+      )}
     </div>
   );
 }

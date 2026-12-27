@@ -358,6 +358,12 @@
 .pair-top {
   justify-content: space-between;
 }
+.pair-switch {
+  flex: none;
+}
+.pair-jump {
+  display: none;
+}
 .pair-context {
   color: var(--sub);
   overflow-wrap: anywhere;
@@ -506,6 +512,38 @@
   .map-pair {
     gap: 14px;
   }
+  .pair-top {
+    display: contents;
+  }
+  .pair-switch {
+    display: flex;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: 6px;
+    margin-block: -6px;
+    background: var(--paper);
+  }
+  .pair-switch button {
+    min-height: 44px;
+  }
+  .pair-jump {
+    display: inline-flex;
+    flex: 1;
+    color: var(--accent);
+    background: var(--tint);
+    border-radius: 10px;
+    font-weight: 630;
+    font-size: 0.9rem;
+  }
+  .sheet-content:has(> .map-pair) {
+    padding-top: 0;
+    scroll-padding-top: 64px;
+  }
+  .pair-context {
+    padding-top: 16px;
+  }
   .pair-side {
     padding: 14px;
     gap: 10px;
@@ -555,4 +593,405 @@
   .map-pair .pair-actions .btn {
     font-size: 0.87rem;
   }
+}
+
+/* The list or the canvas owns the scroll. The enclosing frame already
+   subtracts navigation, safe edges, recording and the on-screen keyboard. */
+.content:has(.phone-map) {
+  height: 100%;
+  padding-block: 6px 10px;
+}
+.map-screen:has(.phone-map) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.map-screen:has(.phone-map) .page-heading,
+.map-screen:has(.phone-map) .lesson-choice {
+  flex: none;
+  margin-bottom: 7px;
+  align-items: center;
+  gap: 8px;
+}
+.map-screen:has(.phone-map) .lesson-choice {
+  min-height: 44px;
+  align-self: flex-start;
+}
+.map-screen:has(.phone-map) .heading-actions .ico-btn,
+.phone-map .ico-btn {
+  width: 44px;
+  height: 44px;
+}
+.phone-map {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  grid-template-rows: minmax(0, 1fr);
+  container: trails / size;
+}
+.phone-map .tree-tools {
+  flex: none;
+  order: -3;
+  padding: 6px 9px;
+  gap: 4px 8px;
+}
+.phone-map .tree-tools .input-search {
+  flex: 1;
+  max-width: none;
+  min-width: 116px;
+  gap: 5px;
+  padding-inline: 9px;
+}
+.phone-map .tree-tools .input-search input {
+  min-height: 42px;
+  font-size: max(16px, 1rem);
+}
+.phone-map .input-search:has(.ico-btn) {
+  padding-inline: 0;
+}
+.phone-map .input-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.phone-map .tree-tools .input-search button {
+  min-height: 42px;
+  min-width: 40px;
+  gap: 2px;
+}
+.phone-map .segments {
+  padding: 2px;
+}
+.phone-map .segments button {
+  min-height: 44px;
+}
+.phone-map .scale,
+.phone-map .tree-status .btn,
+.phone-map .tree-status button,
+.phone-map .tree-status .link {
+  min-height: 44px;
+}
+.phone-map .tree-status {
+  padding: 5px 10px;
+}
+.phone-map .tree-status:not(.choosing) {
+  padding: 0 13px;
+  font-size: 0.85rem;
+}
+.phone-map .tree-space:has(.trail-focus) .tree-status {
+  order: -2;
+  min-height: 32px;
+  border-top: 0;
+  background: var(--surface);
+}
+.phone-map .tree-space:has(.tree-mat) .tree-status:not(.choosing) {
+  padding-block: 5px;
+}
+.phone-map .map-group {
+  padding-block: 0;
+}
+.phone-map .map-group .link {
+  flex: none;
+  min-height: 44px;
+}
+.phone-map .outline-list {
+  padding: 4px 8px;
+  overflow-anchor: none;
+}
+.trail-row {
+  display: flex;
+  position: relative;
+  min-height: 71px;
+  --rail: color-mix(in srgb, var(--sub) 32%, var(--paper));
+}
+.trail-node {
+  flex: 1;
+  justify-content: flex-start;
+  align-items: stretch;
+  padding-left: 8px;
+  text-align: left;
+  gap: 0;
+}
+.trail-row button:active {
+  transform: none;
+}
+.trail-rail {
+  flex: none;
+  width: 25px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  justify-content: center;
+}
+.rail-line,
+.rail-turn {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  border-left: 2px solid var(--rail);
+}
+.rail-line.down {
+  top: 50%;
+}
+.rail-line.lit:not(.down) {
+  z-index: 1;
+}
+.rail-turn {
+  width: 100%;
+  bottom: calc(50% - 1px);
+  border-bottom: 2px solid var(--rail);
+  border-radius: 0 0 0 10px;
+}
+.trail-rail .lit {
+  --rail: var(--brand);
+}
+.trail-dot {
+  position: relative;
+  min-width: 24px;
+  width: max-content;
+  padding: 0 2px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 21px;
+  text-align: center;
+  border: 1.5px solid var(--rail);
+  background: var(--paper);
+  color: var(--sub);
+}
+.trail-dot.lit {
+  color: var(--brand-text);
+}
+[aria-pressed='true'] .trail-dot {
+  color: #fff;
+  background: var(--brand-hi);
+  border-color: var(--brand-hi);
+}
+.trail-node .map-pin {
+  align-self: center;
+  margin-inline: 6px;
+}
+.trail-question {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px 8px 10px;
+  margin: 2px 0 2px 3px;
+  border-radius: 12px 0 0 12px;
+}
+.trail-question b {
+  line-height: 1.42;
+  font-size: 1rem;
+  font-weight: 630;
+}
+.trail-question small {
+  color: var(--sub);
+  line-height: 1.45;
+}
+.trail-read {
+  flex: none;
+  font-size: 0.86rem;
+  font-weight: 560;
+  gap: 1px;
+  color: var(--sub);
+  padding-inline: 4px;
+  margin-block: 2px;
+  border-radius: 0 12px 12px 0;
+}
+.trail-row.selected :is(.trail-question, .trail-read) {
+  color: var(--brand-text);
+  background: var(--brand-soft);
+}
+.trail-node:only-child .trail-question {
+  border-radius: 12px;
+}
+.trail-focus {
+  border-top: 1px solid var(--line);
+  padding: 0 13px 12px;
+  flex: none;
+}
+.trail-family,
+.trail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trail-family {
+  border-bottom: 1px solid var(--line);
+}
+.trail-family button,
+.trail-current {
+  min-height: 44px;
+  text-align: left;
+  color: var(--brand-text);
+  gap: 6px;
+  white-space: nowrap;
+  justify-content: start;
+  font-weight: 580;
+}
+.trail-family button {
+  font-size: 0.87rem;
+}
+.trail-up {
+  flex: 1;
+}
+.trail-up span {
+  color: var(--fore);
+  font-weight: 485;
+}
+.trail-down {
+  flex: none;
+}
+.trail-current {
+  color: var(--ink);
+  width: 100%;
+}
+.trail-current svg {
+  color: var(--brand-text);
+}
+.trail-preview {
+  color: var(--fore);
+  margin: -2px 0 12px;
+  line-height: 1.6;
+  font-size: 0.94rem;
+  max-height: 3.2em;
+}
+.trail-preview .rich {
+  font: inherit;
+  color: inherit;
+  white-space: normal;
+}
+.trail-actions .btn {
+  flex: 1;
+  min-height: 44px;
+  padding-inline: 3px;
+  gap: 5px;
+  font-size: 0.91rem;
+}
+@container trails (max-width: 330px) {
+  .trail-focus {
+    padding-inline: 8px;
+  }
+  .trail-actions {
+    gap: 5px;
+  }
+  .phone-map .map-compare .btn svg,
+  .trail-actions svg {
+    display: none;
+  }
+  .trail-rail {
+    width: 22px;
+  }
+  .trail-question {
+    padding-left: 6px;
+  }
+}
+@container trails (max-height: 490px) {
+  .trail-preview,
+  .phone-map .tree-status:not(.choosing):not(:has(button)) {
+    display: none;
+  }
+  .trail-focus {
+    padding-bottom: 7px;
+  }
+}
+@container trails (max-height: 410px) and (max-width: 446px) {
+  .trail-focus:has(.trail-family) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+  .trail-family + .trail-current {
+    justify-content: center;
+    border-bottom: 1px solid var(--line);
+  }
+  .trail-family + .trail-current b {
+    display: none;
+  }
+  .trail-actions {
+    grid-column: 1 / -1;
+    margin-top: 5px;
+  }
+}
+@media (min-width: 568px) and (max-height: 500px) {
+  .map-screen:has(.phone-map) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 5px 12px;
+  }
+  .map-screen:has(.phone-map) .page-heading {
+    display: contents;
+  }
+  .map-screen:has(.phone-map) .page-heading > div {
+    align-self: center;
+  }
+  .map-screen:has(.phone-map) h1 {
+    font-size: 1.32rem;
+  }
+  .map-screen:has(.phone-map) .lesson-choice {
+    margin: 0;
+    grid-area: 1 / 2;
+    justify-self: start;
+  }
+  .phone-map {
+    grid-column: 1 / -1;
+  }
+}
+@container trails (min-width: 447px) and (max-height: 430px) {
+  .tree-space:has(.trail-focus) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(46%, 310px);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+  .tree-space:has(.trail-focus) .tree-tools {
+    grid-column: 1 / -1;
+  }
+  .tree-space:has(.trail-focus) .outline-list {
+    grid-area: 4 / 1;
+  }
+  .trail-focus {
+    border-top: none;
+    border-left: 1px solid var(--line);
+    grid-area: 2 / 2 / -1;
+    overflow: auto;
+    padding: 0 6px 3px;
+  }
+  .trail-actions {
+    gap: 4px;
+  }
+  .trail-actions svg {
+    display: none;
+  }
+  .trail-actions .btn {
+    font-size: 0.86rem;
+  }
+}
+@container trails (min-width: 447px) and (max-width: 610px) and (max-height: 430px) {
+  .trail-rail {
+    width: 17px;
+  }
+  .trail-question {
+    padding-right: 0;
+  }
+}
+@container trails (min-width: 447px) and (min-height: 257px) and (max-height: 430px) {
+  .trail-preview {
+    display: -webkit-box;
+    line-height: 1.5;
+    margin-block: -3px 6px;
+  }
+}
+/* Reflow with the shell on the next viewport update, not on input blur.
+   A tap on a search result must finish before rows move underneath it. */
+:root[data-keyboard] .map-screen:has(.phone-map) {
+  display: flex;
+}
+:root[data-keyboard] .phone-map .tree-space {
+  display: flex;
+}
+:root[data-keyboard]
+  .map-screen:has(.phone-map)
+  :is(.page-heading, .lesson-choice, .trail-focus, .tree-status:not(.choosing), .zoom-tools) {
+  display: none;
 }

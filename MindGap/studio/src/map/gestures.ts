@@ -13,10 +13,25 @@ import { anchorAt, scrollAt, type View } from './window.ts';
 
 export function useViewport() {
   const area = useRef<HTMLDivElement>(null);
-  const [view, update] = useState<View>({ x: 0, y: 0, width: 0, height: 0 });
+  const [view, update] = useState<View & { frameWidth: number; frameHeight: number }>({
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    frameWidth: 0,
+    frameHeight: 0,
+  });
   const read = useCallback(() => {
     const el = area.current;
-    if (el) update({ x: el.scrollLeft, y: el.scrollTop, width: el.clientWidth, height: el.clientHeight });
+    if (el)
+      update({
+        x: el.scrollLeft,
+        y: el.scrollTop,
+        width: el.clientWidth,
+        height: el.clientHeight,
+        frameWidth: el.offsetWidth,
+        frameHeight: el.offsetHeight,
+      });
   }, []);
   useLayoutEffect(() => {
     const el = area.current!;
@@ -116,13 +131,15 @@ export function useBoard(g: Graph, selected: TreePoint, seek: number) {
     }
   }, [scale, pan, read]);
 
+  // Rotation can move the current question entirely off screen. Only the
+  // outer size matters: a scrollbar appearing during a pinch isn't a resize.
   useLayoutEffect(() => {
     center();
     const box = area.current!;
     if (box.contains(document.activeElement)) {
       box.querySelector<HTMLButtonElement>('button[aria-pressed=true]')?.focus({ preventScroll: true });
     }
-  }, [selected.node.id, seek, area]);
+  }, [selected.node.id, seek, area, view.frameWidth, view.frameHeight]);
 
   useLayoutEffect(() => {
     const el = area.current!;

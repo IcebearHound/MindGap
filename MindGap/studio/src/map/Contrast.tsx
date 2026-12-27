@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ArrowUpRight,
   BookOpen,
@@ -154,6 +154,7 @@ function Side({ l, name, pair, covered, reveal }: SideProps) {
 function Comparison({ lesson: l, pair }: { lesson: Lesson; pair: Pair }) {
   // Shared citations and the two editors would also reveal a covered side.
   const [covered, cover] = useState<SideName[]>([]);
+  const sides = useRef<HTMLDivElement>(null);
   const recall = covered.length > 0;
   const { origin } = pair;
   const originHidden =
@@ -196,18 +197,30 @@ function Comparison({ lesson: l, pair }: { lesson: Lesson; pair: Pair }) {
             </div>
           )}
         </div>
-        <Btn
-          small
-          icon={recall ? Eye : EyeOff}
-          tone={recall ? 'soft' : 'outline'}
-          aria-pressed={recall}
-          onClick={() => cover(recall ? [] : ['A', 'B'])}
-        >
-          {recall ? '展开全部' : '遮住讲解'}
-        </Btn>
+        <div className="pair-switch">
+          {['A', 'B'].map((name, i) => (
+            <button
+              key={name}
+              type="button"
+              className={'pair-jump tone-' + (i ? 'jade' : 'iris')}
+              onClick={() => sides.current?.children[i].scrollIntoView({ block: 'start' })}
+            >
+              问题 {name}
+            </button>
+          ))}
+          <Btn
+            small
+            icon={recall ? Eye : EyeOff}
+            tone={recall ? 'soft' : 'outline'}
+            aria-pressed={recall}
+            onClick={() => cover(recall ? [] : ['A', 'B'])}
+          >
+            {recall ? '展开全部' : '遮住讲解'}
+          </Btn>
+        </div>
       </div>
       {recall && <p className="pair-tip">先分别回答 A 和 B。每个答案能在哪一条课堂记录里找到依据？</p>}
-      <div className="pair-columns">
+      <div className="pair-columns" ref={sides}>
         {(['A', 'B'] as const).map((name) => (
           <Side
             key={name}
