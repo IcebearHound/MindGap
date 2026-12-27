@@ -1,0 +1,258 @@
+"""发布已经过真包检查的知隙版本。默认只列出文件；不移动标签，不覆盖附件。"""
+
+import argparse
+from dataclasses import dataclass
+import json
+from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+PROJECT = Path(__file__).resolve().parents[1]
+OUT = PROJECT.parent / "release"
+REPO = "IcebearHound/MindGap"
+
+
+def run(*args):
+    return subprocess.check_output(args, cwd=PROJECT, encoding="utf-8").strip()
+
+
+def gh(*args):
+    return run("gh", *args, "--repo", REPO)
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+@dataclass(frozen=True)
+class Asset:
+    path: Path
+    label: str
+
+    @property
+    def size(self):
+        return self.path.stat().st_size
+
+
+def compare(archive, member, original):
+    with archive.open(member) as bundled, original.open("rb") as local:
+        while True:
+            part = local.read(262144)
+            require(part == bundled.read(262144), f"演示包中的 {original.name} 与独立安装文件不一致。")
+            if not part:
+                break
+
+
+def prepare(version, stage):
+    def local(name):
+        path = OUT / name
+        require(
+            path.resolve().parent == OUT.resolve()
+            and path.is_file()
+            and not path.is_symlink()
+            and path.stat().st_size,
+            "缺少本版本的正式产物：" + name,
+        )
+        return path
+
+    apk = local(f"MindGap-Android-{version}.apk")
+    setup = local(f"MindGap-Windows-x64-{version}-Setup.exe")
+    portable = local(f"MindGap-Windows-x64-{version}.zip")
+    with ZipFile(apk) as phone, ZipFile(portable) as pc:
+        html = phone.read("assets/index.html")
+        require(html == pc.read("MindGap/app/index.html"), "两端的网页构建不同。")
+        match = re.search(rb'name="mindgap-release" content="([0-9a-f]{24})"', html)
+        require(match, "安装包缺少构建版本。")
+        build = match[1].decode()
+
+    prefix = f"MindGap-{version}-"
+    trial = stage / (prefix + "Classroom.zip")
+    demo = stage / (prefix + "Demo.zip")
+    guide = stage / (prefix + "Guide.html")
+    qa = stage / (prefix + "QA.html")
+    trial.hardlink_to(local(prefix + "课堂试用.zip"))
+    demo.hardlink_to(local(prefix + "演示包.zip"))
+    with ZipFile(trial) as z:
+        base = f"知隙课堂试用 {version}/"
+        require(
+            len(z.namelist()) == 6
+            and all(name.startswith(base) for name in z.namelist())
+            and base + "试用记录.html" in z.namelist(),
+            "课堂试用包与版本不符。",
+        )
+    with ZipFile(demo) as z:
+        base = f"知隙 MindGap {version}/"
+        guide.write_bytes(z.read(base + "使用指南.html"))
+        qa.write_bytes(z.read(base + "问答实测.html"))
+        require(
+            f"<span>{version}</span> 知隙使用指南" in guide.read_text("utf-8")
+            and build in qa.read_text("utf-8"),
+            "请重新生成与本次构建一致的指南和问答实测。",
+        )
+        for path in (apk, setup):
+            compare(z, base + path.name, path)
+        extras = set(z.namelist()) - {
+            base + name for name in ("使用指南.html", "问答实测.html", apk.name, setup.name)
+        }
+        require(
+            extras
+            and len(extras) + 4 == len(z.namelist())
+            and all(
+                name == base + "演示材料/" + Path(name).name
+                and Path(name).suffix in (".md", ".srt", ".wav", ".ics", ".pdf", ".png")
+                for name in extras
+            ),
+            "演示包中有重复项或非演示材料。",
+        )
+
+    files = [
+        Asset(guide, "使用指南与示例材料 · 下载后离线打开"),
+        Asset(qa, "问答实测 · 下载后离线打开"),
+        Asset(trial, "课堂试用 · 空白记录工具与对照材料"),
+        Asset(apk, "Android · APK"),
+        Asset(setup, "Windows x64 · 安装版"),
+        Asset(portable, "Windows x64 · 解压版"),
+        Asset(demo, "完整演示包 · Windows 安装版、APK、指南、材料与问答实测"),
+    ]
+    return build, {file.path.name: file for file in files}
+
+
+def notes(version, build):
+    title, changes = (PROJECT / "docs/releases" / f"{version}.md").read_text("utf-8").strip().split("\n", 1)
+    require(title.startswith(f"# 知隙 {version} · ") and changes.strip(), "请写明本版名称和变化。")
+    return (
+        title[2:],
+        changes.strip()
+        + f"""
+
+## 怎么选下载
+
+- 手机上安装 **APK**；Windows 选 **Setup.exe** 或解压版 **x64 ZIP**，不需要三个都下。
+- 先体验：[直接打开网页版](https://icebearhound.github.io/MindGap/)（始终为当前线上版本），或下载 **Guide.html** 查看本版使用指南。
+- 带去演示：**Demo.zip** 已含 Windows 安装版、APK 和示例。**Classroom.zip** 另供课堂试用，只有空白记录工具和示例材料。
+
+Windows 体验版未做发行代码签名，Android 使用项目开发签名。升级前从「资料接力」导出备份；Android 同签名可覆盖安装，不要先卸载。[安装与升级](https://github.com/{REPO}/blob/v{version}/MindGap/README.md)
+
+构建 `{build}`""",
+    )
+
+
+def remote_asset_names(assets, files):
+    present = set()
+    for item in assets:
+        name = item["name"]
+        require(name in files and name not in present, "有意料之外的附件：" + name)
+        require(
+            item["state"] == "uploaded"
+            and item["size"] == files[name].size
+            and item["label"] == files[name].label,
+            "请先核对远端附件：" + name,
+        )
+        present.add(name)
+    return present
+
+
+def refs(tag):
+    names = ("refs/heads/main", "refs/heads/gh-pages", "refs/tags/" + tag)
+    pairs = run("git", "ls-remote", "origin", *names).splitlines()
+    found = {ref: sha for sha, ref in (line.split() for line in pairs)}
+    return tuple(found.get(n) for n in names)
+
+
+def publish(version, build, files, title, body, stage):
+    tag = "v" + version
+    url = run("git", "remote", "get-url", "origin")
+    require(
+        re.fullmatch(r"(?:https://github\.com/|git@github\.com:)IcebearHound/MindGap(?:\.git)?", url, re.I),
+        "发布目标不是知隙专用仓库。",
+    )
+    require(
+        run("gh", "repo", "view", REPO, "--json", "visibility", "--jq", ".visibility") == "PRIVATE",
+        "请核对仓库权限。",
+    )
+    head, pages, old = refs(tag)
+    require(head and pages and head == run("git", "rev-parse", "origin/main"), "请先推送并核对 main。")
+    require(not old or old == head, "标签已指向其他提交，不会移动。")
+    require(
+        json.loads(run("git", "show", head + ":MindGap/package.json"))["version"] == version,
+        "远端 main 不是这个版本。",
+    )
+    require(
+        run("git", "show", "-s", "--format=%s", pages) == f"Publish MindGap {build} from {head[:12]}",
+        "Pages 发布分支不对应本版，请先核对公开入口。",
+    )
+
+    def view():
+        info = json.loads(
+            gh(
+                "release",
+                "view",
+                tag,
+                "--json",
+                "tagName,name,body,targetCommitish,isDraft,isPrerelease,assets,url",
+            )
+        )
+        require(
+            info["tagName"] == tag
+            and info["name"] == title
+            and info["targetCommitish"] == head
+            and info["body"].replace("\r\n", "\n").strip() == body
+            and not info["isPrerelease"],
+            "已存在的发布与本次说明或提交不同，请人工核对。",
+        )
+        return info, remote_asset_names(info["assets"], files)
+
+    tags = json.loads(gh("release", "list", "--limit", "100", "--json", "tagName"))
+    if not any(t["tagName"] == tag for t in tags):
+        require(not old, "标签已存在但未找到相应发布，请人工核对。")
+        path = stage / "notes.md"
+        path.write_text(body, encoding="utf-8")
+        gh("release", "create", tag, "--draft", "--target", head, "--title", title, "--notes-file", str(path))
+    release, present = view()
+    if release["isDraft"]:
+        for name, asset in files.items():
+            if name not in present:
+                print("上传", name, flush=True)
+                gh("release", "upload", tag, str(asset.path) + "#" + asset.label)
+        release, present = view()
+        require(
+            release["isDraft"] and present == set(files) and refs(tag) == (head, pages, old),
+            "草稿、分支或附件有变，停止发布。",
+        )
+        gh("release", "edit", tag, "--draft=false", "--latest")
+        release, present = view()
+    require(
+        not release["isDraft"] and present == set(files) and refs(tag)[2] == head,
+        "标签或附件仍未确认，请检查 GitHub Releases。",
+    )
+    print(release["url"], "·", head, "· 已发布", len(present), "个附件。")
+
+
+def main():
+    cmd = argparse.ArgumentParser(description=__doc__)
+    cmd.add_argument("--publish", action="store_true", help="向项目私有 GitHub 仓库发布")
+    cmd.add_argument(
+        "--version",
+        default=json.loads((PROJECT / "package.json").read_text("utf-8"))["version"],
+        help="默认读取本地版本；发布时必须与远端 main 相同",
+    )
+    args = cmd.parse_args()
+    require(re.fullmatch(r"\d+\.\d+\.\d+", args.version), "只支持正式版本号。")
+    with TemporaryDirectory(dir=OUT, prefix="github-") as d:
+        stage = Path(d)
+        build, files = prepare(args.version, stage)
+        title, body = notes(args.version, build)
+        print(title, "·", build)
+        for name, asset in files.items():
+            print(name, f"{asset.size / 1048576:.1f} MiB", asset.label)
+        if args.publish:
+            publish(args.version, build, files, title, body, stage)
+        else:
+            print("只检查了本地附件。请先验收客户端、推送 main、核对 Pages，再加 --publish 发布。")
+
+
+if __name__ == "__main__":
+    main()

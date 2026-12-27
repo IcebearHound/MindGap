@@ -1,0 +1,36 @@
+# 发布一个新版本
+
+仓库成员从 [GitHub Releases](https://github.com/IcebearHound/MindGap/releases) 下载安装包；[公开网页](https://icebearhound.github.io/MindGap/)只分发静态客户端。版本发布需要两处都完成。以下命令在 `MindGap` 目录下执行，需要 Git、已授权的 GitHub CLI 和 Python 3.10+。
+
+## 准备同一批产物
+
+1. 统一 `package.json`、锁文件和两端原生版本号，递增 Android 的版本代码。在 `docs/releases/版本号.md` 写本版中文说明，首行为 `# 知隙 版本号 · 本版主题`。说明怎么试新功能，把体验版的实际限制说清楚。
+2. [构建、测试](../README.md#回归验证)，检查差异并提交。用同一份 `dist` [打包客户端](../README.md#打包原生客户端)，安装到测试环境，验收实际操作和从上一版保留资料的升级。运行 `py -B -X utf8 tests/client_assets.py --installed "已安装目录"`，核对三份原生包与网页资源。
+3. 只推送已验收的提交到 `origin/main`。[部署 Pages](WEB.md#发布到-github-pages)，确认部署成功，打开公开页面核对构建号、安装和离线更新。不要把安装包、工作目录或用户资料提交到任一分支。
+4. 制作同版本的[使用指南](../tools/guide/README.md)、[问答实测](../tools/qa-gallery/README.md)和[课堂试用包](../tools/field/README.md)。确认只使用自制示例和已获准的测试内容。最后用 `py -B -X utf8 tools/demo/bundle.py --include-qa` 收集[演示包](../tools/demo/README.md)。材料均放在仓库根目录的 `release` 中。不要把整个目录传到 GitHub。
+
+## 检查和发布
+
+```powershell
+py -B -X utf8 tools/release.py
+py -B -X utf8 tools/release.py --publish
+```
+
+第一条仅在本地检查，列出七项附件。第二条限定知隙的私有仓库，检查远端版本、对应的 Pages 提交与标签，再创建指向完整源码提交号的草稿。按清单上传、复查后，发布为最新版本。脚本不从目录通配取文件，也不会上传独立的大模型、真实课堂或本地配置。GitHub 根据标签另提供源代码归档。
+
+| 文件 | 用途 |
+| --- | --- |
+| `MindGap-Android-版本号.apk` | 手机安装或同签名升级 |
+| `MindGap-Windows-x64-版本号-Setup.exe` | Windows 安装版 |
+| `MindGap-Windows-x64-版本号.zip` | Windows 解压版 |
+| `MindGap-版本号-Guide.html`、`MindGap-版本号-QA.html` | 下载后离线打开，从同版演示包提取 |
+| `MindGap-版本号-Classroom.zip` | 空白试用记录、对照阅读器与材料 |
+| `MindGap-版本号-Demo.zip` | 安装程序、APK、使用指南、问答和示例材料 |
+
+打开脚本返回的发布页，核对 `v版本号`、更新说明和附件。分享给仓库成员的是这一版的链接，而不是草稿或临时下载地址。
+
+发布工具的离线测试：`py -B -X utf8 tests/github_release.py`。它用临时样本和模拟的草稿验证续传、不覆盖已有文件，以及上传期间远端分支变化时停止发布。
+
+## 中断后继续
+
+网络中断时保留同一批产物、源提交和说明，重新执行带 `--publish` 的命令。它复用同一草稿，只补缺失文件，检查名称、大小、上传状态和标签说明。遇到不同版本、上传不完整的同名附件或意外附件会停下；先在私有仓库核实草稿，不要强制覆盖。已正式发布的版本只读核对；需要替换程序时递增版本号重新发布。
