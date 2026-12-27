@@ -10,6 +10,7 @@ import {
   ChevronDown,
   Cloud,
   CloudOff,
+  Crop,
   Download,
   FileArchive,
   FileUp,
@@ -35,10 +36,10 @@ import {
 } from 'lucide-react';
 import { current, readerNotice, type Lesson } from '../core/model.ts';
 import { useData, data, getLesson } from '../core/vault.ts';
-import { call, platform, isAndroid, saveAs } from '../core/native.ts';
+import { platform, isAndroid, saveAs } from '../core/native.ts';
 import { isBusy, player } from '../core/media.ts';
 import { sizeOf, clock } from '../core/time.ts';
-import { close, pick, sheet, toast, ui, work } from '../core/navigation.ts';
+import { close, sheet, toast, ui, work } from '../core/navigation.ts';
 import {
   Toggle,
   Badge,
@@ -96,7 +97,9 @@ import { Pad, markStatus } from './Pad.tsx';
 import { lineStatus, ReceivedLine } from './MarkLine.tsx';
 import { MemoEditor, ReceivedPosition } from './Memo.tsx';
 import { readMemo } from './position.ts';
+import { BoardSend } from './BoardSend.tsx';
 import type { PhotoQuestion } from './photoInvite.ts';
+import { usePeerPicker } from './usePeerPicker.ts';
 import { labels, partnerKind } from '../partner/message.ts';
 import { Received } from '../partner/Received.tsx';
 import './peer.css';
@@ -535,6 +538,7 @@ function PhotoRecovery() {
   if (photoDraft?.stage !== 'held') return null;
   const draft = photoDraft;
   const { file, reason } = draft;
+  const image = draft.boardOnly ? '板面' : '原图';
   const label = {
     unsent: '照片未发送',
     declined: '对方已拒绝',
@@ -557,7 +561,8 @@ function PhotoRecovery() {
           {invitation?.anchored
             ? '回复当前邀请，按对方发出这次邀请时的位置对齐。'
             : '作为普通照片发送，按对方收到请求时的位置对齐，不绑定邀请。'}
-          对方开启「照片直入本课」时可能自动入课。文件名和画面仍可见。
+          对方开启「照片直入本课」时可能自动入课。
+          {draft.boardOnly ? '只重发暂存的板面。' : '文件名和画面仍可见。'}
         </p>
       </div>,
       () => {
@@ -573,7 +578,7 @@ function PhotoRecovery() {
       <div role="status">
         <b className="row">
           <Image size={19} />
-          {label} · 原图已暂存
+          {label} · {image}已暂存
         </b>
         <small className="sub">{sizeOf(file.size)} · 刷新或退出应用后丢失</small>
       </div>
@@ -583,22 +588,24 @@ function PhotoRecovery() {
           icon={Download}
           onClick={() =>
             confirmAction(
-              '另存原图？',
-              '原图可能包含拍摄地点、时间和设备信息。请选用安全的保存位置。',
+              '另存' + image + '？',
+              draft.boardOnly
+                ? '仅保存校正后的板面，不包含原图。'
+                : '原图可能包含拍摄地点、时间和设备信息。请选用安全的保存位置。',
               () => saveAs(file.name, file),
-              '另存原图',
+              '另存' + image,
               false,
             )
           }
         >
-          另存原图
+          另存{image}
         </Btn>
         <Btn
           onClick={() =>
             sheet(
-              '暂存的原图',
+              '暂存的' + image,
               <div className="full-photo">
-                <Photo file={file} alt="暂存的原图" />
+                <Photo file={file} alt={'暂存的' + image} />
               </div>,
               'xl',
             )
@@ -610,7 +617,7 @@ function PhotoRecovery() {
           tone="quiet"
           onClick={() =>
             confirmAction(
-              '放弃暂存的原图？',
+              '放弃暂存的' + image + '？',
               '放弃后无法从这里找回。不会删除相册或已另存的照片。',
               () => discardPhoto(draft),
               '确认放弃',
@@ -653,7 +660,7 @@ function PhotoRecovery() {
 function Connected() {
   const s = useLink();
   const { asked, invite, pairId, photoDraft } = s;
-  const [opening, setOpening] = useState(false);
+  const { opening, choose } = usePeerPicker();
   const bridge = s.mode === 'bridge';
   const held = inFlight(s.to) || photoDraft?.stage === 'preparing';
   const photoBusy = opening || held || !!photoDraft;
@@ -661,26 +668,25 @@ function Connected() {
   const target = currentClass();
   const phone = onPhone();
   const recovery = photoDraft?.stage === 'held';
-  function choose(...args: Parameters<typeof pick>) {
-    work(async () => {
-      // Keep the original user activation in browsers and WebView2. Old
-      // Android clients can still pick without the short foreground service.
-      if (isAndroid) {
-        setOpening(true);
-        await call('link.pick', {}, 1500).catch(() => {});
-        setOpening(false);
-      }
-      pick(...args);
-    });
-  }
   const photo = (camera: boolean, invitation?: PhotoQuestion) =>
     choose('image/*', (f) => sendPhoto(f, pairId, invitation), camera);
+  const board = pairId && !recovery && (
+    <Btn
+      icon={Crop}
+      className="peer-board-action"
+      disabled={photoBusy}
+      onClick={() => sheet('只发板面', <BoardSend pairId={pairId} asked={asked} phone={phone} />)}
+    >
+      只发板面
+    </Btn>
+  );
   function end() {
     if (transferPending())
       return confirmAction(
         '中止传送并断开？',
-        (photoDraft?.stage === 'sending' ? '本机将暂存未确认送达的原图。' : '') +
-          '未传完的文件、临时看题和未保存的标记补充不会保留。已收完的普通文件仍在收件箱。',
+        (photoDraft?.stage === 'sending'
+          ? '本机将暂存未确认送达的' + (photoDraft.boardOnly ? '板面' : '原图') + '。'
+          : '') + '未传完的文件、临时看题和未保存的标记补充不会保留。已收完的普通文件仍在收件箱。',
         () => disconnect(),
         '断开',
       );
@@ -713,6 +719,7 @@ function Connected() {
                 相册回图
               </Btn>
             )}
+            {board}
           </div>
         </section>
       )}
@@ -751,9 +758,10 @@ function Connected() {
             {invite ? '在此重新邀请' : '请手机拍照'}
           </Btn>
         )}
+        {!asked && board}
       </div>
       <small className="sub peer-privacy">
-        传照片会移除定位和设备信息，画面和文件名仍可见。「发送文件」保留原件。
+        传照片会移除拍摄信息。直接传送保留画面和文件名，「发送文件」保留原件。
       </small>
       {target && (
         <section className="peer-receiving" aria-label={'自动接收至' + target.title}>

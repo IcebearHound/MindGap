@@ -486,7 +486,7 @@ function attach(wire: Wire, op: AbortController, host: boolean) {
             const photoDraft = trackPhoto(state().photoDraft, info);
             set({ to: info, photoDraft });
             if (info.file.kind === 'photo' && photoDraft?.stage === 'held')
-              notify('照片未确认送达，原图暂存在「设备互联」。');
+              notify('照片未确认送达，' + (photoDraft.boardOnly ? '板面' : '原图') + '暂存在「设备互联」。');
             const partner = partnerKind(info.file);
             if (partner && info.state === 'declined') notify('对方已拒绝接收' + labels[partner] + '。');
             if (partner && info.state === 'failed')
@@ -734,7 +734,7 @@ export async function sendPhoto(
   file: File,
   pairId = state().pairId,
   asked?: PhotoQuestion,
-  retry?: HeldPhoto,
+  source?: HeldPhoto | { boardOnly: true },
 ) {
   const connection = client;
   function check() {
@@ -744,13 +744,18 @@ export async function sendPhoto(
       throw Error('拍照邀请已失效，照片未发送。请让对方重新邀请。');
     if (state().photoDraft !== draft) throw Error('请先处理暂存的照片。');
   }
-  // Claim the original before checking the pair: the picker can return after
-  // disconnect. Never let an old confirmation replace a newer original.
-  const draft = { file, pairId, stage: 'preparing' } as const;
+  // Claim before checking the pair: the picker can return after disconnect.
+  // Never let an old confirmation replace a newer photo.
+  const retry = source && 'stage' in source ? source : undefined;
+  const draft = { file, pairId, boardOnly: source?.boardOnly, stage: 'preparing' } as const;
   if (state().photoDraft === retry && (!retry || retry.file === file)) set({ photoDraft: draft });
   try {
     check();
-    const photo = await preparePhoto(file, state().mode === 'bluetooth');
+    // A newly confirmed board was scaled for this pair before preview.
+    // Recheck metadata, but do not run a second lossy JPEG pass. Retries
+    // may use a different transport and always go through normal preparation.
+    const scaledBoard = source?.boardOnly && !retry;
+    const photo = await preparePhoto(file, state().mode === 'bluetooth' && !scaledBoard);
     check();
     const recipient = link();
     if (asked?.anchored) return await recipient.replyPhoto(photo, asked.id);

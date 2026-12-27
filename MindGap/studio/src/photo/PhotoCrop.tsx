@@ -16,17 +16,20 @@ import {
 import { Btn, ErrorLine, useLayer } from '../ui/common.tsx';
 import { close } from '../core/navigation.ts';
 import { Frame } from './Frame.tsx';
-import { frame, rotate, type Quad, type Ratio, type Size } from './geometry.ts';
+import { frame, original, rotate, type Quad, type Ratio, type Size } from './geometry.ts';
 import { suggestFrame } from './autoFrame.ts';
 import type { Reply, Request } from './decode.ts';
 import './photo.css';
 
-type Props = { file: Blob; start?: Quad | false; onUse: (result: File) => void | Promise<void> };
+type Props = { file: Blob; start?: Quad | false } & (
+  | { boardOnly?: false; onUse: (result: File) => void | Promise<void> }
+  | { boardOnly: true; onUse: (result: File, points: Quad) => void | Promise<void> }
+);
 type Source = { image: ImageBitmap; size: Size };
-type Result = { photo: Blob; size: Size; url: string };
+type Result = { photo: Blob; size: Size; url: string; points?: Quad };
 const initial = { ratio: 'auto' as Ratio, enhance: false };
 
-export function PhotoCrop({ file, start, onUse }: Props) {
+export function PhotoCrop({ file, start, boardOnly, onUse }: Props) {
   const id = useLayer();
   const worker = useRef<Worker | null>(null);
   const [source, setSource] = useState<Source>();
@@ -61,7 +64,7 @@ export function PhotoCrop({ file, start, onUse }: Props) {
     setSource(undefined);
     setBusy(false);
     const fail = () => {
-      setMessage('此设备无法打开框选工具，仍可保留原图。');
+      setMessage(boardOnly ? '此设备无法打开框选工具。' : '此设备无法打开框选工具，仍可保留原图。');
       setBusy(false);
       setPreview(undefined);
       setSource(undefined);
@@ -83,7 +86,7 @@ export function PhotoCrop({ file, start, onUse }: Props) {
           if (Array.isArray(suggested)) {
             setPrevious(frame());
             setPoints(suggested);
-            setNotice('已自动框选。拖动四角可微调。');
+            setNotice(boardOnly ? '拖动四角，避开旁人和无关内容。' : '已自动框选。拖动四角可微调。');
           } else if (suggested === 'several') {
             setNotice('画面里有多个边框，请手动框选。');
           }
@@ -102,7 +105,7 @@ export function PhotoCrop({ file, start, onUse }: Props) {
       worker.current = null;
       bitmap?.close();
     };
-  }, [file, start]);
+  }, [file, start, boardOnly]);
   useEffect(
     () => () => {
       if (preview) URL.revokeObjectURL(preview.url);
@@ -151,7 +154,14 @@ export function PhotoCrop({ file, start, onUse }: Props) {
     const photo = preview.photo;
     try {
       const name = photo.type === 'image/png' ? '框选照片.png' : '框选照片.jpg';
-      await onUse(new File([photo], name, { type: photo.type }));
+      const result = new File([photo], name, { type: photo.type });
+      if (boardOnly) {
+        // Compare against the exact selection rendered by the worker, in
+        // the original image's coordinates and upper-left-first order.
+        if (!preview.points) throw Error('无法核对选区，请重新框选。');
+        const quad = original(preview.points, turn);
+        await onUse(result, [...quad.slice(turn), ...quad.slice(0, turn)] as Quad);
+      } else await onUse(result);
       if (id) close(id);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : '未能采用这张照片，请重试。');
@@ -165,7 +175,7 @@ export function PhotoCrop({ file, start, onUse }: Props) {
         {message ? (
           <>
             <ErrorLine message={message} />
-            <Btn onClick={() => id && close(id)}>返回原图</Btn>
+            <Btn onClick={() => id && close(id)}>{boardOnly ? '返回' : '返回原图'}</Btn>
           </>
         ) : (
           <>
@@ -177,7 +187,7 @@ export function PhotoCrop({ file, start, onUse }: Props) {
     );
 
   return (
-    <div className="pc-sheet">
+    <div className="pc-sheet" data-board-only={boardOnly}>
       {!preview ? (
         <>
           <div className="pc-tools" role="group" aria-label="调整选框">
@@ -198,20 +208,22 @@ export function PhotoCrop({ file, start, onUse }: Props) {
             >
               重画
             </Btn>
-            <Btn
-              small
-              icon={Expand}
-              disabled={busy}
-              onClick={() => {
-                setDrawing(false);
-                setPoints(frame(0));
-                setPrevious(undefined);
-                setNotice('');
-                setMessage('');
-              }}
-            >
-              全图
-            </Btn>
+            {!boardOnly && (
+              <Btn
+                small
+                icon={Expand}
+                disabled={busy}
+                onClick={() => {
+                  setDrawing(false);
+                  setPoints(frame(0));
+                  setPrevious(undefined);
+                  setNotice('');
+                  setMessage('');
+                }}
+              >
+                全图
+              </Btn>
+            )}
             <Btn
               small
               icon={RotateCw}
