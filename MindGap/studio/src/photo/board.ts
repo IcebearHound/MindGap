@@ -3,12 +3,13 @@ import { boardCandidates, supportedBoundary } from './boardCandidates.ts';
 import { boardFeatures } from './boardFeatures.ts';
 import { decide } from './boardPolicy.ts';
 import { model } from './boardModel.ts';
+import { slateReview } from './boardSlate.ts';
+import { writingModel } from './boardWritingModel.ts';
 
 // Try a second interpretation only when V2 abstained and there was no
 // competing frame. A faint outline must stand on all four sides; the
 // brightness correction is applied inside that outline, never outside it.
-function retry(image: Raster, original: Candidate[]) {
-  const candidates = original.length ? original : boardCandidates(image, [], true);
+function retry(image: Raster, candidates: Candidate[]) {
   if (candidates.length !== 1 || candidates[0].enclosed) return;
   const c = candidates[0];
   if (!supportedBoundary(image, c.points)) return;
@@ -35,6 +36,8 @@ function retry(image: Raster, original: Candidate[]) {
   if (decide([{ score: c.score, features: f }], model) === 'found') return c.points;
 }
 
+// Keep V2/V3 decisions available for paired replay. The current automatic
+// entry point is detectBoard; reuse the candidates rather than refitting.
 export function boardAssessment(image: Raster) {
   const candidates = boardCandidates(image).slice(0, 2);
   const proposals = candidates.map((c) => ({
@@ -44,16 +47,21 @@ export function boardAssessment(image: Raster) {
   }));
   const status = decide(proposals, model);
   const first: Suggestion = status === 'found' ? candidates[0].points : status;
-  const extra = status === 'unclear' ? retry(image, candidates) : undefined;
+  const considered = candidates.length ? candidates : boardCandidates(image, [], true);
+  const extra = status === 'unclear' ? retry(image, considered) : undefined;
   return {
     first,
+    considered,
     result: extra ?? first,
     route: extra ? (candidates.length ? 'lighting' : 'faint') : 'original',
   };
 }
 
 export function detectBoard(image: Raster): Suggestion {
-  return boardAssessment(image).result;
+  const { result, considered } = boardAssessment(image);
+  const review = slateReview(image, result, considered, writingModel);
+  if (review === 'unclear') return review;
+  return review && review.margin >= writingModel.threshold ? review.points : result;
 }
 
 export function boardFrame(image: ImageBitmap): Suggestion {

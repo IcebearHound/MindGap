@@ -6,6 +6,7 @@ import { kinds, scene } from './scenes.mts';
 
 type Capture = Raster & {
   truth: Quad | null;
+  region?: Quad;
   kind: string;
   seed: number;
   split: string;

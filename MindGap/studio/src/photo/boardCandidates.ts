@@ -189,7 +189,7 @@ function carriesOn({ width: w, height: h, data }: Raster, a: Point, b: Point) {
   return sum.some((v) => Math.abs(v) >= 7 * 18);
 }
 
-function clipped(image: Raster, q: Point[]) {
+export function clipped(image: Raster, q: Point[]) {
   return q.some(
     (p, i) => carriesOn(image, q[(i + 3) % 4], p) && carriesOn(image, q[(i + 2) % 4], q[(i + 1) % 4]),
   );
@@ -354,17 +354,21 @@ function innerSurface({ width: w, height: h, data }: Raster, candidate: Candidat
   return valid(points, { width: w, height: h }) ? points : candidate.points;
 }
 
-export function boardCandidates(image: Raster, manual = frameCandidates(image), weak = false): Candidate[] {
+export function isThumbnail(image: Raster) {
   const { width: w, height: h } = image;
-  if (
-    !Number.isInteger(w) ||
-    !Number.isInteger(h) ||
-    Math.min(w, h) < 64 ||
-    Math.max(w, h) > 512 ||
-    w * h > 160000 ||
-    image.data.length !== 4 * w * h
-  )
-    return [];
+  return (
+    Number.isInteger(w) &&
+    Number.isInteger(h) &&
+    Math.min(w, h) >= 64 &&
+    Math.max(w, h) <= 512 &&
+    w * h <= 160000 &&
+    image.data.length === 4 * w * h
+  );
+}
+
+export function boardCandidates(image: Raster, manual = frameCandidates(image), weak = false): Candidate[] {
+  if (!isThumbnail(image)) return [];
+  const { width: w, height: h } = image;
   const found = manual
     .filter(
       (c) =>

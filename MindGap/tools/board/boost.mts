@@ -1,13 +1,10 @@
-import type { BoardFeatures } from '../../studio/src/photo/boardFeatures.ts';
-import type { BoardModel } from '../../studio/src/photo/boardPolicy.ts';
-
-export function boost(
-  fit: { x: BoardFeatures; y: boolean; weight: number }[],
-  keys: (keyof BoardFeatures)[],
+export function boost<K extends string>(
+  fit: { x: Record<K, number>; y: boolean; weight: number }[],
+  keys: K[],
 ) {
   const x = fit.map((item) => item.x);
   const logits = x.map(() => 0);
-  const terms: BoardModel['terms'] = [];
+  const terms: [K, number, number][] = [];
   const lambda = 0.002;
   let bias = 0;
   // Balanced logistic loss, additive trees of depth one. Rank histogram
@@ -25,7 +22,7 @@ export function boost(
     const gt = g.reduce((s, n) => s + n, 0),
       ht = h.reduce((s, n) => s + n, 0);
     let best = -Infinity,
-      chosen: [keyof BoardFeatures, number, number, number] | undefined;
+      chosen: [K, number, number, number] | undefined;
     for (const key of keys) {
       const bins = new Float64Array(33),
         hs = new Float64Array(33),
@@ -63,7 +60,7 @@ export function boost(
     for (let i = 0; i < x.length; i++) logits[i] += x[i][k] < t ? l : r;
   }
   const rounded = (x: number) => Number(x.toFixed(6));
-  const model: BoardModel = {
+  const model: { bias: number; terms: typeof terms; threshold: number } = {
     bias: rounded(bias),
     terms: terms.map(([a, b, c]) => [a, b, rounded(c)]),
     threshold: 0,
