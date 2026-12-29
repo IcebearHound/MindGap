@@ -18,6 +18,7 @@ import {
 import { useData } from '../core/vault.ts';
 import { questionContext, resumeQuestion } from '../core/gaps.ts';
 import { current, courseLabel, type Lesson } from '../core/model.ts';
+import { useLessonAudio } from '../pwa/status.ts';
 import { go } from '../core/navigation.ts';
 import { openLesson, openMap } from '../core/open.ts';
 import { clock, dateLabel, excerpt, relativeDay, today, onDay } from '../core/time.ts';
@@ -42,7 +43,7 @@ import { exampleQuestion, Invitation, untouched } from '../voice/intro.tsx';
 import '../styles/today.css';
 
 function ResumeMeter({ l }: { l: Lesson }) {
-  const track = !!l.audio && l.duration > 0;
+  const track = useLessonAudio(l) && l.duration > 0;
   const wave = useMemo(() => (track ? waveform(l.peaks, 52) : ''), [track, l.peaks]);
   const played = Math.min(1, track ? l.pos / l.duration : (l.page + 1) / l.slides.length);
   return (
@@ -78,6 +79,7 @@ function ResumeMeter({ l }: { l: Lesson }) {
 
 function Cover({ l }: { l?: Lesson }) {
   const busy = usePlayer((p) => p.recording !== 'off');
+  const canPlay = useLessonAudio(l);
   const pos = l?.slides[l.page];
   const { lessons } = useData();
   const session = useMemo(() => nextSession(lessons), [lessons]);
@@ -126,11 +128,11 @@ function Cover({ l }: { l?: Lesson }) {
           {!busy && <ResumeMeter l={l} />}
           <div className="actions">
             <Btn
-              icon={busy ? Mic : l.audio ? Play : BookOpen}
+              icon={busy ? Mic : canPlay ? Play : BookOpen}
               tone="accent"
-              onClick={() => openLesson(l, { node: l.audio && !busy ? 'autoplay' : undefined })}
+              onClick={() => openLesson(l, { node: canPlay && !busy ? 'autoplay' : undefined })}
             >
-              {busy ? '回到课堂' : l.audio ? '继续回放' : '继续学习'}
+              {busy ? '回到课堂' : canPlay ? '继续回放' : '继续学习'}
             </Btn>
             {!busy && (
               <Btn icon={BookOpen} tone="glass" onClick={() => openLesson(l, { study: true })}>
@@ -164,7 +166,7 @@ function Cover({ l }: { l?: Lesson }) {
             <span className="cut">{excerpt(gap.preview, 88)}</span>
             {!gap.listen && <ArrowRight size={16} />}
           </button>
-          {gap.listen && (
+          {gap.listen && canPlay && (
             <button
               type="button"
               className="resume-listen"

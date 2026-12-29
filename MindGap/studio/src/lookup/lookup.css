@@ -11,6 +11,121 @@
 .lookup .compare-held {
   margin-top: 0;
 }
+.lookup-launch {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  container-type: inline-size;
+}
+.lookup-launch button {
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 13px 9px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.lookup-launch svg {
+  grid-row: span 2;
+  align-self: center;
+  color: var(--brand-text);
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  background: var(--brand-soft);
+  border-radius: 11px;
+}
+.lookup-launch .lucide-mic {
+  color: var(--success);
+  background: var(--successbg);
+}
+.lookup-launch .lookup-place {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.lookup-place .cut {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.lookup-launch b {
+  font-size: 0.94rem;
+  line-height: 1.35;
+}
+.lookup-launch small {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.lookup-launch button:is(:hover, :focus-visible) {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+@container (max-width: 475px) {
+  .lookup-launch button {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    padding: 10px 2px;
+    text-align: center;
+  }
+  .lookup-launch small {
+    font-size: 0.73rem;
+  }
+  .lookup-place .cut {
+    display: none;
+  }
+  .lookup-launch :is(svg, .lucide-mic) {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    background: none;
+  }
+}
+@container (max-width: 300px) {
+  .lookup-launch :is(small, .lookup-place) {
+    display: none;
+  }
+  .lookup-launch b {
+    font-size: 0.84rem;
+  }
+}
+@media (max-height: 340px) {
+  .lookup-launch button {
+    display: flex;
+    flex-direction: row;
+    padding: 8px 2px;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    gap: 5px;
+  }
+  .lookup-launch :is(small, .lookup-place) {
+    display: none;
+  }
+  .lookup-launch :is(svg, .lucide-mic) {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    background: none;
+  }
+  .lookup-launch b {
+    font-size: 0.86rem;
+  }
+}
+@media (max-height: 340px) and (max-width: 390px) {
+  .lookup-launch svg {
+    display: none;
+  }
+}
 .original-prompt {
   display: grid;
   gap: 4px;

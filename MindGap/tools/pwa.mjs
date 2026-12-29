@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync, readdirSync, lstatSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
+import { badges, cover, launcherArt, shortcuts } from './launcher-art.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const worker = readFileSync(join(root, 'studio/src/pwa/worker.js'), 'utf8');
@@ -19,13 +20,14 @@ const manifest = {
   background_color: '#f7f7fb',
   theme_color: '#6552d7',
   categories: ['education', 'productivity'],
+  shortcuts,
   icons: [
     { src: './touch.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
     { src: './icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
     { src: './icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
   ],
 };
-const generated = ['manifest.webmanifest', 'icon-512.png', 'icon-maskable.png'];
+const generated = ['manifest.webmanifest', 'icon-512.png', 'icon-maskable.png', ...badges];
 const marker =
   /<meta name="mindgap-release" content="[0-9a-f]{24}"\/><link rel="manifest" href="\.\/manifest\.webmanifest"\/><link rel="apple-touch-icon" href="\.\/touch\.png"\/>/;
 const perception = new Set([
@@ -48,7 +50,8 @@ const perception = new Set([
 // Only public build artifacts. No catch-all by extension and no walking a
 // deployment directory looking for user files, API responses or extra pages.
 export function publicAsset(path) {
-  if (['index.html', 'logo.svg', 'touch.png', 'third-party.md', ...generated].includes(path)) return true;
+  if (['index.html', 'logo.svg', 'touch.png', 'third-party.md', cover, ...generated].includes(path))
+    return true;
   // These original illustrations are bundled with the user's guide.
   // The publish check also compares them to their exact source files.
   if (
@@ -131,11 +134,13 @@ export function packagePwa(folder) {
   save('manifest.webmanifest', JSON.stringify(manifest, null, 2) + '\n');
   save('icon-512.png', png(logo));
   save('icon-maskable.png', png(foreground));
+  // The illustrated cover is for Android. Do not add its PNG to the web shell.
+  for (const [name, bytes] of launcherArt()) save(name, bytes);
   const records = [];
   function add(path, bytes) {
     records.push([path, bytes.length, digest(bytes), shell.has(path)]);
   }
-  for (const name of [...new Set([...paths, ...generated])].sort())
+  for (const name of [...new Set([...paths, ...generated, cover])].sort())
     if (name !== 'index.html') add(name, read(name));
   // A mutable GitHub Pages path can change while an older tab is still open.
   // Derive each cache key from the exact shipped bytes, including public models.
@@ -150,7 +155,10 @@ export function packagePwa(folder) {
   save('index.html', page);
   save(
     'mindgap-sw.js',
-    "'use strict';\nconst build=" + JSON.stringify({ version, records, readers }) + ';\n' + worker,
+    "'use strict';\nconst build=" +
+      JSON.stringify({ version, records, readers, launches: shortcuts.map((s) => s.url) }) +
+      ';\n' +
+      worker,
   );
   return { version, records, readers };
 }

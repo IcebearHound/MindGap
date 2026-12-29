@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
@@ -36,11 +37,14 @@ import org.json.JSONObject;
 import java.io.File;
 import java.util.ArrayDeque;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** The WebView only renders packaged UI. Permissions and user file grants belong to Android. */
 public final class StudyActivity extends Activity {
     private static final int MICROPHONE = 51, ALERTS = 52;
+    private final SoundCheck soundCheck = new SoundCheck(this);
     private final ArrayDeque<JSONObject> waiting = new ArrayDeque<>();
+    private final AtomicReference<String> firstShortcut = new AtomicReference<>();
     private FrameLayout frame;
     private WebView web;
     private MobileFiles files;
@@ -53,7 +57,7 @@ public final class StudyActivity extends Activity {
     private final ModelService models = new ModelService(this);
     private boolean selectingFile, protectingTransfer;
     private long nextTransferPick;
-    private boolean ready, resumed, dark;
+    private boolean ready, resumed, dark, leftDuringPrompt;
     private String permissionRequest;
     private JSONObject permissionData;
 
@@ -82,8 +86,10 @@ public final class StudyActivity extends Activity {
         frame.addView(web);
         web.setBackgroundColor(backgroundColor());
         configurePage();
+        String shortcut = state == null ? StudyShortcuts.destination(this, getIntent()) : null;
+        firstShortcut.set(shortcut);
         web.loadUrl(LocalContent.PAGE);
-        if (state == null) receive(getIntent());
+        if (state == null && shortcut == null) receive(getIntent());
     }
 
     private static boolean compatible(String version) {
@@ -155,6 +161,7 @@ public final class StudyActivity extends Activity {
         web.setWebViewClient(new LocalContent(this) {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 ready = false;
+                soundCheck.cancel();
                 finishTransferPicker();
                 ble.close("页面已刷新，蓝牙连接已关闭。");
             }
@@ -167,6 +174,7 @@ public final class StudyActivity extends Activity {
                 frame.removeView(view);
                 view.destroy();
                 web = null;
+                soundCheck.cancel();
                 unavailable("界面进程已停止，请重新打开知隙。");
                 return true;
             }
@@ -215,7 +223,10 @@ public final class StudyActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (files != null) receive(intent);
+        if (files == null) return;
+        String shortcut = StudyShortcuts.destination(this, intent);
+        if (shortcut != null) event("shortcut", json("destination", shortcut));
+        else receive(intent);
     }
 
     private void receive(Intent intent) {
@@ -240,6 +251,7 @@ public final class StudyActivity extends Activity {
 
     @Override protected void onPause() {
         resumed = false;
+        soundCheck.cancel();
         nextTransferPick = 0;
         if (ble != null) ble.pause();
         if (web != null) web.onPause();
@@ -247,6 +259,7 @@ public final class StudyActivity extends Activity {
     }
 
     @Override protected void onStop() {
+        leftDuringPrompt = true;
         if (ble != null) ble.stopped(selectingFile);
         super.onStop();
     }
@@ -258,6 +271,7 @@ public final class StudyActivity extends Activity {
 
     @Override protected void onDestroy() {
         ready = false;
+        soundCheck.cancel();
         updates.close();
         recovery.close();
         models.close();
@@ -303,6 +317,7 @@ public final class StudyActivity extends Activity {
     void fail(String id, String message) { send(json("id", id, "ok", false, "error", message)); }
 
     private final class Bridge {
+        @JavascriptInterface public String takeShortcut() { return firstShortcut.getAndSet(null); }
         @JavascriptInterface public int recoveryVersion() { return 1; }
 
         @JavascriptInterface public void postMessage(String text) {
@@ -369,6 +384,7 @@ public final class StudyActivity extends Activity {
                         applyTheme(next);
                         getPreferences(MODE_PRIVATE).edit().putBoolean("dark", next).apply();
                     }
+                    if (!ready) web.postDelayed(() -> StudyShortcuts.publish(getApplicationContext()), 1800);
                     ready = true;
                     reply(id, json("platform", "android"));
                     while (!waiting.isEmpty()) send(waiting.removeFirst());
@@ -399,9 +415,38 @@ public final class StudyActivity extends Activity {
                 case "ble.write":
                     ble.command(id, op, data, permissionRequest != null);
                     return;
+                case "mic.permission":
+                    // A late permission grant must never start a recording.
+                    if (!resumed || !ready) fail(id, "请回到知隙后再使用麦克风。");
+                    else if (!permitted(Manifest.permission.RECORD_AUDIO))
+                        ask(MICROPHONE, id, data, Manifest.permission.RECORD_AUDIO);
+                    else reply(id, json("granted", true));
+                    return;
+                case "mic.settings":
+                    if (!ready || !resumed) {
+                        fail(id, "请回到知隙再打开设置。");
+                        return;
+                    }
+                    try {
+                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", getPackageName(), null)));
+                        reply(id, json());
+                    } catch (RuntimeException unavailable) {
+                        fail(id, "请在系统设置 → 应用 → 知隙 → 权限中检查麦克风。");
+                    }
+                    return;
+                case "mic.check":
+                    if (!resumed || !ready || !permitted(Manifest.permission.RECORD_AUDIO))
+                        fail(id, "请回到知隙并允许使用麦克风。");
+                    else soundCheck.begin(id);
+                    return;
+                case "mic.cancel":
+                    soundCheck.cancel(data.getString("request"));
+                    reply(id, json());
+                    return;
                 case "record.start":
                     if (!permitted(Manifest.permission.RECORD_AUDIO)) {
-                        ask(MICROPHONE, id, data, Manifest.permission.RECORD_AUDIO);
+                        fail(id, "麦克风权限已更改，请重新开始录音。");
                     } else {
                         startTake(id, data);
                     }
@@ -456,6 +501,7 @@ public final class StudyActivity extends Activity {
         }
         permissionRequest = id;
         permissionData = data;
+        if (code == MICROPHONE) leftDuringPrompt = false;
         requestPermissions(new String[]{name}, code);
     }
 
@@ -471,19 +517,24 @@ public final class StudyActivity extends Activity {
         permissionRequest = null;
         permissionData = null;
         if (code == MICROPHONE && !permitted(Manifest.permission.RECORD_AUDIO)) {
-            fail(id, "尚未授权麦克风。可在系统设置 → 应用 → 知隙 → 权限中开启。");
+            reply(id, json("granted", false));
+        } else if (code == MICROPHONE) {
+            // The system permission sheet pauses us briefly. A real departure
+            // invalidates the request, even if the user grants it upon return.
+            frame.post(() -> {
+                if (leftDuringPrompt || !resumed) fail(id, "已离开知隙，请回到前台后重试。");
+                else reply(id, json("granted", true));
+            });
         } else {
-            // Permission dialogs briefly pause the activity. Start a microphone
-            // service only once our foreground activity is visible again.
             data.remove("request");
-            frame.post(() -> invoke(id, code == MICROPHONE ? "record.start" : "reminders", data));
+            frame.post(() -> invoke(id, "reminders", data));
         }
     }
 
     private void startTake(String id, JSONObject data) throws JSONException {
         String key = data.getString("id");
         if (!UUID.fromString(key).toString().equals(key)) throw new IllegalArgumentException();
-        if (!resumed || RecorderService.active != null || RecorderService.starting) {
+        if (!resumed || soundCheck.active() || RecorderService.active != null || RecorderService.starting) {
             fail(id, "请先回到知隙并确认没有进行中的录音。");
             return;
         }

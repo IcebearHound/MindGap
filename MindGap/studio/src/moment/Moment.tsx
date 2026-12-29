@@ -23,6 +23,7 @@ import { PageView } from '../reader/index.ts';
 import { Empty, IconBtn, useLayer } from '../ui/common.tsx';
 import { Photo, showNote, showPhoto } from '../ui/Notes.tsx';
 import { Excerpt, type ClipControl } from '../ui/OriginalAudio.tsx';
+import { useLessonAudio } from '../pwa/status.ts';
 import { explore, Rich } from '../ui/Rich.tsx';
 import { displayText } from '../ui/slideText.ts';
 import { around, frameAt, placement, type Scene, type SceneWindow } from './window.ts';
@@ -68,6 +69,7 @@ function Moment({ id, note }: { id: string; note: string }) {
 }
 
 function Replay({ l, n, active }: { l: Lesson; n: Note; active: boolean }) {
+  const audio = useLessonAudio(l);
   const clip = useMemo(() => around(l, n), [l, n]);
   const [at, set] = useState(n.time);
   const speaker = useRef<ClipControl>(null);
@@ -118,7 +120,7 @@ function Replay({ l, n, active }: { l: Lesson; n: Note; active: boolean }) {
           {clock(n.time)}
         </button>
       </div>
-      {l.audio ? (
+      {audio ? (
         <Excerpt
           ref={speaker}
           lesson={l}

@@ -58,6 +58,11 @@
   font-family: Manrope, 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', system-ui, sans-serif;
   font-synthesis: weight;
 }
+:root[data-device-fonts][data-font-fallback] {
+  font-family:
+    Manrope, 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', system-ui, 'Noto Sans SC Variable',
+    sans-serif;
+}
 :root[data-scale='large'] {
   font-size: 17px;
 }
@@ -933,7 +938,12 @@ hr {
   z-index: 1000;
   box-shadow: 0 6px 30px #19182f25;
   pointer-events: none;
-  animation: fade 0.14s ease;
+  animation: toast-in 0.14s ease-out;
+}
+@keyframes toast-in {
+  from {
+    transform: translate(-50%, 5px);
+  }
 }
 .toast span {
   overflow-wrap: anywhere;

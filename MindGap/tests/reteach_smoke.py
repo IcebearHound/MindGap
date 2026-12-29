@@ -86,6 +86,12 @@ def default(a, folder):
     expect(a.top.locator(".pair-answer")).to_have_count(2)
     expect(a.top.locator(".pair-answer").first).not_to_contain_text("先对照原句")
     expect(a.top.locator(".pair-answer").last).to_contain_text("先对照原句")
+    expect(a.top.locator(".pair-columns")).to_have_css("display", "grid")
+    expect(a.top.get_by_text(prompt, exact=True)).to_have_count(1)
+    expect(a.top.locator(".pair-side h3")).to_have_text(["原讲解", "新讲解"])
+    left, right = a.top.locator(".pair-side").all()
+    x = left.bounding_box()
+    assert x["x"] + x["width"] < right.bounding_box()["x"]
     a.shot("desktop-comparison")
     a.close()
     a.top.locator(".cite").first.click()

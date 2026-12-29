@@ -3,6 +3,7 @@ import argparse
 from array import array
 import math
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import wave
 
@@ -70,6 +71,10 @@ def exercise(browser, args):
     start("clear")
     expect(hint).to_contain_text("麦克风输入很弱", timeout=20000)
     assert p.evaluate("t.media.player().time >= 12 && t.media.player().recording === 'live'")
+    meter = p.get_by_role("meter", name="麦克风电平")
+    expect(meter).to_have_attribute("aria-valuenow", "-60")
+    expect(meter).to_have_attribute("aria-valuetext", re.compile("接近静音"))
+    expect(meter.locator("i.active")).to_have_count(0)
     shot("desktop")
     tap("怎么检查")
     expect(hint.locator("p")).to_contain_text("保存后回听")
@@ -90,10 +95,14 @@ def exercise(browser, args):
     tap("怎么检查")
     expect(hint.locator("p")).to_be_visible()
     p.wait_for_function("t.media.player().level > 0.005", timeout=19000)
+    expect(meter.locator("i.active").first).to_be_visible()
+    assert -60 < int(meter.get_attribute("aria-valuenow")) <= 0
     expect(hint).to_have_count(0)
     p.wait_for_function("t.media.player().time > 34")
     tap("暂停录音")
     expect(p.locator(".record-clock")).to_contain_text("已暂停")
+    expect(meter).to_have_count(0)
+    expect(p.locator(".vu")).to_have_attribute("aria-label", "录音已暂停")
     p.wait_for_timeout(900)
     tap("继续录音")
     resumed = p.evaluate("t.media.player().time")
@@ -211,6 +220,9 @@ def exercise(browser, args):
     expect(p.locator(".on-air .error-line")).to_contain_text("部分声音已无法暂存")
     expect(p.get_by_role("button", name="继续录音")).to_have_count(0)
     tap("结束录音")
+    expect(dialog).to_contain_text("第 2 段缺失")
+    assert p.evaluate("!t.vault.getLesson('gap').audio && t.vault.data().pending.lesson === 'gap'")
+    tap("保存到课堂")
     expect(p.locator(".playback .error-line")).to_contain_text("部分声音缺失", timeout=15000)
     assert p.evaluate("""!t.events.includes('gap') && t.vault.getLesson('gap').notes.length === 1 &&
         t.vault.getLesson('gap').files.some(f => f.name.includes('恢复片段'))""")
@@ -226,6 +238,8 @@ def exercise(browser, args):
     start("unmetered")
     p.wait_for_function("t.media.player().time > 13", timeout=18000)
     expect(hint).to_have_count(0)
+    expect(meter).to_have_count(0)
+    expect(p.locator(".vu")).to_have_attribute("aria-label", "暂未取得麦克风电平")
     expect(p.locator(".record-clock")).to_contain_text("录音中")
     tap("结束录音")
     expect(p.locator(".toast")).to_contain_text("本机转写", timeout=15000)

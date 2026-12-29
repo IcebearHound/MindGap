@@ -3,7 +3,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join } from 'node:path';
-import { collect, render } from './build.mjs';
+import { collect, currentVersion, render } from './build.mjs';
+
+test('only show a release number for the matching captured client and complete download tag', () => {
+  const id = 'a'.repeat(24);
+  const index = `<meta name="mindgap-release" content="${id}"/><meta name="mindgap-shell" content="assets/home-x_2.js"/>`;
+  const version = '1.2.3';
+  const code = (name) => name === 'assets/home-x_2.js' ? 'installers(`v1.2.3`)' : '';
+  assert.equal(currentVersion(id, version, index, code), version);
+  assert.equal(currentVersion('b'.repeat(24), version, index, code), undefined);
+  assert.equal(currentVersion(id, version, '', code), undefined);
+  assert.equal(currentVersion(id, version, index, () => '"v1.2.31"'), undefined);
+  assert.equal(currentVersion(id, version, index, () => ''), undefined);
+});
 
 // No private browser records needed: emulate the recorder against the frozen inputs.
 const tests = fileURLToPath(new URL('../../tests/', import.meta.url));

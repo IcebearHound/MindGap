@@ -24,10 +24,11 @@ import { Btn } from '../ui/common.tsx';
 import { Rich } from '../ui/Rich.tsx';
 import { noteEditor } from '../ui/Notes.tsx';
 import { makeCard } from '../screens/Practice.tsx';
-import { place, sameCitation, studyPair } from './compare.ts';
+import { place, sameCitation, sharedQuestion, studyPair } from './compare.ts';
+import '../styles/contrast.css';
 
 export function compareQuestions(l: Lesson, pair: Pair) {
-  sheet('两问对照', <Comparison lesson={l} pair={pair} />, 'xl');
+  sheet(sharedQuestion(pair) ? '同题对照' : '两问对照', <Comparison lesson={l} pair={pair} />, 'xl');
 }
 
 export function MapAnswer({ lesson, turn }: { lesson: Lesson; turn: Turn }) {
@@ -38,7 +39,7 @@ export function MapAnswer({ lesson, turn }: { lesson: Lesson; turn: Turn }) {
   );
 }
 
-function Evidence({ turn, other, l }: { turn: Turn; other?: Turn; l: Lesson }) {
+function Evidence({ turn, other, l, retry }: { turn: Turn; other?: Turn; l: Lesson; retry: boolean }) {
   const lessons = useData().lessons;
   if (!turn.refs.length) return <div className="pair-empty">这次讲解没有附引用，可回到提问页核对。</div>;
   const study = studyMode(turn.mode);
@@ -60,7 +61,7 @@ function Evidence({ turn, other, l }: { turn: Turn; other?: Turn; l: Lesson }) {
           <Quote size={14} />
           {s.kind} · P{s.page + 1}
           {target?.audio || target?.cues.length || s.kind === '转写' ? ' · ' + precise(s.time) : ''}
-          {shared && <b>两问同引</b>}
+          {shared && <b>{retry ? '两版同引' : '两问同引'}</b>}
           <span className="grow" />
           {!available && <span>来源已移除</span>}
           {study ? <ChevronRight size={15} /> : available && <ArrowUpRight size={15} />}
@@ -103,15 +104,18 @@ function Side({ l, name, pair, covered, reveal }: SideProps) {
         ? '直接追问'
         : steps + ' 层追问';
   const prior = via.at(-1);
+  const shared = sharedQuestion(pair);
+  const version = t === shared ? '原讲解' : '新讲解';
   return (
     <article
       className={'pair-side ' + (name === 'A' ? 'tone-iris' : 'tone-jade')}
-      aria-label={'问题 ' + name}
+      aria-label={shared ? name + ' ' + version : '问题 ' + name}
+      tabIndex={-1}
     >
       <div className="between wrap">
         <div className="row">
           <b className="pair-key">{name}</b>
-          <small>{distance}</small>
+          {shared ? <h3>{version}</h3> : <small>{distance}</small>}
         </div>
         <button
           type="button"
@@ -131,9 +135,11 @@ function Side({ l, name, pair, covered, reveal }: SideProps) {
           <ChevronRight size={14} />
         </button>
       )}
-      <h3>
-        <Rich lesson={l} page={t.page} as="span" text={t.question} clickable={!hidden} />
-      </h3>
+      {!shared && (
+        <h3>
+          <Rich lesson={l} page={t.page} as="span" text={t.question} clickable={!hidden} />
+        </h3>
+      )}
       {hidden ? (
         <Btn tone="soft" icon={Eye} onClick={reveal}>
           核对 {name}
@@ -141,10 +147,10 @@ function Side({ l, name, pair, covered, reveal }: SideProps) {
       ) : (
         <>
           <div className="pair-answer">
-            <small>{t.mode}</small>
+            <small>{shared ? t.mode.replace(' · 同题重讲 · ', ' · ') : t.mode}</small>
             <MapAnswer lesson={l} turn={t} />
           </div>
-          <Evidence turn={t} other={covered.length ? undefined : other} l={l} />
+          <Evidence turn={t} other={covered.length ? undefined : other} l={l} retry={!!shared} />
         </>
       )}
     </article>
@@ -157,8 +163,14 @@ function Comparison({ lesson: l, pair }: { lesson: Lesson; pair: Pair }) {
   const sides = useRef<HTMLDivElement>(null);
   const recall = covered.length > 0;
   const { origin } = pair;
+  const shared = sharedQuestion(pair);
   const originHidden =
     (origin === pair.a.turn && covered.includes('A')) || (origin === pair.b.turn && covered.includes('B'));
+  function visit(index: number) {
+    const side = sides.current?.children[index] as HTMLElement | undefined;
+    side?.focus({ preventScroll: true });
+    side?.scrollIntoView({ block: 'start' });
+  }
   function make() {
     const draft = studyPair(l, pair);
     makeCard(l, draft.place.page, {
@@ -175,37 +187,45 @@ function Comparison({ lesson: l, pair }: { lesson: Lesson; pair: Pair }) {
   return (
     <div className="map-pair">
       <div className="pair-top">
-        <div className="pair-context">
-          <GitFork size={19} />
-          {origin ? (
-            <div>
-              <small>共同起点 · {place(l, origin)}</small>
-              <button
-                className="pair-ancestor"
-                type="button"
-                disabled={originHidden}
-                onClick={() => showTurn(l, origin.id)}
-              >
-                <span className="clamp">{origin.question}</span>
-                {!originHidden && <ChevronRight size={15} />}
-              </button>
-            </div>
-          ) : (
-            <div>
-              <small>来自两条主线</small>
-              <b>没有共同的上文</b>
-            </div>
-          )}
-        </div>
+        {shared ? (
+          <div className="pair-prompt">
+            <h3>
+              <Rich lesson={l} page={shared.page} as="span" text={shared.question} clickable={!recall} />
+            </h3>
+          </div>
+        ) : (
+          <div className="pair-context">
+            <GitFork size={19} />
+            {origin ? (
+              <div>
+                <small>共同起点 · {place(l, origin)}</small>
+                <button
+                  className="pair-ancestor"
+                  type="button"
+                  disabled={originHidden}
+                  onClick={() => showTurn(l, origin.id)}
+                >
+                  <span className="clamp">{origin.question}</span>
+                  {!originHidden && <ChevronRight size={15} />}
+                </button>
+              </div>
+            ) : (
+              <div>
+                <small>来自两条主线</small>
+                <b>没有共同的上文</b>
+              </div>
+            )}
+          </div>
+        )}
         <div className="pair-switch">
           {['A', 'B'].map((name, i) => (
             <button
               key={name}
               type="button"
               className={'pair-jump tone-' + (i ? 'jade' : 'iris')}
-              onClick={() => sides.current?.children[i].scrollIntoView({ block: 'start' })}
+              onClick={() => visit(i)}
             >
-              问题 {name}
+              {shared ? '讲解' : '问题'} {name}
             </button>
           ))}
           <Btn
@@ -219,7 +239,13 @@ function Comparison({ lesson: l, pair }: { lesson: Lesson; pair: Pair }) {
           </Btn>
         </div>
       </div>
-      {recall && <p className="pair-tip">先分别回答 A 和 B。每个答案能在哪一条课堂记录里找到依据？</p>}
+      {recall && (
+        <p className="pair-tip">
+          {shared
+            ? '先用自己的话回答，再逐个核对两种讲法。'
+            : '先分别回答 A 和 B。每个答案能在哪一条课堂记录里找到依据？'}
+        </p>
+      )}
       <div className="pair-columns" ref={sides}>
         {(['A', 'B'] as const).map((name) => (
           <Side
@@ -228,7 +254,10 @@ function Comparison({ lesson: l, pair }: { lesson: Lesson; pair: Pair }) {
             pair={pair}
             name={name}
             covered={covered}
-            reveal={() => cover(covered.filter((side) => side !== name))}
+            reveal={() => {
+              cover(covered.filter((side) => side !== name));
+              requestAnimationFrame(() => visit(name === 'A' ? 0 : 1));
+            }}
           />
         ))}
       </div>

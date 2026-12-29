@@ -256,6 +256,13 @@
   height: 17px;
   border-radius: 4px;
   background: var(--success);
+  opacity: 0.19;
+}
+.vu i.active {
+  opacity: 1;
+}
+.vu i.active:nth-of-type(n + 17) {
+  background: var(--bad);
 }
 .cue {
   padding: 12px 10px 14px;
@@ -518,7 +525,7 @@
 .class-dock .record-clock b {
   font-size: 0.93rem;
 }
-.class-dock .vu i:nth-of-type(n + 10) {
+.class-dock .vu i:nth-of-type(even) {
   display: none;
 }
 .compact .cue {

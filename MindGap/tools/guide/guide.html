@@ -96,6 +96,7 @@ figcaption {text-align:center;margin-top:15px}
 #chalk-raw:checked~.chalk-frame,#chalk-text:checked~.chalk-result,#chalk-daily:checked~.chalk-message {display:block}
 .review-demo {grid-template-columns:repeat(4,minmax(0,1fr))}
 .voice-demo {grid-template-columns:repeat(4,minmax(0,1fr))}
+#mic-quick:checked~.mic-quick,#mic-hear:checked~.mic-hear,#mic-quiet:checked~.mic-quiet {display:block}
 #voice-pick:checked~.voice-pick,#voice-range:checked~.voice-range,#voice-word:checked~.voice-word,#voice-flip:checked~.voice-flip {display:block}
 #voice {align-self:center}
 #voice details {margin-top:14px}
@@ -274,9 +275,9 @@ figcaption {text-align:center;margin-top:15px}
 <div class="devices"><img src="{{image:test-home}}" width="1400" height="940" alt="今日学习：回到上次的课件位置、查看日程和待复习问题"><img src="{{image:test-mobile-class}}" width="390" height="844" alt="手机课堂：第 3 页课件、底部播放条和没跟上按钮"></div>
 </div></section>
 <section class="setup"><div class="shell">
-<div><h2>{{icon:Monitor}} Windows 电脑</h2><p>从网页版「下载客户端」获取安装包，运行 <b>{{version}}-Setup.exe</b>，或完整解压 Windows ZIP 后运行 MindGap.exe。需要 x64、Windows 10 1809 以上和 WebView2。安装包尚未做发行签名。</p></div>
+<div><h2>{{icon:Monitor}} Windows 电脑</h2><p>从网页版「下载客户端」获取安装包，运行 <b>MindGap-Windows-x64-{{version}}-Setup.exe</b>，或完整解压 Windows ZIP 后运行 MindGap.exe。需要 x64、Windows 10 1809 以上和 WebView2。安装包尚未做发行签名。</p></div>
 <div><h2>{{icon:Smartphone}} Android 手机</h2><p>安装 <b>MindGap-Android-{{version}}.apk</b>，需要 Android 9+ 和 WebView 110+。从 0.11.0 或更早版本升级，先保留旧版「知隙」并备份，再在「知隙 MindGap」中<a href="#migrate">迁入资料</a>。两个应用可以共存。</p></div>
-<div><h2>{{icon:Globe}} 浏览器</h2><p>首次联网打开。要离线看 PDF、PPTX 和公式，在「学习画像 → 安装与离线使用」下载阅读包。想识字、转写或听示例原声，下载完整离线包。<a href="#scan">扫码打开网页</a></p></div>
+<div><h2>{{icon:Globe}} 浏览器</h2><p>首次联网打开。在「学习画像 → 安装与离线使用」下载阅读包，断网也能看 PDF、PPTX 和公式。可单独「下载示例录音」，或选含识字和转写的完整离线包。<a href="#scan">扫码打开网页</a></p></div>
 </div></section>
 <section id="try" class="tint"><div class="shell grid">
 <div>
@@ -379,7 +380,7 @@ figcaption {text-align:center;margin-top:15px}
 </div></section>
 <section id="materials" class="alt"><div class="shell">
 <div class="topics" role="navigation" aria-label="按练习选材料">
-<a href="#explain">换个讲法</a><a href="#limits">查本课原文</a><a href="#check">核对笔记</a><a href="#queue">循环队列</a><a href="#projection">照片找页</a><a href="#probability">条件概率</a><a href="#sound">对齐录音</a><a href="#plan">导入课表</a><a href="#sources">核对出处</a><a href="#cases">综合练习</a>
+<a href="#explain">换个讲法</a><a href="#limits">查本课原文</a><a href="#check">核对笔记</a><a href="#queue">循环队列</a><a href="#projection">照片找页</a><a href="#probability">条件概率</a><a href="#mic">课前试音</a><a href="#sound">对齐录音</a><a href="#plan">导入课表</a><a href="#sources">核对出处</a><a href="#cases">综合练习</a>
 </div>
 <div class="grid">
 <div>
@@ -390,7 +391,7 @@ figcaption {text-align:center;margin-top:15px}
 <p>语义导学会参考你在这个知识点上的作答和反馈，自动调整讲解起点和详略。想换个角度，发送前点输入框下的讲解偏好，选「只改本次 → 类比 → 应用到本次」。收到回答后，点两条 P1 引用，分别核对「路程」与「位移」。再点「没看懂 → 换个讲法」，选「推导」和「详细」，生成后点「对照原讲解」。</p>
 <a class="file" href="{{data:physics}}" download="{{file:physics}}">{{icon:FileText}} {{file:physics}} {{icon:Download}}</a>
 </div>
-<figure><img class="preview" src="{{image:desktop-comparison}}" loading="lazy" alt="同一问题的两版讲解：左边比较定义，右边分式推导"><figcaption>遮住讲解，只看两个分子，再说一次区别。</figcaption></figure>
+<figure><img class="preview" src="{{image:desktop-comparison}}" loading="lazy" alt="同题对照，左边比较定义，右边列出两条分式"><figcaption>在「同题对照」点「遮住讲解」，自己说出两个分子。手机可点「讲解 A」和「讲解 B」分别核对。展开后可以存为对照卡。</figcaption></figure>
 </div>
 <div class="more" id="limits">
 <div>
@@ -510,11 +511,38 @@ figcaption {text-align:center;margin-top:15px}
 <p class="if-rain">只看下雨的 20 天，多少天带伞？<strong>18 ÷ (18 + 2) = 90%</strong></p>
 </fieldset>
 </div>
+<div class="more" id="mic">
+<div>
+<h3>坐在最后一排，能听清吗？</h3>
+<p>上课前，把设备放在准备录音的位置，请同伴到讲台附近读一句话。试录和正式录音都要先取得在场人员同意。</p>
+<ol>
+<li>点知隙里的搜索，或按 Ctrl + K。留空搜索框，点「开始记课」。Android 也可以试试长按桌面上的知隙图标。</li>
+<li>选「试音 5 秒」，确认后允许使用麦克风。请同伴说话，等试音自动结束。也可单独从「使用指南 → 检查麦克风」进入。</li>
+<li>戴上耳机点「回听试音」。听听数字和人名是否清楚。接近静音时检查输入设备和静音键，再调整位置、重新试录。</li>
+</ol>
+<p>试音只在本机回听，不会存进课堂。退出或切到后台即清除。正式录音要重新确认。图中波形来自合成测试音，指南本身不会访问麦克风。</p>
+<details><summary>再开一个窗口，为什么要等？</summary>
+<p>原窗口可能正在录音或暂停。请回到原窗口继续，保存后等待窗口会自动打开。若看到「有一段录音尚未保存」，先检查所有知隙窗口。确定原窗口已中断，再点「已确认中断，恢复片段」。</p></details>
+<details><summary>录音中断或空间不足，怎样保住声音？</summary>
+<p>先不要关闭或刷新。在「恢复课堂录音」点「另存录音副本」，选有空间的位置。文件未加密，不含笔记，可能只有部分声音。请核对能否回放，再腾出空间并「尝试恢复」。另存后仍需把录音保存到课堂。</p></details>
+<details><summary>重开后提示录音缺了一段，怎么办？</summary>
+<p>Windows 和网页端会保留缺口前连续的声音。先试听，再点「保存到课堂」。后续零散片段会放进「课堂文件」里的 ZIP 附件，不能单独播放。缺少首段时只保留附件和笔记。点「另存全部片段 ZIP」也可以在其他位置留一份声音副本，未加密，请妥善保管。</p></details>
+</div>
+<fieldset class="shots mic-demo">
+<legend>在知隙里检查收音的三个画面</legend>
+<input type="radio" name="mic" id="mic-quick" checked><label for="mic-quick">找入口</label>
+<input type="radio" name="mic" id="mic-hear"><label for="mic-hear">回听</label>
+<input type="radio" name="mic" id="mic-quiet"><label for="mic-quiet">太安静</label>
+<img class="mic-quick" src="{{image:check-quick-390}}" width="390" height="844" loading="lazy" alt="搜索框下方有继续学习、开始记课和复习三个操作">
+<img class="mic-hear" src="{{image:check-hear-390}}" width="390" height="844" loading="lazy" alt="试录完成后显示实际音量波形，可回听、重录或清除">
+<img class="mic-quiet" src="{{image:check-quiet-390}}" width="390" height="844" loading="lazy" alt="接近静音时提示检查静音开关和输入设备">
+</fieldset>
+</div>
 <div class="more">
 <div>
 <h3 id="sound">把课件、原声和字幕对齐</h3>
 <p>下载这三份材料。导入 MD 课件后展开「带上录音和字幕」，分别添加 WAV 和 SRT。预览应有 5 页课件、11 段字幕。第 3 页显示弱匹配，点 00:26 试听「小林重修了数据库」，点页标题看原稿，核对后点「确认建课」。</p>
-<p>翻页时刻不对？建课后在播放器点「校正课件与录音」，选一句话作为起点。先听原声、核对哪些记录会换页，再点「固定本页起点」。上课前试录后回听；若录音条提醒输入很弱，点「怎么检查」。</p>
+<p>翻页时刻不对？建课后在播放器点「校正课件与录音」，选一句话作为起点。先听原声、核对哪些记录会换页，再点「固定本页起点」。若录音条提醒输入很弱，点「怎么检查」。</p>
 <div class="actions"><a href="{{data:deck}}" download="{{file:deck}}">{{icon:Download}} 课件 MD</a><a href="{{data:audio}}" download="{{file:audio}}">{{icon:Download}} 录音 WAV</a><a href="{{data:subtitles}}" download="{{file:subtitles}}">{{icon:Download}} 字幕 SRT</a></div>
 <details class="clock"><summary>声音和字幕越到后面越不齐，怎么办？</summary>
 <p>试用一份故意错开的字幕。选上面的 MD 和 WAV，把原字幕换成下方的练习版。最后一句超出录音，暂时不能建课。</p>
@@ -631,7 +659,7 @@ figcaption {text-align:center;margin-top:15px}
 <li>输入口令，先预览。已有新笔记时选「合并新内容」。新应用中没有要保留的资料时才选「完全恢复」，这会覆盖新版资料。</li>
 </ol>
 <p>重开新版，核对原课件、笔记、录音和练习记录。检查提醒权限，并把完整备份另存一份。</p></details>
-<details><summary>怎样保留资料升级？</summary><p>保存笔记、结束录音，先从「资料接力」备份全部。Windows 安装版选原目录，解压版完整解压到新目录。若使用独立资料库，退出后复制 MindGapData 并继续使用 --portable。Android 0.12.0、0.12.1 和 0.13.0 可以直接升级，不用再次迁移。手机和电脑在「学习画像 → 版本与更新」检查。网页版到「安装与离线使用」更新。</p></details>
+<details><summary>怎样保留资料升级？</summary><p>保存笔记、结束录音，先从「资料接力」备份全部。Windows 安装版选原目录，解压版完整解压到新目录。若使用独立资料库，退出后复制 MindGapData 并继续使用 --portable。Android 0.12.0、0.12.1、0.13.0 和 0.13.1 可以直接升级，不用再次迁移。手机和电脑在「学习画像 → 版本与更新」检查。网页版到「安装与离线使用」更新。</p></details>
 <details><summary>Android 怎样找回课堂和附件？</summary>
 <p>从 0.12.1 起，打开「资料接力 → 本机恢复副本」查看时间和大小。单个文件打不开，点「核验副本」，看清文件名后再修复。资料库意外变空时，重新打开，核对时间和课堂数量后再选「恢复本机副本」或「选择完整学习包」。完整学习包来自「备份全部」。</p>
 <p>资料库暂时打不开，有可用副本时，先点「另存加密学习包」。把文件存到应用外并保管好口令。两份记录都能读时，可分别另存，再到另一台设备的「资料接力 → 接收学习包」核对预览。</p>

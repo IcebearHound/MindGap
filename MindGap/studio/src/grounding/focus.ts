@@ -3,6 +3,7 @@ import { subject } from '../intelligence/voice.ts';
 import { type GuideInput, type Request, key } from './ask.ts';
 import type { Passage } from './collect.ts';
 import { compared, cues, expands } from './goals.ts';
+import { scope, limit } from './limits.ts';
 import type { Need } from './requirement.ts';
 
 export type Similarity = (query: string, sentences: string[]) => Promise<number[]>;
@@ -141,6 +142,7 @@ function meaning(p: Passage, main: Passage, q: Request) {
 
 function group(pool: Scored[], top: Scored, q: Request, question: string): Focus | undefined {
   const main = top.p;
+  const scoped = scope.test(question) && limit.test(main.body);
   const adjacent = (a: Passage, b: Passage) => a.next === b || b.next === a;
   const list = [main];
   const add = (p?: Passage) => {
@@ -204,7 +206,8 @@ function group(pool: Scored[], top: Scored, q: Request, question: string): Focus
   }
   if (
     prev &&
-    (follow.test(main.body) || (/^(?:只有|仅当)/.test(main.body) && near.includes(prev) && gain(prev) > 0))
+    (follow.test(main.body) ||
+      (!scoped && /^(?:只有|仅当)/.test(main.body) && near.includes(prev) && gain(prev) > 0))
   )
     add(prev.p);
   // Scenario descriptions can outrank the rule that resolves them. Keep
@@ -224,6 +227,7 @@ function group(pool: Scored[], top: Scored, q: Request, question: string): Focus
     const next = near.find((c) => c.p === main.next && c.sim >= top.sim - 0.12 && gain(c) > 0);
     if (
       next &&
+      !scoped &&
       (/^(?:只有|仅当|为此|因此|所以|这样|这时|此时|若|如果|遇到|具体|计算|按规定)/.test(next.p.body) ||
         /怎么办|怎么处理|怎么算/.test(question))
     )

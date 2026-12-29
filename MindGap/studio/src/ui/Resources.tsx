@@ -72,6 +72,7 @@ import {
 } from './common.tsx';
 import { importPack, shareLesson } from '../screens/Transfer.tsx';
 import { SaveIssue } from './SaveIssue.tsx';
+import { TryMic } from './SoundCheck.tsx';
 import { photoNote } from './Notes.tsx';
 import { transcribe } from '../perception/index.ts';
 import { stopIndex } from '../intelligence/retrieval.ts';
@@ -509,6 +510,7 @@ function LessonForm({
         <>
           <Callout tone="peach" icon={Mic}>
             {isAndroid ? '锁屏后会继续录音。' : '录音期间请保持应用开启。'}结束后可在本机转写，音频不会上传。
+            <TryMic />
           </Callout>
           <label className="choice-row">
             <input type="checkbox" required />
@@ -563,6 +565,7 @@ export function confirmRecord(l: Lesson) {
       <Callout tone="peach">
         录课前请获得在场人员同意。
         {isAndroid ? '录音期间可锁屏，进入系统相机时仍会继续。' : '结束前请不要关闭知隙或让电脑休眠。'}
+        <TryMic />
       </Callout>
     </Form>,
     's',

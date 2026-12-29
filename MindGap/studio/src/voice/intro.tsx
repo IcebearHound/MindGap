@@ -3,6 +3,7 @@ import { isDemoAudio, type Lesson, type Note } from '../core/model.ts';
 import { pause } from '../core/media.ts';
 import { sheet } from '../core/navigation.ts';
 import { onDemand } from '../ui/onDemand.tsx';
+import { textExample, useTextExample } from '../pwa/status.ts';
 
 const FirstCard = onDemand(() => import('./Trial.tsx'));
 
@@ -25,9 +26,10 @@ export function untouched(lessons: Lesson[]) {
 }
 export function tryCard(l: Lesson, n: Note) {
   pause();
-  sheet('试一张原声卡', <FirstCard id={l.id} note={n.id} />, 'm');
+  sheet(textExample() ? '试做一题' : '试一张原声卡', <FirstCard id={l.id} note={n.id} />, 'm');
 }
 export function Invitation({ l, n }: { l: Lesson; n: Note }) {
+  const text = useTextExample();
   return (
     <button type="button" className="voice-trial-open" aria-haspopup="dialog" onClick={() => tryCard(l, n)}>
       <span>
@@ -36,7 +38,7 @@ export function Invitation({ l, n }: { l: Lesson; n: Note }) {
       </span>
       <span>没选课，也会被数进去吗？</span>
       <strong>
-        试原声卡
+        {text ? '试做一题' : '试原声卡'}
         <ArrowRight size={16} />
       </strong>
     </button>

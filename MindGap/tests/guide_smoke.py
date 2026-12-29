@@ -112,6 +112,22 @@ def check(browser, width, height, args):
         pic("moment")
     expect(p.locator("#materials")).to_contain_text("带上录音和字幕")
     expect(p.locator("#materials")).to_contain_text("回到提问")
+    expect(p.locator("#mic")).to_contain_text("试音 5 秒")
+    expect(p.locator("#mic")).to_contain_text("另存录音副本")
+    mic = p.locator(".mic-demo")
+    for step in ("quick", "hear", "quiet"):
+        mic.locator(f'label[for="mic-{step}"]').click()
+        expect(mic.locator("img:visible")).to_have_count(1)
+        expect(mic.locator(f".mic-{step}:visible")).to_have_js_property("naturalWidth", 390)
+        assert p.evaluate("document.body.scrollWidth<=innerWidth")
+        if width in (390, 1366) and step == "hear":
+            mic.evaluate("e=>e.scrollIntoView({block:'center'})")
+            pic("mic")
+    for item in p.locator("#mic details").all():
+        item.locator("summary").click()
+        expect(item.locator("p")).to_be_visible()
+        assert p.evaluate("document.body.scrollWidth<=innerWidth")
+        item.locator("summary").click()
     case = p.locator("#projection")
     expect(case).to_contain_text("对齐讲解")
     expect(case.locator("img")).to_have_js_property("naturalWidth", 390)

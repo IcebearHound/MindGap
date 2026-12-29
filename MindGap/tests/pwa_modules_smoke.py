@@ -99,7 +99,7 @@ def run(browser, site, output):
             )
         # Simulate one online access to the optional demo recording. No other
         # modules are loaded until after switching off the network and reloading.
-        (audio,) = (Path(__file__).resolve().parents[1] / "dist/assets").glob("*.wav")
+        (audio,) = [path for name, path in site.build.files.items() if name.endswith(".wav")]
         assert (
             p.evaluate("async f=>(await (await fetch(f)).blob()).size", "./assets/" + audio.name)
             == audio.stat().st_size
@@ -195,10 +195,12 @@ def run(browser, site, output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--build", type=Path, default=Path(__file__).resolve().parents[1] / "dist")
+    parser.add_argument("--channel", choices=["chrome", "msedge"], default="chrome")
     opts = parser.parse_args()
-    build = Build(Path(__file__).resolve().parents[1] / "dist", "local")
+    build = Build(opts.build, "local")
     with local_site(build) as site, sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome", headless=True)
+        browser = pw.chromium.launch(channel=opts.channel, headless=True)
         retry(browser, site, "css")
         retry(browser, site, "js")
         retry(browser, site, "js", "Conversation")

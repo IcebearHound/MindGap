@@ -1,8 +1,11 @@
 const $ = (selector, root = document) => root.querySelector(selector);
-const { builds, items, courses, previous } = JSON.parse($('#records').textContent);
+const { builds, items, courses, previous, current } = JSON.parse($('#records').textContent);
+const target = current || '新版';
+$('#after-version').textContent = target;
+if (current) document.title += ' ' + current;
 let useRecent = !!previous;
 const reference = () => useRecent ? previous.version : '0.9.1';
-const version = (index) => index ? '新版' : reference() + ' 对照';
+const version = (index) => index ? (current ? current + ' 新版' : '新版') : reference() + ' 对照';
 const sides = (q) => useRecent ? [q.prior, q.pair[1]] : q.pair;
 const main = $('main');
 const aside = $('aside');
@@ -54,6 +57,7 @@ function openModal(title, ...nodes) {
   content.replaceChildren(...nodes);
   if (!modal.open) modal.showModal();
   content.scrollTop = 0;
+  content.focus({ preventScroll: true });
 }
 
 function download() {
@@ -199,8 +203,10 @@ function compare(q) {
     $('.text', card).textContent = side.answer;
     $('.foot span', card).textContent = side.mode;
     const inspect = $('.foot button', card);
-    if (side.refs.length) inspect.onclick = () => records(index);
-    else inspect.replaceWith(element('span', '未列出处'));
+    if (side.refs.length) {
+      inspect.setAttribute('aria-label', '回查记录 · ' + version(index));
+      inspect.onclick = () => records(index);
+    } else inspect.replaceWith(element('span', '未列出处'));
     pair.append(card);
   });
 }
@@ -216,7 +222,7 @@ function evidence(q) {
     zone.append(element('p', '请对照两版原答，看它是否说明缺少的信息，而不是用相似段落代替。'));
   } else {
     const labels = element('div', undefined, 'row labels');
-    labels.append(element('span', '讲义原文 · 点击读整页'), element('span', reference()), element('span', '新版'));
+    labels.append(element('span', '讲义原文 · 点击读整页'), element('span', reference()), element('span', target));
     zone.append(labels);
     q.evidence.forEach(([n, quote], i) => {
       const line = element('div', undefined, 'row');
@@ -228,7 +234,7 @@ function evidence(q) {
         const label = hits[i] ? '已高亮' : !here.length ? '未到页' :
           here.some((r) => r.highlight.join('').trim()) ? '未标全' : '无高亮';
         const cell = element('span', undefined, hits[i] ? 'found' : 'lost');
-        cell.append(element('small', index ? '新版' : reference()), label);
+        cell.append(element('small', index ? target : reference()), label);
         line.append(cell);
       });
       zone.append(line);

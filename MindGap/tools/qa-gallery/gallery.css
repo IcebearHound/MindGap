@@ -172,6 +172,7 @@ dialog::backdrop { background: #14143360; }
 .close { background: var(--base); width: 40px; }
 .close svg { width: 20px; height: 20px; }
 #content { padding: 22px 24px 26px; }
+#content:focus-visible { outline-offset: -3px; }
 #content p, #content li { color: var(--fore); line-height: 1.78; }
 #content ol { margin: 8px 0; padding-left: 1.4em; }
 #content li + li { margin-top: 6px; }

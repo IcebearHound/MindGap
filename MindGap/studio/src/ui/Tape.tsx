@@ -29,7 +29,9 @@ import {
   SquareStack,
   Target,
 } from 'lucide-react';
-import { type Lesson, type Cue, type Note, noteLabels } from '../core/model.ts';
+import { type Lesson, type Cue, type Note, noteLabels, isDemoAudio } from '../core/model.ts';
+import { canListen, useLessonAudio, useTextExample } from '../pwa/status.ts';
+import { openOffline } from '../pwa/index.tsx';
 import { change, getLesson } from '../core/vault.ts';
 import { clock, parseTime, clamp, excerpt, precise } from '../core/time.ts';
 import {
@@ -44,7 +46,7 @@ import {
 } from '../core/timeline.ts';
 import { work, toast, sheet, close, pick } from '../core/navigation.ts';
 import { isAndroid, platform } from '../core/native.ts';
-import { ignoreMinutes, quietSeconds } from '../core/micLevel.ts';
+import { ignoreMinutes, peakMeter, quietSeconds } from '../core/micLevel.ts';
 import { waveform } from './waveform.ts';
 import { windowsPhoto } from './Camera.tsx';
 import {
@@ -59,11 +61,11 @@ import {
   loadTrack,
   playbackRates,
   toggleRecording,
+  cancelMicRequest,
   retryCapture,
   ignoreQuietMic,
   finishTake,
   isBusy,
-  recover,
 } from '../core/media.ts';
 import { Btn, IconBtn, Row, Field, Form, Empty, Callout, ErrorLine, explain } from './common.tsx';
 import {
@@ -75,6 +77,7 @@ import {
   importAudio,
   audioTypes,
 } from './Resources.tsx';
+import { takeRecovery } from './TakeRecovery.tsx';
 import { OriginalAudio } from './Memory.tsx';
 import { Proofreading } from '../proofing/index.ts';
 import { forCue } from '../voice/cue.ts';
@@ -149,7 +152,7 @@ export function proofread(l: Lesson) {
   pause();
   const entry = getLesson(l.id);
   sheet(
-    '对照课件听校',
+    canListen(l) ? '对照课件听校' : '对照课件校对',
     <Proofreading
       lesson={entry}
       onSave={(cues) => {
@@ -178,7 +181,8 @@ export function Transcript({ l, page: i }: { l: Lesson; page: number }) {
   const list = useMemo(() => cuesAt(l, i), [l, i]);
   const [limit, more] = useState(120);
   const [choosing, select] = useState(false);
-  const selectVoice = !!l.audio && !!list.length && choosing;
+  const audio = useLessonAudio(l);
+  const selectVoice = audio && !!list.length && choosing;
   const saved = useMemo(() => {
     const clips = new Set<string>();
     if (selectVoice)
@@ -208,7 +212,7 @@ export function Transcript({ l, page: i }: { l: Lesson; page: number }) {
             <Btn
               key={r.index}
               small
-              icon={Play}
+              icon={audio ? Play : FileText}
               tone={active === r ? 'soft' : 'quiet'}
               onClick={() => jumpTime(l, r.start, i)}
             >
@@ -224,10 +228,10 @@ export function Transcript({ l, page: i }: { l: Lesson; page: number }) {
       )}
       {l.cues.length > 0 && (
         <div className="transcript-actions">
-          <Btn icon={Headphones} small tone="soft" onClick={() => proofread(l)}>
-            对照课件听校
+          <Btn icon={audio ? Headphones : FileText} small tone="soft" onClick={() => proofread(l)}>
+            {audio ? '对照课件听校' : '对照课件校对'}
           </Btn>
-          {l.audio && list.length > 0 && (
+          {audio && list.length > 0 && (
             <Btn
               icon={SquareStack}
               small
@@ -250,12 +254,14 @@ export function Transcript({ l, page: i }: { l: Lesson; page: number }) {
           icon={AudioWaveform}
           title={l.cues.length ? '这页还没有对应语句' : '还没有课堂转写'}
           detail={
-            l.audio
+            audio
               ? '可在设备上识别普通话，或导入带时间的字幕。'
-              : '关联音频或导入字幕，翻页时可查看对应的讲解。'
+              : l.audio
+                ? '示例录音未缓存，可先读课件，或翻到有字幕的页面。'
+                : '关联音频或导入字幕，翻页时可查看对应的讲解。'
           }
         >
-          {l.audio ? (
+          {audio ? (
             <Btn tone="accent" icon={AudioLines} onClick={() => startASR(l)}>
               本机转写
             </Btn>
@@ -304,10 +310,10 @@ export function Transcript({ l, page: i }: { l: Lesson; page: number }) {
               <div className={'cue' + (active ? ' speaking' : '')} key={from + j}>
                 <div className="row">
                   <button className="stamp" onClick={() => jumpTime(l, c.start, i)}>
-                    {l.audio && <Play size={12} fill="currentColor" />}
+                    {audio && <Play size={12} fill="currentColor" />}
                     {clock(c.start)}
                   </button>
-                  <small className="dim">
+                  <small className="sub">
                     {c.origin === 'asr'
                       ? '语音识别'
                       : c.origin === 'import'
@@ -340,7 +346,7 @@ export function Transcript({ l, page: i }: { l: Lesson; page: number }) {
         </div>
       )}
       <div className="actions">
-        {l.audio && list.length > 0 && (
+        {audio && list.length > 0 && (
           <Btn small icon={AudioLines} onClick={() => startASR(l)}>
             重新转写
           </Btn>
@@ -476,6 +482,27 @@ function speedMenu(rate: number) {
     's',
   );
 }
+function MicMeter({ level, paused }: { level?: number; paused: boolean }) {
+  const peak = peakMeter(paused ? undefined : level);
+  const state = paused ? '录音已暂停' : '暂未取得麦克风电平';
+  return (
+    <div
+      className="vu"
+      role={peak ? 'meter' : 'img'}
+      aria-label={peak ? '麦克风电平' : state}
+      aria-valuemin={peak && -60}
+      aria-valuemax={peak && 0}
+      aria-valuenow={peak?.db}
+      aria-valuetext={peak?.text}
+      title={peak ? '麦克风电平 · ' + peak.text : state}
+    >
+      {Array.from({ length: 18 }, (_, i) => (
+        <i key={i} className={peak && i < peak.bars ? 'active' : undefined} />
+      ))}
+    </div>
+  );
+}
+
 type MicGuide = [open: boolean, expand: (open: boolean) => void];
 function MicCheck({ guide: [open, expand] }: { guide: MicGuide }) {
   const id = useId();
@@ -517,7 +544,21 @@ export function Playback({
   // and precision controls on demand, leaving that row in its usual place.
   const compact = !!children;
   const [expanded, expand] = useState(false);
-  const { recording, level, quiet, writeIssue, time, rate, playing, ready, failure, loop } = usePlayer();
+  const offline = useTextExample();
+  const {
+    recording,
+    awaitingMic,
+    level,
+    quiet,
+    writeIssue,
+    time,
+    rate,
+    playing,
+    ready,
+    failure,
+    loop,
+    exampleOffline,
+  } = usePlayer();
   const on = recording !== 'off';
   const live = recording === 'live',
     paused = recording === 'paused';
@@ -541,7 +582,7 @@ export function Playback({
         </div>
         <div className="record-panel">
           <div className="record-clock">
-            <i className={paused ? 'paused' : ''} />
+            <i className={!live ? 'paused' : ''} />
             <b>{clock(time)}</b>
             <span>
               {live
@@ -549,19 +590,15 @@ export function Playback({
                 : paused
                   ? '已暂停'
                   : recording === 'starting'
-                    ? '准备中'
+                    ? awaitingMic
+                      ? '等待授权'
+                      : '准备中'
                     : recording === 'saving'
                       ? '保存中'
                       : '待恢复'}
             </span>
           </div>
-          {!writeIssue && (
-            <div className="vu" aria-label="麦克风电平">
-              {Array.from({ length: 18 }, (_, i) => (
-                <i key={i} style={{ opacity: live && level * 55 > i ? 1 : 0.19 }} />
-              ))}
-            </div>
-          )}
+          {(live || paused) && !writeIssue && <MicMeter level={level} paused={paused} />}
           <div className="grow" />
           {live || paused ? (
             <>
@@ -584,13 +621,26 @@ export function Playback({
                 aria-label="结束录音"
                 icon={writeIssue ? undefined : Square}
                 disabled={writeIssue === 'retrying'}
-                onClick={() => work(() => finishTake())}
+                onClick={() =>
+                  work(async () => {
+                    try {
+                      await finishTake();
+                    } catch (err) {
+                      // The recovery sheet already presents this exact failure.
+                      if (player().recording !== 'recover') throw err;
+                    }
+                  })
+                }
               >
                 {compact ? '结束' : '结束录音'}
               </Btn>
             </>
+          ) : awaitingMic ? (
+            <Btn small onClick={cancelMicRequest}>
+              取消等待
+            </Btn>
           ) : recording === 'recover' ? (
-            <Btn tone="soft" onClick={() => work(recover)}>
+            <Btn tone="soft" onClick={takeRecovery}>
               恢复录音
             </Btn>
           ) : (
@@ -620,6 +670,22 @@ export function Playback({
         <Btn small tone="quiet" icon={Paperclip} aria-label="资料" onClick={() => attach(l)}>
           <span>资料</span>
         </Btn>
+        {children}
+      </div>
+    );
+  if (exampleOffline && isDemoAudio(l))
+    return (
+      <div className="empty-tape">
+        <Btn
+          icon={AudioLines}
+          small
+          tone="soft"
+          onClick={offline ? openOffline : () => work(() => loadTrack(l, page, time))}
+        >
+          {offline ? '示例录音未缓存' : '载入示例录音'}
+        </Btn>
+        {!compact && <small className="sub">可继续读课件和转写。</small>}
+        <span className="grow" />
         {children}
       </div>
     );

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Captions, Check, Headphones, RotateCcw, UserRound } from 'lucide-react';
 import type { Lesson, Note } from '../core/model.ts';
 import { sample } from '../core/engines.ts';
+import { useTextExample } from '../pwa/status.ts';
 import { openLesson } from '../core/open.ts';
 import { useData } from '../core/vault.ts';
 import { Btn } from '../ui/common.tsx';
@@ -29,12 +30,17 @@ function startAt(heading: HTMLHeadingElement | null) {
   heading.focus({ preventScroll: true });
 }
 
+function SampleClip({ l }: { l: Lesson }) {
+  const selection = { audio: l.audio, duration: l.duration, ...span };
+  const load = useClip(l, selection);
+  return <ClipView l={l} load={load} clip={selection} />;
+}
+
 function Experiment({ l, n, guess, reset }: { l: Lesson; n: Note; guess: number; reset: () => void }) {
   const [index, select] = useState(0);
   const [captions, show] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const selection = { audio: l.audio, duration: l.duration, ...span };
-  const load = useClip(l, selection);
+  const textOnly = useTextExample();
   const ids = index === 2 ? ['DB01', 'DB01'] : index === 1 ? ['DB01'] : [];
   const rows = ids.length ? ids : [null];
   const counts = [rows.length, ids.length, new Set(ids).size];
@@ -54,17 +60,23 @@ function Experiment({ l, n, guess, reset }: { l: Lesson; n: Note; guess: number;
         <p>你选了 {answers[guess].join(' 和 ')} · 试答不计成绩</p>
       </div>
       <div>
-        <ClipView l={l} load={load} clip={selection} />
-        <button
-          className="tc-captions"
-          type="button"
-          aria-expanded={captions}
-          onClick={() => show(!captions)}
-        >
-          <Captions size={17} />
-          {captions ? '收起原话' : '读两句原话'}
-        </button>
-        {captions && (
+        {textOnly ? (
+          <p className="small-text sub">示例录音未缓存，先读两句原话。</p>
+        ) : (
+          <>
+            <SampleClip l={l} />
+            <button
+              className="tc-captions"
+              type="button"
+              aria-expanded={captions}
+              onClick={() => show(!captions)}
+            >
+              <Captions size={17} />
+              {captions ? '收起原话' : '读两句原话'}
+            </button>
+          </>
+        )}
+        {(captions || textOnly) && (
           <div className="tc-words">
             {cues.map((c) => (
               <p key={c.start}>{c.text}</p>
@@ -104,16 +116,18 @@ function Experiment({ l, n, guess, reset }: { l: Lesson; n: Note; guess: number;
           <p>{reason}</p>
         </div>
       </div>
-      <div>
-        <SaveVoice l={l} n={n} cut={span} selected={false} />
-        <p className="small-text sub">想再练这道题，存卡后可在「复习」里找到。</p>
-      </div>
+      {!textOnly && (
+        <div>
+          <SaveVoice l={l} n={n} cut={span} selected={false} />
+          <p className="small-text sub">想再练这道题，存卡后可在「复习」里找到。</p>
+        </div>
+      )}
       <div className="between wrap">
         <Btn tone="quiet" icon={RotateCcw} onClick={reset}>
           再猜一次
         </Btn>
         <Btn tone="soft" icon={BookOpen} onClick={() => openLesson(l, { page: 3, time: 48 })}>
-          回到第 48 秒
+          {textOnly ? '查看课件原文' : '回到第 48 秒'}
         </Btn>
       </div>
     </div>
@@ -121,6 +135,7 @@ function Experiment({ l, n, guess, reset }: { l: Lesson; n: Note; guess: number;
 }
 
 export default function Trial({ id, note }: { id: string; note: string }) {
+  const textOnly = useTextExample();
   const l = useData().lessons.find((x) => x.id === id);
   const n = l && exampleQuestion(l);
   const [guess, choose] = useState(-1);
@@ -204,7 +219,7 @@ export default function Trial({ id, note }: { id: string; note: string }) {
       </div>
       <p className="tc-foot">
         <Check size={16} />
-        先猜，再听约 15 秒合成讲解。试答不计成绩。
+        {textOnly ? '先猜，再读两句课堂原话。试答不计成绩。' : '先猜，再听约 15 秒合成讲解。试答不计成绩。'}
       </p>
     </div>
   );

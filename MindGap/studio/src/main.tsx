@@ -5,6 +5,7 @@ import App from './App.tsx';
 import { installWeb } from './pwa/index.tsx';
 import { startVault } from './core/vault.ts';
 import { go } from './core/navigation.ts';
+import { prepareLaunch } from './ui/launch.ts';
 class Recovery extends Component<{ children: ReactNode }, { error: boolean }> {
   state = { error: false };
   static getDerivedStateFromError() {
@@ -31,6 +32,7 @@ class Recovery extends Component<{ children: ReactNode }, { error: boolean }> {
     );
   }
 }
+prepareLaunch();
 createRoot(document.getElementById('root')!).render(
   <Recovery>
     <App />

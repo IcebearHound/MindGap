@@ -40,6 +40,8 @@ test('只允许发布清单中的课堂静态资源，不纳入备份、二维�
   for (const path of [
     'index.html',
     'manifest.webmanifest',
+    'quick-review.png',
+    'reading-android.png',
     'assets/semantic.worker-HGs34__1.js',
     'assets/queue-lesson-12345678.pdf',
     'assets/queue-projection-aBc21__x.png',
@@ -52,6 +54,10 @@ test('只允许发布清单中的课堂静态资源，不纳入备份、二维�
   for (const path of [
     '.env',
     'account.json',
+    'quick-mine.png',
+    'quick-resume.svg',
+    'quick-record.png?title=personal',
+    'reading-other.png',
     'network.txt',
     'mindgap-sw.js',
     'assets/qrcode-ABCDEFGH.png',
@@ -107,6 +113,29 @@ test('构建可重复，内容而非时间决定版本；图标和作用域可�
   const manifest = JSON.parse(readFileSync(join(dir, 'manifest.webmanifest'), 'utf8'));
   for (const key of ['start_url', 'scope', 'id']) assert.equal(new URL(manifest[key], scope).href, scope);
   assert.equal(manifest.display, 'standalone');
+  assert.deepEqual(
+    manifest.shortcuts,
+    [
+      ['resume', '继续学习'],
+      ['record', '开始记课'],
+      ['review', '复习'],
+    ].map(([action, name]) => ({
+      name,
+      url: './#open/' + action,
+      icons: [{ src: './quick-' + action + '.png', type: 'image/png', sizes: '96x96' }],
+    })),
+  );
+  for (const entry of manifest.shortcuts) {
+    assert.equal(new URL(entry.url, scope).pathname, '/MindGap/');
+    const file = entry.icons[0].src.slice(2);
+    const bytes = readFileSync(join(dir, file));
+    assert.equal(bytes.readUInt32BE(16), 96);
+    assert.equal(bytes.readUInt32BE(20), 96);
+    assert.ok(a.records.find(([path]) => path === file)?.[3]);
+  }
+  const art = a.records.find(([path]) => path === 'reading-android.png');
+  assert.ok(art && art[1] < 125000 && !art[3]);
+  assert.ok(!a.readers.includes('reading-android.png'));
   for (const icon of manifest.icons.filter((i: { sizes: string }) => i.sizes === '512x512')) {
     const data = readFileSync(join(dir, icon.src));
     assert.equal(data.readUint32BE(16), 512);
@@ -124,7 +153,7 @@ test('构建可重复，内容而非时间决定版本；图标和作用域可�
 });
 
 type Cache = Map<string, Response>;
-function worker(dir: string, cache: Cache) {
+function worker(dir: string, cache: Cache, http = new Map<string, Response>()) {
   const hooks: Record<string, (event: unknown) => void> = {};
   const read: string[] = [];
   const store = {
@@ -169,8 +198,12 @@ function worker(dir: string, cache: Cache) {
       assert.ok(url.startsWith(scope));
       assert.equal(init.credentials, 'omit');
       assert.equal(init.redirect, 'error');
-      assert.equal(init.cache, 'no-store');
       read.push(url);
+      if (init.cache === 'force-cache') {
+        assert.match(url.slice(scope.length), /^assets\/[\w.-]+-[\w-]{8}\.(?:js|css|woff2?)$/);
+        const hit = http.get(url);
+        if (hit) return hit.clone();
+      } else assert.equal(init.cache, 'no-store');
       return new Response(readFileSync(join(dir, url.slice(scope.length))));
     },
   };
@@ -187,7 +220,10 @@ function worker(dir: string, cache: Cache) {
   const get = (path: string, init?: RequestInit) =>
     run('fetch', { request: new Request(new URL(path, scope), init) }) as Promise<Response> | undefined;
   async function command(version: string, op: string, loaded: string[] = []) {
-    const messages: { type: string; info?: { complete: boolean; readingMissing: number } }[] = [];
+    const messages: {
+      type: string;
+      info?: { complete: boolean; readingMissing: number; sampleMissing: number };
+    }[] = [];
     await run('message', {
       data: { kind: 'mindgap-web', version, op, loaded },
       source: { url: scope, type: 'window' },
@@ -197,6 +233,68 @@ function worker(dir: string, cache: Cache) {
   }
   return { run, get, read, command, navigator: self.navigator };
 }
+
+test('入口复用刚收到的脚本仍须核对字节，错误摘要和不可缓存的响应均强制重取', async (t) => {
+  const { dir, write } = fixture(t);
+  const file = 'assets/index-12345678.js';
+  const url = scope + file;
+  const data = 'void 0';
+  packagePwa(dir);
+  for (const hit of [
+    new Response('void 1'),
+    new Response('x'),
+    new Response(data, { headers: { 'Cache-Control': 'private' } }),
+    new Response(data, { headers: { 'Cache-Control': 'no-store' } }),
+    new Response('', { status: 404 }),
+  ]) {
+    const sw = worker(dir, new Map(), new Map([[url, hit]]));
+    await sw.run('install');
+    assert.equal(await (await sw.get(file)!).text(), data);
+    assert.equal(sw.read.filter((v) => v === url).length, 2);
+  }
+  // A correct HTTP-cache entry can still seed the verified shell when
+  // the server has moved on. A second bad copy must abort the install.
+  write(file, 'void 3');
+  const ok = worker(dir, new Map(), new Map([[url, new Response(data)]]));
+  await ok.run('install');
+  assert.equal(await (await ok.get(file)!).text(), data);
+  assert.equal(ok.read.filter((v) => v === url).length, 1);
+  const cache: Cache = new Map();
+  const bad = worker(dir, cache, new Map([[url, new Response('void 1')]]));
+  await assert.rejects(bad.run('install')!, /更新/);
+  assert.equal(cache.size, 0);
+});
+
+test('断网直达只匹配三个清单导航，复用同一份首页缓存', async (t) => {
+  const { dir } = fixture(t);
+  packagePwa(dir);
+  const cache: Cache = new Map();
+  const sw = worker(dir, cache);
+  await sw.run('install');
+  sw.read.length = 0;
+  sw.navigator.onLine = false;
+  const navigate = (path: string) =>
+    sw.run('fetch', {
+      request: { url: new URL(path, scope).href, headers: new Headers(), method: 'GET', mode: 'navigate' },
+    }) as Promise<Response> | undefined;
+  const size = cache.size;
+  for (const name of ['resume', 'record', 'review']) {
+    const path = '#open/' + name;
+    const response = await navigate(path);
+    assert.equal(await response?.text(), readFileSync(join(dir, 'index.html'), 'utf8'));
+  }
+  for (const path of [
+    '?start=1#open/record',
+    '#open/autoplay',
+    '/#open/review',
+    'touch.png#open/record',
+    '#open/resume/2',
+    '//outside.invalid/MindGap/#open/resume',
+  ])
+    assert.equal(navigate(path), undefined);
+  assert.equal(cache.size, size);
+  assert.deepEqual(sw.read, []);
+});
 
 test('首次接管页面时断网，跳过补存字体，联网后仍能补存', async (t) => {
   const { dir, write } = fixture(t);
@@ -212,6 +310,32 @@ test('首次接管页面时断网，跳过补存字体，联网后仍能补存',
   sw.navigator.onLine = true;
   assert.equal((await sw.command(version, 'start', [font]))?.type, 'done');
   assert.ok(sw.read.includes(scope + font));
+});
+
+test('示例录音可单独下载，校验失败不标记可用，清理缓存后重新计算', async (t) => {
+  const { dir, write } = fixture(t);
+  const wav = 'assets/lecture-ABCDEFGH.wav';
+  const { version } = packagePwa(dir);
+  const sw = worker(dir, new Map());
+  await sw.run('install');
+  await sw.run('activate');
+  const missing = async () => (await sw.command(version, 'status'))?.info?.sampleMissing;
+  assert.equal(await missing(), 9);
+  assert.ok(!sw.read.includes(scope + wav));
+  write(wav, '123456780');
+  assert.equal((await sw.command(version, 'sample'))?.type, 'error');
+  assert.equal(await missing(), 9);
+  write(wav, '123456789');
+  sw.read.length = 0;
+  const done = (await sw.command(version, 'sample'))?.info;
+  assert.equal(done?.complete, false);
+  assert.equal(done?.sampleMissing, 0);
+  assert.deepEqual(sw.read, [scope + wav]);
+  const res = await sw.get(wav, { headers: { Range: 'bytes=1-3' } });
+  assert.equal(await res?.text(), '234');
+  assert.equal((await sw.command(version, 'sample'))?.type, 'done');
+  assert.deepEqual(sw.read, [scope + wav]);
+  assert.equal((await sw.command(version, 'clear'))?.info?.sampleMissing, 9);
 });
 
 test('阅读包只取清单内的阅读器和公式，损坏的文件可重试，完整包复用已验收的字节', async (t) => {

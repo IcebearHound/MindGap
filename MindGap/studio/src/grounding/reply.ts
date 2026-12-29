@@ -6,6 +6,7 @@ import { interpret, render, citations, place } from './index.ts';
 import { requirement } from './requirement.ts';
 import { type Focus, focus, type Similarity } from './focus.ts';
 import { activities, questions, timedSpeech } from './goals.ts';
+import { relatedLimits } from './limits.ts';
 import { decide } from './decision.ts';
 import { dependent, timing } from './continuation.ts';
 import { wording } from './wording.ts';
@@ -133,6 +134,24 @@ async function single(
       refs: citations(used),
     };
   }
+  function limits(main: Passage) {
+    if (
+      q.hint ||
+      input.material ||
+      activity ||
+      need ||
+      q.counter ||
+      q.step ||
+      (q.mode !== 'overview' && q.mode !== 'rule')
+    )
+      return;
+    const set = relatedLimits(input.question, main, passages);
+    if (!set) return;
+    if (!set.gap.length) return supported(set.used);
+    const lines = set.used.map((p) => line(p.body));
+    lines.push('还没有找到同一条件下关于「' + set.gap.join('」「') + '」的规定。请核对相关原文。');
+    return supported(set.used, lines.join('\n\n'), true);
+  }
   if (!q.hint && !input.material && !activity && !need && !q.counter && !q.step) {
     const judgement = rubric(input, q, passages);
     if (judgement) {
@@ -160,6 +179,10 @@ async function single(
       const check = parallel(plan.main.passages[0]);
       if (check) return check;
     }
+    if (!plan.pair && !plan.check && !plan.other && !plan.extra && plan.main.passages.length === 1) {
+      const related = limits(plan.main.passages[0]);
+      if (related) return related;
+    }
     const primary = render(plan, q);
     if (primary) return { ...primary, mode: '原文精讲' };
   }
@@ -183,6 +206,8 @@ async function single(
     return supported(used, answer, true);
   }
   if (target.used.length === 1) {
+    const related = limits(target.main);
+    if (related) return related;
     const check = parallel(target.main);
     if (check) return check;
   }

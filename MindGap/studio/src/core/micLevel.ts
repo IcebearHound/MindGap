@@ -6,6 +6,19 @@ const floor = 0.001; // -60 dBFS; not a voice or intelligibility test.
 export const quietSeconds = 12;
 export const ignoreMinutes = 5;
 
+// Amplitude relative to digital full scale, never a sound pressure reading.
+// A missing measurement has no value, including while paused.
+export function peakMeter(peak?: number) {
+  if (peak == null || !Number.isFinite(peak) || peak < 0) return;
+  if (peak < floor) return { db: -60, bars: 0, text: '接近静音，峰值低于电平条显示范围' };
+  const db = Math.round(20 * Math.log10(Math.min(1, peak))) || 0;
+  return {
+    db,
+    bars: Math.min(18, 1 + Math.floor(((db + 60) * 18) / 60)),
+    text: db === 0 ? '接近满量程' : '峰值比满量程低 ' + -db + ' 分贝',
+  };
+}
+
 export function androidLevel(
   s: { id?: string; running: boolean; starting: boolean; paused?: boolean; elapsed?: number; level?: number },
   take?: string,

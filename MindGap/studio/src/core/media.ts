@@ -1,7 +1,16 @@
 import { create } from 'zustand';
-import { micChunks } from './micChunks.ts';
+import { produce } from 'immer';
+import { acquireCapture, releaseCapture } from './captureLock.ts';
+import { requestInput, stopInput, voiceInput, voiceMime } from './voiceInput.ts';
+import {
+  fragmentArchive,
+  micChunks,
+  recoverableAudio,
+  splitRecording,
+  type RecordingParts,
+} from './micChunks.ts';
 import { androidLevel, micWatch, webLevel, type MicLevel } from './micLevel.ts';
-import { recordingSource } from './recordingSource.ts';
+import { ExampleOffline, recordingSource } from './recordingSource.ts';
 import {
   data,
   getLesson,
@@ -9,15 +18,18 @@ import {
   update,
   change,
   flush,
-  readChunks,
+  confirmCurrentWorkspace,
+  replaceWorkspace,
+  indexedChunks,
+  readFile,
   writeChunk,
   eraseChunks,
 } from './vault.ts';
-import { isAndroid, call } from './native.ts';
+import { androidMicPermission, isAndroid, call, MicPermissionError, openMicSettings } from './native.ts';
 import { findLesson, newAttachment, uid, maxVisits, type Lesson, type Take } from './model.ts';
 import { timeline, pageAt, intervalFor } from './timeline.ts';
-import { clamp, clock } from './time.ts';
-import { toast, fail } from './navigation.ts';
+import { clamp, clock, dayOf, pad } from './time.ts';
+import { toast, fail, work } from './navigation.ts';
 import { probeAudio } from '../perception/index.ts';
 
 type Player = {
@@ -26,11 +38,14 @@ type Player = {
   page: number;
   playing: boolean;
   ready: boolean;
+  exampleOffline?: boolean;
   loop: boolean;
   rate: number;
-  level: number;
+  level?: number;
   quiet: boolean;
   writeIssue?: 'retry' | 'retrying' | 'lost';
+  interrupted?: RecordingParts;
+  awaitingMic?: boolean;
   recording: 'off' | 'starting' | 'live' | 'paused' | 'saving' | 'recover';
   failure: string;
 };
@@ -42,7 +57,6 @@ export const usePlayer = create<Player>(() => ({
   ready: false,
   loop: false,
   rate: 1,
-  level: 0,
   quiet: false,
   recording: 'off',
   failure: '',
@@ -77,7 +91,7 @@ export function clearPlayer() {
     URL.revokeObjectURL(objectURL);
     objectURL = '';
   }
-  set({ id: '', ready: false, playing: false, loop: false });
+  set({ id: '', ready: false, playing: false, loop: false, exampleOffline: false });
 }
 export async function loadTrack(l: Lesson, page = l.page, time = l.pos) {
   if (isBusy()) return;
@@ -91,6 +105,10 @@ export async function loadTrack(l: Lesson, page = l.page, time = l.pos) {
     blob = await recordingSource(l);
   } catch (e) {
     if (token !== playToken) return;
+    if (e instanceof ExampleOffline) {
+      set({ exampleOffline: true });
+      return;
+    }
     set({ failure: e instanceof Error ? e.message : '无法读取课堂录音。' });
     throw e;
   }
@@ -326,12 +344,13 @@ let rec: MediaRecorder | undefined,
   context: AudioContext | undefined,
   analyser: AnalyserNode | undefined;
 let chunks: ReturnType<typeof micChunks> | undefined;
+let session: ReturnType<typeof watchRecorder> | undefined;
 let polling = false;
 let savedPending: { take: Take; id: string } | undefined;
 let mic = micWatch();
 function meter(reading?: MicLevel) {
   const input = document.hidden ? undefined : reading;
-  return { level: input?.peak ?? 0, quiet: mic.observe(input) };
+  return { level: input?.peak, quiet: mic.observe(input) };
 }
 function resetMeter() {
   if (isBusy()) set(meter());
@@ -345,7 +364,7 @@ function webNow() {
   return Math.max(0, ((pauseAt || performance.now()) - t0 - pausedFor) / 1000);
 }
 function releaseMic() {
-  stream?.getTracks().forEach((x) => x.stop());
+  if (stream) stopInput(stream);
   stream = undefined;
   releaseMeter();
 }
@@ -409,12 +428,14 @@ function pauseCapture(input: MediaRecorder) {
   set({ recording: 'paused', time: webNow(), ...meter() });
 }
 function protectPieces(e: BeforeUnloadEvent) {
-  if (!chunks?.blocked) return;
+  if (!chunks) return;
   e.preventDefault();
   e.returnValue = true;
 }
 function clearPieces() {
   window.removeEventListener('beforeunload', protectPieces);
+  rec = undefined;
+  session = undefined;
   chunks = undefined;
 }
 const retryNotice =
@@ -428,7 +449,6 @@ async function retryPieces() {
   } catch {
     throw Error('还有录音片段未写入。请勿关闭或刷新，释放存储空间后再重试。');
   }
-  if (queue === chunks && !queue.blocked) window.removeEventListener('beforeunload', protectPieces);
 }
 export async function retryCapture() {
   if (player().recording !== 'paused' || player().writeIssue !== 'retry') return;
@@ -443,14 +463,52 @@ export async function retryCapture() {
     throw error;
   }
 }
+// Ending the last input track can stop MediaRecorder without an error. The
+// state changes to "inactive" before its final dataavailable and stop events.
+// Don't read or clean the chunks until that last piece has been queued.
+function watchRecorder(input: MediaRecorder) {
+  let requested = false,
+    failed = false;
+  const ended = new Promise<void>((resolve) => {
+    input.onerror = () => {
+      failed = true;
+      if (rec === input) releaseMic();
+    };
+    input.onstop = () => {
+      resolve();
+      if (rec !== input) return;
+      if (!requested) failed = true;
+      if (!failed || player().recording === 'saving') return;
+      releaseMic();
+      endPolling();
+      set({
+        recording: 'recover',
+        level: undefined,
+        writeIssue: undefined,
+        failure: '录音意外中断。请先恢复已有声音，再检查麦克风和录音权限。',
+      });
+    };
+  });
+  return {
+    get interrupted() {
+      return failed;
+    },
+    stop() {
+      if (input.state !== 'inactive') {
+        requested = true;
+        input.stop();
+      }
+      return ended;
+    },
+  };
+}
 function webCapture(take: Take) {
   const audio = stream!;
-  const captured = new MediaRecorder(audio, { mimeType: take.mime, audioBitsPerSecond: 64000 });
+  const captured = voiceInput(audio, take.mime);
   const queue = micChunks(
     (index, blob) => writeChunk(take.id, index, blob),
     (lost) => {
       if (queue !== chunks) return;
-      window.addEventListener('beforeunload', protectPieces);
       if (captured.state === 'recording') pauseCapture(captured);
       if (captured.state !== 'paused') return;
       set({ writeIssue: lost ? 'lost' : 'retry', failure: lost ? lostNotice : retryNotice });
@@ -458,13 +516,11 @@ function webCapture(take: Take) {
     },
   );
   chunks = queue;
+  // Even a healthy recorder may still have a final, unflushed piece.
+  window.addEventListener('beforeunload', protectPieces);
   captured.ondataavailable = (e) => queue.append(e.data);
-  captured.onerror = () => {
-    releaseMic();
-    endPolling();
-    set({ recording: 'recover', failure: '录音被中断。可恢复此前暂存的片段。' });
-  };
   rec = captured;
+  session = watchRecorder(captured);
   try {
     context = new AudioContext();
     const source = context.createMediaStreamSource(audio);
@@ -481,6 +537,11 @@ function webCapture(take: Take) {
   pauseAt = 0;
   pausedFor = 0;
 }
+let permissionRequest: AbortController | undefined;
+export function cancelMicRequest() {
+  permissionRequest?.abort();
+}
+
 export async function startTake(id: string) {
   const l = getLesson(id);
   const first = currentPlace(l).page;
@@ -488,11 +549,11 @@ export async function startTake(id: string) {
   if (l.audio || l.cues.length || l.notes.length)
     throw Error('此课已有课堂记录。请从「开始记课」选择新的课次。');
   pause();
-  const mime = isAndroid
-    ? 'audio/mp4'
-    : typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-      ? 'audio/webm;codecs=opus'
-      : 'audio/webm';
+  // Starting directly from another lesson bypasses loadTrack while busy.
+  // Detach the old URL and invalidate in-flight loads before switching IDs,
+  // even when the permission request will be cancelled or denied.
+  clearPlayer();
+  const mime = isAndroid ? 'audio/mp4' : voiceMime();
   const take: Take = {
     id: uid(),
     lesson: id,
@@ -505,17 +566,35 @@ export async function startTake(id: string) {
     times: { ...l.anchors },
     elapsed: 0,
   };
-  set({ recording: 'starting', failure: '' });
+  const request = new AbortController();
+  permissionRequest = request;
+  window.addEventListener('pagehide', cancelMicRequest);
+  set({ id, page: first, time: l.pos, recording: 'starting', awaitingMic: true, failure: '' });
+  let ownsLock = false;
   try {
-    if (!isAndroid) {
-      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined')
-        throw Error('当前环境不支持录音，请在正式客户端打开。');
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (isAndroid) {
+      await androidMicPermission(request.signal);
+    } else {
+      const ownership = await acquireCapture();
+      if (ownership === 'busy') throw Error('另一窗口正在记课，请回到原窗口继续。');
+      if (ownership === 'acquired') {
+        ownsLock = true;
+        take.guarded = true;
+      }
+      await confirmCurrentWorkspace(data(), '录音课堂');
+      stream = await requestInput(request.signal);
+      // Permission can be left unanswered while another window edits.
+      await confirmCurrentWorkspace(data(), '录音课堂');
     }
+    request.signal.throwIfAborted();
+    if (document.hidden) throw Error('请回到前台后重新开始录音。');
+    set({ awaitingMic: false });
+    take.started = Date.now();
     update((w) => {
       w.pending = take;
     });
     await flush();
+    request.signal.throwIfAborted();
     if (isAndroid) {
       const snapshot = await status('start', { id: take.id });
       if (!snapshot.running) throw Error(snapshot.error || '未能启动麦克风。');
@@ -531,14 +610,26 @@ export async function startTake(id: string) {
   } catch (e) {
     releaseMic();
     clearPieces();
-    set({ recording: 'off' });
-    if (data().pending?.id === take.id)
-      update((w) => {
-        delete w.pending;
-      });
+    try {
+      if (data().pending?.id === take.id) {
+        update((w) => {
+          delete w.pending;
+        });
+        await flush();
+      }
+    } finally {
+      if (ownsLock) releaseCapture();
+      set({ recording: 'off', awaitingMic: false });
+    }
+    if (request.signal.aborted) return;
+    if (e instanceof MicPermissionError)
+      return toast(e.message, 'error', { label: '去设置', fn: () => work(openMicSettings) });
     if (e instanceof DOMException && e.name === 'NotAllowedError')
       throw Error('没有麦克风权限。可在系统设置中允许后重试。');
     throw e;
+  } finally {
+    if (permissionRequest === request) permissionRequest = undefined;
+    window.removeEventListener('pagehide', cancelMicRequest);
   }
 }
 export async function toggleRecording() {
@@ -547,7 +638,7 @@ export async function toggleRecording() {
   if (isAndroid) {
     const snap = await status('toggle');
     set({ recording: snap.paused ? 'paused' : 'live', time: (snap.elapsed || 0) / 1000, ...meter() });
-  } else if (rec) {
+  } else if (rec && rec.state !== 'inactive') {
     if (rec.state === 'recording') pauseCapture(rec);
     else {
       pausedFor += performance.now() - pauseAt;
@@ -557,68 +648,131 @@ export async function toggleRecording() {
     }
   }
 }
-async function takeFile(take: Take) {
-  if (take.platform === 'android') {
-    if (!isAndroid) throw Error('请在录音设备上恢复。');
-    const r = await fetch('/recordings/' + take.id);
-    if (!r.ok) throw Error('这次录音没有完整结束，未找到可恢复的音频。');
-    return r.blob();
-  }
+async function androidFile(take: Take) {
+  if (!isAndroid) throw Error('请在录音设备上恢复。');
+  const r = await fetch('/recordings/' + take.id);
+  if (!r.ok) throw Error('这次录音没有完整结束，未找到可恢复的音频。');
+  return r.blob();
+}
+async function takeFiles(take: Take, approved?: RecordingParts) {
+  if (take.platform === 'android') return { file: await androidFile(take) };
   await retryPieces();
-  return new Blob(await readChunks(take.id), { type: take.mime });
+  const parts = splitRecording(await indexedChunks(take.id), await chunks?.snapshot(), take.mime);
+  if (!parts.gap || (!parts.file && !parts.rest.size)) return { file: parts.file };
+  // A waiting tab may inherit durable pieces on both sides of a failed
+  // write. Do not commit a false success or erase them behind the user's back.
+  if (
+    !approved ||
+    approved !== player().interrupted ||
+    approved.count !== parts.count ||
+    approved.file?.size !== parts.file?.size ||
+    approved.rest.size !== parts.rest.size ||
+    [...parts.rest].some(([i, b]) => approved.rest.get(i)?.size !== b.size)
+  ) {
+    set({ interrupted: parts });
+    throw Error(
+      parts.count
+        ? '录音第 ' + (parts.count + 1) + ' 段缺失。可先试听开头连续的 ' + parts.count + ' 段。'
+        : '录音首段缺失，剩余片段无法直接播放。',
+    );
+  }
+  return {
+    file: parts.file,
+    archive: parts.rest.size ? await fragmentArchive(parts, false) : undefined,
+  };
 }
 async function cleanup(take: Take) {
   if (take.platform === 'android') await status('saved', { id: take.id });
   else await eraseChunks(take.id);
 }
-export async function finishTake(alreadyStopped = false) {
+// Read only. No metadata update, chunk deletion, lock release or success
+// signal: saving a copy outside the library never finishes a recording.
+export async function recordingCopy() {
+  const staged = savedPending;
+  const take = staged?.take ?? data().pending;
+  if (!take || player().recording !== 'recover') throw Error('这次录音的状态已改变，请重新检查。');
+  const android = take.platform === 'android';
+  const interrupted = player().interrupted;
+  let file: Blob,
+    gap = false,
+    archive = false;
+  if (interrupted?.rest.size) {
+    archive = true;
+    file = await fragmentArchive(interrupted, true);
+  } else if (interrupted?.file) {
+    file = interrupted.file;
+    gap = true;
+  } else if (staged && !chunks?.lost) {
+    file = await readFile(staged.id);
+  } else if (android) {
+    const state = await status();
+    if (state.running || state.starting) throw Error('录音还在进行，请先点「尝试恢复」回到课堂。');
+    file = await androidFile(take);
+  } else {
+    if (rec && rec.state !== 'inactive') throw Error('录音还在进行，请先结束录音。');
+    const memory = await chunks?.snapshot();
+    const rows = await indexedChunks(take.id).catch(() => {
+      if (memory?.pending.has(0)) return new Map<number, Blob>();
+      throw Error('无法读取本机暂存片段，请先检查存储权限。');
+    });
+    ({ file, gap } = recoverableAudio(rows, memory));
+  }
+  if (!file.size) throw Error('没有找到可另存的录音片段。');
+  const time = new Date(take.started);
+  const stamp = dayOf(time) + '-' + pad(time.getHours()) + pad(time.getMinutes()) + pad(time.getSeconds());
+  const name = (gap ? '知隙-录音片段-' : '知隙-录音副本-') + stamp + (android ? '.m4a' : '.webm');
+  return { file, name: archive ? '知隙-暂存片段-' + stamp + '.zip' : name, gap, archive };
+}
+export async function finishTake(alreadyStopped = false, approved?: RecordingParts) {
   const take = data().pending;
   if (!take || player().recording === 'saving') return;
   endPolling();
   const elapsed = player().time;
-  set({ recording: 'saving', level: 0, writeIssue: undefined, failure: '' });
+  set({ recording: 'saving', level: undefined, writeIssue: undefined, failure: '' });
   try {
     if (!alreadyStopped) {
       if (isAndroid) {
         const s = await status('stop');
         if (s.error && !s.pending.includes(take.id)) throw Error(s.error);
-      } else if (rec && rec.state !== 'inactive') {
-        const input = rec;
-        await new Promise<void>((ok, no) => {
-          input.onstop = () => ok();
-          input.onerror = () => no(Error('录音被中断。'));
-          input.stop();
-        });
-      }
+      } else await session?.stop();
     }
     rec = undefined;
     releaseMic();
-    const file = await takeFile(take);
-    if (!file.size) throw Error('没有找到有效的录音片段，请检查录音时长。');
-    let wave: Wave;
-    try {
-      wave = await probeAudio(file);
-    } catch {
-      wave = { duration: Math.max(elapsed, take.elapsed, 0.2), peaks: [] };
-    }
+    const { file, archive } = await takeFiles(take, approved);
+    if (!file?.size && !archive) throw Error('没有找到有效的录音片段，请检查录音时长。');
+    const wave = file
+      ? await probeAudio(file).catch(() => ({ duration: Math.max(elapsed, take.elapsed, 0.2), peaks: [] }))
+      : undefined;
     // After a reload only the durable pieces remain. The browser cannot
     // tell us whether the interrupted recorder had emitted its entire tail.
     const warning =
       take.platform !== 'web'
         ? ''
-        : chunks?.lost
-          ? '部分声音缺失，已保存可用片段。请回听并核对笔记时间。'
-          : !chunks
-            ? '已恢复暂存的录音。中断前未写入的声音可能缺失，请回听核对。'
-            : '';
-    const desc = newAttachment(
-      file,
-      (warning ? '课堂录音（恢复片段） · ' : '课堂录音 · ') + getLesson(take.lesson).date + '.' + take.format,
-      'audio',
-    );
-    update(
-      (w) => {
-        const l = findLesson(w, take.lesson);
+        : !file
+          ? '首段缺失。已保留暂存片段附件和课堂笔记。'
+          : player().interrupted || chunks?.lost
+            ? '部分声音缺失，已保留连续片段。请回听并核对笔记时间。'
+            : session?.interrupted
+              ? '录音意外中断，已保存中断前收到的片段。请回听并核对笔记时间。'
+              : !chunks
+                ? '已恢复暂存的录音。中断前未写入的声音可能缺失，请回听核对。'
+                : '';
+    const date = getLesson(take.lesson).date;
+    const desc =
+      file &&
+      newAttachment(
+        file,
+        (warning ? '课堂录音（恢复片段） · ' : '课堂录音 · ') + date + '.' + take.format,
+        'audio',
+      );
+    const extra = archive && newAttachment(archive, '暂存片段 · ' + date + '.zip', 'file');
+    const files = new Map<string, Blob>();
+    if (file && desc) files.set(desc.id, file);
+    if (archive && extra) files.set(extra.id, archive);
+    update((w) => {
+      const l = findLesson(w, take.lesson);
+      if (extra) l.files.push(extra);
+      if (desc && wave) {
         const last = l.notes.reduce(
           (max, n) => Math.max(max, n.time),
           Math.max(l.projection?.at(-1)?.start ?? 0, ...Object.values(l.anchors)),
@@ -629,13 +783,13 @@ export async function finishTake(alreadyStopped = false) {
         l.duration = Math.max(wave.duration, last + 0.05);
         l.pos = 0;
         l.page = l.projection?.[0].page ?? 0;
-        l.updated = Date.now();
-        delete w.pending;
-      },
-      new Map([[desc.id, file]]),
-    );
-    if (warning) recoveredAudio = { id: desc.id, warning };
-    savedPending = { take, id: desc.id };
+      } else keepNotes(l, take);
+      l.updated = Date.now();
+      delete w.pending;
+    }, files);
+    const id = desc?.id ?? extra!.id;
+    if (warning) recoveredAudio = { id, warning };
+    savedPending = { take, id };
     await flush();
     await afterSaved(take);
   } catch (e) {
@@ -648,12 +802,20 @@ async function afterSaved(take: Take) {
   savedPending = undefined;
   await cleanup(take).catch(() => {});
   clearPieces();
-  set({ recording: 'off', failure: '', time: 0, page: 0 });
-  await loadTrack(getLesson(take.lesson));
+  releaseCapture();
+  set({ recording: 'off', failure: '', time: 0, page: 0, interrupted: undefined });
+  try {
+    await loadTrack(getLesson(take.lesson));
+  } catch {
+    // The transaction is already durable. A playback error cannot be
+    // resolved by trying to commit the take a second time.
+    toast('录音已写入课堂，但暂时无法回放。请在「课堂文件」中核对。', 'error');
+    return;
+  }
   if (warning) toast(warning, 'error');
   else window.dispatchEvent(new CustomEvent('mg-saved', { detail: take.lesson }));
 }
-export async function recover() {
+export async function recover(approved?: RecordingParts) {
   if (savedPending) {
     const point = savedPending;
     await flush();
@@ -681,28 +843,35 @@ export async function recover() {
       return;
     }
   }
-  await finishTake(true);
+  await finishTake(true, approved);
+}
+function keepNotes(l: Lesson, take: Take) {
+  // Attachments without a playable recording cannot carry a page clock.
+  // Pin notes to the page on which they were made before resetting it.
+  const original = getLesson(l.id);
+  for (const n of l.notes) if (n.pinnedPage == null) n.pinnedPage = pageAt(original, n.time);
+  if (l.projection) {
+    delete l.projection;
+  }
+  l.anchors = take.times;
+  l.duration = l.notes.reduce((d, n) => Math.max(d, n.time + 1), take.initial);
+  l.pos = Math.min(l.pos, l.duration);
 }
 export async function discardTake() {
   const take = data().pending;
   if (!take) return;
   if (isAndroid && (await status()).running) throw Error('请先结束正在进行的录音。');
-  if (!isAndroid && rec?.state === 'recording') throw Error('请先保存正在进行的录音。');
-  update((w) => {
-    const l = findLesson(w, take.lesson);
-    if (l.projection) {
-      const original = getLesson(l.id);
-      for (const n of l.notes) if (n.pinnedPage == null) n.pinnedPage = pageAt(original, n.time);
-      delete l.projection;
-    }
-    l.anchors = take.times;
-    l.duration = l.notes.reduce((d, n) => Math.max(d, n.time + 1), take.initial);
-    l.pos = Math.min(l.pos, l.duration);
+  if (!isAndroid && rec && rec.state !== 'inactive') throw Error('请先保存正在进行的录音。');
+  // Keep the pending take and the lock if committing the discard fails.
+  const before = data();
+  const next = produce(before, (w) => {
+    keepNotes(findLesson(w, take.lesson), take);
     delete w.pending;
   });
-  await flush();
+  await replaceWorkspace(before, next, new Map(), []);
   await cleanup(take).catch(() => {});
   clearPieces();
-  set({ recording: 'off', writeIssue: undefined, failure: '' });
+  releaseCapture();
+  set({ recording: 'off', writeIssue: undefined, failure: '', interrupted: undefined });
   if (player().id === take.lesson) await loadTrack(getLesson(take.lesson));
 }

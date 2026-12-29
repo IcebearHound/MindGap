@@ -21,14 +21,31 @@ from reading_position_smoke import at
 from voice_files_smoke import WAV, attach, home, row, transfer
 
 
+def check_partial_fonts(a, online):
+    # A partial install always prefers local Chinese fonts. Reconnection
+    # restores the final webfont fallback only after the network settles.
+    root = a.l("html")
+    expect(root).to_have_attribute("data-device-fonts", "")
+    if online:
+        expect(root).to_have_attribute("data-font-fallback", "")
+    else:
+        expect(root).not_to_have_attribute("data-font-fallback", "")
+    faces = root.evaluate("el => getComputedStyle(el).fontFamily")
+    assert "Microsoft YaHei UI" in faces
+    assert ("Noto Sans SC Variable" in faces) == online
+    if online:
+        assert faces.index("Microsoft YaHei UI") < faces.index("Noto Sans SC Variable")
+
+
 def disconnect(a):
     p = a.page
     assert web.wait_for_control(p) == p.url + web.WORKER
     # No reload, full package, or first use of the text reader or ZIP tools.
     loaded = p.evaluate("()=>performance.getEntriesByType('resource').map(e=>e.name)")
     assert not any(re.search(r"/(?:models/|assets/(?:plain|zip\.js|zip-fs)-)", f) for f in loaded)
+    check_partial_fonts(a, True)
     p.context.set_offline(True)
-    expect(a.l("html")).to_have_attribute("data-device-fonts", "")
+    check_partial_fonts(a, False)
 
 
 def handoff(a, tmp, original):
@@ -98,7 +115,7 @@ def exercise(a, tmp):
     loaded = p.evaluate("()=>performance.getEntriesByType('resource').map(e=>e.name)")
     assert not any("/models/" in f or "/Export-" in f or "/assets/worker-" in f for f in loaded)
     p.reload()
-    expect(a.l("html")).to_have_attribute("data-device-fonts", "")
+    check_partial_fonts(a, False)
     a.l(".cover-title").wait_for()
     a.shot("offline-own-audio")
     a.l(".cover-rewind").click()
@@ -133,7 +150,8 @@ def exercise(a, tmp):
 
     assert not failed, failed
     p.context.set_offline(False)
-    expect(a.l("html")).not_to_have_attribute("data-device-fonts", "")
+    check_partial_fonts(a, True)
+    print("PASS device-first font order and offline/online fallback transitions", flush=True)
     store = Phone()
     p.expose_function("phoneStore", store.dispatch)
     p.add_init_script(BRIDGE)

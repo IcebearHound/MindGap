@@ -1,6 +1,71 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { micChunks } from '../studio/src/core/micChunks.ts';
+import { micChunks, recoverableAudio, splitRecording } from '../studio/src/core/micChunks.ts';
+
+test('恢复只用连续片段，空段和多个缺口之后的原始数据仍按编号保留', async () => {
+  const rows = new Map([
+    [6, new Blob(['z'])],
+    [0, new Blob(['a'])],
+    [1, new Blob()],
+    [2, new Blob(['c'])],
+  ]);
+  const parts = splitRecording(rows);
+  assert.equal(parts.gap, true);
+  assert.equal(parts.count, 1);
+  assert.equal(await parts.file!.text(), 'a');
+  assert.deepEqual([...parts.rest.keys()], [2, 6]);
+  assert.equal(await parts.rest.get(6)!.text(), 'z');
+  assert.equal(rows.size, 4);
+  rows.delete(0);
+  const headless = splitRecording(rows);
+  assert.equal(headless.file, undefined);
+  assert.deepEqual([...headless.rest.keys()], [2, 6]);
+});
+test('没有后续片段时也要提示已知丢失的尾段，补齐后恢复完整录音', async () => {
+  const rows = new Map([[0, new Blob(['a'])]]);
+  const memory = { pending: new Map<number, Blob>(), count: 2 };
+  assert.ok(splitRecording(rows, memory).gap);
+  memory.pending.set(1, new Blob(['b']));
+  const all = splitRecording(rows, memory, 'audio/webm;codecs=opus');
+  assert.ok(!all.gap);
+  assert.equal(all.file?.type, 'audio/webm;codecs=opus');
+  assert.equal(await all.file?.text(), 'ab');
+});
+
+test('临时副本保留内存中尚未写入的中段，可反复另存，不改变重试队列', async () => {
+  const rows = new Map<number, Blob>();
+  let full = true;
+  const queue = micChunks(
+    async (i, blob) => {
+      if (full && i === 1) throw Error('quota');
+      rows.set(i, blob);
+    },
+    () => {},
+  );
+  for (const chunk of ['start', 'middle', 'end']) queue.append(new Blob([chunk]));
+  for (let i = 0; i < 2; i++) {
+    const copy = recoverableAudio(rows, await queue.snapshot());
+    assert.equal(copy.file.type, 'audio/webm');
+    assert.equal(await copy.file.text(), 'startmiddleend');
+    assert.ok(!copy.gap && queue.blocked);
+    assert.deepEqual([...rows.keys()], [0, 2]);
+  }
+  full = false;
+  await queue.retry();
+  assert.equal(queue.blocked, false);
+  assert.equal(await recoverableAudio(rows).file.text(), 'startmiddleend');
+});
+
+test('另存录音不跨缺口拼接，丢失首段或空录音时拒绝生成伪文件', async () => {
+  const blob = new Blob(['header']);
+  const head = new Map([[0, blob]]);
+  const gap = recoverableAudio(new Map([...head, [2, new Blob(['tail'])]]));
+  assert.ok(gap.gap);
+  assert.equal(await gap.file.text(), 'header');
+  assert.ok(recoverableAudio(head, { pending: new Map(), count: 2 }).gap);
+  assert.throws(() => recoverableAudio(new Map([[1, blob]])), /首段/);
+  assert.throws(() => recoverableAudio(new Map()), /没有找到/);
+});
 
 test('停止时补写原来的键，保留已经排队的尾段，不重复写成功片段', async () => {
   const calls: number[] = [],

@@ -18,6 +18,7 @@ import { clock } from '../core/time.ts';
 import { pageAt, timeline } from '../core/timeline.ts';
 import { Btn, Empty, ErrorLine, Field, IconBtn, Segments, useLayer } from '../ui/common.tsx';
 import { useClip } from './audio.ts';
+import { useLessonAudio } from '../pwa/status.ts';
 import { prepare, type Report } from './matcher.ts';
 import { keyOf, mergeProofs, overlaps, search, usable, type Change } from './patches.ts';
 import './proofing.css';
@@ -113,6 +114,7 @@ export function Proofreading({ lesson, onSave }: Props) {
 }
 
 function ProofSheet({ lesson, onSave }: Props) {
+  const audio = useLessonAudio(lesson);
   const id = useLayer(),
     clip = useClip(lesson),
     advice = useAdvice(lesson);
@@ -168,7 +170,7 @@ function ProofSheet({ lesson, onSave }: Props) {
     const cue = lesson.cues[i],
       playing = i === clip.playing;
     const stamp = clock(cue.start);
-    if (!lesson.audio) return <span className="pr-stamp">{stamp}</span>;
+    if (!audio) return <span className="pr-stamp">{stamp}</span>;
     return (
       <button
         type="button"
@@ -363,7 +365,7 @@ function ProofSheet({ lesson, onSave }: Props) {
                 : advice.error
                   ? '暂时无法对照读音，请使用手动查词。'
                   : active.length
-                    ? (lesson.audio ? '回听后勾选要修改的词。' : '对照原文，逐处勾选要修改的词。') +
+                    ? (audio ? '回听后勾选要修改的词。' : '对照原文，逐处勾选要修改的词。') +
                       '建议不会自动写入。'
                     : advice.rows.length
                       ? '建议已略过。可恢复查看，或手动查词。'

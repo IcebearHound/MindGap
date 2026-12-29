@@ -1,6 +1,8 @@
 # 离线使用指南
 
-`release/使用指南.html` 内含公开网页入口、十九张示例截图和全部二十份演示材料，单独复制即可打开。只在选择打开网站时需要联网。客户端安装包和可选模型在同一发布目录另放，不嵌入指南。
+`release/使用指南.html` 内含公开网页入口、二十二张示例截图和全部二十份演示材料，单独复制即可打开。只在选择打开网站时需要联网。客户端安装包和可选模型在同一发布目录另放，不嵌入指南。
+
+「找入口、回听、太安静」取自 `docs/screenshots/check-*.png`。构建后运行 `py -B -X utf8 tests/launch_smoke.py --output ../.work/quick` 和 `py -B -X utf8 tests/sound_check_smoke.py --output ../.work/mic`。选取 `quick-390`、`check-hear` 和 `check-quiet` 的 390 px 画面，按 `check-quick-390`、`check-hear-390`、`check-quiet-390` 保存。用合成输入和示例课，截图前检查不含个人资料。
 
 「选句、点字、预览、核对」使用 `docs/screenshots/voice-*.png` 四张内置课程截图。需要更新时，在本版预览服务启动后运行以下命令，核对每一步都是「课程号去重」这五个字。
 
@@ -29,4 +31,4 @@ node tools/guide/build.mjs
 py -B -X utf8 tests/guide_smoke.py --output ../.work/evidence
 ```
 
-`build.mjs` 可选第一个参数覆盖截图目录。除上述四张图外，脚本仅嵌入 `test-home`、`test-mobile-class`、`test-mobile-bridge`、`desktop-comparison`、`moment-1366`、`projection-match-390`、`chalk-compare`、`chalk-read`、`chalk-message`、`rewind-390`、`custom-loop-390`、`differences-390`、`lookup-390`、`gap-bounds-390` 和 `originals-390` 十五张 PNG，不读取任意目录中的其他文件。日期取自[日程示例](../demo/README.md)，重新生成材料后要再生成指南。验收脚本在独立 Chrome 中解码实际二维码、切换回听、选段、核对与搜索步骤，试答借阅上限并查本课原文，展开笔记对读、试选循环队列指针、切换条件核对两种分母、切换板书取景、识字和消息回看，查看两端看题与跨页研读方法、逐字节核对下载文件、检查章节跳转和不同屏宽的排版，不登录账号。
+`build.mjs` 可选第一个参数覆盖截图目录。除上述七张图外，脚本仅嵌入 `test-home`、`test-mobile-class`、`test-mobile-bridge`、`desktop-comparison`、`moment-1366`、`projection-match-390`、`chalk-compare`、`chalk-read`、`chalk-message`、`rewind-390`、`custom-loop-390`、`differences-390`、`lookup-390`、`gap-bounds-390` 和 `originals-390` 十五张 PNG，不读取任意目录中的其他文件。日期取自[日程示例](../demo/README.md)，重新生成材料后要再生成指南。验收脚本在独立 Chrome 中解码实际二维码、切换回听、选段、核对与搜索步骤，试答借阅上限并查本课原文，展开笔记对读、试选循环队列指针、切换条件核对两种分母、切换板书取景、识字和消息回看，查看两端看题与跨页研读方法、逐字节核对下载文件、检查章节跳转和不同屏宽的排版，不登录账号。

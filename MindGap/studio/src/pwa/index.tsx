@@ -1,138 +1,37 @@
-import { useEffect } from 'react';
-import { create } from 'zustand';
-import { BookOpen, Check, Download, MonitorDown, Package, RefreshCw, Trash2, WifiOff } from 'lucide-react';
-import { platform } from '../core/native.ts';
+import { useEffect, useState } from 'react';
+import {
+  AudioLines,
+  BookOpen,
+  Check,
+  Download,
+  MonitorDown,
+  Package,
+  RefreshCw,
+  Trash2,
+  WifiOff,
+} from 'lucide-react';
 import { sheet, toast, work } from '../core/navigation.ts';
 import { sizeOf } from '../core/time.ts';
-import { Badge, Btn, Callout, Row, confirmAction, task, type Progress } from '../ui/common.tsx';
+import { Badge, Btn, Callout, Row, confirmAction, task } from '../ui/common.tsx';
+import {
+  useStatus,
+  update,
+  base,
+  controller,
+  refresh,
+  registration,
+  request,
+  setRegistration,
+  packaged,
+  workerUrl,
+  type Download as Pack,
+  type Prompt,
+  type PackageInfo,
+} from './status.ts';
+export { modelsOnDevice } from './status.ts';
 import './offline.css';
 
-type Prompt = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
-type PackageInfo = {
-  total: number;
-  saved: number;
-  optional: number;
-  readingMissing: number;
-  complete: boolean;
-  downloading: boolean;
-};
-type Status = {
-  prompt?: Prompt;
-  installed: boolean;
-  info?: PackageInfo;
-  busy: boolean;
-  offline: boolean;
-  waiting: boolean;
-  checking: boolean;
-  problem: string;
-};
-const useStatus = create<Status>(() => ({
-  installed: false,
-  busy: false,
-  offline: false,
-  waiting: false,
-  checking: false,
-  problem: '',
-}));
-const update = useStatus.setState;
 let initialized = false;
-let registration: ServiceWorkerRegistration | undefined;
-const release = () => document.querySelector<HTMLMetaElement>('meta[name="mindgap-release"]')?.content;
-const base = () => new URL('./', document.baseURI);
-function packaged() {
-  return (
-    platform === 'web' &&
-    import.meta.env.PROD &&
-    location.hostname !== 'appassets.androidplatform.net' &&
-    base().pathname === '/MindGap/' &&
-    base().origin === location.origin &&
-    !!release()
-  );
-}
-const workerUrl = () => new URL('mindgap-sw.js', base()).href;
-// A camera capture alone is not consent to download the OCR runtime and
-// models. Native installations already contain them; a web install need not.
-export function modelsOnDevice() {
-  return platform !== 'web' || (!!useStatus.getState().info?.complete && !!controller());
-}
-function controller() {
-  const active = registration?.active;
-  return active?.scriptURL === workerUrl() && active.state === 'activated' ? active : undefined;
-}
-function request(
-  op: 'start' | 'status' | 'fill' | 'reading' | 'clear',
-  progress?: Progress,
-  signal?: AbortSignal,
-) {
-  return new Promise<PackageInfo>((resolve, reject) => {
-    const worker = controller();
-    if (!worker) throw Error('离线服务还没就绪，请稍后再试。');
-    const channel = new MessageChannel();
-    const port = channel.port1;
-    let timer: number;
-    function cancel() {
-      port.postMessage('cancel');
-    }
-    function finish() {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', cancel);
-      window.removeEventListener('pagehide', cancel);
-      port.close();
-    }
-    function reset() {
-      clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        cancel();
-        finish();
-        reject(Error('离线服务未响应，请联网后重试。'));
-      }, 60000);
-    }
-    port.onmessage = ({ data }) => {
-      if (data?.type === 'progress') {
-        reset();
-        progress?.(
-          Math.min(0.999, data.loaded / data.total),
-          sizeOf(data.loaded) + ' / ' + sizeOf(data.total),
-        );
-        return;
-      }
-      finish();
-      if (data?.type === 'done') resolve(data.info);
-      else reject(Error(data?.message || '离线操作没有完成。'));
-    };
-    // Only send relative hashed bundle names from this release's directory.
-    // Never send URLs for API calls, incoming photos or user activity.
-    const root = base().href;
-    const loaded =
-      op === 'start'
-        ? performance
-            .getEntriesByType('resource')
-            .filter((e) => e.name.startsWith(root))
-            .map((e) => e.name.slice(root.length))
-            .filter((name) => /^assets\/[\w.-]+-[\w-]{8}\.(?:woff2?|js)$/.test(name))
-        : [];
-    try {
-      reset();
-      worker.postMessage({ kind: 'mindgap-web', version: release(), op, loaded }, [channel.port2]);
-      if (signal) {
-        signal.addEventListener('abort', cancel, { once: true });
-        window.addEventListener('pagehide', cancel, { once: true });
-        if (signal.aborted) cancel();
-      }
-    } catch (error) {
-      finish();
-      reject(error);
-    }
-  });
-}
-async function refresh() {
-  if (!controller()) return;
-  try {
-    update({ info: await request('status'), problem: '' });
-  } catch (e) {
-    update({ problem: e instanceof Error ? e.message : '无法检查离线资源。' });
-  }
-}
 function active() {
   if (!controller()) return;
   void refresh();
@@ -143,7 +42,7 @@ function active() {
   }
 }
 function watch(reg: ServiceWorkerRegistration) {
-  registration = reg;
+  setRegistration(reg);
   update({ waiting: !!reg.waiting, problem: '' });
   active();
   const installed = new WeakSet<ServiceWorker>();
@@ -188,14 +87,16 @@ async function register() {
 export function installWeb(): void {
   if (initialized || !packaged()) return;
   initialized = true;
-  // Subsets for glyphs a reader has not seen may be missing from a partial
-  // install. Choose the device face before rendering, including cold starts,
-  // then restore the bundled fonts when the package or connection is ready.
+  // A partial install shouldn't fetch many Chinese font subsets just to
+  // show the first screen. Keep our webfont as an online fallback where
+  // the device lacks Chinese glyphs. Full packages include every subset.
   let reconnect: number | undefined;
   function selectFonts() {
+    const partial = !useStatus.getState().info?.complete;
+    document.documentElement.toggleAttribute('data-device-fonts', partial);
     document.documentElement.toggleAttribute(
-      'data-device-fonts',
-      (!navigator.onLine || reconnect !== undefined) && !useStatus.getState().info?.complete,
+      'data-font-fallback',
+      partial && navigator.onLine && reconnect === undefined,
     );
   }
   selectFonts();
@@ -215,6 +116,8 @@ export function installWeb(): void {
     reconnect = undefined;
     update({ offline: true });
     selectFonts();
+    // The sample may have been cached on demand since the last inventory.
+    void refresh();
   });
   useStatus.subscribe((state, previous) => {
     if (state.info?.complete !== previous.info?.complete) selectFonts();
@@ -260,9 +163,9 @@ async function checkUpdate() {
     update({ checking: false });
   }
 }
-function download(op: 'reading' | 'fill') {
+function download(op: Pack) {
   task(
-    op === 'reading' ? '下载阅读包' : '下载离线包',
+    op === 'reading' ? '下载阅读包' : op === 'sample' ? '下载示例录音' : '下载离线包',
     async (progress, signal) => {
       update({ busy: true });
       try {
@@ -274,7 +177,8 @@ function download(op: 'reading' | 'fill') {
         if (signal.aborted) toast('已取消下载，已完成的文件会保留。', 'info');
       }
     },
-    () => toast(op === 'reading' ? '阅读包已就绪。' : '离线包已就绪。'),
+    () =>
+      toast(op === 'reading' ? '阅读包已就绪。' : op === 'sample' ? '示例录音已就绪。' : '离线包已就绪。'),
   );
 }
 function clear(info: PackageInfo) {
@@ -282,7 +186,7 @@ function clear(info: PackageInfo) {
     '清理离线资源？',
     '移除约 ' +
       sizeOf(info.optional) +
-      ' 的阅读器、模型和字体等缓存。保留网页入口、笔记、附件和已导入的模型。再次使用相关功能时需要联网。',
+      ' 的阅读器、示例录音、模型和字体等缓存。保留网页入口、笔记、附件和已导入的模型。再次使用相关功能时需要联网。',
     async () => {
       update({ busy: true });
       try {
@@ -307,14 +211,16 @@ function OfflinePanel() {
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const locked = busy || info?.downloading;
-  // The task dialog makes its parent inert. Keep the download control
-  // focusable until the worker acknowledges cancellation in the background.
-  const packButton = (op: 'reading' | 'fill') => ({
+  const [lastPack, setLastPack] = useState<Pack>('reading');
+  // Keep the package sizes and descriptions reachable by keyboard when
+  // offline, or while another window is downloading. Preserve focus on cancel.
+  const packButton = (op: Pack) => ({
     type: 'button' as const,
-    disabled: offline,
-    'aria-disabled': locked || undefined,
+    'aria-disabled': offline || locked || undefined,
     onClick: () => {
-      if (!locked && !offline) download(op);
+      if (locked || offline) return;
+      setLastPack(op);
+      download(op);
     },
   });
   return (
@@ -369,7 +275,7 @@ function OfflinePanel() {
                   : '断网也能阅读 PDF、PPTX 和公式，制作原声卡、收发学习包。'}
             </p>
             {!info.complete && !waiting && !problem && (
-              <div className="offline-packs">
+              <div className="offline-packs" data-offline={offline || undefined}>
                 {offline && (
                   <small className="offline-status" role="status">
                     <WifiOff size={15} aria-hidden />
@@ -386,9 +292,34 @@ function OfflinePanel() {
                     <small>离线阅读 PDF、PPTX 和公式</small>
                   </button>
                 ) : (
-                  <div className="offline-read" role="status" tabIndex={-1} data-return-focus>
+                  <div
+                    className="offline-read"
+                    role="status"
+                    tabIndex={-1}
+                    data-return-focus={lastPack === 'reading' || undefined}
+                  >
                     <Check size={18} aria-hidden />
                     阅读包已就绪
+                  </div>
+                )}
+                {info.sampleMissing > 0 ? (
+                  <button {...packButton('sample')}>
+                    <AudioLines size={20} aria-hidden />
+                    <b>下载示例录音</b>
+                    <span>
+                      {sizeOf(info.sampleMissing)} <Download size={15} aria-hidden />
+                    </span>
+                    <small>离线回听 75 秒合成讲解，试做原声卡</small>
+                  </button>
+                ) : (
+                  <div
+                    className="offline-audio"
+                    role="status"
+                    tabIndex={-1}
+                    data-return-focus={lastPack === 'sample' || undefined}
+                  >
+                    <Check size={18} aria-hidden />
+                    示例录音已就绪
                   </div>
                 )}
                 <button {...packButton('fill')}>
@@ -440,6 +371,10 @@ function OfflinePanel() {
   );
 }
 
+export function openOffline() {
+  sheet('安装与离线使用', <OfflinePanel />, 's');
+}
+
 export function WebOffline() {
   const { info, waiting, problem } = useStatus();
   useEffect(() => {
@@ -455,12 +390,5 @@ export function WebOffline() {
         : info
           ? (info.readingMissing === 0 ? '阅读包已就绪' : '按需缓存') + ' · 已存 ' + sizeOf(info.saved)
           : '网页端';
-  return (
-    <Row
-      icon={WifiOff}
-      title="安装与离线使用"
-      sub={note}
-      onClick={() => sheet('安装与离线使用', <OfflinePanel />, 's')}
-    />
-  );
+  return <Row icon={WifiOff} title="安装与离线使用" sub={note} onClick={openOffline} />;
 }

@@ -146,8 +146,8 @@ internal sealed class StudyWindow : Form
                 args.State=CoreWebView2PermissionState.Deny;
                 if(!OwnPage(args.Uri) && !args.Uri.Equals("https://"+Host+"/",StringComparison.OrdinalIgnoreCase))return;
                 if(args.PermissionKind==CoreWebView2PermissionKind.Microphone &&
-                   MessageBox.Show(this,"允许知隙使用麦克风录制本节课吗？\r\n录音保存在此电脑。请确认已取得在场人员同意。",
-                   "课堂录音",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
+                   MessageBox.Show(this,"允许知隙这次使用麦克风吗？\r\n请确认已取得在场人员同意。试音不存入课堂，正式录音保存在此电脑。",
+                    "麦克风权限",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
                     args.State=CoreWebView2PermissionState.Allow;
                 if(args.PermissionKind==CoreWebView2PermissionKind.Camera &&
                    MessageBox.Show(this,"允许知隙使用这台电脑的摄像头拍摄笔记或扫描知隙二维码吗？\r\n仅在取景时开启，关闭取景框后停止。请确认已获拍摄许可。",

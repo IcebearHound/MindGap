@@ -3,6 +3,7 @@ import type { Source, Note } from '../core/model.ts';
 import { pageAt, pageOf, timeline } from '../core/timeline.ts';
 import { citation, type Material } from '../intelligence/search/passages.ts';
 import { contains, key, type GuideInput, type Request } from './ask.ts';
+import { exception, qualifies, scope } from './limits.ts';
 
 export type Passage = {
   ref: Source;
@@ -12,6 +13,7 @@ export type Passage = {
   boost: number;
   raw?: string;
   at?: number;
+  qualified?: boolean;
   // Adjacent evidence can clarify a subject but must not silently be joined
   // across an OCR field, a subtitle boundary, or two different owners.
   next?: Passage;
@@ -142,7 +144,30 @@ export function collect(input: GuideInput, q: Request, nearby?: ReadonlySet<numb
           previous = undefined;
           continue;
         }
-        const { body, quote, at } = line;
+        let { body, quote, at } = line;
+        // split() excludes a statement followed by an exception. Never
+        // index that statement separately, even for a question about all cases.
+        if (
+          'page' in owner &&
+          !warnings.length &&
+          exception.test(body) &&
+          scope.test(input.question) &&
+          !q.hint &&
+          !q.selected &&
+          (q.mode === 'overview' || q.mode === 'rule')
+        ) {
+          const before = text.slice(Math.max(start, at - 380), at).trimEnd();
+          const prior =
+            closed.test(before) && [...split(text, Math.max(start, at - 380), at, undefined, true)].at(-1);
+          if (!prior || !before.endsWith(prior.quote) || !qualifies(prior.body, body, input.question)) {
+            previous = undefined;
+            continue;
+          }
+          quote = text.slice(prior.at, at + quote.length);
+          at = prior.at;
+          body = prior.body + prior.quote.slice(-1) + body;
+          previous = undefined;
+        }
         const ref = citation(owner, quote);
         const code = [ref.kind, where, ref.note, ref.time, quote].join('\n');
         if (seen.has(code)) {
@@ -154,6 +179,7 @@ export function collect(input: GuideInput, q: Request, nearby?: ReadonlySet<numb
         const passage: Passage = {
           ref,
           body,
+          qualified: at !== line.at,
           warnings,
           at,
           raw: text,

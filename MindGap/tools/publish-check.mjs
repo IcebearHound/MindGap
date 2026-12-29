@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { publicAsset } from './pwa.mjs';
+import { launcherArt } from './launcher-art.mjs';
 import { bridgeOrigin, latestRelease, serviceOrigin } from '../studio/src/network/site.ts';
 
 const root = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -40,6 +41,9 @@ function visit(dir = '') {
   }
 }
 visit();
+for (const [name, bytes] of launcherArt()) {
+  if (!readFileSync(join(root, name)).equals(bytes)) throw Error('启动图像与源码不一致：' + name);
+}
 for (const [base, ext] of [
   ['queue-lesson', 'pdf'],
   ['queue-projection', 'png'],

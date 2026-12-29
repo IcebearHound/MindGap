@@ -41,6 +41,19 @@ def check(browser, args, width):
         r'name="mindgap-release" content="([0-9a-f]{24})"', (ROOT / "dist/index.html").read_text("utf-8")
     )
     assert release and data["builds"] == ["018fddfb1b9b60806b3a1e5e", release[1]]
+    version = json.loads((ROOT / "package.json").read_text("utf-8"))["version"]
+    assert data["current"] == version and version in page.title()
+    expect(loc("#after-version")).to_have_text(version)
+    expect(loc(".pair .version h2").last).to_contain_text(version)
+    loc("#guide").focus()
+    page.keyboard.press("Enter")
+    expect(loc("#content")).to_be_focused()
+    assert loc("#content").evaluate("el => el.scrollTop === 0")
+    if loc("#content").evaluate("el => el.scrollHeight > el.clientHeight"):
+        page.keyboard.press("PageDown")
+        expect(loc("#content")).not_to_have_js_property("scrollTop", 0)
+    page.keyboard.press("Escape")
+    expect(loc("#guide")).to_be_focused()
     items = data["items"]
     answerable = [q for q in items if q["evidence"]]
     assert (len(items), len(answerable), len(data["courses"])) == (102, 86, 17)
@@ -69,6 +82,8 @@ def check(browser, args, width):
     expect(loc("#badge")).to_have_text("D1")
     loc(".pair .foot").last.get_by_role("button", name="回查记录").click()
     expect(loc("#modal-title")).to_contain_text("新版")
+    expect(loc("#modal-title")).to_contain_text(version)
+    expect(loc("#content")).to_be_focused()
     row = loc("#modal .click").filter(has=loc("blockquote")).first
     quote = row.locator("blockquote").first.inner_text()
     row.get_by_role("button", name="读这页").click()

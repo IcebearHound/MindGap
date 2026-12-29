@@ -8,6 +8,7 @@ import { data } from '../core/vault.ts';
 import { isBusy } from '../core/media.ts';
 import { Btn, ErrorLine, useLayer } from '../ui/common.tsx';
 import { Excerpt } from '../ui/OriginalAudio.tsx';
+import { useLessonAudio } from '../pwa/status.ts';
 import { photoPoints, sameTimeline, type PhotoPoint } from './anchors.ts';
 import { photoSpeech } from './speech.ts';
 import './clock.css';
@@ -57,6 +58,7 @@ export function PhotoClock({ disabled, restore, text, onInspect, ...options }: C
 
 const windowSize = 16;
 function Clock({ l, page, time, apply, suggested }: Options & { suggested?: PhotoPoint }) {
+  const audio = useLessonAudio(l);
   const id = useLayer();
   const visits = segmentsOf(l, page);
   const points = useMemo(() => photoPoints(l, page), [l, page]);
@@ -116,11 +118,7 @@ function Clock({ l, page, time, apply, suggested }: Options & { suggested?: Phot
     <div className="photo-clock" ref={start}>
       <div className="sub">
         照片在 {precise(time)}。
-        {l.audio
-          ? '可先试听，再对齐到片段起点。'
-          : l.cues.length
-            ? '选一句，对齐到句首。'
-            : '选择本页的起点。'}
+        {audio ? '可先试听，再对齐到片段起点。' : l.cues.length ? '选一句，对齐到句首。' : '选择本页的起点。'}
       </div>
       {points.length > windowSize && (
         <input
@@ -186,7 +184,7 @@ function Clock({ l, page, time, apply, suggested }: Options & { suggested?: Phot
         </div>
       )}
       <div className="photo-clock-end">
-        {l.audio && selected && end != null && end > selected.time && (
+        {audio && selected && end != null && end > selected.time && (
           <Excerpt key={selected.time} lesson={l} start={selected.time} end={end} />
         )}
         {error && <ErrorLine message={error} />}

@@ -16,6 +16,7 @@ import { close, sheet } from '../core/navigation.ts';
 import { compareRecall } from '../recall/index.ts';
 import { Photo, showPhoto } from '../ui/Notes.tsx';
 import { gapFor } from '../core/gaps.ts';
+import { useLessonAudio } from '../pwa/status.ts';
 import { titleOf, type Note } from '../core/model.ts';
 import { pageOf, segmentAt, timeline } from '../core/timeline.ts';
 import { clock, excerpt } from '../core/time.ts';
@@ -90,7 +91,7 @@ export function ReviewStop({
     [l, n, page, clip],
   );
   const source = useMemo(() => displayText(slide).body.trim(), [slide]);
-  const audio = !!l.audio && !!clip;
+  const audio = useLessonAudio(l) && !!clip;
   const caption = !!clip?.lines.length;
   const phases = [
     { title: audio ? '听原声' : caption ? '看字幕' : '看课件', icon: audio ? CirclePlay : BookOpen },
@@ -220,7 +221,7 @@ export function ReviewStop({
             />
           ) : caption && clip ? (
             <div className="rw-text-only">
-              <div>课堂字幕 · 无录音</div>
+              <div>课堂字幕 · {l.audio ? '示例录音未缓存' : '无录音'}</div>
               <Lines clip={clip} at={clip.mark} />
             </div>
           ) : (

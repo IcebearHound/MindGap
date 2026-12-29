@@ -17,7 +17,7 @@
       </div>
       <div class="metric">
         <span>原页高亮全部依据</span>
-        <div aria-live="polite"><span id="before-version">0.9.1</span> <b id="before"></b>{{ArrowRight}}新版 <b id="after"></b></div>
+        <div aria-live="polite"><span id="before-version">0.9.1</span> <b id="before"></b>{{ArrowRight}}<span id="after-version">新版</span> <b id="after"></b></div>
         <small>非答题正确率</small>
       </div>
       <div class="about">
@@ -102,7 +102,7 @@
     </dialog>
     <dialog id="modal" aria-labelledby="modal-title">
       <div class="bar"><h2 id="modal-title"></h2><button class="close" aria-label="关闭">{{X}}</button></div>
-      <div id="content"></div>
+      <div id="content" role="region" aria-labelledby="modal-title" tabindex="0"></div>
     </dialog>
     <div id="toast" role="status"></div>
     <template id="answer">

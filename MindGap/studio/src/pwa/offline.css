@@ -22,7 +22,8 @@
   color: var(--brand-text);
 }
 .offline-packs button span,
-.offline-read {
+.offline-read,
+.offline-audio {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -45,13 +46,21 @@
   gap: 6px;
   color: var(--sub);
 }
-.offline-read {
+.offline-read,
+.offline-audio {
   color: var(--success);
   font-size: 0.9375rem;
 }
 .offline-packs button[aria-disabled='true'] {
-  opacity: 0.6;
+  color: var(--sub);
+  box-shadow: none;
   cursor: wait;
+}
+.offline-packs button[aria-disabled='true'] :is(svg, span) {
+  color: inherit;
+}
+.offline-packs[data-offline] button {
+  cursor: not-allowed;
 }
 @media (hover: hover) {
   .offline-packs button:enabled:not([aria-disabled='true']):hover {

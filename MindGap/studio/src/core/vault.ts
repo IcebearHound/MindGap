@@ -12,7 +12,8 @@ import {
 } from './model.ts';
 import { examples } from './seed.ts';
 import { durableBlob } from './durable.ts';
-import { hasRecovery } from './native.ts';
+import { hasRecovery, isAndroid } from './native.ts';
+import { acquireCapture, releaseCapture } from './captureLock.ts';
 import { useProtection, type Active } from '../recovery/state.ts';
 
 interface StudyDB extends DBSchema {
@@ -20,7 +21,16 @@ interface StudyDB extends DBSchema {
   files: { key: string; value: Blob };
   take: { key: [string, number]; value: Blob };
 }
-type Save = 'opening' | 'idle' | 'saving' | 'failed' | 'conflict' | 'broken' | 'recover';
+type Save =
+  | 'opening'
+  | 'elsewhere'
+  | 'confirmCapture'
+  | 'idle'
+  | 'saving'
+  | 'failed'
+  | 'conflict'
+  | 'broken'
+  | 'recover';
 type State = { data: Workspace; save: Save; problem: string };
 export const useSpace = create<State>(() => ({ data: blank(), save: 'opening', problem: '' }));
 export const data = () => useSpace.getState().data;
@@ -58,6 +68,36 @@ function saved(row: Active) {
   revision = row.revision;
   phone?.queue(row, copyFiles);
 }
+let confirmClosed: (() => void) | undefined;
+export function confirmCaptureClosed() {
+  confirmClosed?.();
+  confirmClosed = undefined;
+}
+async function readAtStartup() {
+  const read = () => db.get('meta', 'active');
+  const first = await read();
+  if (isAndroid || first?.workspace.pending?.platform !== 'web') return first;
+  let owner = await acquireCapture();
+  if (owner === 'busy') {
+    report('elsewhere');
+    owner = await acquireCapture(true);
+  }
+  // Never recover from the snapshot that led us here. A live owner may
+  // have saved, discarded, or been replaced while we waited for the lock.
+  let row = await read();
+  while (row?.workspace.pending?.platform === 'web') {
+    if (owner === 'acquired' && row.workspace.pending.guarded) return row;
+    const id = row.workspace.pending.id;
+    await new Promise<void>((resolve) => {
+      confirmClosed = resolve;
+      report('confirmCapture');
+    });
+    row = await read();
+    if (row?.workspace.pending?.id === id) return row;
+  }
+  releaseCapture();
+  return row;
+}
 export async function startVault() {
   try {
     db = await openDB<StudyDB>('MindGap.Studio', 1, {
@@ -66,7 +106,7 @@ export async function startVault() {
           if (!d.objectStoreNames.contains(s)) d.createObjectStore(s);
       },
     });
-    const stored = await db.get('meta', 'active');
+    const stored = await readAtStartup();
     current = stored;
     revision = stored?.revision ?? 0;
     if (hasRecovery) {
@@ -82,6 +122,7 @@ export async function startVault() {
       await flush();
     } else phone?.queue(stored, copyFiles);
   } catch (e) {
+    releaseCapture();
     if (hasRecovery && !phone) {
       // IDB itself may not open. Keep the independent copy accessible for
       // encrypted export and avoid issuing any writes to the damaged store.
@@ -184,17 +225,17 @@ export async function flush() {
 }
 // A second window can finish a write while this window still has a clean
 // in-memory view. Detect it before publishing that view to another device.
-export async function confirmCurrentWorkspace(expected: Workspace) {
+export async function confirmCurrentWorkspace(expected: Workspace, purpose = '同步内容') {
   await flush();
   const stored = await db.get('meta', 'active');
-  if (!sameRevision(stored)) throw Error('另一个窗口已保存新的学习资料。请先刷新，再核对同步内容。');
+  if (!sameRevision(stored)) throw Error('另一个窗口已保存新的学习资料。请先刷新，再核对' + purpose + '。');
   if (expected !== data() || useSpace.getState().save !== 'idle')
-    throw Error('本机资料刚刚改变，请重新核对同步内容。');
+    throw Error('本机资料刚刚改变，请重新核对' + purpose + '。');
 }
 export function update(recipe: (value: Workspace) => void, put: FileSet = new Map(), remove: string[] = []) {
   const view = useSpace.getState();
   if (replacing) throw Error('正在接收学习包，请稍等。');
-  if (['conflict', 'broken', 'opening', 'recover'].includes(view.save))
+  if (['conflict', 'broken', 'opening', 'elsewhere', 'confirmCapture', 'recover'].includes(view.save))
     throw Error(view.problem || '资料库尚未打开。');
   const next = produce(view.data, (d) => {
     recipe(d);
@@ -381,6 +422,12 @@ const chunkRange = (id: string) => IDBKeyRange.bound([id, 0], [id, Number.MAX_SA
 export const writeChunk = (id: string, n: number, b: Blob) => db.put('take', b, [id, n]);
 export const eraseChunks = (id: string) => db.delete('take', chunkRange(id));
 export const readChunks = (id: string) => db.getAll('take', chunkRange(id));
+export async function indexedChunks(id: string) {
+  const tx = db.transaction('take');
+  const keys = chunkRange(id);
+  const [indices, blobs] = await Promise.all([tx.store.getAllKeys(keys), tx.store.getAll(keys), tx.done]);
+  return new Map(indices.map(([, index], i) => [index, blobs[i]]));
+}
 export async function storage() {
   const files = data().lessons.flatMap((x) => x.files);
   const estimate = await navigator.storage?.estimate?.().catch(() => undefined);

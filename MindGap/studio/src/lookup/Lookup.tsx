@@ -9,14 +9,20 @@ import {
   FolderOpen,
   Layers,
   MessageCircle,
+  Mic,
   Search,
   Sparkles,
 } from 'lucide-react';
-import { useData } from '../core/vault.ts';
-import { courseLabel, titleOf, type Lesson, type Source, type Turn } from '../core/model.ts';
+import { useData, useSpace } from '../core/vault.ts';
+import { current, courseLabel, titleOf, type Lesson, type Source, type Turn } from '../core/model.ts';
+import { launchNames, type Launch } from '../core/launch.ts';
+import { usePlayer } from '../core/media.ts';
+import { dueCards } from '../core/practice.ts';
+import { enter } from '../ui/launch.ts';
+import { usePhoneLayout } from '../ui/viewport.ts';
 import { openLesson } from '../core/open.ts';
-import { work } from '../core/navigation.ts';
-import { dateLabel, excerpt } from '../core/time.ts';
+import { close, ui, useUI, work } from '../core/navigation.ts';
+import { clock, dateLabel, excerpt } from '../core/time.ts';
 import { findEvidence } from '../intelligence/retrieval.ts';
 import { eventInfo } from '../screens/Planner.tsx';
 import { cardInfo } from '../screens/Practice.tsx';
@@ -34,6 +40,63 @@ import './lookup.css';
 
 type Smart = { q: string; lessons: Lesson[]; list: Source[]; warning?: string };
 
+function QuickEntries() {
+  const space = useData();
+  const lesson = current(space);
+  const recording = usePlayer((s) => s.recording);
+  const canLaunch = useUI((s) => s.layers.length === 1);
+  const healthy = useSpace((s) => !s.problem && (s.save === 'idle' || s.save === 'saving'));
+  if (!canLaunch || !healthy) return null;
+  const active = recording === 'live' || recording === 'paused';
+  if (!active && (recording !== 'off' || space.pending)) return null;
+  function choose(destination: Launch) {
+    if (ui().layers.length !== 1) return;
+    close();
+    enter(destination, true);
+  }
+  const place = lesson && 'P' + (lesson.page + 1) + (lesson.audio ? ' · ' + clock(lesson.pos) : '');
+  const count = dueCards(space.lessons).length;
+  return (
+    <div className="lookup-launch" role="group" aria-label="快捷操作">
+      {active ? (
+        <button type="button" onClick={() => choose('resume')}>
+          <Mic size={19} />
+          <b>回到录音</b>
+          <small>{recording === 'paused' ? '已暂停' : '录音中'}</small>
+        </button>
+      ) : (
+        <>
+          {lesson && (
+            <button
+              type="button"
+              onClick={() => choose('resume')}
+              title={lesson.title}
+              aria-label={launchNames.resume + ' · ' + lesson.title + ' · ' + place}
+            >
+              <BookOpen size={19} />
+              <b>{launchNames.resume}</b>
+              <small className="lookup-place">
+                <span className="cut">{lesson.title}</span>
+                {place}
+              </small>
+            </button>
+          )}
+          <button type="button" onClick={() => choose('record')}>
+            <Mic size={19} />
+            <b>{launchNames.record}</b>
+            <small>确认后录音</small>
+          </button>
+          <button type="button" onClick={() => choose('review')}>
+            <Layers size={19} />
+            <b>{launchNames.review}</b>
+            <small>{count ? count + ' 张待练' : '查看卡片'}</small>
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function Lookup({
   initial,
   check,
@@ -42,6 +105,7 @@ export default function Lookup({
   check?: { lesson: string; turn: Turn };
 }) {
   const { lessons, events } = useData();
+  const phone = usePhoneLayout();
   const owner = check ? lessons.find((l) => l.id === check.lesson) : undefined;
   const words = useMemo(
     () => (check && owner ? searchWords(owner, check.turn.question) : []),
@@ -227,14 +291,30 @@ export default function Lookup({
           e.ctrlKey ||
           e.metaKey ||
           e.shiftKey ||
-          (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')
+          (e.key !== 'ArrowDown' &&
+            e.key !== 'ArrowUp' &&
+            !(
+              (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+              (e.target as HTMLElement).closest('.lookup-launch')
+            ))
         )
           return;
-        const els = Array.from(root.current!.querySelectorAll<HTMLElement>('input[type=search],.item-row'));
+        const horizontal = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+        const els = Array.from(
+          root.current!.querySelectorAll<HTMLElement>(
+            horizontal ? '.lookup-launch button' : 'input[type=search],.lookup-launch button,.item-row',
+          ),
+        );
         const at = els.indexOf(e.target as HTMLElement);
         if (at < 0 || !els[1]) return;
         e.preventDefault();
-        const next = els[Math.max(0, Math.min(els.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))];
+        const next =
+          els[
+            Math.max(
+              0,
+              Math.min(els.length - 1, at + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1)),
+            )
+          ];
         next.focus({ preventScroll: true });
         if (next !== els[0]) next.scrollIntoView({ block: 'nearest' });
       }}
@@ -270,7 +350,15 @@ export default function Lookup({
               aria-label={
                 check ? (owner?.cues.length ? '搜索本课课件和转写' : '搜索本课课件') : '搜索全部资料'
               }
-              placeholder={check ? '输入原文关键词' : '搜课件、转写、笔记、问答、复习卡…'}
+              placeholder={
+                check
+                  ? phone
+                    ? '搜本课原文'
+                    : '输入原文关键词'
+                  : phone
+                    ? '搜关键词'
+                    : '搜课件、转写、笔记、问答、复习卡…'
+              }
               onChange={(e) => {
                 setText(e.target.value);
                 setSmart(undefined);
@@ -371,6 +459,7 @@ export default function Lookup({
       {!query && check && (
         <p className="sub">输入关键词查原话，或用语义搜索找意思相近的片段。选两处「对照」可以核对上下文。</p>
       )}
+      {!query && !text.trim() && !check && !scope && !held && !busy && <QuickEntries />}
       {!query && !check && recent.length > 0 && (
         <div>
           <Section title={scope ? '当前课堂' : '最近的课堂'} />
@@ -447,7 +536,7 @@ export default function Lookup({
       {!query && !!recent.length && (
         <div className="lookup-keys">
           <ArrowDown size={14} />
-          上下键选结果，回车打开
+          方向键选择，回车打开
         </div>
       )}
     </div>

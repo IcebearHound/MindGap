@@ -11,10 +11,11 @@ type Packet = {
   ok: boolean;
   data: unknown;
   error?: string;
-  event?: 'back' | 'resume' | 'incoming' | 'event' | 'export' | 'closing';
+  event?: 'back' | 'resume' | 'incoming' | 'event' | 'export' | 'closing' | 'shortcut';
 };
 type WebHost = {
   recoveryVersion?: () => number;
+  takeShortcut?: () => string | null;
   postMessage: (message: unknown) => void;
   addEventListener: (event: string, cb: (e: MessageEvent) => void) => void;
 };
@@ -24,7 +25,19 @@ const desktop = (window as DeviceWindow).chrome?.webview;
 export const platform = android ? 'android' : desktop ? 'windows' : 'web';
 export const label = android ? 'Android' : desktop ? 'Windows' : '浏览器';
 export const isAndroid = !!android;
+export const takeAndroidLaunch = () => android?.takeShortcut?.();
 export const hasRecovery = android?.recoveryVersion?.() === 1;
+export class MicPermissionError extends Error {
+  constructor() {
+    super('尚未授权麦克风。可在应用权限中开启。');
+  }
+}
+export async function androidMicPermission(signal: AbortSignal) {
+  const state = await call<{ granted: boolean }>('mic.permission', {}, 90000, signal);
+  signal.throwIfAborted();
+  if (state.granted !== true) throw new MicPermissionError();
+}
+export const openMicSettings = () => call('mic.settings');
 const waiting = new Map<
   string,
   {
@@ -68,11 +81,15 @@ export function call<T = unknown>(
     waiting.delete(id);
     clearTimeout(pending.timer);
     pending.reject(reason);
-    if ((desktop && ['chat', 'codex.ask', 'codex.status'].includes(op)) || op === 'model.post') {
+    if (
+      (desktop && ['chat', 'codex.ask', 'codex.status'].includes(op)) ||
+      op === 'model.post' ||
+      op === 'mic.check'
+    ) {
       try {
         const message = {
           id: uid(),
-          op: op === 'chat' ? 'chat.cancel' : 'model.cancel',
+          op: op === 'chat' ? 'chat.cancel' : op === 'mic.check' ? 'mic.cancel' : 'model.cancel',
           data: { request: id },
         };
         if (android) android.postMessage(JSON.stringify(message));

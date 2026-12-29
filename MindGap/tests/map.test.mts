@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { arrange, fork, pathTo, row } from '../studio/src/core/graph.ts';
 import { newLesson, type Source, type Turn } from '../studio/src/core/model.ts';
-import { citations, sameCitation, studyPair } from '../studio/src/map/compare.ts';
+import { citations, sameCitation, sharedQuestion, studyPair } from '../studio/src/map/compare.ts';
 import { anchorAt, scrollAt, rowIndices, windowTree } from '../studio/src/map/window.ts';
 
 const source = (quote: string): Source => ({
@@ -115,6 +115,37 @@ test('对照卡与疑问沿用原题、原回答及原始课堂引用，独立�
   assert.ok(context.question.includes(root.question));
   assert.ok(context.question.includes(a.question));
   assert.ok(context.question.includes(follow.question));
+});
+test('同题重讲只保留一次题干，正反选择都按父子关系标注，分别保留两版讲解和引文', () => {
+  const a = turn('甲');
+  const b = { ...turn('乙', '甲'), mode: '原句答疑 · 同题重讲 · 推导 · 标准', question: a.question };
+  for (const [id1, id2] of [
+    ['甲', '乙'],
+    ['乙', '甲'],
+  ]) {
+    const pair = fork(arrange([a, b]), id1, id2)!;
+    assert.equal(sharedQuestion(pair), a);
+    const card = studyPair(course(), pair);
+    for (const text of [card.question, card.doubt]) {
+      assert.equal(text.split(a.question).length, 2);
+      assert.ok(!text.includes(a.answer) && !text.includes(b.answer));
+    }
+    assert.match(card.answer, /原讲解\n讲解：甲 的讲解/);
+    assert.match(card.answer, /新讲解\n讲解：乙 的讲解/);
+    assert.equal(card.refs.length, 2);
+  }
+  for (const diff of [
+    { question: '另一问' },
+    { note: '另一条笔记' },
+    { page: 1 },
+    { time: 13 },
+    { parentId: null },
+    { mode: '原文精讲' },
+    { mode: '条件提示 · 同题重讲 · 启发 · 详细' },
+  ]) {
+    const pair = fork(arrange([a, { ...b, ...diff }]), a.id, b.id)!;
+    assert.equal(sharedQuestion(pair), undefined);
+  }
 });
 test('12,000 层长链：定位、可见节点与连线不依赖递归或整张画布', () => {
   const count = 12000;

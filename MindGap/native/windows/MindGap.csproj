@@ -15,7 +15,7 @@
     <PublishReadyToRun>false</PublishReadyToRun>
     <Product>知隙 MindGap</Product>
     <Description>知隙 · 课堂与复习</Description>
-    <Version>0.13.1</Version>
+    <Version>0.14.0</Version>
     <Company>MindGap</Company>
   </PropertyGroup>
   <ItemGroup>

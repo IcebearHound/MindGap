@@ -209,7 +209,9 @@ export function readings(rows: Passage[]) {
   const result: Reading[] = [];
   const used = new Set<Passage>();
   for (const row of rows) {
-    if (used.has(row)) continue;
+    // Don't parse the beginning of a rule and the end of its exception
+    // as one condition. The extractive path keeps both sentences intact.
+    if (row.qualified || used.has(row)) continue;
     const item = read(row);
     if (!item) continue;
     result.push(item);

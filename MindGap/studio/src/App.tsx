@@ -33,7 +33,8 @@ import {
   Upload,
   Waypoints,
 } from 'lucide-react';
-import { useSpace, useData, data, flush, getLesson } from './core/vault.ts';
+import { useSpace, useData, data, flush, getLesson, confirmCaptureClosed } from './core/vault.ts';
+import { takeRecovery } from './ui/TakeRecovery.tsx';
 import { SaveIssue } from './ui/SaveIssue.tsx';
 import { current } from './core/model.ts';
 import { go, back, sheet, toast, work, useUI, ui, type Screen } from './core/navigation.ts';
@@ -44,7 +45,6 @@ import {
   currentPlace,
   player,
   isBusy,
-  discardTake,
   recover,
   pause,
   persistPlayhead,
@@ -53,19 +53,7 @@ import {
 } from './core/media.ts';
 import { clock, today, eventStart, onDay, dateLabel } from './core/time.ts';
 import { notifyState, isAndroid, call, setAlarms, type ImportData } from './core/native.ts';
-import {
-  Btn,
-  Badge,
-  IconBtn,
-  Overlays,
-  Avatar,
-  Row,
-  Section,
-  confirmAction,
-  explain,
-  task,
-  Empty,
-} from './ui/common.tsx';
+import { Btn, Badge, IconBtn, Overlays, Avatar, Row, Section, explain, task, Empty } from './ui/common.tsx';
 import { ask } from './ui/Chat.tsx';
 import { phoneReplyOption } from './study/PhoneAi.tsx';
 import { noteEditor, photoNote } from './ui/Notes.tsx';
@@ -74,6 +62,8 @@ import Today from './screens/Today.tsx';
 import { exampleQuestion, tryCard } from './voice/intro.tsx';
 import { onDemand } from './ui/onDemand.tsx';
 import { useProtection } from './recovery/state.ts';
+import { receiveShortcut } from './ui/launch.ts';
+import { openSoundCheck } from './ui/SoundCheck.tsx';
 import './brief/brief.css';
 import { Orbit } from './brief/Orbit.tsx';
 import Library, { findInLibrary, selectLesson } from './screens/Library.tsx';
@@ -89,6 +79,7 @@ import { useDailyUpdate } from './ui/Updates.tsx';
 import { ContinuationBar } from './study/Bar.tsx';
 import { useVisibleViewport } from './ui/viewport.ts';
 import { ClientDownload } from './pwa/Downloads.tsx';
+import { textExample } from './pwa/status.ts';
 import { rewind } from './rewind/open.tsx';
 import { nextSession } from './rewind/session.ts';
 import './styles/frame.css';
@@ -191,6 +182,7 @@ function quickNote() {
 function guide() {
   const example = data().lessons.find((l) => l.sample === 'sql');
   const firstCard = example && exampleQuestion(example);
+  const textOnly = !!firstCard && textExample();
   const review = nextSession(data().lessons);
   sheet(
     '使用指南',
@@ -210,8 +202,12 @@ function guide() {
         {example && firstCard && (
           <Row
             icon={AudioLines}
-            title="试一张原声卡"
-            sub="先猜一题，听 15 秒讲解。换一换选课记录，看看答案怎么变"
+            title={textOnly ? '试做一题' : '试一张原声卡'}
+            sub={
+              textOnly
+                ? '先猜一题，读两句原话。换一换选课记录，看看答案怎么变'
+                : '先猜一题，听 15 秒讲解。换一换选课记录，看看答案怎么变'
+            }
             onClick={() => {
               if (isBusy()) return toast('请先保存本次录音，再试听示例。', 'info');
               tryCard(example, firstCard);
@@ -222,7 +218,9 @@ function guide() {
           <Row
             icon={BookOpen}
             title="体验示例课堂"
-            sub="跟随 75 秒合成录音，试试换条件和闭卷复习"
+            sub={
+              textOnly ? '对照课件和字幕，试试换条件和闭卷复习' : '跟随 75 秒合成录音，试试换条件和闭卷复习'
+            }
             onClick={() => openLesson(example, { page: 2 })}
           />
         ) : (
@@ -266,6 +264,12 @@ function guide() {
               (show) => show(),
             );
           }}
+        />
+        <Row
+          icon={AudioLines}
+          title="检查麦克风"
+          sub="试录 5 秒，回听人声是否清楚。无需新建课堂"
+          onClick={openSoundCheck}
         />
         <Row
           icon={Mic}
@@ -528,6 +532,14 @@ function Header({ screen }: { screen: Screen }) {
 function RecordingBanner() {
   const p = usePlayer();
   const live = ['paused', 'live'].includes(p.recording);
+  if (p.recording === 'recover')
+    return (
+      <button className="recording-banner" onClick={takeRecovery}>
+        <RotateCcw size={18} />
+        录音待恢复 · 查看处理方式
+        <ChevronRight size={15} />
+      </button>
+    );
   if (!p.id) return null;
   return (
     <button className="recording-banner" onClick={() => openLesson(p.id)}>
@@ -535,45 +547,6 @@ function RecordingBanner() {
       {live ? (p.recording === 'paused' ? '已暂停' : '正在录音') + ' · ' + clock(p.time) : '查看录音状态'}
       <ChevronRight size={15} />
     </button>
-  );
-}
-function takeRecovery() {
-  sheet(
-    '恢复课堂录音',
-    <div className="stack">
-      <p>{player().failure || '检测到尚未保存的录音。'} 笔记会保留在课堂中。</p>
-      <Btn
-        icon={RotateCcw}
-        tone="accent"
-        onClick={() =>
-          work(async () => {
-            await recover();
-            if (player().id) openLesson(player().id);
-          })
-        }
-      >
-        尝试恢复
-      </Btn>
-      {data().pending && (
-        <Btn
-          tone="warning"
-          onClick={() =>
-            confirmAction(
-              '放弃未保存的录音？',
-              '仅移除这次未完成的声音片段，无法撤销。已保存的笔记不会被删除。',
-              async () => {
-                await discardTake();
-                go('today');
-              },
-              '放弃录音',
-            )
-          }
-        >
-          放弃这次录音
-        </Btn>
-      )}
-    </div>,
-    's',
   );
 }
 export function incomingFile(file: File) {
@@ -655,6 +628,22 @@ function useHost() {
   const saving = useSpace((s) => s.save);
   const protecting = useProtection((s) => s.phase === 'updating' || s.phase === 'changing');
   const rec = usePlayer((s) => s.recording);
+  useEffect(() => {
+    if (isAndroid || !['live', 'paused', 'saving', 'recover'].includes(rec)) return;
+    const title = document.title;
+    const state =
+      rec === 'live'
+        ? '录音中'
+        : rec === 'paused'
+          ? '已暂停'
+          : rec === 'saving'
+            ? '正在保存录音'
+            : '恢复录音';
+    document.title = state + ' · 知隙';
+    return () => {
+      document.title = title;
+    };
+  }, [rec]);
   const dark = prefs.theme === 'system' ? night : prefs.theme === 'dark';
   const [date, refresh] = useState(today());
   useLayoutEffect(() => {
@@ -713,6 +702,8 @@ function useHost() {
       'mg-back': exit,
       'mg-incoming': show,
       'mg-event': reminder,
+      'mg-shortcut': receiveShortcut,
+      hashchange: receiveShortcut,
       'mg-resume': resume,
       'mg-saved': saved,
       'mg-closing': closing,
@@ -810,6 +801,7 @@ function Frame() {
   return (
     <div
       className={'frame' + (messages ? ' messaging' : '') + (hidden ? ' deep' : '') + (focus ? ' focus' : '')}
+      data-android={isAndroid || undefined}
       onDragEnter={drag}
       onDragOver={(e) => e.preventDefault()}
       onDragLeave={(e) => {
@@ -852,6 +844,43 @@ function Frame() {
 }
 export default function App() {
   const status = useSpace((s) => s.save);
+  if (status === 'elsewhere' || status === 'confirmCapture') {
+    const wait = status === 'elsewhere';
+    return (
+      <main className="capture-wait scroll">
+        <section>
+          <span className="capture-icon">
+            <Mic size={29} aria-hidden />
+          </span>
+          <div role="status" aria-live="polite">
+            <h1>{wait ? '另一窗口正在记课' : '有一段录音尚未保存'}</h1>
+            {wait ? (
+              <p>请回到原窗口继续。录音保存后，这里会自动打开最新资料。也可以关闭此窗口。</p>
+            ) : (
+              <p>
+                暂时无法判断其他窗口是否还在录音。请先检查其他知隙窗口，包括暂停的录音。确认录音已中断后，再恢复暂存片段。
+              </p>
+            )}
+          </div>
+          {wait ? (
+            <div className="capture-caption">
+              <AudioLines size={18} aria-hidden />
+              正在等待原窗口
+            </div>
+          ) : (
+            <div className="wrap">
+              <Btn icon={RotateCcw} onClick={() => location.reload()}>
+                重新检查
+              </Btn>
+              <Btn tone="accent" onClick={confirmCaptureClosed}>
+                已确认中断，恢复片段
+              </Btn>
+            </div>
+          )}
+        </section>
+      </main>
+    );
+  }
   if (status === 'recover' || (status === 'broken' && useProtection.getState().copy))
     return <RecoveryScreen />;
   if (status === 'opening' || status === 'broken')

@@ -1,5 +1,5 @@
 // Pack completed local browser runs. Only the fields in these schemas can enter the page.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -130,6 +130,17 @@ export function collect(options, load = (file) => JSON.parse(read(file))) {
   return { builds: [baseline, release], previous: options.previous ? previous : undefined, courses, items };
 }
 
+// An archived capture can be packed from a newer checkout. Never label it
+// using package.json alone. Check the client ID and the bundled download tag.
+export function currentVersion(release, version, index, asset) {
+  if (!/^\d+\.\d+\.\d+$/.test(version) ||
+      !index.includes(`name="mindgap-release" content="${release}"`)) return;
+  const home = index.match(/\bassets\/home-[\w-]+\.js\b/)?.[0];
+  if (!home) return;
+  const code = asset(home);
+  if (['"', "'", '`'].some((quote) => code.includes(quote + 'v' + version + quote))) return version;
+}
+
 export function render(data) {
   const assets = {
     style: read(join(here, 'gallery.css')),
@@ -159,6 +170,10 @@ function build() {
     values.previous = true;
   }
   const data = collect(values);
+  const dist = join(root, 'dist');
+  const local = (name) => existsSync(join(dist, name)) ? read(join(dist, name)) : '';
+  data.current = currentVersion(data.builds[1], JSON.parse(read(join(root, 'package.json'))).version,
+    local('index.html'), local);
   const html = render(data);
   const target = resolve(values.output || join(work, 'gallery', '问答实测.html'));
   check(target.endsWith('.html'), '请使用 .html 文件名');

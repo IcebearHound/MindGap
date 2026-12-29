@@ -245,11 +245,23 @@
 }
 .cover-figure .reading-art {
   width: 100%;
+  object-fit: contain;
+  flex: none;
   height: auto;
   min-height: 0;
   max-height: 245px;
   filter: drop-shadow(0 6px 9px #15057420);
   transition: transform 0.3s ease;
+}
+/* Keep multi-pass blur out of the initial Android frame. The artwork has
+   baked-in shadows and the other surfaces retain their separating borders. */
+[data-android] .today .reading-art {
+  filter: none;
+}
+[data-android] .today :is(.continue-cover, .cover-rewind, .cover-body .btn-accent, .surface),
+[data-android] .bottom-nav,
+[data-android] .quick-create span {
+  box-shadow: none;
 }
 .cover-figure:has(.cover-rewind) .reading-art {
   max-height: min(76%, 206px);

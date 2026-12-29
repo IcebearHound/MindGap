@@ -1,6 +1,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { androidLevel, micWatch, webLevel } from '../studio/src/core/micLevel.ts';
+import { androidLevel, micWatch, peakMeter, webLevel } from '../studio/src/core/micLevel.ts';
+
+test('数字峰值电平区分无读数、静音及满量程，视觉和读屏使用同一范围', () => {
+  for (const unknown of [undefined, NaN, -0.01, Infinity]) assert.equal(peakMeter(unknown), undefined);
+  for (const silent of [0, 0.00099]) {
+    const m = peakMeter(silent)!;
+    assert.equal(m.db, -60);
+    assert.equal(m.bars, 0);
+    assert.match(m.text, /接近静音/);
+  }
+  assert.equal(peakMeter(0.001)!.bars, 1);
+  assert.equal(peakMeter(0.01)!.db, -40);
+  assert.equal(peakMeter(0.1)!.db, -20);
+  assert.equal(peakMeter(0.5)!.db, -6);
+  assert.match(peakMeter(0.5)!.text, /低 6 分贝/);
+  for (const peak of [0.99, 1, 1.01]) {
+    assert.equal(peakMeter(peak)!.db, 0);
+    assert.equal(peakMeter(peak)!.bars, 18);
+  }
+});
 
 const active = { id: 'take', running: true, starting: false, paused: false, elapsed: 700, level: 0 };
 test('Android 只相信本次、正在录制且有读数的快照，缺字段不是静音', () => {

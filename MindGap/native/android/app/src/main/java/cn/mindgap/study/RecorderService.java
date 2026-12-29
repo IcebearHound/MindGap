@@ -157,14 +157,18 @@ public final class RecorderService extends Service {
         return START_NOT_STICKY;
     }
 
-    private void startRecording(long limit) throws IOException {
-        recorder = Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(this) : new MediaRecorder();
+    static void configureVoice(MediaRecorder recorder) {
         recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
         recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
         recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
         recorder.setAudioSamplingRate(44100);
         recorder.setAudioChannels(1);
         recorder.setAudioEncodingBitRate(64000);
+    }
+
+    private void startRecording(long limit) throws IOException {
+        recorder = Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(this) : new MediaRecorder();
+        configureVoice(recorder);
         recorder.setMaxDuration(DURATION_MS);
         recorder.setMaxFileSize(limit);
         recorder.setOutputFile(working.getAbsolutePath());

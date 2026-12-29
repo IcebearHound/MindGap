@@ -77,6 +77,7 @@ def prepare(a, site):
     a.tap("学习画像")
     settings = panel(a)
     small = settings.get_by_role("button", name=re.compile("下载阅读包"))
+    sample = settings.get_by_role("button", name=re.compile("下载示例录音"))
     full = settings.get_by_role("button", name=re.compile("下载离线包"))
     expect(small).to_be_enabled()
     a.shot("reading-choices")
@@ -87,7 +88,7 @@ def prepare(a, site):
     for w, h in [(390, 844), (320, 640), (740, 360)]:
         p.set_viewport_size({"width": w, "height": h})
         a.shot(f"reading-large-{w}")
-        for choice in [small, full]:
+        for choice in [small, sample, full]:
             assert choice.evaluate("""button => [button, ...button.children]
                 .every(el => !el.clientWidth || el.scrollWidth <= el.clientWidth + 1)""")
     p.set_viewport_size({"width": 1366, "height": 850})
@@ -101,6 +102,7 @@ def prepare(a, site):
     before = full.inner_text()
     p.context.set_offline(True)
     expect(small).to_be_disabled()
+    expect(sample).to_be_disabled()
     expect(full).to_be_disabled()
     expect(settings).to_contain_text("当前离线")
     p.context.set_offline(False)
@@ -121,6 +123,7 @@ def prepare(a, site):
     expect(settings).to_contain_text("阅读包已就绪", timeout=60000)
     expect(settings.locator(".offline-read")).to_be_focused()
     expect(small).to_have_count(0)
+    expect(sample).to_be_enabled()
     expect(full).to_be_enabled()
     assert before != full.inner_text()
     cached = web.cache_keys(p)

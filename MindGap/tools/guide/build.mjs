@@ -25,6 +25,9 @@ const pictures = new Set([
   'voice-pick-390',
   'voice-blank-390',
   'voice-check-390',
+  'check-quick-390',
+  'check-hear-390',
+  'check-quiet-390',
   'rewind-390',
   'custom-loop-390',
   'differences-390',
@@ -105,7 +108,7 @@ const html = template.replace(/\{\{([\w-]+)(?::([\w-]+))?\}\}/g, (_, token, name
     );
   }
   if (token === 'image' && pictures.has(name)) {
-    const folder = name.startsWith('voice-') ? join(root, 'docs/screenshots') : evidence;
+    const folder = /^(voice|check)-/.test(name) ? join(root, 'docs/screenshots') : evidence;
     return inline('image/png', folder, name + '.png');
   }
   if ((token === 'data' || token === 'file') && Object.hasOwn(examples, name)) {

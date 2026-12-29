@@ -42,6 +42,7 @@ import {
 } from 'lucide-react';
 import { useData, getLesson, data, change } from '../core/vault.ts';
 import { type Lesson as Course, uid, courseLabel } from '../core/model.ts';
+import { canListen } from '../pwa/status.ts';
 import { today, excerpt, clamp, dateLabel } from '../core/time.ts';
 import { pageCard } from '../core/practice.ts';
 import { useUI, ui, back, focusMode, go, sheet, toast, work, type Tab } from '../core/navigation.ts';
@@ -286,20 +287,21 @@ function Glossary({ l, i }: At) {
 }
 function lessonMenu(l: Course, i: number) {
   pause();
+  const audio = canListen(l);
   sheet(
     '课堂工具',
     <div>
       <Row icon={MonitorSmartphone} title="设备互联" sub="接收手机拍照、课堂文件和便笺" onClick={openLink} />
       <Row icon={Paperclip} title="关联课堂资料" sub="录音、照片、字幕和附件" onClick={() => attach(l)} />
       <Row icon={Folder} title="课堂文件" sub={l.files.length + ' 个附件'} onClick={() => filesFor(l)} />
-      {l.audio && (
+      {audio && (
         <Row icon={AudioWaveform} title="本机语音转写" sub="在设备上识别普通话" onClick={() => startASR(l)} />
       )}
       {l.cues.length > 0 && (
         <Row
-          icon={Headphones}
-          title="对照课件听校"
-          sub="回听疑似误识的词，逐处采纳"
+          icon={audio ? Headphones : Edit3}
+          title={audio ? '对照课件听校' : '对照课件校对'}
+          sub={audio ? '回听疑似误识的词，逐处采纳' : '对照原文，逐处核对转写'}
           onClick={() => proofread(l)}
         />
       )}

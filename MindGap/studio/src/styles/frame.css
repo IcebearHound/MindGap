@@ -11,6 +11,83 @@
 .boot h2 {
   letter-spacing: -0.016em;
 }
+.capture-wait {
+  height: 100%;
+  display: flex;
+  overflow-y: auto;
+  padding: clamp(14px, 5vw, 32px);
+}
+.capture-wait section {
+  margin: auto;
+  width: min(100%, 430px);
+  background: var(--paper);
+  box-shadow: var(--bubble);
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  padding: clamp(20px, 6vw, 34px);
+}
+.capture-icon,
+.capture-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--brand-text);
+}
+.capture-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--brand-soft);
+  justify-content: center;
+}
+.capture-wait h1 {
+  margin: 20px 0 8px;
+  font-size: 1.45rem;
+}
+.capture-wait p {
+  margin: 0 0 20px;
+  color: var(--sub);
+  line-height: 1.8;
+  text-wrap: pretty;
+}
+.capture-wait .wrap,
+.capture-caption {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  font-size: 0.93rem;
+  font-weight: 600;
+}
+.capture-wait .wrap {
+  display: flex;
+  gap: 10px;
+}
+.capture-wait .wrap .btn {
+  flex: 1 0 auto;
+}
+@media (max-height: 410px) {
+  .capture-wait {
+    padding: 8px;
+  }
+  .capture-wait section {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  .capture-wait .capture-icon {
+    display: none;
+  }
+  .capture-wait h1 {
+    margin-top: 0;
+    font-size: 1.23rem;
+  }
+  .capture-wait p {
+    line-height: 1.6;
+    margin-bottom: 12px;
+  }
+  .capture-wait .wrap,
+  .capture-caption {
+    padding-top: 12px;
+  }
+}
 .frame {
   height: 100%;
   width: 100%;
@@ -22,6 +99,22 @@
   --bottom: 0px;
   --aside: 0px;
   --head: 0px;
+}
+.take-copy {
+  display: grid;
+  gap: 11px;
+  background: var(--base);
+  border-radius: var(--small-r);
+  padding: 16px;
+}
+.take-copy p {
+  color: var(--sub);
+  font-size: 0.92rem;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+.take-copy [role='status'] {
+  color: var(--brand-text);
 }
 .rail {
   width: var(--aside);

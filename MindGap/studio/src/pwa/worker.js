@@ -1,4 +1,4 @@
-// The build step prepends { version, records, readers } to this classic service worker.
+// The build step prepends { version, records, readers, launches } to this classic service worker.
 // No dynamic code, imports, push messages or background sync.
 const scope = self.registration.scope;
 if (new URL(scope).pathname !== '/MindGap/' || scope !== new URL('./', self.location.href).href)
@@ -10,6 +10,7 @@ const items = build.records.map(([path, size, hash, core]) => ({
   size,
   hash,
   core,
+  sample: path.endsWith('.wav'),
   reading: core || readers.has(path),
   url: new URL(path, scope).href,
   key: new URL('.offline/' + hash + '/' + path, scope).href,
@@ -17,6 +18,7 @@ const items = build.records.map(([path, size, hash, core]) => ({
 const index = items.find((x) => x.path === 'index.html');
 const byUrl = new Map(items.map((x) => [x.url, x]));
 byUrl.set(scope, index);
+const launches = new Set(build.launches.map((path) => new URL(path, scope).href));
 const size = (list) => list.reduce((n, item) => n + item.size, 0);
 const total = size(items);
 const open = () => caches.open(namespace);
@@ -35,7 +37,7 @@ class OfflineError extends Error {}
 // Never put a response into Cache Storage merely because its URL matches.
 // A newly published, unversioned model can otherwise enter an older release.
 // Verify the exact decoded bytes, and keep no cookies or response metadata.
-async function retrieve(item, signal, advance) {
+async function retrieve(item, signal, advance, cache = 'no-store') {
   const timer = new AbortController();
   const abort = () => timer.abort();
   if (signal?.aborted) abort();
@@ -47,13 +49,11 @@ async function retrieve(item, signal, advance) {
   }
   keepAlive();
   try {
-    // Do not let revalidation return an older deployment's HTTP-cache entry
-    // (two static publishes may have identical Last-Modified timestamps).
     const response = await fetch(item.url, {
       mode: 'same-origin',
       credentials: 'omit',
       redirect: 'error',
-      cache: 'no-store',
+      cache,
       referrerPolicy: 'no-referrer',
       signal: timer.signal,
     });
@@ -105,6 +105,20 @@ async function retrieve(item, signal, advance) {
   }
 }
 
+// A new tab has often just downloaded the same hashed startup files.
+// Read those bytes once from the browser cache if possible. They must
+// still pass the exact same size and digest checks as a fresh download.
+// Mutable paths always bypass the HTTP cache, even on a fast redeploy.
+async function startup(item) {
+  if (/^assets\/[\w.-]+-[\w-]{8}\.(?:js|css|woff2?)$/.test(item.path)) {
+    try {
+      return await retrieve(item, undefined, undefined, 'force-cache');
+    } catch (error) {
+      if (!(error instanceof OfflineError)) throw error;
+    }
+  }
+  return retrieve(item);
+}
 async function remember(store, item, response) {
   const job = store.put(item.key, response);
   writes.add(job);
@@ -124,6 +138,7 @@ async function inventory(store) {
       saved: total - size(missing),
       optional: size(items.filter((i) => !i.core && keys.has(i.key))),
       readingMissing: size(missing.filter((i) => i.reading)),
+      sampleMissing: size(missing.filter((i) => i.sample)),
       complete: missing.length === 0,
       downloading,
     },
@@ -159,7 +174,7 @@ self.addEventListener('install', (event) =>
           missing.filter((i) => i.core),
           3,
           async (i) => {
-            await remember(store, i, await retrieve(i));
+            await remember(store, i, await startup(i));
             added.push(i.key);
           },
         );
@@ -217,14 +232,16 @@ async function serve(item, range) {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || req.cache === 'no-store' || req.headers.has('authorization')) return;
-  const item = byUrl.get(req.url);
+  // Chromium can preserve fragments in navigation requests. Reuse the
+  // verified start page only for exact shortcuts from this build's manifest.
+  const item = req.mode === 'navigate' && launches.has(req.url) ? index : byUrl.get(req.url);
   if (!item) return;
   const range = req.headers.get('Range');
   if (range && !item.path.endsWith('.wav')) return;
   event.respondWith(serve(item, range));
 });
 
-async function fill(store, port, reading) {
+async function fill(store, port, op) {
   if (downloading) throw new OfflineError('另一个窗口正在下载离线包。');
   downloading = true;
   const ctrl = new AbortController();
@@ -234,10 +251,10 @@ async function fill(store, port, reading) {
   let last = 0;
   try {
     const { missing } = await inventory(store);
-    const pending = reading ? missing.filter((i) => i.reading) : missing;
+    const pending = op === 'fill' ? missing : missing.filter((i) => i[op]);
     const remaining = size(pending);
     if (!remaining) return;
-    const target = reading ? remaining : total;
+    const target = op === 'fill' ? total : remaining;
     let loaded = target - remaining;
     const capacity = await self.navigator.storage?.estimate?.().catch(() => null);
     if (capacity?.quota && capacity.quota - (capacity.usage || 0) < remaining + 8 * 1024 * 1024) {
@@ -295,7 +312,7 @@ async function command(msg, port) {
         // The first page can go offline as soon as we claim it. Do not
         // queue speculative font or module fetches after it disconnects.
         if (started !== epoch || self.navigator.onLine === false) return;
-        const response = await retrieve(i).catch(() => null);
+        const response = await startup(i).catch(() => null);
         if (response && started === epoch) await remember(store, i, response).catch(() => {});
       },
     );
@@ -310,11 +327,12 @@ async function command(msg, port) {
       4,
       (req) => store.delete(req),
     );
-  } else if (msg.op === 'fill' || msg.op === 'reading') {
-    await fill(store, port, msg.op === 'reading');
+  } else if (msg.op === 'fill' || msg.op === 'reading' || msg.op === 'sample') {
+    await fill(store, port, msg.op);
   } else if (msg.op !== 'status') throw new OfflineError('不支持此操作。');
   const { info } = await inventory(store);
   if (msg.op === 'reading' && info.readingMissing) throw new OfflineError('阅读包还没存完整，请继续下载。');
+  if (msg.op === 'sample' && info.sampleMissing) throw new OfflineError('示例录音还没存完整，请继续下载。');
   if (msg.op === 'fill' && !info.complete) throw new OfflineError('离线包暂未存完整，请检查可用空间后继续。');
   return info;
 }

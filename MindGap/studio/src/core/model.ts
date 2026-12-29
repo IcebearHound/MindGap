@@ -328,6 +328,9 @@ const session = z.object({
   id: key,
   lesson: key,
   platform: z.enum(['android', 'web']),
+  // Older web recorders did not hold a lock. Silence alone does not prove
+  // those windows have closed, even if our own lock request succeeds.
+  guarded: z.literal(true).optional(),
   started: z.number(),
   title: short,
   mime: short,

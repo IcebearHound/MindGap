@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, type Ref } from 'react';
 import { Headphones, Pause, Play, RotateCcw } from 'lucide-react';
 import type { Lesson } from '../core/model.ts';
 import { playbackRates } from '../core/media.ts';
+import { useLessonAudio } from '../pwa/status.ts';
 import { useExcerpt } from './useExcerpt.ts';
 import { clock, precise } from '../core/time.ts';
 import { segmentAt } from '../core/timeline.ts';
@@ -10,9 +11,11 @@ import { ErrorLine, IconBtn } from './common.tsx';
 // This is an excerpt, not a second playhead for the entire lecture. In
 // particular, seeking or replaying it must never change the student's page.
 export function OriginalAudio({ l, time }: { l: Lesson; time: number }) {
+  const audio = useLessonAudio(l);
   const row = segmentAt(l, time);
   const end = Math.min(l.duration, time + 24, Math.max(time + 2, row?.end ?? l.duration));
   if (!l.audio || time >= end) return <small className="sub">这里已到录音结尾。</small>;
+  if (!audio) return <small className="sub">示例录音未缓存，可先对照文字。</small>;
   return <Excerpt key={[l.id, l.audio, time, end].join(':')} lesson={l} start={time} end={end} />;
 }
 

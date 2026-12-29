@@ -2,6 +2,7 @@ import { subject } from '../intelligence/voice.ts';
 import { queryOf } from '../intelligence/search/rank.ts';
 import { key, type Request } from './ask.ts';
 import type { Passage } from './collect.ts';
+import { scope, limit, scopePreference, attempt } from './limits.ts';
 
 // Separate only independent requests. "是什么？为什么？" is one thought,
 // not a licence to go looking for an unrelated cause on another page.
@@ -90,8 +91,6 @@ export function questions(raw: string, tasks = activities(raw)) {
 // These cues break close ties, and never license a new statement.
 const nextMove = /接下来|然后|怎么继续|之后|剩下|接着怎么|下一步/;
 const continuation = /后.{0,12}(?:要|应|需|会|再|才|进行|重新)|剩余|重新|再次|接下来|下一步|接着|然后|随后/;
-const scope = /全部|全都|全(?:写|记|做|放|留|用|填|加|保留|算)|一律|都(?:得|要|需|写|做|放)/;
-const limit = /只(?:写|保留|需|要|选|能|有)|仅限|不必|无需|不需要|不得|不能|必须|而非/;
 const roles = [
   [
     /(?:怎样|怎么|如何)(?:来)?(?:安排|排列|排序|组织|布置)|先(?:看到|读到|写|放)/,
@@ -135,15 +134,16 @@ const roles = [
 ] as const;
 
 // If a concrete situation is the closest sentence, the rule beside it
-// may be the only one to state the limit or the next move being asked for.
+// may be the only one to state the next move being asked for.
 export function expands(question: string, main: string, other: string) {
   if (nextMove.test(question) && /举例|例如|比作|比喻|看作|看成|视为|模拟|画成|案例|例子/.test(main))
     return continuation.test(other);
-  return scope.test(question) && limit.test(main) && limit.test(other);
+  return false;
 }
 
 export function cues(question: string, q: Request) {
   const clues = roles.filter(([want]) => want.test(question));
+  const preference = scopePreference(question);
   const topic = key(question);
   const subjects = compared(question, q)?.pair;
   return (p: Passage) => {
@@ -156,7 +156,7 @@ export function cues(question: string, q: Request) {
     // Prefer a heading with more than one topical match when the sentence
     // itself describes the operation that was asked for.
     const inSection = fit && !scoped && heading.length <= 32 && q.lookup.compare(heading).hits >= 2;
-    return label + (fit ? 0.1 : 0) + (inSection ? 0.06 : 0) + (process ? 0.06 : 0);
+    return label + (fit ? 0.1 : 0) + (inSection ? 0.06 : 0) + (process ? 0.06 : 0) + preference(p.body);
   };
 }
 
@@ -166,6 +166,8 @@ export function cues(question: string, q: Request) {
 // match from the rest of the question, outside the named condition.
 export function situation(question: string, passages: Passage[], q: Request) {
   if (q.mode === 'compare' || q.selected || q.hint) return;
+  const ordinal = attempt(question, passages, q.wanted);
+  if (ordinal) return ordinal;
   const match =
     /^(?:请问)?(?:在|当|若|如果)?([\p{Script=Han}]{2,12}?)(?:的?时候|时|期间|的情况下)(?:[，,]|(?=还|要|需|应|得|能|可|该|怎么|是否))(.{4,})$/u.exec(
       subject(question),
