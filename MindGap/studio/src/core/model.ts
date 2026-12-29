@@ -184,6 +184,24 @@ const derived = z
     key: z.number().int().min(0).optional(),
   })
   .refine((d) => (d.options ? d.key != null && d.key < d.options.length : d.key == null));
+// Store the selected interval in tenths, just like the two trim controls.
+// The recording stays in the lesson. Removing a retired track leaves a
+// readable card and its original time range, without a live file reference.
+const edge = z
+  .number()
+  .int()
+  .min(0)
+  .max(7 * 864000);
+const voice = z
+  .object({
+    audio: key.optional(),
+    from: edge,
+    to: edge,
+    duration: seconds,
+    stamp: z.string().regex(/^[0-9a-f]{64}$/),
+  })
+  .refine((v) => v.to - v.from >= 4 && v.to - v.from <= 260 && v.to / 10 <= v.duration);
+export type Voice = z.infer<typeof voice>;
 const card = z.object({
   id: key,
   page: pageNo,
@@ -199,6 +217,7 @@ const card = z.object({
   sample: z.boolean().optional(),
   derived: derived.optional(),
   figure: maskPosition.optional(),
+  voice: voice.optional(),
   // A saved answer is not necessarily a verbatim source. Older cards and
   // manually edited card backs have no provenance claim.
   basis: z
@@ -333,13 +352,14 @@ export type Workspace = z.infer<typeof workspaceSchema>;
 // particular workspace (or one-lesson export) actually needs the new metadata.
 // Keep the version marker out of in-memory diffs and three-way comparisons.
 const persistedSchema = workspaceSchema.extend({
-  version: z.union([z.literal(2), z.literal(3), z.literal(4)]),
+  version: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
 });
 export type StoredWorkspace = z.infer<typeof persistedSchema>;
 export function hasAnswerSources(lessons: Lesson[]) {
   return lessons.some((l) => l.notes.some((n) => n.response) || l.cards.some((c) => c.basis));
 }
 function storageVersion(lessons: Lesson[]): StoredWorkspace['version'] {
+  if (lessons.some((l) => l.cards.some((c) => c.voice))) return 5;
   // A legacy reader would silently discard the corners and display (or
   // export) the whole classroom. A flat copy or full view needs no upgrade.
   if (lessons.some((l) => l.notes.some((n) => n.board))) return 4;
@@ -347,6 +367,14 @@ function storageVersion(lessons: Lesson[]): StoredWorkspace['version'] {
 }
 export function readerNotice(lessons: Lesson[]) {
   switch (storageVersion(lessons)) {
+    case 5:
+      return (
+        '含原声卡，其他设备需使用知隙 0.13.0 或更高版本。' +
+        (lessons.some((l) => l.files.some((f) => f.kind === 'audio'))
+          ? '学习包会带上课堂的完整录音文件。'
+          : '') +
+        (lessons.some((l) => l.notes.some((n) => n.board)) ? '可还原的板面也会传输完整原图。' : '')
+      );
     case 4:
       return '含可还原的板面，也会传输完整原图。其他设备需使用知隙 0.10.0 或更高版本。';
     case 3:
@@ -360,7 +388,8 @@ export function storedWorkspace(w: Workspace): StoredWorkspace {
   return version === 2 ? w : { ...w, version };
 }
 export function openStored(w: StoredWorkspace): Workspace {
-  if (w.version !== 2 && w.version !== 3 && w.version !== 4) throw Error('资料版本更新，请先升级客户端。');
+  if (w.version !== 2 && w.version !== 3 && w.version !== 4 && w.version !== 5)
+    throw Error('资料版本更新，请先升级客户端。');
   return { ...w, version: 2 };
 }
 export type FileSet = Map<string, Blob>;
@@ -456,6 +485,20 @@ function checkWorkspace(value: unknown, local: boolean): Workspace {
     const keys = [...l.files, ...l.notes, ...l.history, ...l.cards, ...l.attempts];
     keys.forEach((x) => unique(x.id));
     const known = new Set(l.files.map((f) => f.id));
+    const audio = new Set(l.files.filter((f) => f.kind === 'audio').map((f) => f.id));
+    if (l.sample === 'sql') audio.add('demo');
+    for (const c of l.cards) {
+      const v = c.voice;
+      if (
+        v &&
+        (c.figure ||
+          c.topic ||
+          c.derived ||
+          c.time !== v.from / 10 ||
+          (v.audio && (!audio.has(v.audio) || (v.audio === l.audio && v.to / 10 > l.duration))))
+      )
+        throw Error('原声卡的音轨或选段范围不正确。');
+    }
     if (l.cards.some((c) => c.figure && (!l.deck || !!c.topic || !!c.derived)))
       throw Error('图像复习卡缺少对应的原始页面。');
     if (l.notes.some((item) => item.response && item.type !== 'recall'))

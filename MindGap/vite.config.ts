@@ -46,10 +46,10 @@ export default defineConfig({
         for (const part of Object.values(bundle ?? {})) {
           if (
             (part.type === 'chunk' &&
-              /\/(?:(?:Brief|Digest|Map|Preferences|Sketch|Proofreading|Session|Handout|Example|Lookup|Peer)\.tsx|grounding\/reply\.ts)$/.test(
+              /\/(?:(?:Brief|Conversation|Trial|Export|RecoveryScreen|Digest|Map|Preferences|Sketch|Proofreading|Session|Handout|Example|Lookup|Peer)\.tsx|grounding\/reply\.ts)$/.test(
                 part.facadeModuleId || '',
               )) ||
-            /^assets\/proof\.worker-[\w-]+\.js$/.test(part.fileName)
+            /^assets\/(?:audio|picture|proof)\.worker-[\w-]+\.js$/.test(part.fileName)
           )
             add(part.fileName);
         }
@@ -80,6 +80,11 @@ export default defineConfig({
     emptyOutDir: true,
     assetsInlineLimit: 2048,
     target: 'chrome110',
+    // Keep the static home graph together. Otherwise sharing utilities with
+    // optional views turns the first frame into dozens of tiny requests.
+    rolldownOptions: {
+      output: { codeSplitting: { groups: [{ name: 'home', test: /\/src\/main\.tsx$/ }] } },
+    },
     sourcemap: false,
     chunkSizeWarningLimit: 1350,
     license: { fileName: 'third-party.md' },

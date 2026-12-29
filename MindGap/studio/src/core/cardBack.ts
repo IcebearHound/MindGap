@@ -10,6 +10,7 @@ export type CardEntry = {
   answer?: string;
   time?: number;
   figure?: Card['figure'];
+  voice?: Card['voice'];
   basis?: Card['basis'];
 };
 
@@ -22,6 +23,10 @@ export function draftCard(l: Lesson, page: number, entry: CardEntry = {}) {
     entry.answer ?? (!n ? current.text : n.type === 'question' ? '' : n.text + (n.ocr ? '\n' + n.ocr : ''));
   const card = fromSource(page, entry.time ?? n?.time ?? timeline(l)[page].start, question, answer, n);
   if (entry.figure) card.figure = entry.figure;
+  if (entry.voice) {
+    card.voice = { ...entry.voice };
+    card.time = entry.voice.from / 10;
+  }
   // Give the card its own source snapshots: copying or relocating a lesson
   // may remap these records separately from the original turn or note.
   const kind = entry.basis?.kind ?? (entry.answer == null && !n && answer.trim() ? 'page' : 'note');
@@ -138,7 +143,8 @@ export function adoptCorrection(l: Lesson, c: Card, n: Note): Card {
 export function reviseCard(l: Lesson, c: Card, question: string, answer: string, due?: string) {
   question = clean(question);
   answer = clean(answer);
-  if (!question || !answer) throw Error('请输入问题和卡背内容。');
+  if (!question || (!answer && !c.voice))
+    throw Error(c.voice ? '请输入要回忆的问题。' : '请输入问题和卡背内容。');
   const card = { ...c, question, answer, due: due ?? c.due };
   const backChanged = !sameBack(c, answer);
   const toSelf = (c.derived || c.topic) && (backChanged || clean(c.question) !== question);

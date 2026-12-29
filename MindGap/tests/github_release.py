@@ -23,11 +23,12 @@ class Publication(unittest.TestCase):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
-        src = self.root / "sample.zip"
-        src.write_bytes(b"fixture")
-        self.files = {src.name: release.Asset(src, "样本")}
-        self.asset = dict(name=src.name, size=7, label="样本", state="uploaded", digest=self.files[src.name].digest)
         self.head = "a" * 40
+        src = self.root / "MindGap-Windows-x64-1.2.3.zip"
+        self.portable(src, self.head, self.head)
+        self.files = {src.name: release.Asset(src, "样本")}
+        self.asset = dict(name=src.name, size=src.stat().st_size, label="样本", state="uploaded",
+                          digest=self.files[src.name].digest)
         self.local = self.head
         self.status = ""
         self.page = "b" * 40
@@ -88,6 +89,21 @@ class Publication(unittest.TestCase):
         ):
             release.publish("1.2.3", "example", self.files, "标题", "说明", self.root)
 
+    def portable(self, path, exe, dll):
+        with ZipFile(path, "w") as archive:
+            for extension, commit in (("exe", exe), ("dll", dll)):
+                if commit:
+                    resource = f"ProductVersion\0" f"1.2.3+{commit}\0"
+                    archive.writestr("MindGap/MindGap." + extension, resource.encode("utf-16-le"))
+
+    def test_refuse_mixed_or_stale_windows_build_before_upload(self):
+        src = next(iter(self.files.values())).path
+        for exe, dll in [("b" * 40, self.head), (self.head, "c" * 40), (self.head, None), (None, self.head)]:
+            self.portable(src, exe, dll)
+            with self.assertRaisesRegex(ValueError, "源码提交|文件缺失"):
+                self.publish()
+        self.assertEqual(self.changes, [])
+
     def test_finish_incomplete_draft_and_then_only_read(self):
         self.publish()
         self.assertEqual(self.changes, ["upload", "edit"])
@@ -133,7 +149,8 @@ class Publication(unittest.TestCase):
         self.assertEqual(self.changes, ["upload"])
 
     def test_installer_inside_demo_is_checked_to_the_end(self):
-        file = next(iter(self.files.values())).path
+        file = self.root / "sample"
+        file.write_bytes(b"fixture")
         with ZipFile(self.root / "demo.zip", "w") as z:
             z.writestr("old", b"fixturE")
             z.writestr("long", b"fixture!")

@@ -80,6 +80,18 @@ def check(browser, width, height, args):
     p.get_by_role("link", name="90 秒体验").click()
     p.locator(".math summary").click()
     expect(p.locator(".math details p")).to_be_visible()
+    cards=p.locator(".voice-demo")
+    for step in ("pick","word","flip"):
+        cards.locator(f'label[for="voice-{step}"]').click()
+        expect(cards.locator("img:visible")).to_have_count(1)
+        expect(cards.locator(f".voice-{step}:visible")).to_have_js_property("naturalWidth",390)
+        if step=="word" and width in (1366,390):
+            cards.evaluate("e=>e.scrollIntoView({block:'center'})")
+            pic("voice")
+        assert p.evaluate("document.body.scrollWidth<=innerWidth")
+    p.locator("#voice summary").click()
+    expect(p.locator("#voice details")).to_contain_text("未加密")
+    expect(p.locator("#voice details")).to_contain_text("0.13.0")
     demo = p.locator(".review-demo")
     expect(p.locator("#review")).to_contain_text("循环选段")
     expect(p.locator("#migrate")).to_contain_text("合并新内容")

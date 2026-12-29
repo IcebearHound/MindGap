@@ -30,7 +30,7 @@ import { type Prefs } from '../core/model.ts';
 import { label, platform, call, saveAs } from '../core/native.ts';
 import { sizeOf } from '../core/time.ts';
 import { go, work, sheet, pick, toast } from '../core/navigation.ts';
-import { engineName } from '../intelligence/coach.ts';
+import { engineName } from '../intelligence/engineName.ts';
 import { recentPoints } from '../intelligence/boundary.ts';
 import { ServiceSettings } from '../study/ServicePanel.tsx';
 import { ProfileFields } from '../ui/Chat.tsx';

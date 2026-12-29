@@ -214,6 +214,7 @@ export function ReviewStop({
             <Listen
               key={[l.audio, clip.start, clip.end].join(':')}
               l={l}
+              n={n}
               clip={clip}
               active={active && step === 0}
             />

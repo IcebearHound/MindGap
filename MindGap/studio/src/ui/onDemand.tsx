@@ -44,16 +44,20 @@ export function onDemand<P extends object>(load: () => Promise<{ default: Compon
       document.removeEventListener('error', remember, true);
     }
   }
-  return function Deferred(props: P) {
+  function request() {
+    if (cached) return Promise.resolve(cached);
+    pending ??= open().finally(() => {
+      pending = undefined;
+    });
+    return pending;
+  }
+  function Deferred(props: P) {
     const [View, setView] = useState(() => cached);
     const [failed, setFailed] = useState(false);
     useEffect(() => {
       if (View || failed) return;
       let active = true;
-      pending ??= open().finally(() => {
-        pending = undefined;
-      });
-      void pending.then(
+      void request().then(
         (component) => {
           if (active) setView(() => component);
         },
@@ -82,5 +86,11 @@ export function onDemand<P extends object>(load: () => Promise<{ default: Compon
         正在载入…
       </div>
     );
-  };
+  }
+  return Object.assign(Deferred, {
+    prefetch() {
+      // An unsuccessful warm-up never hides the view's existing retry path.
+      void request().catch(() => {});
+    },
+  });
 }

@@ -1,0 +1,132 @@
+.vc-words {
+  display: grid;
+  gap: 9px;
+  font-size: 0.93rem;
+}
+.vc-said {
+  background: var(--wash);
+  padding: 12px 14px;
+  border-radius: 12px;
+  margin-bottom: 3px;
+}
+.vc-caption {
+  min-height: 34px;
+  margin-top: -6px;
+  gap: 2px 8px;
+}
+.vc-caption .link {
+  min-height: 34px;
+  font-size: 0.88rem;
+  gap: 5px;
+}
+.vc-said .row {
+  color: var(--brand-text);
+  font-size: 0.85rem;
+  font-weight: 680;
+  gap: 5px;
+}
+.vc-said mark {
+  display: inline-block;
+  width: 3.1em;
+  background: var(--brand-soft);
+  border-radius: 5px 5px 0 0;
+  border-bottom: 2px solid var(--brand-text);
+  line-height: 1.15;
+  margin-inline: 3px;
+}
+.vc-said p {
+  line-height: 1.7;
+  font-size: 1rem;
+  margin-top: 6px;
+  max-height: 8.7em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.vc-tokens {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.vc-tokens button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  min-width: 44px;
+  min-height: 39px;
+  border-radius: 11px;
+  padding: 6px 13px;
+  gap: 4px;
+  font-weight: 620;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.vc-tokens button svg {
+  position: absolute;
+  inset: -5px -5px auto auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: var(--paper);
+  padding: 2px;
+  stroke-width: 3;
+  background: var(--brand-text);
+}
+.vc-tokens button[aria-pressed='true'] {
+  color: var(--brand-text);
+  background: var(--brand-soft);
+  border-color: var(--brand-text);
+}
+.vc-words summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 31px;
+  cursor: pointer;
+  color: var(--brand-text);
+  font-weight: 670;
+}
+.vc-words summary::after {
+  content: '＋';
+}
+.vc-words details[open] summary::after {
+  content: '－';
+}
+.vc-custom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px;
+  margin: 7px 0;
+}
+.vc-custom input {
+  font-size: 1rem;
+  min-width: 0;
+}
+.vc-words small {
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+@media (pointer: coarse) {
+  .vc-caption,
+  .vc-caption .link {
+    min-height: 42px;
+  }
+  .vc-tokens button,
+  .vc-custom .btn {
+    min-height: 44px;
+  }
+  .vc-words summary {
+    min-height: 40px;
+  }
+}
+@media (hover: hover) {
+  .vc-tokens button:hover {
+    color: var(--brand-text);
+    border-color: var(--brand-text);
+  }
+}

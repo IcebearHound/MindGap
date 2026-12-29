@@ -3,6 +3,7 @@ import { recordingSource } from '../core/recordingSource.ts';
 import { readBoard } from '../photo/prepare.ts';
 import { readFile } from '../core/vault.ts';
 import { limit, tooLarge, type Plan } from './plan.ts';
+import { encode } from './media.ts';
 import type { Task } from './worker.ts';
 import { publish, type Media } from './publish.ts';
 
@@ -10,42 +11,6 @@ type Progress = (fraction: number, message: string) => void;
 function check(signal: AbortSignal) {
   if (signal.aborted) throw new DOMException('已取消生成。', 'AbortError');
 }
-function encode(task: Task, signal: AbortSignal, progress: (f: number) => void) {
-  return new Promise<Blob>((resolve, reject) => {
-    check(signal);
-    const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-    const timer = setTimeout(() => fail('处理时间过长，请减少内容后重试。'), 120000);
-    function finish() {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', cancel);
-      worker.terminate();
-    }
-    function cancel() {
-      finish();
-      reject(new DOMException('已取消生成。', 'AbortError'));
-    }
-    function fail(message: string) {
-      finish();
-      reject(Error(message));
-    }
-    signal.addEventListener('abort', cancel, { once: true });
-    worker.onerror = worker.onmessageerror = () =>
-      fail('无法处理媒体，请检查系统 WebView 或去掉媒体后重试。');
-    worker.onmessage = ({ data }) => {
-      if (data.message) fail(data.message);
-      else if (data.result instanceof Blob) {
-        finish();
-        resolve(data.result);
-      } else progress(data.fraction);
-    };
-    try {
-      worker.postMessage(task);
-    } catch {
-      fail('附件无法读取，请重新选择。');
-    }
-  });
-}
-
 async function dataUrl(b: Blob, signal: AbortSignal) {
   return new Promise<string>((resolve, reject) => {
     check(signal);

@@ -30,6 +30,7 @@
   z-index: 1;
 }
 .review-list {
+  container: review-queue / inline-size;
   display: flex;
   flex-direction: column;
 }
@@ -61,6 +62,40 @@
 }
 .review-source .item-text {
   gap: 5px;
+}
+@container review-queue (max-width: 420px) {
+  .review-list .review-source {
+    gap: 10px;
+  }
+  .review-list .review-source .clamp {
+    -webkit-line-clamp: 3;
+    text-wrap: pretty;
+  }
+  .today .review-source small {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    white-space: normal;
+  }
+  .today .review-source .card-origin {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .today .review-source .meta-separator {
+    display: none;
+  }
+  .today .review-row .btn {
+    min-height: 44px;
+  }
+}
+@container review-queue (max-width: 290px) {
+  .today .review-source .course-icon {
+    display: none;
+  }
+  .review-list .review-source:has(.vc-kind) {
+    align-items: flex-start;
+  }
 }
 .review-row .btn {
   gap: 2px;

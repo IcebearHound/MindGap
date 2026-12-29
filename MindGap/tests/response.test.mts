@@ -230,7 +230,7 @@ test('含作答或卡背来源的课堂至少需要读取版本 3，学习包可
   assert.equal(stored.version, 3);
   assert.ok(!workspaceSchema.safeParse(stored).success);
   assert.deepEqual(openStored(stored), next);
-  assert.throws(() => parsePackage({ ...stored, version: 5 }), /不兼容/);
+  assert.throws(() => parsePackage({ ...stored, version: 6 }), /不兼容/);
   const older = newLesson('旧课', '原有课件', [], 'jade', turn.day);
   const both = { ...next, lessons: [...next.lessons, older] };
   assert.equal(storedWorkspace(snapshot(both, older.id)).version, 2);

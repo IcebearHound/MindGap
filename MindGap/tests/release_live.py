@@ -30,6 +30,30 @@ def read_public(url, *, sample=False, agent="MindGap-Release-Check"):
     return result.stdout
 
 
+def check_public_bytes(version, assets):
+    """Stream every public download, without saving copies or exposing signed CDN URLs."""
+    assert re.fullmatch(r"\d+\.\d+\.\d+", version)
+    for name, record in sorted(assets.items(), key=lambda item: item[1]["size"]):
+        assert re.fullmatch(r"MindGap-[A-Za-z0-9.-]+", name)
+        assert isinstance(record["size"], int) and record["size"] > 0
+        url = RELEASES + "/download/v" + version + "/" + name
+        flags = ["curl", "-q", "--silent", "--fail", "--location", "--connect-timeout", "30",
+                 "--max-time", "600", "--max-filesize", str(record["size"]),
+                 "--proto", "=https", "--proto-redir", "=https",
+                 "--user-agent", "MindGap-Public-Download-Check", url]
+        digest = sha256()
+        size = 0
+        with subprocess.Popen(flags, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as request:
+            while block := request.stdout.read(1024 * 1024):
+                digest.update(block)
+                size += len(block)
+            code = request.wait(timeout=620)
+        if code:
+            raise RuntimeError(f"Anonymous download failed for {name} (curl {code}).")
+        assert size == record["size"] and "sha256:" + digest.hexdigest() == record["digest"], name
+        print("PASS anonymous full download", name, size, digest.hexdigest(), flush=True)
+
+
 def check_files(version, assets, packages, manifest):
     """Compare the actual seven source files and the anonymous feed to GitHub."""
     prefix = f"MindGap-{version}-"
@@ -56,8 +80,11 @@ def check_files(version, assets, packages, manifest):
     print("PASS seven verified local files and the anonymous feed match all eight published sizes and SHA-256 digests")
 
 
-def verify(version, build, output, *, widths=(1366, 390), packages=None):
+def verify(version, build, output, *, widths=(1366, 390), packages=None, all_bytes=False):
     tag = "v" + version
+    release = None
+    if all_bytes and (not packages or tuple(map(int, version.split("."))) < (0, 10, 0)):
+        raise ValueError("完整下载验收需要同版 release 目录和带更新清单的版本。")
     exe, zip_name, apk = (
         f"MindGap-Windows-x64-{version}-Setup.exe",
         f"MindGap-Windows-x64-{version}.zip",
@@ -84,10 +111,18 @@ def verify(version, build, output, *, widths=(1366, 390), packages=None):
                 with page.expect_response(API, timeout=20000) as event:
                     entry.click()
                 response = event.value
-                assert response.ok and "authorization" not in response.request.all_headers()
-                release = response.json()
-                assert release["tag_name"] == tag and not release["prerelease"] and not release["draft"]
+                assert "authorization" not in response.request.all_headers()
                 dialog = page.locator("dialog[open]").last
+                quota = response.status == 429 or (
+                    response.status == 403 and response.headers.get("x-ratelimit-remaining") == "0"
+                )
+                if all_bytes and quota:
+                    expect(dialog).to_contain_text("未核实附件状态")
+                    print("CHECK", width, "GitHub API quota reached. Checking pinned public links.", flush=True)
+                else:
+                    assert response.ok, (width, response.status)
+                    release = response.json()
+                    assert release["tag_name"] == tag and not release["prerelease"] and not release["draft"]
                 links = dialog.locator("a.client-file")
                 expect(links).to_have_count(3, timeout=15000)
                 assert set(links.evaluate_all("els => els.map(a => a.href)")) == set(expected)
@@ -100,6 +135,16 @@ def verify(version, build, output, *, widths=(1366, 390), packages=None):
         finally:
             browser.close()
 
+    if release is None:
+        # Only the maintainer's separate audit of the published metadata can
+        # use gh. Never use its credentials in either browser, feed or download.
+        assert all_bytes and widths
+        print("CHECK public metadata separately via maintainer gh. Both feeds and all files stay anonymous.",
+              flush=True)
+        release = json.loads(subprocess.check_output(
+            ["gh", "api", "repos/IcebearHound/MindGap/releases/latest"], stderr=subprocess.DEVNULL
+        ))
+        assert release["tag_name"] == tag and not release["prerelease"] and not release["draft"]
     assets = {a["name"]: a for a in release["assets"] if a["state"] == "uploaded"}
     assert len(assets) == len(release["assets"]), "Duplicate or unfinished assets"
     for url, name in expected.items():
@@ -124,16 +169,20 @@ def verify(version, build, output, *, widths=(1366, 390), packages=None):
         print("PASS anonymous Android and Windows update feeds and both package records", version, code)
         if packages:
             check_files(version, assets, packages, mobile)
+        if all_bytes:
+            check_public_bytes(version, assets)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path)
     parser.add_argument("--packages", type=Path, help="本次验收使用的本地 release 目录")
+    parser.add_argument("--all-bytes", action="store_true",
+                        help="匿名完整下载八项附件。遇查询限流时核对网页备用入口，必要时另用 gh 查发布元数据。")
     args = parser.parse_args()
     if args.output:
         args.output.mkdir(parents=True, exist_ok=True)
     version = json.loads((ROOT / "package.json").read_text("utf-8"))["version"]
     page = (ROOT / "dist/index.html").read_text("utf-8")
     build = re.search(r'name="mindgap-release" content="([0-9a-f]{24})"', page)[1]
-    verify(version, build, args.output, packages=args.packages)
+    verify(version, build, args.output, packages=args.packages, all_bytes=args.all_bytes)

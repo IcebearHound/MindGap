@@ -105,7 +105,8 @@
   position: absolute;
   right: 11px;
   bottom: 8px;
-  font: 11px 'Noto Sans SC Variable';
+  font-size: 11px;
+  font-weight: 400;
   opacity: 0.69;
 }
 .note-image {

@@ -51,6 +51,7 @@ import { recordingSource } from '../core/recordingSource.ts';
 import { clock, dateLabel, sizeOf, today, excerpt } from '../core/time.ts';
 import { normalizeCues, timeline, pageAt, originLabel, chronology } from '../core/timeline.ts';
 import { pause, player, isBusy, inspectAudio, startTake, attachTrack, seek } from '../core/media.ts';
+import { checksRecording, matchesRecording, removeAttachment, voiceStamp } from '../core/voice.ts';
 import { openLesson } from '../core/open.ts';
 import { sheet, toast, pick, work } from '../core/navigation.ts';
 import { saveAs, isAndroid } from '../core/native.ts';
@@ -600,26 +601,34 @@ function LessonActions({ id }: { id: string }) {
 export function filesFor(l: Lesson) {
   sheet('课堂文件', <Files id={l.id} />);
 }
-function reconnect(id: string, ref: Attachment) {
+function reconnect(id: string, ref: Attachment, damaged = false) {
   pick('', (file) => {
     if (file.size !== ref.size) throw Error('大小与原文件不符。请选择原来的「' + ref.name + '」。');
     const l = getLesson(id);
+    const checked = checksRecording(l, ref.id);
     confirmAction(
       '重新关联原件？',
       <>
         <p>
           请确认所选的「{file.name}」就是「{ref.name}」的原始文件。
         </p>
-        <p>仅补回文件，不会重置页码、笔记或进度。</p>
+        {checked && <p>会先核对录音内容。只有与建卡时完全一致的文件才能关联。</p>}
+        {damaged && <p>将替换本机这份异常的文件。如需保留，请先返回下载。</p>}
+        <p>不会重置页码、笔记或进度。</p>
       </>,
       async () => {
         if (isBusy()) throw Error('请先保存录音。');
+        if (checked && !matchesRecording(l, ref.id, await voiceStamp(file)))
+          throw Error('与建卡时的录音内容不符。未更改文件，请选择原件。');
         if (l.deck === ref.id) {
           const desc = await readCourse(file);
           if (desc.slides.length !== l.slides.length) throw Error('页数不符，请确认是同一份课件。');
         }
         if (l.audio === ref.id && Math.abs((await inspectAudio(file)).duration - l.duration) > 1)
           throw Error('音频与原时长不符。');
+        const live = getLesson(id);
+        if (isBusy() || live.files !== l.files || live.cards !== l.cards || !live.files.includes(ref))
+          throw Error('课堂已更新，请重新打开「课堂文件」。');
         change(
           id,
           (x) => {
@@ -640,25 +649,46 @@ function reconnect(id: string, ref: Attachment) {
 function Files({ id }: { id: string }) {
   const l = useData().lessons.find((x) => x.id === id)!;
   const [lost, report] = useState<string[]>([]);
+  const [damaged, mark] = useState<string[]>([]);
+  const [unchecked, pending] = useState<string[]>([]);
   useEffect(() => {
-    let alive = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     async function verify() {
-      const missing = [];
+      const missing: string[] = [];
+      const changed: string[] = [];
+      const queue = new Map<string, Blob>();
+      pending(l.files.filter((f) => checksRecording(l, f.id)).map((f) => f.id));
       for (const f of l.files) {
-        if (!alive) return;
+        if (signal.aborted) return;
         try {
-          if ((await readFile(f.id)).size !== f.size) missing.push(f.id);
+          const blob = await readFile(f.id);
+          if (blob.size !== f.size) missing.push(f.id);
+          else if (checksRecording(l, f.id)) queue.set(f.id, blob);
         } catch {
           missing.push(f.id);
         }
       }
-      if (alive) report(missing);
+      if (signal.aborted) return;
+      report(missing);
+      mark([]);
+      pending([...queue.keys()]);
+      for (const [key, blob] of queue) {
+        if (signal.aborted) return;
+        try {
+          if (!matchesRecording(l, key, await voiceStamp(blob, signal))) changed.push(key);
+        } catch {
+          if (signal.aborted) return;
+          changed.push(key);
+        }
+        if (signal.aborted) return;
+        mark([...changed]);
+        pending((old) => old.filter((k) => k !== key));
+      }
     }
     void verify();
-    return () => {
-      alive = false;
-    };
-  }, [l.files]);
+    return () => controller.abort();
+  }, [l.files, l.cards]);
   return (
     <div className="stack">
       <SaveIssue onExport={() => shareLesson()} />
@@ -674,7 +704,21 @@ function Files({ id }: { id: string }) {
         ) : (
           l.files.map((f) => (
             <div className="row file-row" key={f.id}>
-              {lost.includes(f.id) ? (
+              {damaged.includes(f.id) ? (
+                <>
+                  <Row
+                    icon={Link}
+                    title={<span className="cut">{f.name}</span>}
+                    sub={<span className="bad">录音核对未通过 · 重新关联原件</span>}
+                    onClick={() => reconnect(id, f, true)}
+                  />
+                  <IconBtn
+                    icon={Download}
+                    label="下载本机文件"
+                    onClick={() => work(async () => saveAs(f.name, await readFile(f.id)))}
+                  />
+                </>
+              ) : lost.includes(f.id) ? (
                 <Row
                   icon={Link}
                   title={<span className="cut">{f.name}</span>}
@@ -696,7 +740,13 @@ function Files({ id }: { id: string }) {
                   sub={
                     sizeOf(f.size) +
                     ' · ' +
-                    (l.audio === f.id ? '当前录音' : l.deck === f.id ? '当前课件' : '本机文件')
+                    (unchecked.includes(f.id)
+                      ? '正在核对原声卡…'
+                      : l.audio === f.id
+                        ? '当前录音'
+                        : l.deck === f.id
+                          ? '当前课件'
+                          : '本机文件')
                   }
                   side={<Download size={17} />}
                   onClick={() => work(async () => saveAs(f.name, await readFile(f.id)))}
@@ -707,15 +757,22 @@ function Files({ id }: { id: string }) {
                   icon={Trash2}
                   label="移除附件"
                   onClick={() =>
-                    confirmAction('移除文件？', '不会删除笔记或已采用的文字。', () =>
-                      change(
-                        id,
-                        (x) => {
-                          x.files = x.files.filter((x) => x.id !== f.id);
-                        },
-                        new Map(),
-                        [f.id],
-                      ),
+                    confirmAction(
+                      '移除文件？',
+                      l.cards.some((c) => c.voice?.audio === f.id)
+                        ? '有 ' +
+                            l.cards.filter((c) => c.voice?.audio === f.id).length +
+                            ' 张原声卡使用这份录音。移除后这些卡将无法回听，问题、卡背和复习记录会保留。'
+                        : '不会删除笔记或已采用的文字。',
+                      () =>
+                        change(
+                          id,
+                          (x) => {
+                            removeAttachment(x, f.id);
+                          },
+                          new Map(),
+                          [f.id],
+                        ),
                     )
                   }
                 />
@@ -817,6 +874,7 @@ export function importAudio(id: string, file: File) {
           <p>
             关联到「{l.title}」。更换音轨会重置手动页码锚点，笔记按原来的时间保留。
             {l.audio ? '旧音轨仍可在课堂文件中找到。' : ''}
+            {l.audio && l.cards.some((c) => c.voice?.audio === l.audio) && '已保存的原声卡仍将播放旧音轨。'}
           </p>
         </Form>,
       );

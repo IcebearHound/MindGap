@@ -180,6 +180,21 @@ async function register() {
 export function installWeb(): void {
   if (initialized || !packaged()) return;
   initialized = true;
+  // Subsets for glyphs a reader has not seen may be missing from a partial
+  // install. Choose the device face before rendering, including cold starts,
+  // then restore the bundled fonts when the package or connection is ready.
+  function selectFonts() {
+    document.documentElement.toggleAttribute(
+      'data-device-fonts',
+      !navigator.onLine && !useStatus.getState().info?.complete,
+    );
+  }
+  selectFonts();
+  window.addEventListener('online', selectFonts);
+  window.addEventListener('offline', selectFonts);
+  useStatus.subscribe((state, previous) => {
+    if (state.info?.complete !== previous.info?.complete) selectFonts();
+  });
   update({
     installed:
       matchMedia('(display-mode: standalone)').matches ||

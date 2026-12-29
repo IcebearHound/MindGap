@@ -62,7 +62,14 @@ export function slideSwipe(desk: HTMLElement, scroll: HTMLElement, turn: (step: 
     const dx = t.clientX - start.finger.clientX;
     const dy = Math.abs(t.clientY - start.finger.clientY);
     if (dy > 12 && dy * 2 > Math.abs(dx)) return cancel();
-    if (!end) return;
+    if (!end) {
+      // Waiting for touchend is too late to prevent Chromium from starting
+      // history navigation, especially on the first swipe after rotation.
+      // Only claim horizontal movement on the reading surface. Edge swipes,
+      // wide equations and text selection never reach this branch.
+      if (e.cancelable && Math.abs(dx) >= 8 && Math.abs(dx) > dy * 2) e.preventDefault();
+      return;
+    }
     cancel();
     const threshold = Math.max(56, Math.min(desk.clientWidth * 0.18, 96));
     if (Math.abs(dx) < threshold || !readingAtFit(desk)) return;
@@ -90,7 +97,7 @@ export function slideSwipe(desk: HTMLElement, scroll: HTMLElement, turn: (step: 
   const { signal } = stop;
   // A second finger can land outside the page during a pinch.
   document.addEventListener('touchstart', begin, { capture: true, passive: true, signal });
-  desk.addEventListener('touchmove', track, { passive: true, signal });
+  desk.addEventListener('touchmove', track, { passive: false, signal });
   desk.addEventListener('touchend', track, { passive: false, signal });
   desk.addEventListener('touchcancel', cancel, { signal });
   desk.addEventListener('contextmenu', cancel, { signal });

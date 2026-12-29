@@ -21,6 +21,9 @@ const pictures = new Set([
   'desktop-comparison',
   'test-mobile-bridge',
   'moment-1366',
+  'voice-choose-390',
+  'voice-blank-390',
+  'voice-check-390',
   'rewind-390',
   'custom-loop-390',
   'differences-390',
@@ -100,7 +103,10 @@ const html = template.replace(/\{\{([\w-]+)(?::([\w-]+))?\}\}/g, (_, token, name
       createElement(icons[name], { size: 20, strokeWidth: 1.8, 'aria-hidden': true }),
     );
   }
-  if (token === 'image' && pictures.has(name)) return inline('image/png', evidence, name + '.png');
+  if (token === 'image' && pictures.has(name)) {
+    const folder = name.startsWith('voice-') ? join(root, 'docs/screenshots') : evidence;
+    return inline('image/png', folder, name + '.png');
+  }
   if ((token === 'data' || token === 'file') && Object.hasOwn(examples, name)) {
     return token === 'file'
       ? examples[name]

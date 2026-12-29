@@ -18,7 +18,7 @@ import type { Journal } from '../core/model.ts';
 import { dateLabel, dayDiff, shift, today, excerpt } from '../core/time.ts';
 import { close, toast, sheet, work, useUI, go } from '../core/navigation.ts';
 import { call, exportText } from '../core/native.ts';
-import { engineName } from '../intelligence/coach.ts';
+import { engineName } from '../intelligence/engineName.ts';
 import { Btn, PageHeader, Callout, IconBtn, Row, Field, Form, task, confirmAction } from '../ui/common.tsx';
 import { quickStart } from '../ui/Resources.tsx';
 import { usePhoneLayout } from '../ui/viewport.ts';

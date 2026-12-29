@@ -275,6 +275,7 @@ def offline(context, url, build, output):
     page = open_home(context, url, build, offline=True)
     assert not page.evaluate("navigator.onLine")
     expect(offline_panel(page, build)).to_contain_text("已存完整包")
+    expect(page.locator("html")).not_to_have_attribute("data-device-fonts", "")
     button(dialog(page), "关闭").click()
     button(page, "今日学习").click()
     resume(page)

@@ -11,6 +11,8 @@
 3. 只推送已验收的提交到 `origin/main`。[部署 Pages](WEB.md#发布到-github-pages)，确认部署成功，打开公开页面核对构建号、安装和离线更新。不要把安装包、工作目录或用户资料提交到任一分支。
 4. 制作同版本的[使用指南](../tools/guide/README.md)、[问答实测](../tools/qa-gallery/README.md)和[课堂试用包](../tools/field/README.md)。确认只使用自制示例和已获准的测试内容。最后用 `py -B -X utf8 tools/demo/bundle.py --include-qa` 收集[演示包](../tools/demo/README.md)。材料均放在仓库根目录的 `release` 中。不要把整个目录传到 GitHub。
 
+从 0.13.0 起，先提交本次源码，再构建 Windows 版。发布工具会读取解压包内 `MindGap.exe` 和 `MindGap.dll` 的产品版本，逐一核对 `版本号+完整的 40 位提交号`。打包后又修改了源码或补交说明，需从新的提交重新构建和验收，不能沿用旧提交的二进制文件。
+
 ## 检查和发布
 
 ```powershell
@@ -35,6 +37,8 @@ py -B -X utf8 tools/release.py --publish
 保持本版 `dist` 和 `release`，运行 `py -B -X utf8 tests/release_live.py --output ../.work/release-live --packages ../release`。它用全新 Chrome 分别从手机与桌面入口读取真实发布信息，核对公开页面构建号和版本，以匿名请求读取三个安装包的开头。分别按 Android 和 Windows 客户端的 User-Agent 请求最新更新清单，要求两个响应一致，核对版本代码、包大小和 SHA-256，再将本地的七份文件和刚收到的清单逐项与公开附件比对。需要 Playwright 和 curl。
 
 发布工具的离线测试：`py -B -X utf8 tests/github_release.py`。它用临时样本和模拟的草稿验证续传、不覆盖已有文件，以及上传期间远端分支变化时停止发布。从 0.10.0 起，打包时按指南中的示例日期重建材料，发布前再检查一次。只有名称和内容都与仓库中的公开示例一致，才能随指南和演示包发布。课堂试用包只接受指定的六个文件。
+
+如需逐字节核验，给上述 `tests/release_live.py` 命令加 `--all-bytes`。它会匿名完整下载八份附件，按实际字节数和 SHA-256 核对。若 GitHub 明确返回匿名 API 限流，检查网页是否标注「未核实附件状态」及三条固定链接。两端都限流时，单独用已授权的 GitHub CLI 确认最新正式版及附件元数据。网页、两个更新入口和所有附件下载始终不带凭据。其余异常按失败处理。
 
 ## 中断后继续
 

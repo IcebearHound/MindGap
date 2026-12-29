@@ -1,4 +1,5 @@
-import { limit, type Interval } from './plan.ts';
+import { limit } from './limits.ts';
+import type { Interval } from './plan.ts';
 
 export const hz = 16000;
 export function wave(duration: number) {

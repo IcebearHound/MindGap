@@ -134,8 +134,11 @@ def handout(a, client):
     on_page(a, 2)
     a.shot('swipe-handout')
     a.page.set_viewport_size({'width': 844, 'height': 390})
+    # An immediate rightward gesture used to navigate the browser back to
+    # about:blank while the compositor was changing orientation.
     swipe(client, center(a.l('.slide-h')), 155)
     on_page(a, 1)
+    assert a.page.url.startswith(f'http://127.0.0.1:{a.port}/')
 
 
 def original(a, client, file):

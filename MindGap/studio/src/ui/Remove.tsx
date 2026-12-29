@@ -29,13 +29,9 @@ function Removal({ ids, sample }: { ids: Set<string>; sample: boolean }) {
   const notes = selected.reduce((n, l) => n + l.notes.filter((x) => !x.sample).length, 0);
   const attempts = selected.reduce((n, l) => n + l.attempts.length, 0);
   const questions = selected.reduce((n, l) => n + l.history.filter((h) => !h.sample).length, 0);
-  const empty = !(
-    files.length ||
-    notes ||
-    questions ||
-    attempts ||
-    selected.some((l) => l.cards.some((c) => !c.sample))
-  );
+  const cards = selected.flatMap((l) => l.cards.filter((c) => !c.sample));
+  const voices = cards.filter((c) => c.voice).length;
+  const empty = !(files.length || notes || questions || attempts || cards.length);
   return (
     <Form
       icon={Trash2}
@@ -57,7 +53,7 @@ function Removal({ ids, sample }: { ids: Set<string>; sample: boolean }) {
     >
       <p>
         将从本机移除{sample ? selected.length + ' 节示例课和配套日程' : '这节课'}
-        ，包括课内的录音、课件、笔记、提问和复习记录。设备上的外部原件不会改变。
+        ，包括课内的录音、课件、笔记、提问、复习卡和练习记录。设备上的外部原件不会改变。
       </p>
       {session && receipt && (
         <Callout tone="peach">
@@ -87,6 +83,10 @@ function Removal({ ids, sample }: { ids: Set<string>; sample: boolean }) {
                 ' 条笔记、' +
                 questions +
                 ' 次提问、' +
+                cards.length +
+                ' 张复习卡' +
+                (voices ? '（其中 ' + voices + ' 张原声卡）' : '') +
+                '、' +
                 attempts +
                 ' 次练习和 ' +
                 files.length +

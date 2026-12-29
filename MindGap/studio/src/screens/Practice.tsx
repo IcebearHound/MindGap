@@ -9,7 +9,9 @@ import {
   Check,
   ChevronRight,
   Clock3,
+  Download,
   Eye,
+  Headphones,
   Lightbulb,
   Plus,
   RotateCcw,
@@ -42,6 +44,8 @@ import {
   type CardEntry,
 } from '../core/cardBack.ts';
 import { BackField, CardCheck, saveCardEdit } from '../ui/CardCheck.tsx';
+import { VoicePlayer } from '../voice/Player.tsx';
+import { clipLength, clipRange, clipTime, sameTrack, spokenPrompt } from '../core/voice.ts';
 import { ObjectiveStep, QuestionPanel } from '../ui/Questions.tsx';
 import { findLesson, titleOf, type Lesson, type Card, type Note, type Attempt } from '../core/model.ts';
 import { clock, relativeDay, today } from '../core/time.ts';
@@ -65,7 +69,7 @@ import {
   explain,
   useLayer,
 } from '../ui/common.tsx';
-import { close, go, dismiss, sheet, toast } from '../core/navigation.ts';
+import { close, go, dismiss, sheet, toast, work } from '../core/navigation.ts';
 import { addReview } from './Planner.tsx';
 import { Rich } from '../ui/Rich.tsx';
 import { pause } from '../core/media.ts';
@@ -229,7 +233,8 @@ export function makeCard(l: Lesson, page: number, entry?: CardEntry) {
   return editCard(l, draftCard(l, page, entry), true);
 }
 function editCard(l: Lesson, c: Card, fresh = false) {
-  if (!fresh && c.derived?.options && challenge(l, c).question === c.question) {
+  if (c.voice) pause();
+  if (!fresh && (c.voice || (c.derived?.options && challenge(l, c).question === c.question))) {
     change(l.id, (x) => {
       x.cards.find((card) => card.id === c.id)!.support = 'solution';
     });
@@ -259,8 +264,14 @@ function editCard(l: Lesson, c: Card, fresh = false) {
     >
       <Badge tone={l.tone}>
         {l.course} · P{c.page + 1}
-        {l.audio && ' · ' + clock(c.time)}
+        {l.audio && !c.voice && ' · ' + clock(c.time)}
       </Badge>
+      {c.voice && (
+        <>
+          <VoicePlayer l={l} voice={c.voice} />
+          <small className="sub">已打开卡背，下次练习会注明已查看答案。</small>
+        </>
+      )}
       {c.figure && <Callout>练习时将先遮住选区，写下回忆后即可核对原图。区域会随本张卡保存。</Callout>}
       {isObjective(c) && (
         <Callout>
@@ -297,7 +308,7 @@ export function practice(lesson: Lesson, card?: Card, returnToReview = false) {
     });
     return practice(l, tmp);
   }
-  const title = isObjective(c) ? '客观题练习' : '闭卷回忆 · 自评';
+  const title = c.voice ? '原声卡 · 自评' : isObjective(c) ? '客观题练习' : '闭卷回忆 · 自评';
   sheet(
     (c.sample ? '示例卡 · ' : '') + title,
     <Challenge id={l.id} card={c.id} returnToReview={returnToReview} />,
@@ -311,11 +322,13 @@ function Challenge({ id, card, returnToReview }: { id: string; card: string; ret
     c = l.cards.find((x) => x.id === card)!;
   // Keep the actual variant after grading; the self-review editor may only
   // change the back of the current card.
-  const [{ initial, pending }] = useState(() => ({
+  const [{ initial, pending, prior }] = useState(() => ({
     initial: challenge(l, c),
     pending: !!backCorrection(l, c),
+    prior: c.support,
   }));
   const task = initial.options ? initial : challenge(l, c);
+  const cloze = c.voice && spokenPrompt(task.question);
   const stale = backCorrection(l, c)?.stale;
   const revised = pending && !sameBack(c, initial.explanation) && c.support === 'solution';
   const [selected, select] = useState(-1),
@@ -323,6 +336,17 @@ function Challenge({ id, card, returnToReview }: { id: string; card: string; ret
     [hint, showHint] = useState(c.support === 'hint'),
     [reveal, setReveal] = useState(false);
   const [result, setResult] = useState<ReturnType<typeof assess>>();
+  const [revisit, expand] = useState(false);
+  // Peeking and exiting before grading must not count as unaided on a
+  // retry. For this one attempt use the help received before the flip.
+  const supportAtAnswer = reveal && c.voice ? (prior ?? (hint ? 'hint' : undefined)) : c.support;
+  function flip() {
+    if (c.voice && c.support !== 'solution')
+      change(id, (x) => {
+        x.cards.find((a) => a.id === card)!.support = 'solution';
+      });
+    setReveal(true);
+  }
   function grade(correct: boolean) {
     const live = getLesson(id);
     if (
@@ -333,7 +357,13 @@ function Challenge({ id, card, returnToReview }: { id: string; card: string; ret
       backCorrection(live, c)?.stale
     )
       return;
-    const record = assess(c, task, task.options?.[selected] ?? draft, correct, hint);
+    const record = assess(
+      { ...c, support: supportAtAnswer },
+      task,
+      task.options?.[selected] ?? draft,
+      correct,
+      hint,
+    );
     recordAttempt(id, card, record);
     setResult(record);
   }
@@ -349,7 +379,7 @@ function Challenge({ id, card, returnToReview }: { id: string; card: string; ret
       });
     showHint(true);
   }
-  const origin = () => openLesson(l, { time: c.time, page: c.page });
+  const origin = () => openLesson(l, { time: sameTrack(l, c) ? c.time : undefined, page: c.page });
   if (result)
     return (
       <div className="stack">
@@ -391,9 +421,9 @@ function Challenge({ id, card, returnToReview }: { id: string; card: string; ret
         {task.options ? (
           <CardCheck l={l} c={c} explanation={task.explanation} />
         ) : (
-          <details className="card-repeat">
+          <details className="card-repeat" onToggle={(e) => expand(e.currentTarget.open)}>
             <summary>再看卡背和课堂资料</summary>
-            <CardCheck l={l} c={c} />
+            {(!c.voice || revisit) && <CardCheck l={l} c={c} />}
           </details>
         )}
         <Row
@@ -402,7 +432,7 @@ function Challenge({ id, card, returnToReview }: { id: string; card: string; ret
           sub={
             (l.sample ? '回到示例课 · P' : '回到课堂 · P') +
             (c.page + 1) +
-            (l.audio ? ' · ' + clock(c.time) : '')
+            (l.audio && sameTrack(l, c) ? ' · ' + (c.voice ? clipTime(c.voice.from) : clock(c.time)) : '')
           }
           onClick={origin}
         />
@@ -454,15 +484,25 @@ function Challenge({ id, card, returnToReview }: { id: string; card: string; ret
     );
   return (
     <div className={'stack challenge' + (reveal ? ' revealed' : '')}>
-      {(!reveal || c.support) && (
+      {(!reveal || supportAtAnswer) && (
         <div className="between wrap">
           <Badge tone={l.tone}>{l.course}</Badge>
           <small className="sub">
-            {task.label} · {c.support === 'solution' ? '已查看答案' : hint ? '已使用提示' : '无提示'}
+            {task.label} · {supportAtAnswer === 'solution' ? '已查看答案' : hint ? '已使用提示' : '无提示'}
           </small>
         </div>
       )}
-      <h3>{task.question}</h3>
+      <h3 aria-label={cloze}>{task.question}</h3>
+      {c.voice && !reveal && (
+        <div className="vc-prompt">
+          <Headphones size={19} />
+          <span>
+            {c.voice.audio
+              ? (cloze ? '先补全原句，再听 ' : '先写下你的解释，再听 ') + clipLength(c.voice) + '原声核对。'
+              : '原录音已移除，仍可对照卡背和课件。'}
+          </span>
+        </div>
+      )}
       {c.figure && <RecallFigure lesson={l} card={c} reveal={reveal} />}
       {task.options ? (
         <div role="group" aria-label="选项" className="answers">
@@ -475,12 +515,12 @@ function Challenge({ id, card, returnToReview }: { id: string; card: string; ret
         </div>
       ) : (
         !reveal && (
-          <Field label="你的解释">
+          <Field label={cloze ? '填入的词' : '你的解释'}>
             <textarea
               data-focus
               rows={4}
               maxLength={1850}
-              placeholder="先写下记得的内容，不用追求完整。"
+              placeholder={cloze ? '写下空缺的词，也可以补上你的理解。' : '先写下记得的内容，不用追求完整。'}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
             />
@@ -526,7 +566,7 @@ function Challenge({ id, card, returnToReview }: { id: string; card: string; ret
                   有遗漏
                 </Btn>
                 <Btn tone="accent" onClick={() => grade(true)} icon={Check}>
-                  {c.support === 'solution' ? '看过答案后能解释' : hint ? '提示后能解释' : '能独立解释'}
+                  {supportAtAnswer === 'solution' ? '看过答案后能解释' : hint ? '提示后能解释' : '能独立解释'}
                 </Btn>
               </div>
             </>
@@ -541,9 +581,9 @@ function Challenge({ id, card, returnToReview }: { id: string; card: string; ret
             tone="accent"
             icon={task.options ? Check : Eye}
             disabled={task.options ? selected < 0 : !draft.trim()}
-            onClick={() => (task.options ? grade(selected === task.key) : setReveal(true))}
+            onClick={() => (task.options ? grade(selected === task.key) : flip())}
           >
-            {task.options ? '提交答案' : c.figure ? '对照原文' : '翻开卡背'}
+            {task.options ? '提交答案' : c.figure ? '对照原文' : c.voice?.audio ? '翻开听原声' : '翻开卡背'}
           </Btn>
         </div>
       )}
@@ -552,7 +592,8 @@ function Challenge({ id, card, returnToReview }: { id: string; card: string; ret
 }
 
 export function cardInfo(l: Lesson, c: Card) {
-  sheet(c.sample ? '示例卡详情' : '复习卡详情', <CardInfo id={l.id} card={c.id} />);
+  if (c.voice) pause();
+  sheet(c.voice ? '原声卡详情' : c.sample ? '示例卡详情' : '复习卡详情', <CardInfo id={l.id} card={c.id} />);
 }
 function CardInfo({ id, card }: { id: string; card: string }) {
   const w = useData(),
@@ -560,6 +601,7 @@ function CardInfo({ id, card }: { id: string; card: string }) {
     c = l.cards.find((c) => c.id === card)!;
   const log = l.attempts.filter((a) => a.card === card).reverse();
   const [compare, setCompare] = useState(false);
+  const [listen, showAudio] = useState(false);
   const correction = backCorrection(l, c);
   return (
     <div className="stack card-info">
@@ -586,7 +628,33 @@ function CardInfo({ id, card }: { id: string; card: string }) {
           }
         />
       </div>
-      <h2>{c.question}</h2>
+      <h2 aria-label={c.voice && spokenPrompt(c.question)}>{c.question}</h2>
+      {c.voice &&
+        (listen || !c.voice.audio ? (
+          <VoicePlayer l={l} voice={c.voice} />
+        ) : (
+          <div className="vc-overview">
+            <div className="between wrap">
+              <b>
+                {clipRange(c.voice)} · {clipLength(c.voice)}
+              </b>
+              <Btn
+                tone="soft"
+                small
+                icon={Headphones}
+                onClick={() => {
+                  change(id, (x) => {
+                    x.cards.find((a) => a.id === card)!.support = 'solution';
+                  });
+                  showAudio(true);
+                }}
+              >
+                先听原声
+              </Btn>
+            </div>
+            <small className="sub">提前试听或编辑卡背，下次练习会注明已查看答案。</small>
+          </div>
+        ))}
       {correction && (
         <>
           <Btn tone="soft" aria-expanded={compare} onClick={() => setCompare(!compare)}>
@@ -598,8 +666,13 @@ function CardInfo({ id, card }: { id: string; card: string }) {
       <Row
         icon={BookOpen}
         title={l.slides[c.page].title}
-        sub={'P' + (c.page + 1) + (l.audio ? ' · ' + clock(c.time) : '') + ' · 回看课堂'}
-        onClick={() => openLesson(l, { page: c.page, time: c.time })}
+        sub={
+          'P' +
+          (c.page + 1) +
+          (l.audio && sameTrack(l, c) ? ' · ' + (c.voice ? clipTime(c.voice.from) : clock(c.time)) : '') +
+          ' · 回看课堂'
+        }
+        onClick={() => openLesson(l, { page: c.page, time: sameTrack(l, c) ? c.time : undefined })}
       />
       <div className="actions">
         <Btn
@@ -619,6 +692,18 @@ function CardInfo({ id, card }: { id: string; card: string }) {
           编辑
         </Btn>
       </div>
+      {c.voice?.audio && (
+        <button
+          className="vc-export-link"
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => work(async () => (await import('../voice/Export.tsx')).exportVoice(l, c))}
+        >
+          <Download size={16} />
+          导出单张原声卡
+          <small>离线 HTML</small>
+        </button>
+      )}
       {log.length > 0 && (
         <div>
           <Section title="练习记录" count={log.length} />
@@ -659,12 +744,16 @@ function AttemptRow({ l, a, sample }: { l: Lesson; a: Attempt; sample?: boolean 
           sample ? '示例卡 · 练习记录' : '练习记录',
           <div className="stack">
             <Badge tone={a.correct && !a.hint ? 'jade' : 'peach'}>{proofLabel(l.attempts, a)}</Badge>
-            <h3>{a.question}</h3>
+            <h3 aria-label={spokenPrompt(a.question)}>{a.question}</h3>
             <small className="sub">你的回答</small>
             <p className="pre">{a.prompt}</p>
             {a.correctChoice && <b className="good">正确选项：{a.correctChoice}</b>}
             <small className="sub">{a.self ? '作答时的卡背' : '本题解析'}</small>
-            <Rich lesson={l} page={a.page} text={a.answer} />
+            {a.answer ? (
+              <Rich lesson={l} page={a.page} text={a.answer} />
+            ) : (
+              <p className="sub">本次没有文字卡背。</p>
+            )}
             <Btn onClick={() => openLesson(l, { page: a.page })}>回到 P{a.page + 1}</Btn>
           </div>,
         )
@@ -715,9 +804,17 @@ export function ReviewList({
       {list.slice(0, limit).map(({ c, l }) => (
         <div className="review-row" key={c.id}>
           <button className="review-source" onClick={() => cardInfo(l, c)}>
-            <CourseIcon lesson={l} size={42} />
+            {c.voice ? (
+              <span className="vc-kind" title={'原声卡 · ' + clipLength(c.voice)}>
+                <Headphones size={18} />
+                <span>原声卡</span>
+                <span className="vc-sr">{clipLength(c.voice)}</span>
+              </span>
+            ) : (
+              <CourseIcon lesson={l} size={42} />
+            )}
             <div className="item-text">
-              <b className="cut">{c.question}</b>
+              <b className="clamp">{c.question}</b>
               <small className="cut">
                 <span className="card-origin">
                   {c.sample ? '示例卡 · ' : l.sample ? '示例课 · ' : ''}

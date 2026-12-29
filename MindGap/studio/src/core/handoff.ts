@@ -2,6 +2,7 @@ import type { FileEntry } from '@zip.js/zip.js';
 import {
   blank,
   defaults,
+  isDemoAudio,
   parsePackage,
   storedWorkspace,
   uid,
@@ -164,7 +165,7 @@ export function remapCopy(pack: Transfer): Transfer {
     l.title = l.title.slice(0, 1950) + ' · 副本';
     if (l.deck) l.deck = remap(l.deck);
     for (const masks of Object.values(l.masks ?? {})) for (const m of masks) m.id = remap(m.id);
-    if (l.audio && l.audio !== 'demo') l.audio = remap(l.audio);
+    if (l.audio && !isDemoAudio(l)) l.audio = remap(l.audio);
     for (const f of l.files) {
       const old = f.id;
       f.id = remap(old);
@@ -185,6 +186,8 @@ export function remapCopy(pack: Transfer): Transfer {
     for (const c of l.cards) {
       c.id = remap(c.id);
       if (c.note) c.note = remap(c.note);
+      if (c.voice?.audio && !isDemoAudio({ ...l, audio: c.voice.audio }))
+        c.voice = { ...c.voice, audio: remap(c.voice.audio) };
       c.basis?.refs.forEach(reference);
     }
     for (const a of l.attempts) {

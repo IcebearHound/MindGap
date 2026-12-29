@@ -7,7 +7,14 @@ type Span = { start: number; end: number };
 
 // Ephemeral, seekable audio for all short previews. Never write to the
 // lecture player or resume after the listener dismissed/minimized a sheet.
-export function useExcerpt(lesson: Lesson, start: number, end: number, initial = start, active = true) {
+export function useExcerpt(
+  lesson: Lesson,
+  start: number,
+  end: number,
+  initial = start,
+  active = true,
+  verified?: { source: Blob; clipped: boolean },
+) {
   const audio = useRef<HTMLAudioElement>(null);
   const [at, move] = useState(initial);
   const pending = useRef(initial);
@@ -27,6 +34,8 @@ export function useExcerpt(lesson: Lesson, start: number, end: number, initial =
   }, [active]);
   function loop(range?: Span) {
     cycle.current = range;
+    if (audio.current && verified?.clipped)
+      audio.current.loop = !!range && range.start === start && range.end === end;
     showRepeat(range);
   }
   useEffect(() => {
@@ -48,6 +57,7 @@ export function useExcerpt(lesson: Lesson, start: number, end: number, initial =
       if (a.seeking || !a.readyState) return;
       const t = a.currentTime;
       if (t < start - 0.05) return failed();
+      if (a.loop && !a.paused) return move(clamp(t, start, end));
       const range = cycle.current;
       if (
         range &&
@@ -71,7 +81,7 @@ export function useExcerpt(lesson: Lesson, start: number, end: number, initial =
     };
     document.addEventListener('visibilitychange', hide);
     a.onloadedmetadata = () => {
-      if (a.duration <= start) return failed();
+      if (a.duration <= start || (verified && a.duration + 0.05 < end)) return failed();
       a.currentTime = pending.current;
       enable(true);
     };
@@ -79,12 +89,12 @@ export function useExcerpt(lesson: Lesson, start: number, end: number, initial =
       if (!audible.current || document.hidden) return a.pause();
       playingNow(true);
       window.clearInterval(timer);
-      timer = window.setInterval(tick, 45);
+      timer = window.setInterval(tick, verified && !verified.clipped ? 20 : 45);
     };
     a.onpause = pause;
     a.onended = a.onseeked = tick;
     a.onerror = failed;
-    recordingSource(lesson, cancel.signal)
+    (verified ? Promise.resolve(verified.source) : recordingSource(lesson, cancel.signal))
       .then((blob) => {
         if (cancel.signal.aborted) return;
         url = URL.createObjectURL(blob);
@@ -103,7 +113,7 @@ export function useExcerpt(lesson: Lesson, start: number, end: number, initial =
       a.load();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [lesson.audio, start, end, attempt]);
+  }, [lesson.audio, start, end, attempt, verified]);
   function begin(a: HTMLAudioElement) {
     if (!audible.current || document.hidden) return;
     void a.play().catch((e) => {

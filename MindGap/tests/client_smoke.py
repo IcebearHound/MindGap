@@ -19,7 +19,7 @@ from client_media import after, recording, board, asr, verified
 
 
 class App:
-    def __init__(self, browser, port, output, width=1400, height=940):
+    def __init__(self, browser, port, output, width=1400, height=940, scope="/"):
         self.browser, self.port, self.output = browser, port, output
         self.failures = []
         self.page = p = browser.new_page(locale="zh-CN", viewport={"width": width, "height": height},
@@ -28,7 +28,7 @@ class App:
         p.on("request", self.check_request)
         p.on("console", lambda m: self.failures.append(m.text[:320]) if m.type == "error" else None)
         p.set_default_timeout(18000)
-        p.goto(f"http://127.0.0.1:{port}/", timeout=90000)
+        p.goto(f"http://127.0.0.1:{port}{scope}", timeout=90000)
         self.l = p.locator
         self.l(".cover-title").wait_for(timeout=35000)
 

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState, useRef, type DragEvent } from 're
 import {
   ArrowLeft,
   ArrowLeftRight,
+  AudioLines,
   ArrowUpRight,
   Bell,
   BookOpen,
@@ -70,6 +71,7 @@ import { phoneReplyOption } from './study/PhoneAi.tsx';
 import { noteEditor, photoNote } from './ui/Notes.tsx';
 import { importAudio, quickStart, importCourse, importCues, newClass, startASR } from './ui/Resources.tsx';
 import Today from './screens/Today.tsx';
+import { exampleQuestion, tryCard } from './voice/intro.tsx';
 import { onDemand } from './ui/onDemand.tsx';
 import { useProtection } from './recovery/state.ts';
 import './brief/brief.css';
@@ -188,6 +190,7 @@ function quickNote() {
 }
 function guide() {
   const example = data().lessons.find((l) => l.sample === 'sql');
+  const firstCard = example && exampleQuestion(example);
   const review = nextSession(data().lessons);
   sheet(
     '使用指南',
@@ -204,6 +207,17 @@ function guide() {
         </div>
       </div>
       <div>
+        {example && firstCard && (
+          <Row
+            icon={AudioLines}
+            title="试一张原声卡"
+            sub="先猜一题，听 15 秒讲解。换一换选课记录，看看答案怎么变"
+            onClick={() => {
+              if (isBusy()) return toast('请先保存本次录音，再试听示例。', 'info');
+              tryCard(example, firstCard);
+            }}
+          />
+        )}
         {example ? (
           <Row
             icon={BookOpen}

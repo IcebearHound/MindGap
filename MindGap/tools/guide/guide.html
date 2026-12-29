@@ -95,6 +95,11 @@ figcaption {text-align:center;margin-top:15px}
 .shots img {grid-column:1/-1;display:none;border-radius:18px;border:1px solid var(--line);box-shadow:0 12px 48px #352d6e14}
 #chalk-raw:checked~.chalk-frame,#chalk-text:checked~.chalk-result,#chalk-daily:checked~.chalk-message {display:block}
 .review-demo {grid-template-columns:repeat(4,minmax(0,1fr))}
+#voice-pick:checked~.voice-pick,#voice-word:checked~.voice-word,#voice-flip:checked~.voice-flip {display:block}
+#voice {align-self:center}
+#voice details {margin-top:14px}
+#voice details p {font-size:15px;margin-top:9px}
+#voice .gap-word {display:inline-block;width:4em;border-bottom:2px solid var(--purple);border-radius:5px;background:var(--light);line-height:1.2}
 #demo-listen:checked~.demo-listen,#demo-cut:checked~.demo-cut,#demo-check:checked~.demo-check,#demo-find:checked~.demo-find {display:block}
 #chalk>div {align-self:center}
 #projection img {display:block;width:100%;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 48px #352d6e14}
@@ -315,6 +320,29 @@ figcaption {text-align:center;margin-top:15px}
 <details><summary>读这两句原话</summary><p>{{firstCue}}</p><p>{{secondCue}}</p></details>
 </div>
 </div>
+<div id="voice">
+<h3>明天还能补出漏掉的那个词吗？</h3>
+<p>按行计数是两次。先对课程号<span class="gap-word" role="img" aria-label="空缺">　</span>，才知道是同一门课。</p>
+<ol>
+<li><b>选句</b>　打开《聚合与分组》第 3 页。点「转写 → 原声制卡」，选「按行计数是两次」这句。听一次，确认题目需要的条件都在。</li>
+<li><b>挖空</b>　点「去重」预览填空。想改遮「课程号去重」，点「撤销挖空」，选中这五个字，再点「遮住所选」。也可以直接输入或自己写题。选好日期后点「加入复习」。</li>
+<li><b>核对</b>　在「复习」里先写，再点「翻开听原声」。这次听 6.4 秒，点引文可以核对转写。最后自己判断还有没有遗漏。自评不会增加客观题答对数。</li>
+</ol>
+<p>没有转写也可以制卡。点「没跟上」留下疑问，课后在「疑问复盘」选取 0.4 到 26 秒的声音，点「存为原声卡」。</p>
+<details><summary>只想分享这一小段？</summary>
+<p>点卡片标题，选择「导出单张原声卡」，核对题目并试听选段。核对要点默认不附加。HTML 未加密，拿到文件的人都能阅读和回听，请先确认获得分享许可。文件超过 300 MB 或设备无法裁切时，只提供本机定位回听。</p>
+<p>完整学习包会携带所选课堂的原录音文件。含原声卡时，请先将接收设备更新至 0.13.0 或更高版本。原声卡共用课堂录音，移除旧音轨会影响这些卡片。</p>
+</details>
+</div>
+<fieldset class="voice-demo shots">
+<legend>查看原声卡的三个操作步骤</legend>
+<input type="radio" name="voice" id="voice-pick" checked><label for="voice-pick">选句</label>
+<input type="radio" name="voice" id="voice-word"><label for="voice-word">挖空</label>
+<input type="radio" name="voice" id="voice-flip"><label for="voice-flip">核对</label>
+<img class="voice-pick" src="{{image:voice-choose-390}}" width="390" height="844" alt="在第 3 页的转写里选择 6.4 秒的句子">
+<img class="voice-word" src="{{image:voice-blank-390}}" width="390" height="844" alt="点去重后，填空预览把它遮住">
+<img class="voice-flip" src="{{image:voice-check-390}}" width="390" height="844" alt="翻面回听，用转写引文核对自己的回答">
+</fieldset>
 <div id="review">
 <h3>一句话没听清？挑出来再听。</h3>
 <p>点「今日 → 疑问复盘」。只有示例课时，可以直接试第 4 页的疑问。有自己的课时，在课堂中点一次「没跟上」，回到首页就能开始。</p>
@@ -599,7 +627,7 @@ figcaption {text-align:center;margin-top:15px}
 <li>输入口令，先预览。已有新笔记时选「合并新内容」。新应用中没有要保留的资料时才选「完全恢复」，这会覆盖新版资料。</li>
 </ol>
 <p>重开新版，核对原课件、笔记、录音和练习记录。检查提醒权限，并把完整备份另存一份。</p></details>
-<details><summary>怎样保留资料升级？</summary><p>保存笔记、结束录音，先从「资料接力」备份全部。Windows 安装版选原目录，解压版完整解压到新目录。若使用独立资料库，退出后复制 MindGapData 并继续使用 --portable。Android 0.12.0 可以直接升级，不用再次迁移。手机和电脑在「学习画像 → 版本与更新」检查。网页版到「安装与离线使用」更新。</p></details>
+<details><summary>怎样保留资料升级？</summary><p>保存笔记、结束录音，先从「资料接力」备份全部。Windows 安装版选原目录，解压版完整解压到新目录。若使用独立资料库，退出后复制 MindGapData 并继续使用 --portable。Android 0.12.0 和 0.12.1 可以直接升级，不用再次迁移。手机和电脑在「学习画像 → 版本与更新」检查。网页版到「安装与离线使用」更新。</p></details>
 <details><summary>Android 怎样找回课堂和附件？</summary>
 <p>从 0.12.1 起，打开「资料接力 → 本机恢复副本」查看时间和大小。单个文件打不开，点「核验副本」，看清文件名后再修复。资料库意外变空时，重新打开，核对时间和课堂数量后再选「恢复本机副本」或「选择完整学习包」。完整学习包来自「备份全部」。</p>
 <p>资料库暂时打不开，有可用副本时，先点「另存加密学习包」。把文件存到应用外并保管好口令。两份记录都能读时，可分别另存，再到另一台设备的「资料接力 → 接收学习包」核对预览。</p>

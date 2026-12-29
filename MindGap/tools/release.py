@@ -71,6 +71,24 @@ def verify_android(apk, version):
             "安装包内的应用标识或版本与源码不一致。")
 
 
+def verify_windows_source(version, files, head):
+    """Read the ProductVersion resources without running or unpacking any application."""
+    if tuple(map(int, version.split("."))) < (0, 13, 0):
+        return
+    portable = files.get(f"MindGap-Windows-x64-{version}.zip")
+    require(portable and re.fullmatch(r"[0-9a-f]{40}", head), "缺少可核对的 Windows 解压版或源码提交。")
+    product = "ProductVersion\0".encode("utf-16-le")
+    expected = product + f"{version}+{head}\0".encode("utf-16-le")
+    with ZipFile(portable.path) as archive:
+        for name in ("MindGap/MindGap.exe", "MindGap/MindGap.dll"):
+            require(archive.namelist().count(name) == 1, f"Windows 客户端文件缺失或重复：{name}")
+            content = archive.read(name)
+            require(
+                content.count(product) == 1 and expected in content,
+                f"{name} 的产品版本未对应本次源码提交。请先提交源码，再重新构建并验收 Windows 包。",
+            )
+
+
 def update_manifest(version, apk, portable, stage):
     manifest = ET.parse(PROJECT / "native/android/app/src/main/AndroidManifest.xml").getroot()
     android = "{http://schemas.android.com/apk/res/android}"
@@ -262,6 +280,7 @@ def publish(version, build, files, title, body, stage):
         "存在未提交的改动，请先核对构建来源。",
     )
     require(not old or old == head, "标签已指向其他提交，不会移动。")
+    verify_windows_source(version, files, head)
     require(
         json.loads(run("git", "show", head + ":MindGap/package.json"))["version"] == version,
         "远端 main 不是这个版本。",
@@ -337,6 +356,8 @@ def main():
         if args.publish:
             publish(args.version, build, files, title, body, stage)
         else:
+            if tuple(map(int, args.version.split("."))) >= (0, 13, 0):
+                verify_windows_source(args.version, files, run("git", "rev-parse", "HEAD"))
             print("只检查了本地附件。请先验收客户端、推送 main、核对 Pages，再加 --publish 发布。")
 
 

@@ -534,7 +534,8 @@ export function Form({
   return (
     <form
       onSubmit={submit}
-      onInputCapture={() => {
+      onInputCapture={(e) => {
+        if (e.target instanceof HTMLInputElement && e.target.hasAttribute('data-playhead')) return;
         if (error) setError('');
         edited.current = true;
       }}

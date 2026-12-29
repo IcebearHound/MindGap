@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Captions, Flag, Headphones, Pause, Play, Repeat, Repeat1, Scissors } from 'lucide-react';
 import { playbackRates } from '../core/media.ts';
-import type { Lesson } from '../core/model.ts';
+import type { Lesson, Note } from '../core/model.ts';
+import { SaveVoice } from '../voice/Create.tsx';
 import { clock, precise, clamp } from '../core/time.ts';
 import { IconBtn } from '../ui/common.tsx';
 import { useExcerpt } from '../ui/useExcerpt.ts';
@@ -73,7 +74,7 @@ export function Lines({ clip, at, seek }: { clip: Passage; at: number; seek?: (t
   );
 }
 
-export function Listen({ l, clip, active }: { l: Lesson; clip: Passage; active: boolean }) {
+export function Listen({ l, n, clip, active }: { l: Lesson; n: Note; clip: Passage; active: boolean }) {
   const { start, end, mark, lines } = clip;
   const [cut, select] = useState<Cut>();
   const [hidden, hide] = useState(false);
@@ -278,6 +279,14 @@ export function Listen({ l, clip, active }: { l: Lesson; clip: Passage; active: 
           </>
         )}
       </div>
+      {ready && !error && (
+        <SaveVoice
+          l={l}
+          n={n}
+          cut={cut ?? (repeat ? boundsOf(repeat) : bounds)}
+          selected={!!cut || !!(repeat && single)}
+        />
+      )}
       {lines.length > 0 && (
         <>
           <div className="rw-transcript-title">

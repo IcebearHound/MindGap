@@ -235,6 +235,7 @@ export function reconcile(
     // deleted both. Compare file metadata against the common ancestor only
     // when both copies still exist, or the merged lesson no longer needs it.
     const needed = new Set([material.audio, material.deck, ...notes.map((n) => n.file)]);
+    for (const card of cards) if (card.voice?.audio) needed.add(card.voice.audio);
     const deviceFiles = new Set(x.files.map(byId));
     const cloudFiles = new Set(y.files.map(byId));
     const fileBase = b?.files.filter(

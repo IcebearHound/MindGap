@@ -2,7 +2,8 @@ import { type Lesson, type Source, type Prefs, type Turn, uid } from '../core/mo
 import { today, excerpt, clock } from '../core/time.ts';
 import { cuesAt, notesAt } from '../core/timeline.ts';
 import { findEvidence, pageSource, searchSession } from './retrieval.ts';
-import { call, platform } from '../core/native.ts';
+import { call } from '../core/native.ts';
+import { engineName } from './engineName.ts';
 import { tutor } from '../core/engines.ts';
 import { parseExample, explainExample, relatedExample } from './checked.ts';
 import { packet, type Scope } from '../study/packet.ts';
@@ -29,9 +30,7 @@ export function parents(l: Lesson, id?: string | null) {
   }
   return items.reverse();
 }
-export function engineName(p: Prefs) {
-  return p.model === '@qwen' ? 'Qwen3 · 本机' : p.model && platform === 'windows' ? p.model : '语义导学';
-}
+export { engineName };
 export { turnVoice };
 export type Prompt = {
   l: Lesson;

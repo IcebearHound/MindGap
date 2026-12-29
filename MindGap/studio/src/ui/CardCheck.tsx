@@ -13,6 +13,7 @@ import { revisions } from '../core/corrections.ts';
 import { findLesson, type Card, type Lesson, type Note, type Source } from '../core/model.ts';
 import { isBusy, usePlayer } from '../core/media.ts';
 import { sheet } from '../core/navigation.ts';
+import { VoicePlayer } from '../voice/Player.tsx';
 import { precise } from '../core/time.ts';
 import { originLabel, timeline } from '../core/timeline.ts';
 import { change, data, getLesson, originalFile, replaceWorkspace, useData } from '../core/vault.ts';
@@ -28,10 +29,13 @@ import '../styles/card-correction.css';
 export function BackField({ card, l }: { card: Card; l: Lesson }) {
   const [edited, setEdited] = useState(false);
   return (
-    <Field label={edited ? '我的卡背' : backLabel(card, l)} hint="修改卡背不会改动课堂资料。">
+    <Field
+      label={card.voice ? '核对要点（选填）' : edited ? '我的卡背' : backLabel(card, l)}
+      hint="修改卡背不会改动课堂资料。"
+    >
       <textarea
         rows={5}
-        required
+        required={!card.voice}
         maxLength={12000}
         name="answer"
         defaultValue={card.answer}
@@ -196,6 +200,7 @@ export function CardCheck({
   }
   return (
     <div className={'card-check' + (checked ? ' card-checked' : '')}>
+      {c.voice && <VoicePlayer l={l} voice={c.voice} />}
       <div className={edit && reply.length < 80 && c.answer.length < 80 ? 'card-compare' : 'stack'}>
         {edit && (
           <div className="box card-reply">
@@ -216,7 +221,11 @@ export function CardCheck({
               </button>
             )}
           </div>
-          <Rich lesson={l} page={c.page} text={explanation ?? c.answer} clickable={!edit && !compare} />
+          {c.voice && !c.answer ? (
+            <small className="sub">未填写核对要点。{edit && '可以点「修改」补充。'}</small>
+          ) : (
+            <Rich lesson={l} page={c.page} text={explanation ?? c.answer} clickable={!edit && !compare} />
+          )}
           {changed && <small className="bad">本页内容已变动，请查看当前课件。</small>}
         </div>
       </div>

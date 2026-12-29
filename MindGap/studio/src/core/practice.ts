@@ -1,5 +1,6 @@
 import type { Lesson, Card, Attempt, Activity, Note } from './model.ts';
 import { uid } from './model.ts';
+import { wordHint } from './voice.ts';
 import { reviewTime, shift, today, excerpt } from './time.ts';
 import { freshVariant } from '../questions/index.ts';
 
@@ -117,11 +118,18 @@ export type Challenge = {
 };
 // A legacy topic string alone doesn't mean we have a graded question.
 export function isObjective(c: Card) {
-  if (c.figure) return false;
+  if (c.figure || c.voice) return false;
   if (c.derived) return !!c.derived.options;
   return !!c.topic && Object.hasOwn(bank, c.topic);
 }
 export function challenge(l: Lesson, c: Card): Challenge {
+  if (c.voice)
+    return {
+      question: c.question,
+      explanation: c.answer,
+      hint: wordHint(c) ?? '先回想当时的例子。试着说清它的条件，再说结论。',
+      label: '原声卡',
+    };
   if (c.figure)
     return {
       question: c.question,

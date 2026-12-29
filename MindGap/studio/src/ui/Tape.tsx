@@ -26,6 +26,7 @@ import {
   RotateCw,
   SlidersHorizontal,
   Square,
+  SquareStack,
   Target,
 } from 'lucide-react';
 import { type Lesson, type Cue, type Note, noteLabels } from '../core/model.ts';
@@ -76,6 +77,8 @@ import {
 } from './Resources.tsx';
 import { OriginalAudio } from './Memory.tsx';
 import { Proofreading } from '../proofing/index.ts';
+import { forCue } from '../voice/cue.ts';
+import { clipLength, clipTime } from '../core/voice.ts';
 import { Rich } from './Rich.tsx';
 import { noteEditor, jumpTime, stampDoubt, photoNote, drawNote, showNote } from './Notes.tsx';
 import '../styles/tape.css';
@@ -174,6 +177,17 @@ export function Transcript({ l, page: i }: { l: Lesson; page: number }) {
     active = intervalFor(l, i, time);
   const list = useMemo(() => cuesAt(l, i), [l, i]);
   const [limit, more] = useState(120);
+  const [choosing, select] = useState(false);
+  const selectVoice = !!l.audio && !!list.length && choosing;
+  const saved = useMemo(() => {
+    const clips = new Set<string>();
+    if (selectVoice)
+      for (const c of l.cards) {
+        if (!c.archived && !c.note && c.voice && c.voice.audio === l.audio)
+          clips.add(c.voice.from + '-' + c.voice.to);
+      }
+    return clips;
+  }, [selectVoice, l.cards, l.audio]);
   const pos = list.findIndex((c) => c.start <= time && time < c.end);
   const from = pos < limit ? 0 : Math.max(0, pos - 6);
   return (
@@ -209,10 +223,28 @@ export function Transcript({ l, page: i }: { l: Lesson; page: number }) {
         </div>
       )}
       {l.cues.length > 0 && (
-        <Btn icon={Headphones} small tone="soft" onClick={() => proofread(l)}>
-          对照课件听校
-        </Btn>
+        <div className="transcript-actions">
+          <Btn icon={Headphones} small tone="soft" onClick={() => proofread(l)}>
+            对照课件听校
+          </Btn>
+          {l.audio && list.length > 0 && (
+            <Btn
+              icon={SquareStack}
+              small
+              tone={selectVoice ? 'accent' : 'soft'}
+              aria-pressed={selectVoice}
+              onClick={() => {
+                if (!selectVoice && isBusy()) return toast('请先结束录音，再从转写制卡。', 'info');
+                if (!selectVoice) pause();
+                select(!selectVoice);
+              }}
+            >
+              {selectVoice ? '退出制卡' : '原声制卡'}
+            </Btn>
+          )}
+        </div>
       )}
+      {selectVoice && <p className="small-text sub">选一句录音做卡片，可以遮住关键词，也可以自己写题。</p>}
       {!list.length && (
         <Empty
           icon={AudioWaveform}
@@ -238,6 +270,36 @@ export function Transcript({ l, page: i }: { l: Lesson; page: number }) {
         <div className="cue-list">
           {list.slice(from, from + limit).map((c, j) => {
             const active = c.start <= time && time < c.end;
+            if (selectVoice) {
+              const { clip, reason } = forCue(l, c);
+              const known = clip && saved.has(clip.from + '-' + clip.to);
+              return (
+                <button
+                  type="button"
+                  key={from + j}
+                  disabled={!clip}
+                  className={'cue cue-choose' + (active ? ' speaking' : '')}
+                  aria-haspopup="dialog"
+                  onClick={() => work(async () => (await import('../voice/Create.tsx')).fromCue(l, i, c))}
+                >
+                  <span className="between wrap">
+                    <span className="row">
+                      <AudioLines size={16} />
+                      {clip ? clipTime(clip.from) : precise(c.start)}
+                      {clip && ' · ' + clipLength(clip)}
+                    </span>
+                    {clip && (
+                      <strong>
+                        {known ? '查看原声卡' : '选这句'}
+                        <ChevronRight size={16} />
+                      </strong>
+                    )}
+                  </span>
+                  <span>{c.text.length > 1800 ? excerpt(c.text, 140) : c.text}</span>
+                  {reason && <small>{reason}</small>}
+                </button>
+              );
+            }
             return (
               <div className={'cue' + (active ? ' speaking' : '')} key={from + j}>
                 <div className="row">

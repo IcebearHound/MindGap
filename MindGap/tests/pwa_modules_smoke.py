@@ -10,7 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 from pwa_upgrade import Build, local_site
 
 
-def retry(browser, site, suffix):
+def retry(browser, site, suffix, module="Session"):
     context = browser.new_context(service_workers="block")
     try:
         page = context.new_page()
@@ -24,17 +24,30 @@ def retry(browser, site, suffix):
             else:
                 route.continue_()
 
-        page.route(re.compile(r"/assets/Session-[\w-]+\." + suffix + r"(?:\?.*)?$"), emulate_outage)
+        page.route(re.compile(r"/assets/" + module + r"-[\w-]+\." + suffix + r"(?:\?.*)?$"), emulate_outage)
         page.goto(site.url, wait_until="domcontentloaded")
-        page.locator(".cover-rewind").click()
+        if module == "Session":
+            page.locator(".cover-rewind").click()
+        else:
+            page.locator(".home-tools button").filter(has_text="AI 讲解").click()
+            # Answer tools may be unavailable, but entry, focus and the draft
+            # must keep working even before the very first response.
+            editor = page.locator("dialog .chat-input textarea")
+            expect(editor).to_be_focused()
+            page.keyboard.type("COUNT(*)")
+            expect(editor).to_have_value("COUNT(*)")
+            page.get_by_role("button", name="发送问题", exact=True).click()
         retry = page.get_by_role("button", name="重新载入")
-        expect(retry).to_be_visible()
+        expect(retry).to_be_visible(timeout=30000)
         blocked = False
         retry.click()
-        expect(page.get_by_role("button", name="播放复盘片段")).to_be_enabled()
-        expect(page.locator(".rewind")).to_have_css("display", "grid")
+        if module == "Session":
+            expect(page.get_by_role("button", name="播放复盘片段")).to_be_enabled()
+            expect(page.locator(".rewind")).to_have_css("display", "grid")
+        else:
+            expect(page.locator(".thread")).to_contain_text("COUNT(*)")
         assert len(misses) >= 2, misses
-        print(f"PASS interrupted {suffix} load, recovered the functional view and grid on retry")
+        print(f"PASS interrupted {module} {suffix} load, recovered the view on retry")
     finally:
         context.close()
 
@@ -71,6 +84,12 @@ def run(browser, site, output):
         required = p.locator('meta[name="mindgap-shell"]').get_attribute("content").split()
         for name in [
             "Brief",
+            "Conversation",
+            "Trial",
+            "Export",
+            "RecoveryScreen",
+            "audio.worker",
+            "picture.worker",
             "Map",
             "Digest",
             "Preferences",
@@ -96,6 +115,10 @@ def run(browser, site, output):
         )
         ctx.set_offline(True)
         home()
+        p.locator(".voice-trial-open").click()
+        tap("行数 0，非空课程号 0")
+        expect(p.locator("dialog .vc-wave")).to_have_attribute("data-resolution", "selection")
+        tap("关闭")
         p.locator(".cover-rewind").click()
         expect(p.get_by_role("button", name="播放复盘片段")).to_be_enabled()
         tap("关闭")
@@ -142,9 +165,23 @@ def run(browser, site, output):
         assert response.value.ok and response.value.from_service_worker
         expect(p.locator(".thread")).to_contain_text("COUNT", timeout=30000)
         assert not failures, failures
-        print(
-            "PASS offline cold opens: 11 deferred features, keyword answer, sample slide and cached recording"
-        )
+        home()
+        p.locator(".cover-title").click()
+        p.get_by_role("tab", name="转写", exact=True).click()
+        tap("原声制卡")
+        line = p.locator(".cue-choose").filter(has_text="按行计数是两次")
+        line.click()
+        p.locator(".vc-tokens button").first.click()
+        tap("加入复习")
+        expect(line).to_contain_text("查看原声卡")
+        line.click()
+        p.locator(".vc-export-link").click()
+        with p.expect_download() as exported:
+            tap("保存 HTML")
+        assert exported.value.suggested_filename == "知隙-原声卡-6.4秒.html"
+        assert "data:audio/wav;base64," in exported.value.path().read_text("utf-8")
+        assert not failures, failures
+        print("PASS offline cold opens, keyword answer, cached voice trial, cloze and single-card HTML")
     except Exception:
         if output:
             output.mkdir(exist_ok=True, parents=True)
@@ -164,5 +201,6 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(channel="chrome", headless=True)
         retry(browser, site, "css")
         retry(browser, site, "js")
+        retry(browser, site, "js", "Conversation")
         run(browser, site, opts.output)
         browser.close()

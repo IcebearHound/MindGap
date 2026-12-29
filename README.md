@@ -6,7 +6,19 @@
 
 **用手机？** 从「今日」继续回放。课堂上方切换课件、笔记、转写和 AI 讲解，在课件中间左右滑动翻页，听漏了就点底部「没跟上」。上新课点「记课」，找电脑点右上角的双屏图标。头像里有学习画像和资料接力。
 
-下载[离线使用指南](https://github.com/IcebearHound/MindGap/releases/download/v0.12.1/MindGap-0.12.1-Guide.html)，用浏览器打开，点「离线试听第 48 秒」。先猜一次，听完两句讲解再核对。也可以下载[问答实测](https://github.com/IcebearHound/MindGap/releases/download/v0.12.1/MindGap-0.12.1-QA.html)，逐题查看三版原答和引文落点。
+下载[离线使用指南](https://github.com/IcebearHound/MindGap/releases/download/v0.13.0/MindGap-0.13.0-Guide.html)，用浏览器打开，点「离线试听第 48 秒」。先猜一次，听完两句讲解再核对。也可以下载[问答实测](https://github.com/IcebearHound/MindGap/releases/download/v0.13.0/MindGap-0.13.0-QA.html)，逐题查看三版原答和引文落点。
+
+## 挑一句，明天还能自己讲出来吗？
+
+打开「今日 → 试原声卡」，先猜没选课的小林会被数几次，听 15 秒合成讲解，再换一次选课记录验证。已开始学习时，也可以从「使用指南」打开这个示例。
+
+想试自己的材料，打开带录音的「转写 → 原声制卡」，选一句、遮住一个词。先写下回忆，再翻面听原声、查原句，最后给自己做一次评价。也可[导出单张原声卡](MindGap/docs/VOICE.md)，在浏览器断网练习。文件只附选段、题目和主动勾选的核对要点，未加密。**含原声卡的学习包需要 0.13.0 或更高版本。**
+
+<p align="center">
+  <img width="31%" src="MindGap/docs/screenshots/voice-choose-390.png" alt="从课堂转写中挑选一句话">
+  <img width="31%" src="MindGap/docs/screenshots/voice-blank-390.png" alt="选中去重，在原文位置预览空缺">
+  <img width="31%" src="MindGap/docs/screenshots/voice-check-390.png" alt="翻面回听原声，按引用核对回答">
+</p>
 
 ## 先听懂漏掉的那一句
 
@@ -22,7 +34,7 @@
 
 **想查一句话到底有没有写？** 导入演示包中的《图书角借阅统计》，问「每位读者最多可以同时借几本书？」看到「资料不足」，点[查本课原文](MindGap/docs/GAPS.md)，搜「读者」，再搜「最多」。找到的登记示例能说明怎么填表，借阅上限仍待确认。
 
-**Android 0.12.0 可直接更新。** 升级前请结束录音并备份全部。0.12.1 可在「资料接力 → [本机恢复副本](MindGap/docs/ANDROID.md#在本机核验或找回资料)」查看保存时间、核验和修复附件。副本只留在应用内，换机请另存学习包。
+**Android 0.12.0、0.12.1 可直接更新。** 升级前请结束录音并备份全部。升级后可在「资料接力 → [本机恢复副本](MindGap/docs/ANDROID.md#在本机核验或找回资料)」查看保存时间、核验和修复附件。副本只留在应用内，换机请另存学习包。
 
 **Android 0.11.0 及更早版本**请在旧版「资料接力」备份全部，从[正式发布页](https://github.com/IcebearHound/MindGap/releases/tag/v0.12.1)手动安装新版 APK，再打开「知隙 MindGap」[迁入学习包](MindGap/docs/ANDROID.md)。两个应用可以同时保留，资料不会自动转移。
 

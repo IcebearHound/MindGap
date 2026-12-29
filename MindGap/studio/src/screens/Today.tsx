@@ -38,6 +38,7 @@ import { ReadingArt } from '../ui/icons.tsx';
 import { usePhoneLayout } from '../ui/viewport.ts';
 import { rewind } from '../rewind/open.tsx';
 import { nextSession } from '../rewind/session.ts';
+import { exampleQuestion, Invitation, untouched } from '../voice/intro.tsx';
 import '../styles/today.css';
 
 function ResumeMeter({ l }: { l: Lesson }) {
@@ -80,13 +81,14 @@ function Cover({ l }: { l?: Lesson }) {
   const pos = l?.slides[l.page];
   const { lessons } = useData();
   const session = useMemo(() => nextSession(lessons), [lessons]);
+  const trial = !busy && l && untouched(lessons) ? exampleQuestion(l) : undefined;
   const gap = useMemo(() => {
     if (busy || !l) return;
     const latest = resumeQuestion(l);
     return latest && { ...latest, ...questionContext(l, latest) };
   }, [l, busy]);
   return (
-    <section className={'continue-cover' + (gap ? ' has-question' : '')}>
+    <section className={'continue-cover' + (gap || trial ? ' has-question' : '')}>
       <div className="cover-figure">
         <ReadingArt />
         {!busy && !!session.count && (
@@ -107,10 +109,10 @@ function Cover({ l }: { l?: Lesson }) {
       {l && pos ? (
         <div className="cover-body">
           <div className="cover-by">
-            <span>{busy ? '正在记课' : '上次学到'}</span>
+            <span>{busy ? '正在记课' : trial ? '示例课堂' : '上次学到'}</span>
             <i />
             <span className="cut">{courseLabel(l) || dateLabel(l.date)}</span>
-            {l.sample && <small>示例</small>}
+            {l.sample && !trial && <small>示例</small>}
           </div>
           <button type="button" className="cover-open" onClick={() => openLesson(l)}>
             <h2 className="cover-title clamp">{l.title}</h2>
@@ -152,6 +154,7 @@ function Cover({ l }: { l?: Lesson }) {
           </div>
         </div>
       )}
+      {l && trial && !gap && <Invitation l={l} n={trial} />}
       {l && gap && (
         <div className="question-strip">
           <button type="button" className="resume-question" onClick={() => showNote(l, gap.note.id)}>
@@ -258,7 +261,7 @@ export default function Today() {
   const [selected, setDay] = useState(date);
   const phone = usePhoneLayout();
   const [week, setWeek] = useState(false);
-  const [panel, showPanel] = useState<Panel>('plan');
+  const [chosen, showPanel] = useState<Panel>();
   const l = (w.pending ? w.lessons.find((l) => l.id === w.pending?.lesson) : null) ?? current(w);
   const due = dueCards(w.lessons, date);
   const recent = w.lessons
@@ -266,6 +269,13 @@ export default function Today() {
     .sort((a, b) => b.updated - a.updated)
     .slice(0, 3);
   const events = onDay(w.events, selected);
+  // Give the first saved card a visible place on a phone. Never cover a
+  // personal timetable or move a tab the learner explicitly chose.
+  const firstVoice =
+    phone &&
+    events.every((event) => event.sample) &&
+    due.slice(0, 3).some(({ l, c }) => c.voice && !c.sample && !l.attempts.some((a) => a.card === c.id));
+  const panel = chosen ?? (firstVoice ? 'review' : 'plan');
   const count = phone ? 3 : 4;
   const showWeek = week || selected !== date;
   const weekLabel = selected !== date ? '返回今天' : week ? '收起本周' : '查看本周';
