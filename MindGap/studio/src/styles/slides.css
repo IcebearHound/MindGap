@@ -32,13 +32,12 @@
   opacity: 0.37;
 }
 .example-by span:last-child {
-  opacity: 0.8;
   font-size: 0.94em;
   font-weight: 530;
 }
 .example-by .sample-index {
   background: var(--accent);
-  color: white;
+  color: var(--paper);
   border-radius: 8px;
   padding: 3px 9px;
   font-size: 1.04em;

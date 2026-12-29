@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   AudioLines,
   AudioWaveform,
@@ -414,8 +414,8 @@ function speedMenu(rate: number) {
     's',
   );
 }
-function MicCheck() {
-  const [open, expand] = useState(false);
+type MicGuide = [open: boolean, expand: (open: boolean) => void];
+function MicCheck({ guide: [open, expand] }: { guide: MicGuide }) {
   const id = useId();
   return (
     <>
@@ -440,7 +440,17 @@ function MicCheck() {
     </>
   );
 }
-export function Playback({ l, page, children }: { l: Lesson; page: number; children?: ReactNode }) {
+export function Playback({
+  l,
+  page,
+  micGuide,
+  children,
+}: {
+  l: Lesson;
+  page: number;
+  micGuide: MicGuide;
+  children?: ReactNode;
+}) {
   // The phone dock shares a row with page turning. Only expand the waveform
   // and precision controls on demand, leaving that row in its usual place.
   const compact = !!children;
@@ -449,6 +459,10 @@ export function Playback({ l, page, children }: { l: Lesson; page: number; child
   const on = recording !== 'off';
   const live = recording === 'live',
     paused = recording === 'paused';
+  const [guideOpen, setGuideOpen] = micGuide;
+  useEffect(() => {
+    if (guideOpen && !(live && quiet)) setGuideOpen(false);
+  }, [guideOpen, live, quiet, setGuideOpen]);
   if (on)
     return (
       <div className="on-air">
@@ -461,7 +475,7 @@ export function Playback({ l, page, children }: { l: Lesson; page: number; child
               </>
             )}
           </span>
-          {live && quiet && <MicCheck />}
+          {live && quiet && <MicCheck guide={micGuide} />}
         </div>
         <div className="record-panel">
           <div className="record-clock">

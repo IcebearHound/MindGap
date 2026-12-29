@@ -5,7 +5,7 @@ import type { Lesson, Prefs } from '../core/model.ts';
 import { sheet, toast, ui } from '../core/navigation.ts';
 import { data, getLesson } from '../core/vault.ts';
 import { inFlight, useLink } from '../link/session.ts';
-import { openLink, viewReply } from '../link/Peer.tsx';
+import { openLink, viewReply } from '../link/open.tsx';
 import { Badge, Btn, useLayer } from '../ui/common.tsx';
 import { useDeadline, useQuestion } from './hub.ts';
 import { replies, type Ticket } from './follow.ts';

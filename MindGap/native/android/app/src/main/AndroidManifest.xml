@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.mindgap.study" android:versionCode="1100" android:versionName="0.11.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.mindgap.study.app" android:versionCode="1200" android:versionName="0.12.0">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
@@ -18,6 +18,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
     <queries>
+        <package android:name="cn.mindgap.study"/>
         <package android:name="com.openai.chatgpt"/>
         <package android:name="com.deepseek.chat"/>
     </queries>
@@ -25,7 +26,7 @@
         android:networkSecurityConfig="@xml/model_network"
         android:theme="@style/AppTheme" android:usesCleartextTraffic="false" android:hardwareAccelerated="true"
         android:allowBackup="false" android:fullBackupContent="false" android:supportsRtl="true">
-        <activity android:name=".StudyActivity" android:launchMode="singleTask" android:exported="true"
+        <activity android:name="cn.mindgap.study.StudyActivity" android:launchMode="singleTask" android:exported="true"
             android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|keyboardHidden|keyboard|uiMode|density"
             android:windowSoftInputMode="adjustResize" android:enableOnBackInvokedCallback="true">
             <intent-filter>
@@ -47,11 +48,11 @@
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation"/>
             </intent-filter>
         </activity>
-        <provider android:name=".ExchangeProvider" android:authorities="cn.mindgap.study.exchange"
+        <provider android:name="cn.mindgap.study.ExchangeProvider" android:authorities="cn.mindgap.study.app.exchange"
             android:grantUriPermissions="true" android:exported="false"/>
-        <service android:name=".TransferPickerService" android:foregroundServiceType="shortService"
+        <service android:name="cn.mindgap.study.TransferPickerService" android:foregroundServiceType="shortService"
             android:stopWithTask="true" android:exported="false"/>
-        <service android:name=".RecorderService" android:foregroundServiceType="microphone" android:exported="false"/>
-        <receiver android:name=".StudyReminder" android:exported="false"/>
+        <service android:name="cn.mindgap.study.RecorderService" android:foregroundServiceType="microphone" android:exported="false"/>
+        <receiver android:name="cn.mindgap.study.StudyReminder" android:exported="false"/>
     </application>
 </manifest>

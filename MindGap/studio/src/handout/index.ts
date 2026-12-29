@@ -1,1 +1,1 @@
-export { openHandout } from './Handout.tsx';
+export { openHandout } from './open.tsx';

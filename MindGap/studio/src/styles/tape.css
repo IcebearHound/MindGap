@@ -211,7 +211,7 @@
 }
 .capture-bar .add-doubt {
   background: var(--tint, #fff0df);
-  color: #bc5e26;
+  color: #a94d14;
 }
 [data-theme='dark'] .capture-bar .add-doubt {
   background: #453122;

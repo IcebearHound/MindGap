@@ -140,7 +140,7 @@ export function RecallFigure({
 
 export { OriginalAudio };
 
-function contrast(l: Lesson, i: number, item: RecallItem) {
+function contrast(l: Lesson, i: number, item: RecallItem, previewOnly = false) {
   const { time, source, quote, student, title, detail } = item;
   pause();
   const row = timeline(l)[i];
@@ -167,7 +167,7 @@ function contrast(l: Lesson, i: number, item: RecallItem) {
       )}
       <div className="memory-ref">
         <b>{heading}</b>
-        <Rich lesson={l} page={i} text={quote} />
+        <Rich lesson={l} page={i} text={quote} clickable={!previewOnly} />
       </div>
       <p>{detail}</p>
       {ref && (
@@ -176,23 +176,35 @@ function contrast(l: Lesson, i: number, item: RecallItem) {
         </small>
       )}
       {audible && <OriginalAudio l={l} time={time} />}
-      <div className="actions">
-        <Btn icon={MessageCircle} onClick={() => ask(l, i, question, { material: quote, time })}>
-          结合原文讲解
-        </Btn>
-        <Btn
-          tone="accent"
-          icon={Plus}
-          onClick={() => makeCard(l, i, { question, answer: quote + '\n\n' + detail, time })}
-        >
-          做成复习卡
-        </Btn>
-      </div>
+      {!previewOnly && (
+        <div className="actions">
+          <Btn icon={MessageCircle} onClick={() => ask(l, i, question, { material: quote, time })}>
+            结合原文讲解
+          </Btn>
+          <Btn
+            tone="accent"
+            icon={Plus}
+            onClick={() => makeCard(l, i, { question, answer: quote + '\n\n' + detail, time })}
+          >
+            做成复习卡
+          </Btn>
+        </div>
+      )}
     </div>,
   );
 }
 
-export function RecallCheck({ l, i, text }: { l: Lesson; i: number; text: string }) {
+export function RecallCheck({
+  l,
+  i,
+  text,
+  previewOnly,
+}: {
+  l: Lesson;
+  i: number;
+  text: string;
+  previewOnly?: boolean;
+}) {
   const phrase = useDeferredValue(text.trim());
   const result = useMemo(() => (phrase ? compareRecall(l, i, phrase, timeline(l)) : null), [l, i, phrase]);
   if (!result || !text.trim()) return null;
@@ -201,7 +213,7 @@ export function RecallCheck({ l, i, text }: { l: Lesson; i: number; text: string
     <div className="recall-contrast" aria-label="回忆对照" aria-busy={phrase !== text.trim()}>
       <Section title="值得核对" icon={BookOpen} count={items.length || undefined} />
       {items.map((x, j) => (
-        <button key={j} className="recall-pair" onClick={() => contrast(l, i, x)}>
+        <button key={j} className="recall-pair" onClick={() => contrast(l, i, x, previewOnly)}>
           <span>
             <Badge tone="peach">{x.kind}</Badge>
             <b>{x.title}</b>

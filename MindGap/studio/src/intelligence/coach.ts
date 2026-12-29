@@ -11,7 +11,6 @@ import { readLocal } from '../study/desk.ts';
 import { checkRequired, verifyRequirements } from '../study/facts.ts';
 import { turnVoice, type OneTurn } from './voice.ts';
 import { finishReteach, isReteach, reteachPlan, retryMaterial, type Reteach } from './reteach.ts';
-import { reply, shortHandout } from '../grounding/reply.ts';
 import { locate, studyText } from '../grounding/retrieve.ts';
 import { checkedSource, revisions } from '../core/corrections.ts';
 import { originalNote } from '../grounding/collect.ts';
@@ -216,11 +215,16 @@ async function answerQuestion(params: Prompt, prior?: Turn): Promise<{ turn: Tur
     material,
     resolved: true,
   };
-  const compact = !supplement && engineName(profile) === '语义导学' && shortHandout({ ...request, refs: [] });
   const keywords = new AbortController();
   const useKeywords = () => keywords.abort();
   const session = searchSession(signal, keywords.signal);
   onStage?.('在本机查找课件和原声…', useKeywords);
+  signal?.throwIfAborted();
+  const { reply, shortHandout } = await import('../grounding/reply.ts').catch(() => {
+    throw Error('暂时无法载入原文核对功能，请检查网络后重试。');
+  });
+  signal?.throwIfAborted();
+  const compact = !supplement && engineName(profile) === '语义导学' && shortHandout({ ...request, refs: [] });
   const query = excerpt((supplement || pageRequest ? slide.title + ' ' + context + ' ' : '') + q, 175);
   const study = !supplement && (!l.sample || params.checkNote) && !hint;
   const checked = params.checkNote && note && l.notes.find((n) => n.id === note);

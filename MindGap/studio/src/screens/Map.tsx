@@ -299,16 +299,16 @@ function Paths({ l, start }: { l: Lesson; start?: string }) {
         )}
       </section>
       {!phone && (
-        <aside className="surface pad branch-panel" key={h.id}>
+        <aside className="surface pad branch-panel" key={h.id} aria-label="当前对话详情">
           <div className="between">
             <Badge tone={l.tone} icon={MessageCircle}>
               {place(l, h)}
             </Badge>
             <More onClick={() => showTurn(l, h.id)}>查看详情</More>
           </div>
-          <h3>
+          <h2>
             <Rich lesson={l} page={h.page} as="span" text={h.question} />
-          </h3>
+          </h2>
           <span className="sub small-text">{h.mode}</span>
           <div className="map-copy">
             <MapAnswer lesson={l} turn={h} />

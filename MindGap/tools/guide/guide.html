@@ -85,13 +85,15 @@ figcaption {text-align:center;margin-top:15px}
 .more {display:grid;grid-template-columns:1.1fr .9fr;gap:5%;margin-top:54px;border-top:1px solid var(--line);padding-top:36px}
 .more p {font-size:15px}
 #projection figure {max-width:230px;margin:auto}
-.crop-check {min-width:0;align-self:center;justify-self:center;width:min(100%,304px);padding:0;margin:0;border:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 4px}
-.crop-check input,.crop-check legend {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-.crop-check label {text-align:center;cursor:pointer;color:var(--body);border-radius:10px;padding:8px 4px;min-height:44px;font-size:15px;font-weight:600}
-.crop-check input:focus-visible+label {outline:3px solid #735df2;outline-offset:2px}
-.crop-check input:checked+label {background:var(--light);color:var(--purple)}
-.crop-check img {grid-column:1/-1;display:none;border-radius:18px;border:1px solid var(--line);box-shadow:0 12px 48px #352d6e14}
+.shots {min-width:0;align-self:center;justify-self:center;width:min(100%,304px);padding:0;margin:0;border:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 4px}
+.shots input,.shots legend {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.shots label {text-align:center;cursor:pointer;color:var(--body);border-radius:10px;padding:8px 4px;min-height:44px;font-size:15px;font-weight:600}
+.shots input:focus-visible+label {outline:3px solid #735df2;outline-offset:2px}
+.shots input:checked+label {background:var(--light);color:var(--purple)}
+.shots img {grid-column:1/-1;display:none;border-radius:18px;border:1px solid var(--line);box-shadow:0 12px 48px #352d6e14}
 #chalk-raw:checked~.chalk-frame,#chalk-text:checked~.chalk-result,#chalk-daily:checked~.chalk-message {display:block}
+.review-demo {grid-template-columns:repeat(4,minmax(0,1fr))}
+#demo-listen:checked~.demo-listen,#demo-cut:checked~.demo-cut,#demo-check:checked~.demo-check,#demo-find:checked~.demo-find {display:block}
 #chalk>div {align-self:center}
 #projection img {display:block;width:100%;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 48px #352d6e14}
 .chance {min-width:0;border:1px solid var(--line);border-radius:18px;background:white;margin:0;padding:19px clamp(13px,2vw,26px);align-self:start;break-inside:avoid}
@@ -232,7 +234,7 @@ figcaption {text-align:center;margin-top:15px}
 </div></section>
 <section class="setup"><div class="shell">
 <div><h3>{{icon:Monitor}} Windows 电脑</h3><p>从网页版「下载客户端」获取安装包，运行 <b>{{version}}-Setup.exe</b>，或完整解压 Windows ZIP 后运行 MindGap.exe。需要 x64、Windows 10 1809 以上和 WebView2。安装包尚未做发行签名。</p></div>
-<div><h3>{{icon:Smartphone}} Android 手机</h3><p>把 <b>{{version}}.apk</b> 结尾的文件复制到手机安装，更新时无需先卸载。需要 Android 9+ 和 WebView 110+。体验版使用项目开发签名。换签或卸载前，请导出备份。</p></div>
+<div><h3>{{icon:Smartphone}} Android 手机</h3><p>安装 <b>MindGap-Android-{{version}}.apk</b>，需要 Android 9+ 和 WebView 110+。从 0.11.0 或更早版本升级，先保留旧版「知隙」并备份，再在「知隙 MindGap」中<a href="#migrate">迁入资料</a>。两个应用可以共存。</p></div>
 <div><h3>{{icon:Globe}} 浏览器</h3><p>首次联网打开。到「学习画像 → 安装与离线使用」下载完整离线包，再断网试用。安装图标不会自动下载模型。<a href="#scan">扫码打开网页</a></p></div>
 </div></section>
 <section id="try" class="tint"><div class="shell grid">
@@ -256,6 +258,28 @@ figcaption {text-align:center;margin-top:15px}
 </table>
 <details><summary>为什么只变了第一个数？</summary><p><b>COUNT(*) 数行。</b> 新行虽然没有课程号，仍然是一行。COUNT(course_id) 忽略空值，COUNT(DISTINCT course_id) 还会去掉重复的 DB01。</p></details>
 </div>
+<div id="review">
+<h3>一句话没听清？挑出来再听。</h3>
+<p>点「今日 → 疑问复盘」。只有示例课时，可以直接试第 4 页的疑问。有自己的课时，在课堂中点一次「没跟上」，回到首页就能开始。</p>
+<ol>
+<li><b>回听</b>　点字幕跳到那句话，再点「循环本句」。试试隐藏字幕，只听老师怎么说。课堂的播放位置会保留。</li>
+<li><b>选段</b>　没有字幕也能听。把波形拖到要听的地方，点「选段」，调整起点和终点，再点「循环选段」。图中选了 3.8 秒。</li>
+<li><b>核对</b>　点「我来讲讲」。在示例里试写 <code>COUNT(course_id) 为 1，COUNT(*) 为 0。</code> 点「对照原文」，查两处数值。左连接仍保留一行，但课程号为空，所以两个数应当反过来。</li>
+<li><b>搜索</b>　回到首页，用放大镜搜 <code>COUNT</code>。只看「课件」，或切到「转写」找那句原话。点两处「对照」，可以核对不同课堂的说法。</li>
+</ol>
+<p>自己的解释可以存到原页笔记。「稍后再看」保留疑问。解决后可在本轮小结里撤销，是否答对仍以练习记录为准。</p>
+</div>
+<fieldset class="review-demo shots">
+<legend>切换疑问复盘和搜索示例</legend>
+<input type="radio" name="demo" id="demo-listen" checked><label for="demo-listen">回听</label>
+<input type="radio" name="demo" id="demo-cut"><label for="demo-cut">选段</label>
+<input type="radio" name="demo" id="demo-check"><label for="demo-check">核对</label>
+<input type="radio" name="demo" id="demo-find"><label for="demo-find">搜索</label>
+<img class="demo-listen" src="{{image:rewind-390}}" width="390" height="844" alt="疑问复盘停在第 4 页，课堂字幕跟着原声高亮">
+<img class="demo-cut" src="{{image:custom-loop-390}}" width="390" height="844" alt="从 47.1 秒听到 50.9 秒，滑杆可以单独调整起点和终点">
+<img class="demo-check" src="{{image:differences-390}}" width="390" height="844" alt="把两种 COUNT 的计数写反后，自动列出两处数值核对提示">
+<img class="demo-find" src="{{image:lookup-390}}" width="390" height="844" alt="搜索 COUNT，按课件筛选，打开原文或选择两处对照">
+</fieldset>
 <div id="moment">
 <h3>听漏的那一句，在翻页前还是翻页后？</h3>
 <p>第 4 页有一条示例疑问：「没选过课的学生，为什么也会被 COUNT(*) 算进去？」打开这条记录，点<b>回看这一刻</b>。</p>
@@ -343,7 +367,7 @@ figcaption {text-align:center;margin-top:15px}
 <p>默认会保留原图，同步时也会带上四周的画面。若只想保存框内画面，在首次保存前点<b>「只存板面」</b>，再核对图片和文字。</p>
 <div class="actions"><a href="{{data:chalk}}" download="{{file:chalk}}">{{icon:Download}} 斜拍黑板 JPG</a></div>
 </div>
-<fieldset class="crop-check">
+<fieldset class="crop-check shots">
 <legend>对照手机操作截图</legend>
 <input type="radio" name="chalk" id="chalk-raw" checked><label for="chalk-raw">原图选区</label>
 <input type="radio" name="chalk" id="chalk-text"><label for="chalk-text">校正识字</label>
@@ -488,7 +512,15 @@ figcaption {text-align:center;margin-top:15px}
 <details><summary>同步会带走什么？</summary><p>课件、笔记、照片、录音、问答、练习、画像、日程和归档日报都可同步。默认手动，首次成功后可在「管理账号」打开自动同步。每份云端快照最多 128 MiB，试用池总容量有限。大文件优先同网直传。同步不保留历史版本；定期在「资料接力」备份全部。</p></details>
 <details><summary>录音太大，能先同步其他课吗？</summary><p>在「立即同步 → 选择课堂」取消勾选这节课，点「保存选择」。它的课堂资料、关联日程和引用该课的归档日报会暂停同步。先核对其余变更，再点「确认同步」。本机原件不动，已有云端副本仍占空间。</p><p>选择只对这台设备上的当前账号有效。恢复时重新勾选，保留「合并两端」，核对各自新增的内容。更改选择后先手动同步一次，再按需开启自动同步。</p></details>
 <details><summary>哪些资料可能被别人看到？</summary><p>拍照传送会移除支持格式的拍摄信息，但仍保留画面与文件名。「发送文件」保留原件及其元数据。退出账号不会清除本机学习库，网页的同域站点也共享存储边界。敏感材料优先用个人设备上的独立客户端。录音和拍照前要取得许可。</p></details>
-<details><summary>怎样保留资料升级？</summary><p>重要课堂先从「资料接力」备份。从 0.9.9 或更早的版本升级，先到网页版「下载客户端」手动安装一次。Windows 安装版选原目录，Android 直接覆盖同签名版本，无需卸载。之后在「学习画像 → 版本与更新」检查和下载，保存笔记、结束录音后再安装。网页版到「安装与离线使用」更新。</p></details>
+<details open id="migrate"><summary>旧版安卓资料怎么迁入？</summary>
+<p>从 0.11.0 或更早版本升级时，需要手动下载安装新版 APK。新旧应用使用不同的标识和签名，旧版内置更新器无法直接覆盖。请保留旧版。</p>
+<ol>
+<li>旧版「知隙」中点头像，打开「资料接力 → 备份全部」，设置并记住口令，导出学习包。</li>
+<li>打开新版「知隙 MindGap」，点「从旧版迁入 → 选择旧版学习包」。如果已关闭首页提示，可从「资料接力」进入。</li>
+<li>输入口令，先预览。已有新笔记时选「合并新内容」。新应用中没有要保留的资料时才选「完全恢复」，这会覆盖新版资料。</li>
+</ol>
+<p>重开新版，核对原课件、笔记、录音和练习记录。检查提醒权限，并把完整备份另存一份。</p></details>
+<details><summary>怎样保留资料升级？</summary><p>先从「资料接力」备份。Windows 安装版选原目录，解压版完整解压到新目录。若使用独立资料库，退出后复制 MindGapData 并继续使用 --portable。Android 从 0.12.0 起可在新版中接收后续同签名更新。手机和电脑在「学习画像 → 版本与更新」检查，保存笔记、结束录音后再安装。网页版到「安装与离线使用」更新。</p></details>
 <details><summary>需要另装大模型吗？</summary><p>不用。内置语义导学能查找课堂原句、复算部分题型。记得课件里的原词又赶时间？等待时点「本次改用关键词」，速度更快，但可能漏掉近义说法。下一问恢复语义查找。</p>
 <p>想尝试本机生成，可在「学习画像 → 讲解引擎」导入另行提供的 Qwen3-0.6B-Q4_K_M.gguf（约 378 MiB，演示包不含此文件）。低配置设备可能等几分钟。等不及时点「改用课堂导学」，只影响这次提问。模型可能答错，请对照引文和独立复算结果。模型文件本身不同步。</p></details>
 <details><summary>安卓上能直接问手机里的 ChatGPT 或 DeepSeek 吗？</summary>

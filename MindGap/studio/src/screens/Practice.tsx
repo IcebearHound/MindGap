@@ -281,7 +281,7 @@ function editCard(l: Lesson, c: Card, fresh = false) {
     </Form>,
   );
 }
-export function practice(lesson: Lesson, card?: Card) {
+export function practice(lesson: Lesson, card?: Card, returnToReview = false) {
   pause();
   const l = getLesson(lesson.id);
   const c = card ? l.cards.find((x) => x.id === card.id) : pageCard(l, l.page);
@@ -298,9 +298,13 @@ export function practice(lesson: Lesson, card?: Card) {
     return practice(l, tmp);
   }
   const title = isObjective(c) ? '客观题练习' : '闭卷回忆 · 自评';
-  sheet((c.sample ? '示例卡 · ' : '') + title, <Challenge id={l.id} card={c.id} />, 'm');
+  sheet(
+    (c.sample ? '示例卡 · ' : '') + title,
+    <Challenge id={l.id} card={c.id} returnToReview={returnToReview} />,
+    'm',
+  );
 }
-function Challenge({ id, card }: { id: string; card: string }) {
+function Challenge({ id, card, returnToReview }: { id: string; card: string; returnToReview: boolean }) {
   const key = useLayer(),
     w = useData(),
     l = findLesson(w, id),
@@ -439,11 +443,11 @@ function Challenge({ id, card }: { id: string; card: string }) {
             icon={ArrowRight}
             onClick={() => {
               close(key);
-              if (tryAgain) practice(l, c);
-              else if (next) practice(next.l, next.c);
+              if (tryAgain) practice(l, c, returnToReview);
+              else if (next && !returnToReview) practice(next.l, next.c);
             }}
           >
-            {tryAgain ? '换道题试试' : next ? '练下一张' : '完成'}
+            {tryAgain ? '换道题试试' : returnToReview ? '回到复盘' : next ? '练下一张' : '完成'}
           </Btn>
         </div>
       </div>

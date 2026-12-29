@@ -60,7 +60,7 @@ try {
     foreach ($folder in ('gen','classes','dex')) { [void][IO.Directory]::CreateDirectory("$build\$folder") }
     Write-Host "MindGap Android $version | 编译资源和本地界面"
     Run "$tools\aapt2.exe" compile --dir "$source\res" -o "$build\resources.zip"
-    Run "$tools\aapt2.exe" link -I $platform --manifest $manifest --java "$build\gen" -o "$build\packed.apk" "$build\resources.zip"
+    Run "$tools\aapt2.exe" link -I $platform --manifest $manifest --custom-package cn.mindgap.study --java "$build\gen" -o "$build\packed.apk" "$build\resources.zip"
     $sources = (Get-ChildItem -Recurse -File "$source\java","$build\gen" -Filter '*.java').FullName
     Run "$jdk\javac.exe" '-J-Duser.language=en' -encoding UTF-8 -source 8 -target 8 -bootclasspath $platform -classpath "$tools\core-lambda-stubs.jar" -d "$build\classes" @sources
     Run "$jdk\jar.exe" cf "$build\classes.jar" -C "$build\classes" .
@@ -92,13 +92,31 @@ try {
     Run "$tools\zipalign.exe" -f 4 "$build\packed.apk" "$build\aligned.apk"
 
     if ($Release) {
-        foreach ($variable in 'KEYSTORE','KEY_ALIAS','STORE_PASS','KEY_PASS') {
-            if (![Environment]::GetEnvironmentVariable("MINDGAP_ANDROID_$variable")) { throw "未设置 MINDGAP_ANDROID_$variable，停止正式签名。" }
+        $required = @('KEYSTORE','KEY_ALIAS','STORE_PASS','KEY_PASS')
+        $provided = @($required | Where-Object { [Environment]::GetEnvironmentVariable("MINDGAP_ANDROID_$_") })
+        if ($provided.Count) {
+            foreach ($variable in $required) {
+                if ($variable -notin $provided) { throw "未设置 MINDGAP_ANDROID_$variable，停止正式签名。" }
+            }
+            $keystore = (Resolve-Path -LiteralPath $env:MINDGAP_ANDROID_KEYSTORE).Path
+            $alias = $env:MINDGAP_ANDROID_KEY_ALIAS
+            $storePass = 'env:MINDGAP_ANDROID_STORE_PASS'
+            $keyPass = 'env:MINDGAP_ANDROID_KEY_PASS'
+        } else {
+            # A pre-provisioned release identity. Never mint a replacement or
+            # silently fall back to the developer key on a different computer.
+            if ($app.manifest.package -ne 'cn.mindgap.study.app') { throw '正式应用标识不符。' }
+            $signing = Join-Path $env:LOCALAPPDATA 'MindGap\Signing\cn.mindgap.study.app'
+            $keystore = Join-Path $signing 'release.p12'
+            $passwordFile = Join-Path $signing 'release.dpapi'
+            if (!(Test-Path -LiteralPath $keystore -PathType Leaf) -or !(Test-Path -LiteralPath $passwordFile -PathType Leaf)) {
+                throw '未配置正式签名。请在原发布账户下构建，或设置四项 MINDGAP_ANDROID_* 环境变量。'
+            }
+            $secret = Get-Content -LiteralPath $passwordFile | ConvertTo-SecureString
+            $env:MINDGAP_LOCAL_SIGNING_PASS = [Net.NetworkCredential]::new('', $secret).Password
+            $alias = 'mindgap-release'
+            $storePass = $keyPass = 'env:MINDGAP_LOCAL_SIGNING_PASS'
         }
-        $keystore = (Resolve-Path -LiteralPath $env:MINDGAP_ANDROID_KEYSTORE).Path
-        $alias = $env:MINDGAP_ANDROID_KEY_ALIAS
-        $storePass = 'env:MINDGAP_ANDROID_STORE_PASS'
-        $keyPass = 'env:MINDGAP_ANDROID_KEY_PASS'
         Write-Host '使用指定的正式签名。'
     } else {
         # Separate, Windows-user-scoped developer identity. Do not publish this folder.
@@ -117,12 +135,23 @@ try {
         Write-Host '本地开发签名，仅供安装体验与测试。'
     }
     SignTool sign --ks $keystore --ks-key-alias $alias --ks-pass $storePass --key-pass $keyPass --v4-signing-enabled false --out "$build\signed.apk" "$build\aligned.apk"
-    SignTool verify --verbose "$build\signed.apk"
+    $details = SignTool verify --verbose --print-certs "$build\signed.apk"
+    if ($Release) {
+        $expected = (Get-Content -LiteralPath "$project\native\android\release.sha256" -Raw).Trim()
+        $signers = @($details | Where-Object { $_ -match '^Signer #\d+ certificate SHA-256 digest:' })
+        if ($expected -notmatch '^[0-9a-f]{64}$' -or $signers.Count -ne 1 -or $signers[0] -ne "Signer #1 certificate SHA-256 digest: $expected") {
+            throw 'APK 证书与当前正式版不符，停止输出。'
+        }
+    }
+    $details | Where-Object { $_ -match '^(Verif|Number of signers|Signer #1 certificate SHA-256)' }
     Run "$tools\zipalign.exe" -c 4 "$build\signed.apk"
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($OutputApk))
     [IO.File]::Copy("$build\signed.apk", $OutputApk, $true)
     Write-Host "Android APK: $OutputApk"
 } finally {
+    if ($Release -and (Get-Variable -Name signing -Scope Local -ErrorAction SilentlyContinue)) {
+        Remove-Item Env:\MINDGAP_LOCAL_SIGNING_PASS -ErrorAction SilentlyContinue
+    }
     if (!$Release) { Remove-Item Env:\MINDGAP_DEV_PASS -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $build) {
         $target = (Resolve-Path -LiteralPath $build).Path

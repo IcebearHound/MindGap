@@ -222,7 +222,7 @@ namespace Setup
                 });
                 var args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /MINDGAPUI=1 " +
                     "/DIR=" + Program.Quote(path) + " /TASKS=" + (desktop ? "desktopicon" : "\"\"");
-                int exit = await Task.Run(() => Program.RunEngine(args, progress));
+                int exit = await Task.Run(() => Program.RunEngine(args, progress, path));
                 if (exit != 0) throw new IOException("安装未完成（代码 " + exit + "）。请检查文件占用和目录权限后重试。");
                 if (!File.Exists(Path.Combine(path, "MindGap.exe"))) throw new IOException("未找到已安装的知隙，请重试。");
             }

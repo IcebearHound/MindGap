@@ -99,6 +99,12 @@ export function packagePwa(folder) {
   )
     throw Error('请先用 Vite 构建相对路径的网页入口。');
   const shell = new Set(['index.html', 'logo.svg', 'touch.png', ...generated, ...entry]);
+  const extra = html.match(/<meta name="mindgap-shell" content="([^"]+)">/)?.[1];
+  for (const path of extra?.split(' ') ?? []) {
+    if (!publicAsset(path) || !/^assets\/.+\.(js|css)$/.test(path))
+      throw Error('不接受此离线界面文件：' + path);
+    shell.add(path);
+  }
   for (const name of shell)
     if (!paths.includes(name) && !generated.includes(name)) throw Error('缺少离线入口资源：' + name);
   const logo = read('logo.svg').toString('utf8');

@@ -15,7 +15,7 @@
   --ink: #191d35;
   --fore: #363a51;
   --sub: #60677e;
-  --dim: #777f96;
+  --dim: #656d84;
   --line: #e8eaf2;
   --border: #e3e5ef;
   --base: #f6f7fb;
@@ -23,9 +23,9 @@
   --surface: #fafafe;
   --wash: #f2f3f9;
   --hover: #f3f2fc;
-  --success: #19846f;
+  --success: #12755f;
   --successbg: #e5f8f0;
-  --bad: #c04457;
+  --bad: #b0384f;
   --badbg: #ffeff1;
   --shade: 0 1px 2px #23244c05, 0 4px 14px #22275103;
   --bubble: 0 6px 32px #2424510b;
@@ -59,8 +59,8 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --brand: #8472ff;
-  --brand-hi: #7363f0;
+  --brand: #6f5bea;
+  --brand-hi: #604cd5;
   --brand-text: #b6abff;
   --brand-soft: #30294f;
   --ink: #f2f1ff;
@@ -386,27 +386,27 @@ hr {
   gap: 14px;
 }
 .tone-iris {
-  --accent: #6555df;
+  --accent: #6050d0;
   --tint: #efecff;
 }
 .tone-jade {
-  --accent: #188976;
+  --accent: #127360;
   --tint: #def7ef;
 }
 .tone-peach {
-  --accent: #ce7835;
+  --accent: #a4561d;
   --tint: #fff0df;
 }
 .tone-indigo {
-  --accent: #4c63c9;
+  --accent: #465cc0;
   --tint: #e7ebff;
 }
 .tone-rose {
-  --accent: #d15d79;
+  --accent: #b43d60;
   --tint: #ffebf0;
 }
 .tone-sky {
-  --accent: #2e7ccc;
+  --accent: #2067ac;
   --tint: #e7f3ff;
 }
 .tone-gray {

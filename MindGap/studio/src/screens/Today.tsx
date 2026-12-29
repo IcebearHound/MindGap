@@ -6,6 +6,7 @@ import {
   CalendarDays,
   FileUp,
   Flag,
+  Headphones,
   Mic,
   Network,
   NotebookPen,
@@ -25,6 +26,7 @@ import { dailyFacts, digest } from '../core/digest.ts';
 import { usePlayer } from '../core/media.ts';
 import { proposals, ReviewList } from './Practice.tsx';
 import { LectureRow } from './Library.tsx';
+import { MigrationNotice } from './Transfer.tsx';
 import { WeekStrip, EventList, editEvent } from './Planner.tsx';
 import { noteEditor, showNote } from '../ui/Notes.tsx';
 import { ask } from '../ui/Chat.tsx';
@@ -34,6 +36,8 @@ import { waveform } from '../ui/waveform.ts';
 import { Orbit } from '../brief/Orbit.tsx';
 import { ReadingArt } from '../ui/icons.tsx';
 import { usePhoneLayout } from '../ui/viewport.ts';
+import { rewind } from '../rewind/open.tsx';
+import { nextSession } from '../rewind/session.ts';
 import '../styles/today.css';
 
 function ResumeMeter({ l }: { l: Lesson }) {
@@ -74,6 +78,8 @@ function ResumeMeter({ l }: { l: Lesson }) {
 function Cover({ l }: { l?: Lesson }) {
   const busy = usePlayer((p) => p.recording !== 'off');
   const pos = l?.slides[l.page];
+  const { lessons } = useData();
+  const session = useMemo(() => nextSession(lessons), [lessons]);
   const gap = useMemo(() => {
     if (busy || !l) return;
     const latest = resumeQuestion(l);
@@ -81,7 +87,23 @@ function Cover({ l }: { l?: Lesson }) {
   }, [l, busy]);
   return (
     <section className={'continue-cover' + (gap ? ' has-question' : '')}>
-      <ReadingArt />
+      <div className="cover-figure">
+        <ReadingArt />
+        {!busy && !!session.count && (
+          <button
+            type="button"
+            className="cover-rewind"
+            aria-label={
+              session.sample ? '疑问复盘 · 试一处示例' : '疑问复盘 · ' + session.count + ' 处待解决'
+            }
+            onClick={() => rewind(session.sample, l && gap ? { lesson: l.id, note: gap.note.id } : undefined)}
+          >
+            <Headphones size={17} />
+            疑问复盘{!session.sample && <b>{session.count > 99 ? '99+' : session.count}</b>}
+            <ArrowRight size={15} />
+          </button>
+        )}
+      </div>
       {l && pos ? (
         <div className="cover-body">
           <div className="cover-by">
@@ -268,6 +290,7 @@ export default function Today() {
           </Btn>
         </PageHeader>
       )}
+      <MigrationNotice home />
       <div className="today-grid">
         <div className="today-l">
           <Cover l={l} />

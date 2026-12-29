@@ -28,14 +28,44 @@ export default defineConfig({
           source: (origin || 'offline') + '\n' + bridge + '\n',
         });
       },
-      transformIndexHtml(html) {
+      transformIndexHtml(html, context) {
+        // Follow the bundler's actual static imports. The feature modules stay
+        // out of modulepreload but remain usable after the first SW install.
+        const bundle = context.bundle;
+        const core = new Set<string>();
+        function add(file: string) {
+          if (core.has(file)) return;
+          const part = bundle?.[file];
+          if (!part) throw Error('缺少离线依赖：' + file);
+          core.add(file);
+          if (part.type === 'chunk') {
+            part.imports.forEach(add);
+            part.viteMetadata?.importedCss.forEach(add);
+          }
+        }
+        for (const part of Object.values(bundle ?? {})) {
+          if (
+            (part.type === 'chunk' &&
+              /\/(?:(?:Brief|Digest|Map|Preferences|Sketch|Proofreading|Session|Handout|Example|Lookup|Peer)\.tsx|grounding\/reply\.ts)$/.test(
+                part.facadeModuleId || '',
+              )) ||
+            /^assets\/proof\.worker-[\w-]+\.js$/.test(part.fileName)
+          )
+            add(part.fileName);
+        }
+        if (!core.size || [...core].some((name) => !/^assets\/[\w.-]+\.(?:js|css)$/.test(name)))
+          throw Error('无法确定离线界面文件。');
         const policy =
           "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' data: blob:; connect-src 'self' blob: data: " +
           [origin, bridge, latestRelease].filter(Boolean).join(' ') +
           "; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
         return html.replace(
           '<head>',
-          '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">',
+          '<head><meta http-equiv="Content-Security-Policy" content="' +
+            policy +
+            '"><meta name="mindgap-shell" content="' +
+            [...core].sort().join(' ') +
+            '">',
         );
       },
     },

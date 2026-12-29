@@ -28,6 +28,8 @@ class Publication(unittest.TestCase):
         self.files = {src.name: release.Asset(src, "样本")}
         self.asset = dict(name=src.name, size=7, label="样本", state="uploaded", digest=self.files[src.name].digest)
         self.head = "a" * 40
+        self.local = self.head
+        self.status = ""
         self.page = "b" * 40
         self.tag = "v1.2.3"
         self.info = dict(
@@ -49,7 +51,9 @@ class Publication(unittest.TestCase):
         if args[0] == "remote":
             return "https://github.com/" + release.REPO + ".git"
         if args[0] == "rev-parse":
-            return self.head
+            return self.local if args[1] == "HEAD" else self.head
+        if args[0] == "status":
+            return self.status
         if args[-1].endswith("package.json"):
             return '{"version":"1.2.3"}'
         self.assertEqual(args[-1], self.page)
@@ -112,6 +116,16 @@ class Publication(unittest.TestCase):
             self.publish()
         self.assertEqual(self.changes, [])
 
+    def test_reject_local_changes_and_wrong_checkout_before_upload(self):
+        self.status = " M MindGap/package.json"
+        with self.assertRaisesRegex(ValueError, "未提交"):
+            self.publish()
+        self.status = ""
+        self.local = "d" * 40
+        with self.assertRaisesRegex(ValueError, "本地提交"):
+            self.publish()
+        self.assertEqual(self.changes, [])
+
     def test_main_race_keeps_draft(self):
         states = iter(((self.head, self.page, None), ("c" * 40, self.page, None)))
         with self.assertRaises(ValueError):
@@ -159,6 +173,41 @@ class Publication(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         release.check_examples(z, base, set(z.namelist()), guide)
+
+    def test_packaged_android_identity_and_version(self):
+        android = self.root / "native/android"
+        manifest = android / "app/src/main/AndroidManifest.xml"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+            'package="cn.mindgap.study.app" android:versionName="0.12.0" android:versionCode="1200" />',
+            encoding="utf-8",
+        )
+        signer = "a" * 64
+        (android / "release.sha256").write_text(signer + "\n", encoding="ascii")
+        verified = "Signer #1 certificate SHA-256 digest: " + signer
+        badging = "package: name='cn.mindgap.study.app' versionCode='1200' versionName='0.12.0' sdkVersion:'26'"
+        with (
+            patch.dict(release.os.environ, ANDROID_HOME="sdk", JAVA_HOME="jdk"),
+            patch.object(release, "PROJECT", self.root),
+            patch.object(release, "run") as cli,
+        ):
+            release.verify_android("app.apk", "0.11.0")
+            cli.assert_not_called()
+            cli.side_effect = [verified, badging]
+            release.verify_android("app.apk", "0.12.0")
+            for cert, info in [
+                ("", badging),
+                (verified.replace(signer, "b" * 64), badging),
+                (verified + "\n" + verified.replace("#1", "#2"), badging),
+                (verified, badging.replace(".app", "")),
+                (verified, badging.replace("1200", "1100")),
+                (verified, badging.replace("0.12.0", "0.12.1")),
+                (verified, ""),
+            ]:
+                with self.subTest(cert=cert, info=info), self.assertRaises(ValueError):
+                    cli.side_effect = [cert, info]
+                    release.verify_android("app.apk", "0.12.0")
 
     def test_update_feed_is_bound_to_the_packaged_files(self):
         folder = self.root / "native/android/app/src/main"

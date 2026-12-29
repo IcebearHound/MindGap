@@ -70,7 +70,7 @@ def sidebar(a):
     panel.locator('.cite-passage').first.click()
     expect(a.top.locator('mark')).to_have_text('连接起点与终点。')
     a.close()
-    a.tap('位移', panel.locator('h3'))
+    a.tap('位移', panel.get_by_role('heading'))
     expect(a.top.locator('.concept')).to_contain_text('有向线段')
     a.close()
     a.l('[data-turn="old"]').click()

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useId, useRef, useState, useMemo } from 'react';
 import {
   ArrowRight,
   AudioLines,
@@ -10,6 +10,7 @@ import {
   BookOpenCheck,
   Download,
   Expand,
+  Headphones,
   Image as ImageIcon,
   Link,
   MoreHorizontal,
@@ -32,6 +33,7 @@ import { uid, noteLabels, newAttachment, type Lesson, type Note, type Source } f
 import { clock, today, excerpt, parseTime } from '../core/time.ts';
 import { useData, getLesson, change, flush, readFile } from '../core/vault.ts';
 import { makeMarker } from '../core/markers.ts';
+import { rewind } from '../rewind/open.tsx';
 import { pageAt, pageOf, cuesAt } from '../core/timeline.ts';
 import { currentPlace, player, pause, isBusy, playPause, seek, persistPlayhead } from '../core/media.ts';
 import { sheet, toast, work, dismiss, pick } from '../core/navigation.ts';
@@ -71,7 +73,7 @@ import { Citations } from './Citations.tsx';
 import type { Citation } from './citation.ts';
 import { QuestionTrace } from './Questions.tsx';
 import { SourceRow, Rich } from './Rich.tsx';
-import { Sketch } from '../ink/Sketch.tsx';
+import { onDemand } from './onDemand.tsx';
 import { usePhoneLayout } from './viewport.ts';
 import '../styles/notes.css';
 
@@ -1078,6 +1080,7 @@ export function NoteItem({
 }) {
   const Icon = noteTypes[n.type],
     i = pageOf(l, n);
+  const description = useId();
   const { responses, current } = revisions(l);
   const audit = responses.has(n.id);
   // Keep the verified slice, including its line breaks. The normal card folds
@@ -1131,15 +1134,20 @@ export function NoteItem({
           className={n.star ? 'starred' : ''}
           onClick={() => toggleStar(l.id, n.id)}
         />
-        <IconBtn icon={MoreHorizontal} label="笔记详情" size={17} onClick={() => showNote(l, n.id)} />
+        <IconBtn
+          icon={MoreHorizontal}
+          label="笔记详情"
+          aria-haspopup="dialog"
+          aria-describedby={description}
+          size={17}
+          onClick={() => showNote(l, n.id)}
+        />
       </div>
+      {/* The detail button owns keyboard activation. Keep terms and text
+          selection usable inside its larger pointer target. */}
       <div
+        id={description}
         className="note-copy"
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') showNote(l, n.id);
-        }}
         onClick={(e) => {
           if (e.defaultPrevented || window.getSelection()?.toString()) return;
           showNote(l, n.id);
@@ -1157,10 +1165,21 @@ export function NoteItem({
         )}
       </div>
       {n.type === 'question' && !n.solved && (
-        <button className="link" onClick={() => ask(l, i, n.text, { time: n.time, note: n.id })}>
-          现在解惑
-          <ArrowRight size={14} />
-        </button>
+        <div className="row wrap">
+          <button className="link" onClick={() => ask(l, i, n.text, { time: n.time, note: n.id })}>
+            现在解惑
+            <ArrowRight size={14} />
+          </button>
+          {!isBusy() && (
+            <button
+              className="link rw-entry"
+              onClick={() => rewind(!!n.sample, { lesson: l.id, note: n.id })}
+            >
+              <Headphones size={16} />
+              疑问复盘
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -1261,6 +1280,8 @@ export async function exportNotes(l: Lesson) {
     'text/markdown',
   );
 }
+const Sketch = onDemand(async () => ({ default: (await import('../ink/Sketch.tsx')).Sketch }));
+
 export function drawNote(l: Lesson) {
   const place = currentPlace(l);
   if (!isBusy()) pause();

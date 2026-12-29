@@ -15,6 +15,7 @@ import { definitionFor, termAt, termKey, termsIn } from '../grounding/definition
 import { resolveCitation } from './citation.ts';
 import { returnToCitation } from './citationFocus.ts';
 import { makeCard } from '../screens/Practice.tsx';
+import { highlight } from '../lookup/Highlight.tsx';
 import '../styles/rich.css';
 
 const MathText = lazy(() =>
@@ -64,6 +65,7 @@ export function Rich({
   className = '',
   clickable = true,
   slideText = false,
+  query = '',
   as: Tag = 'div',
 }: {
   lesson: Lesson;
@@ -72,12 +74,14 @@ export function Rich({
   className?: string;
   clickable?: boolean;
   slideText?: boolean;
+  query?: string;
   as?: 'div' | 'span';
 }) {
   const chunks = useMemo(() => {
     const re = /\$\$[^$]+?\$\$|\$[^$\n]+?\$|\*\*[^*\n]+\*\*|\x60[^\x60\n]+\x60/g;
     let links = 0;
     function prose(value: string) {
+      if (query) return highlight(value, query);
       if (!clickable || !value || links >= 320) return value;
       const parts: ReactNode[] = [];
       let end = 0;
@@ -107,7 +111,9 @@ export function Rich({
     for (const m of text.matchAll(re)) {
       if (previous < m.index) bits.push(prose(text.slice(previous, m.index)));
       const v = m[0];
-      if (v.startsWith('$'))
+      if (query && v.startsWith('$') && v.toLowerCase().includes(query)) {
+        bits.push(<code key={m.index}>{highlight(v, query)}</code>);
+      } else if (v.startsWith('$'))
         bits.push(
           <span key={m.index} className="rich-equation">
             <Suspense
@@ -122,12 +128,12 @@ export function Rich({
           </span>,
         );
       else if (v.startsWith('**')) bits.push(<strong key={m.index}>{prose(v.slice(2, -2))}</strong>);
-      else bits.push(<code key={m.index}>{v.slice(1, -1)}</code>);
+      else bits.push(<code key={m.index}>{highlight(v.slice(1, -1), query)}</code>);
       previous = m.index + v.length;
     }
     bits.push(prose(text.slice(previous)));
     return bits;
-  }, [l.terms, l.slides, l.sample, text, clickable, slideText]);
+  }, [l.terms, l.slides, l.sample, text, clickable, slideText, query]);
   return (
     <Tag
       className={'rich ' + (clickable ? 'live ' : '') + className}

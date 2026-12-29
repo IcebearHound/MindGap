@@ -33,6 +33,7 @@ $work=[IO.Path]::GetFullPath("$project\..\.work\setup")
 $tmp=[IO.Directory]::CreateDirectory((Join-Path $work ([Guid]::NewGuid().ToString('N')))).FullName
 $native="$project\native\windows"
 $name="MindGap-Windows-x64-$version-Setup.exe"
+$inventoryHash=(Get-FileHash -LiteralPath "$src\install-files.json" -Algorithm SHA256).Hash
 try {
   @"
 using System.Reflection;
@@ -46,6 +47,7 @@ namespace Setup {
         public const string Version = "$version";
         public const long Size = $bytes;
         public const int MaxSuffix = $longest;
+        public const string InventoryHash = "$inventoryHash";
     }
 }
 "@ | Set-Content -LiteralPath "$tmp\Package.cs" -Encoding utf8BOM
@@ -53,7 +55,7 @@ namespace Setup {
     "/win32icon:$native\MindGap.ico","/win32manifest:$PSScriptRoot\setup.manifest",
     "/resource:$PSScriptRoot\Window.xaml,Window.xaml","/resource:$native\MindGap.ico,icon",
     "/lib:$framework\WPF",'/reference:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Windows.Forms.dll')
-  $sources=@("$tmp\Package.cs","$PSScriptRoot\Program.cs","$PSScriptRoot\Window.cs")
+  $sources=@("$tmp\Package.cs","$PSScriptRoot\Program.cs","$PSScriptRoot\Window.cs","$PSScriptRoot\RetiredAssets.cs")
   & $csc @common '/define:MAINTENANCE' "/resource:$PSScriptRoot\closed.png,scene" "/out:$tmp\MindGap.Maintenance.exe" @sources
   if ($LASTEXITCODE) {throw '卸载界面编译失败。'}
   & $Compiler '/Q' "/DAppVersion=$version" "/DReleaseRoot=$src" "/DPackageRoot=$tmp" "$native\installer.iss"

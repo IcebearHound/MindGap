@@ -149,7 +149,7 @@
   border-color: transparent;
 }
 .tree-node[aria-pressed='true'] .node-header {
-  color: #ffffffde;
+  color: white;
 }
 .tree-node.faded {
   opacity: 0.42;
@@ -444,7 +444,7 @@
   line-height: 1.85;
   margin-top: 3px;
 }
-.branch-panel h3 > .rich,
+.branch-panel h2 > .rich,
 .pair-side h3 > .rich {
   font: inherit;
   color: inherit;

@@ -13,6 +13,7 @@
 }
 .note-item .link {
   align-self: flex-start;
+  min-height: 36px;
 }
 .note-top,
 .stamp,
@@ -149,6 +150,8 @@
   flex: 1 0 auto;
 }
 @media (pointer: coarse), (max-width: 819px) {
+  .note-item .link,
+  .question-panel .link.rw-entry,
   .photo-editor .note-form-img .btn,
   .photo-editor .note-form-img .actions .btn {
     min-height: 44px;

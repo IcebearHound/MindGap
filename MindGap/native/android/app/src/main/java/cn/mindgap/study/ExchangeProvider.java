@@ -21,7 +21,7 @@ import java.util.UUID;
  * No classroom database or private recording is reachable through this provider.
  */
 public final class ExchangeProvider extends ContentProvider {
-    static final String HOST = "cn.mindgap.study.exchange";
+    static final String HOST = "cn.mindgap.study.app.exchange";
 
     static Uri reserve(Context context, String name) throws IOException {
         String id = UUID.randomUUID().toString();

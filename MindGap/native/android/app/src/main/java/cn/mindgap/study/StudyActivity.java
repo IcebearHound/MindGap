@@ -320,6 +320,16 @@ public final class StudyActivity extends Activity {
         if (web == null || !LocalContent.PAGE.equals(web.getUrl())) return;
         try {
             switch (op) {
+                case "migration.available":
+                    // Only check for the previous MindGap package. Never query
+                    // arbitrary applications or try to read their private data.
+                    try {
+                        getPackageManager().getApplicationInfo("cn.mindgap.study", 0);
+                        reply(id, json("available", true));
+                    } catch (PackageManager.NameNotFoundException missing) {
+                        reply(id, json("available", false));
+                    }
+                    return;
                 case "ai.targets":
                     reply(id, PhoneAi.targets(this));
                     return;

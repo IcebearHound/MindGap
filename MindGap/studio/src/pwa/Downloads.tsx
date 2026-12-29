@@ -4,9 +4,12 @@ import { platform } from '../core/native.ts';
 import { sheet } from '../core/navigation.ts';
 import { sizeOf } from '../core/time.ts';
 import { latestRelease } from '../network/site.ts';
-import { Badge, Btn, Row } from '../ui/common.tsx';
+import { Badge, Btn, Callout, Row } from '../ui/common.tsx';
 
 const releases = 'https://github.com/IcebearHound/MindGap/releases';
+declare const __MINDGAP_VERSION__: string;
+
+type Asset = { name: string; size: number; state: string };
 
 async function getInstallers(signal: AbortSignal) {
   const response = await fetch(latestRelease, {
@@ -15,10 +18,22 @@ async function getInstallers(signal: AbortSignal) {
     referrerPolicy: 'no-referrer',
     redirect: 'error',
   });
+  if (
+    response.status === 429 ||
+    (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0')
+  ) {
+    // Public networks often share a GitHub API quota. Do not retry in a loop
+    // or invent asset sizes; only offer pinned paths for the running build.
+    return installers('v' + __MINDGAP_VERSION__);
+  }
   if (!response.ok) throw Error('无法读取发行版');
   const { tag_name: tag, assets, draft, prerelease } = await response.json();
-  if (draft || prerelease || typeof tag !== 'string' || !/^v\d+\.\d+\.\d+$/.test(tag))
-    throw Error('未知发行版');
+  if (draft || prerelease || typeof tag !== 'string' || !Array.isArray(assets)) throw Error('未知发行版');
+  return installers(tag, assets);
+}
+
+function installers(tag: string, assets?: Asset[]) {
+  if (!/^v\d+\.\d+\.\d+$/.test(tag)) throw Error('未知发行版');
   const version = tag.slice(1);
   const android = {
     name: `MindGap-Android-${version}.apk`,
@@ -43,12 +58,12 @@ async function getInstallers(signal: AbortSignal) {
   const choices = /Android/i.test(navigator.userAgent) ? [android, ...windows] : [...windows, android];
   // Only link to known filenames in this repository, never to URLs supplied in release metadata.
   const files = choices.map((item) => {
-    const asset = assets.find((a: { name: string }) => a.name === item.name);
-    if (asset?.state !== 'uploaded' || !Number.isSafeInteger(asset.size) || asset.size <= 0)
+    const asset = assets?.find((a) => a.name === item.name);
+    if (assets && (asset?.state !== 'uploaded' || !Number.isSafeInteger(asset.size) || asset.size <= 0))
       throw Error('安装包不完整');
-    return { ...item, url: `${releases}/download/${tag}/${item.name}`, size: sizeOf(asset.size) };
+    return { ...item, url: `${releases}/download/${tag}/${item.name}`, size: asset && sizeOf(asset.size) };
   });
-  return { version, files };
+  return { version, files, limited: !assets };
 }
 
 function Downloads() {
@@ -76,6 +91,12 @@ function Downloads() {
           GitHub 最新版 <ArrowUpRight size={16} />
         </a>
       </div>
+      {release?.limited && (
+        <p role="status" className="small-text sub">
+          GitHub 暂时限制了版本查询。以下链接对应当前网页版，未核实附件状态。如无法下载，请打开「GitHub
+          最新版」。
+        </p>
+      )}
       {release && (
         <div>
           {release.files.map(({ title, detail, url, icon: Icon, size }) => (
@@ -86,7 +107,8 @@ function Downloads() {
               <span className="item-text">
                 <b>{title}</b>
                 <small>
-                  {detail} · {size}
+                  {detail}
+                  {size && ' · ' + size}
                 </small>
               </span>
               <Download size={18} />
@@ -94,7 +116,14 @@ function Downloads() {
           ))}
         </div>
       )}
-      <small className="sub">Windows 体验版未签名，Android 使用开发签名。升级前请在「资料接力」备份。</small>
+      <Callout icon={Smartphone}>
+        <b>从 Android 0.11 或更早版本迁入</b>
+        <p>
+          旧版先在「资料接力」备份全部。下载安装 0.12 或更新的 APK 后，打开「知隙
+          MindGap」接收学习包。请保留旧版直至核对完毕。
+        </p>
+      </Callout>
+      <small className="sub">Windows 体验版未做发行代码签名。升级前请在「资料接力」备份。</small>
     </div>
   );
 }

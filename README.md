@@ -6,6 +6,20 @@
 
 **用手机？** 从「今日」继续回放。课堂上方切换课件、笔记、转写和 AI 讲解，在课件中间左右滑动翻页，听漏了就点底部「没跟上」。上新课点「记课」，找电脑点右上角的双屏图标。头像里有学习画像和资料接力。
 
+## 先听懂漏掉的那一句
+
+点 **今日 → [疑问复盘](MindGap/docs/REWIND.md)**，在内置示例里听一听 00:48 前后的原声。没选过课的学生，为什么也会被 `COUNT(*)` 算进去？点字幕循环本句，或拖动起点、终点挑几秒反复听。再点「我来讲讲」，写下自己的解释，对照原文，做一道关联题。自己的问题可在课上点「没跟上」留下。
+
+**记得原话，忘了在哪一页？** 用放大镜或 Ctrl+K 搜 `COUNT`，选一节课堂，按课件、转写、笔记、复习卡等来源筛选。选两处「对照」可以核对不同课堂里的说法。
+
+<p align="center">
+  <img width="31%" src="MindGap/docs/screenshots/custom-loop-390.png" alt="选中 00:47.1 到 00:50.9 的 3.8 秒录音，隐藏字幕反复听">
+  <img width="31%" src="MindGap/docs/screenshots/differences-390.png" alt="将自己的解释与课件原句对照，找出两个计数结果的差异">
+  <img width="31%" src="MindGap/docs/screenshots/lookup-390.png" alt="搜索 COUNT，筛选出课件中匹配的三页并高亮关键词">
+</p>
+
+**Android 旧版升级请保留原应用。** 从 0.11.0 或更早版本升级时，在旧版「资料接力」备份全部，从[正式发布页](https://github.com/IcebearHound/MindGap/releases/tag/v0.12.0)手动安装新版 APK，再打开「知隙 MindGap」[迁入学习包](MindGap/docs/ANDROID.md)。两个应用可以同时保留，资料不会自动转移。
+
 ## 90 秒试一节课
 
 1. 打开《聚合与分组》第 3 页。小林重修一次，选课表里有两行，应该算几门课？把第二行课程号改成空值，观察三种计数的变化。
@@ -63,7 +77,7 @@
 
 - **课堂**：[录音检查](MindGap/docs/RECORDING.md) · [原页阅读](MindGap/docs/READER.md) · [时间与内容对齐](MindGap/docs/ALIGNMENT.md) · [校正翻页](MindGap/docs/ANCHOR-EDITOR.md) · [转写与 OCR](MindGap/docs/PERCEPTION.md) · [转写校订](MindGap/docs/PROOFING.md) · [板书矫正](MindGap/docs/PHOTO.md) · [手写批注](MindGap/docs/INK.md)
 - **问答**：[语义检索](MindGap/docs/RETRIEVAL.md) · [点击查义](MindGap/docs/DEFINITIONS.md) · [原文精讲](MindGap/docs/GROUNDING.md) · [条件复算](MindGap/docs/CHECKED.md) · [循环缓冲区](MindGap/docs/RING.md) · [算式核对](MindGap/docs/ARITHMETIC.md) · [引用核对](MindGap/docs/CITATIONS.md) · [同题重讲](MindGap/docs/RETEACH.md) · [模型切换与复算](MindGap/docs/GENERATION.md) · [对话地图](MindGap/docs/MAP.md)
-- **复习**：[闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
+- **复习**：[疑问复盘与搜索](MindGap/docs/REWIND.md) · [闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
 - **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [照片隐私](MindGap/docs/PHOTO-PRIVACY.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [加密接力](MindGap/cloud/bridge/README.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
 
-当前是 0.11.0 参赛体验版。Windows 用户选安装版 EXE 或解压版 ZIP，Android 用户选 APK。升级前请在「资料接力」导出备份。
+当前版本为 [0.12.0](https://github.com/IcebearHound/MindGap/releases/tag/v0.12.0)。Windows 用户选安装版 EXE 或解压版 ZIP，Android 用户选 APK。升级前请在「资料接力」导出备份。

@@ -12,6 +12,7 @@ import {
   CircleHelp,
   Flag,
   GraduationCap,
+  Headphones,
   HardDrive,
   House,
   Layers3,
@@ -68,17 +69,15 @@ import { phoneReplyOption } from './study/PhoneAi.tsx';
 import { noteEditor, photoNote } from './ui/Notes.tsx';
 import { importAudio, quickStart, importCourse, importCues, newClass, startASR } from './ui/Resources.tsx';
 import Today from './screens/Today.tsx';
-import Brief from './brief/Brief.tsx';
+import { onDemand } from './ui/onDemand.tsx';
+import './brief/brief.css';
 import { Orbit } from './brief/Orbit.tsx';
 import Library, { findInLibrary, selectLesson } from './screens/Library.tsx';
 import Planner, { eventInfo, readSchedule, noticeEditor } from './screens/Planner.tsx';
 import Review from './screens/Practice.tsx';
 import LessonScreen from './screens/Lesson.tsx';
-import MapScreen from './screens/Map.tsx';
-import Preferences from './screens/Preferences.tsx';
-import Digest from './screens/Digest.tsx';
 import Transfer, { shareLesson, importPack } from './screens/Transfer.tsx';
-import { LinkShortcut, openLink } from './link/Peer.tsx';
+import { LinkShortcut, openLink } from './link/open.tsx';
 import { AccountRow, accountManager } from './network/AccountUI.tsx';
 import { cloudEvents, useCloud } from './network/sync.ts';
 import { saveBeforeExit } from './core/shutdown.ts';
@@ -86,6 +85,8 @@ import { useDailyUpdate } from './ui/Updates.tsx';
 import { ContinuationBar } from './study/Bar.tsx';
 import { useVisibleViewport } from './ui/viewport.ts';
 import { ClientDownload } from './pwa/Downloads.tsx';
+import { rewind } from './rewind/open.tsx';
+import { nextSession } from './rewind/session.ts';
 import './styles/frame.css';
 
 const nav = [
@@ -100,14 +101,14 @@ const nav = [
 ] as const;
 const views = {
   today: Today,
-  brief: Brief,
+  brief: onDemand(() => import('./brief/Brief.tsx')),
   library: Library,
   review: Review,
   lesson: LessonScreen,
-  map: MapScreen,
-  digest: Digest,
+  map: onDemand(() => import('./screens/Map.tsx')),
+  digest: onDemand(() => import('./screens/Digest.tsx')),
   schedule: Planner,
-  prefs: Preferences,
+  prefs: onDemand(() => import('./screens/Preferences.tsx')),
   transfer: Transfer,
 };
 function brand(date?: string) {
@@ -184,6 +185,7 @@ function quickNote() {
 }
 function guide() {
   const example = data().lessons.find((l) => l.sample === 'sql');
+  const review = nextSession(data().lessons);
   sheet(
     '使用指南',
     <div className="stack">
@@ -214,6 +216,27 @@ function guide() {
             onClick={() => importCourse()}
           />
         )}
+        <Row
+          icon={Headphones}
+          title={review.count ? (review.sample ? '体验疑问复盘' : '复盘我留下的疑问') : '如何复盘课堂疑问'}
+          sub="听不清时选几秒循环，再用自己的话解释，对照原句核对"
+          onClick={() =>
+            review.count
+              ? rewind(review.sample)
+              : explain(
+                  '如何复盘课堂疑问',
+                  <p>
+                    在课堂点「没跟上」，或在「记一笔」里选「我的疑问」。从今日首页或笔记打开「疑问复盘」。没有录音也可以看课件，写下理解后再核对。
+                  </p>,
+                )
+          }
+        />
+        <Row
+          icon={Search}
+          title="找回课件和笔记里的原话"
+          sub={example ? '试搜 COUNT，按课件、转写或复习卡筛选' : '可限定一节课堂，或选两处「对照」核对差异'}
+          onClick={() => findInLibrary(example ? 'COUNT' : '')}
+        />
         <Row
           icon={ScanSearch}
           title="用半张投影找页"
@@ -272,6 +295,9 @@ function guide() {
           <div className="key-ledger">
             {[
               ['搜索全部资料', 'Ctrl K'],
+              ['选择搜索结果并打开', '↑  ↓  Enter'],
+              ['复盘波形前后移动 1 秒', '←  →'],
+              ['复盘波形前后移动 3 秒', 'Shift + ←  →'],
               ['记一笔', 'Ctrl N'],
               ['上 / 下一页', '←  →'],
               ['播放 / 暂停', 'Space'],
@@ -334,7 +360,7 @@ function Sidebar({ screen }: { screen: Screen }) {
     </button>
   );
   return (
-    <aside className="rail">
+    <aside className="rail" aria-label="知隙主导航">
       {brand()}
       <nav aria-label="主要功能">
         {nav.slice(0, 4).map(navItem)}

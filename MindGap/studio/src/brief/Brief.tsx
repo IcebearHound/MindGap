@@ -39,7 +39,6 @@ import { Orbit } from './Orbit.tsx';
 import { dataset, modules, priority, titles, type Module, type Daily } from './plan.ts';
 import { photoSearch, photoShortcut } from './photos.ts';
 import { answer, connection, threadFor, type Reply } from './assistant.ts';
-import './brief.css';
 
 const menu: Record<Module, string> = {
   agenda: '今天有什么安排',

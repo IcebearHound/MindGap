@@ -8,54 +8,21 @@ import {
   Download,
   Eye,
   Image,
-  NotebookPen,
   Share2,
   Square,
   Star,
 } from 'lucide-react';
 import type { Lesson } from '../core/model.ts';
 import { revisions } from '../core/corrections.ts';
-import { close, sheet, toast } from '../core/navigation.ts';
+import { close, toast } from '../core/navigation.ts';
 import { pageOf } from '../core/timeline.ts';
 import { excerpt } from '../core/time.ts';
 import { isAndroid, platform, saveAs } from '../core/native.ts';
-import { isBusy, pause } from '../core/media.ts';
-import {
-  Badge,
-  Btn,
-  Empty,
-  ErrorLine,
-  Field,
-  IconBtn,
-  Toggle,
-  useDismissGuard,
-  useLayer,
-} from '../ui/common.tsx';
+import { Badge, Btn, ErrorLine, Field, IconBtn, Toggle, useDismissGuard, useLayer } from '../ui/common.tsx';
 import { describeNotes, mib, nameOf, picture, plan, stamp, type Choices } from './plan.ts';
 import { prepare } from './prepare.ts';
 import { preview, type Paper } from './publish.ts';
 import './handout.css';
-
-export function openHandout(l: Lesson): void {
-  if (isBusy()) {
-    toast('请先保存当前录音，再制作讲义。', 'info');
-    return;
-  }
-  pause();
-  sheet(
-    '随课讲义',
-    l.notes.length ? (
-      <Handout lesson={l} />
-    ) : (
-      <Empty
-        icon={NotebookPen}
-        title="先记一笔，再做讲义"
-        detail="可选择这节课的笔记、疑问或课堂照片，整理成可离线阅读的 HTML 文件。"
-      />
-    ),
-    l.notes.length ? 'xl' : 'm',
-  );
-}
 
 function PaperView({ paper }: { paper: Paper }) {
   const host = useRef<HTMLDivElement>(null);
@@ -68,7 +35,7 @@ function describe(bytes: number) {
 }
 
 const pageSize = 8;
-function Handout({ lesson: l }: { lesson: Lesson }) {
+export default function Handout({ lesson: l }: { lesson: Lesson }) {
   const id = useLayer();
   const [choices, set] = useState<Choices>(() => ({
     title: l.title.slice(0, 96),

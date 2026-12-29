@@ -10,6 +10,12 @@ from playwright.sync_api import expect, sync_playwright
 from client_smoke import App
 
 
+class BundledServer(ThreadingHTTPServer):
+    # Chromium opens multiple initial scripts and fonts before the player
+    # starts. The default listen backlog of five can drop a local request.
+    request_queue_size = 64
+
+
 class Bundled(SimpleHTTPRequestHandler):
     # Assets like the APK's WAV are returned as whole, nonseekable streams.
     def send_header(self, keyword, value):
@@ -99,7 +105,7 @@ def main():
     if args.output:
         args.output.mkdir(parents=True, exist_ok=True)
     assert (args.root / "index.html").is_file()
-    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Bundled, directory=str(args.root))) as server:
+    with BundledServer(("127.0.0.1", 0), partial(Bundled, directory=str(args.root))) as server:
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:

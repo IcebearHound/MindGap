@@ -1,3 +1,55 @@
+.migration-note {
+  display: flex;
+  align-items: center;
+  color: var(--brand-text);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  margin-bottom: var(--gap);
+  padding-inline: 6px;
+}
+.migration-note > button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 8px;
+}
+.migration-note svg {
+  flex: none;
+}
+.migration-note span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 12px;
+  margin-right: auto;
+}
+.migration-note small {
+  font-size: 0.87rem;
+  color: var(--sub);
+}
+.migration-note .ico-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.migration-steps {
+  padding-inline-start: 1.4em;
+  display: grid;
+  gap: 14px;
+}
+.migration-steps li::marker {
+  color: var(--brand-text);
+  font-weight: 700;
+}
+.migration-steps p {
+  margin-top: 4px;
+  color: var(--sub);
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
 .transfer {
   max-width: 1100px;
   margin: auto;

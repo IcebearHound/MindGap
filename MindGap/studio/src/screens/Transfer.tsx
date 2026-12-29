@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
   ArrowUpFromLine,
   BookOpen,
+  ChevronRight,
   Download,
   FileArchive,
   HardDriveDownload,
@@ -13,6 +14,7 @@ import {
   Share2,
   ShieldCheck,
   Smartphone,
+  X,
 } from 'lucide-react';
 import { useData, data, replaceWorkspace, readFile } from '../core/vault.ts';
 import { readerNotice } from '../core/model.ts';
@@ -31,9 +33,10 @@ import { pick, go, toast, sheet, dismiss } from '../core/navigation.ts';
 import { openLesson } from '../core/open.ts';
 import { isBusy, pause, clearPlayer } from '../core/media.ts';
 import { sizeOf, clock, today } from '../core/time.ts';
-import { saveAs, isAndroid } from '../core/native.ts';
+import { saveAs, isAndroid, call } from '../core/native.ts';
 import {
   Btn,
+  IconBtn,
   PageHeader,
   Row,
   Section,
@@ -48,8 +51,96 @@ import {
   task,
 } from '../ui/common.tsx';
 import { CloudCard } from '../network/AccountUI.tsx';
-import { DirectCard } from '../link/Peer.tsx';
+import { DirectCard } from '../link/open.tsx';
 import '../styles/transfer.css';
+
+const migrationKey = 'mindgap.migrated.012';
+let legacy: Promise<boolean> | undefined;
+let hidden = false;
+function hideMigration() {
+  hidden = true;
+  try {
+    localStorage.setItem(migrationKey, '1');
+  } catch {
+    // Honor the dismissal for this session even if preferences are unavailable.
+  }
+}
+function migrationHelp() {
+  sheet(
+    '从旧版迁入',
+    <div className="stack">
+      <Callout icon={ShieldCheck}>新旧版可以同时保留。旧版资料仍在「知隙」里，请先不要卸载。</Callout>
+      <ol className="migration-steps">
+        <li>
+          <b>在旧版「知隙」里备份</b>
+          <p>点右上角头像，进入「资料接力」→「备份全部」。设置口令，导出学习包并保存到下载目录。</p>
+        </li>
+        <li>
+          <b>回到「知隙 MindGap」</b>
+          <p>选择刚导出的 .mgpack 文件，输入口令，先预览课堂和笔记。已有新笔记时可合并新内容或另存副本。</p>
+        </li>
+        <li>
+          <b>核对资料再使用</b>
+          <p>
+            检查课件、录音和笔记。要迁入画像和日报，可在空白新机上选择「完全恢复」，这会覆盖新版资料。设备提醒需重新开启。
+          </p>
+        </li>
+      </ol>
+      <Btn tone="accent" icon={Inbox} onClick={receiveFile}>
+        选择旧版学习包
+      </Btn>
+    </div>,
+    's',
+  );
+}
+
+export function MigrationNotice({ home = false }: { home?: boolean }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (!isAndroid) return;
+    if (home) {
+      try {
+        hidden ||= localStorage.getItem(migrationKey) === '1';
+      } catch {
+        // A blocked preference store does not block migration.
+      }
+      if (hidden) return;
+    }
+    let active = true;
+    legacy ??= call<{ available?: boolean }>('migration.available', {}, 3000)
+      .then((res) => res?.available === true)
+      .catch(() => false);
+    void legacy.then((found) => {
+      if (active) setShow(found);
+    });
+    return () => {
+      active = false;
+    };
+  }, [home]);
+  if (!show) return null;
+  return (
+    <div className="migration-note">
+      <button type="button" onClick={migrationHelp} aria-haspopup="dialog">
+        <Smartphone size={21} />
+        <span>
+          <b>从旧版迁入</b>
+          <small>保留旧版，接收学习包</small>
+        </span>
+        <ChevronRight size={17} />
+      </button>
+      {home && (
+        <IconBtn
+          icon={X}
+          label="关闭迁入提示"
+          onClick={() => {
+            hideMigration();
+            setShow(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
 
 export function shareLesson(id?: string) {
   if (isBusy()) return toast('保存录音后就能导出。', 'info');
@@ -199,6 +290,7 @@ function Preview({ packet, name }: { packet: Packet & { warnings?: string[] }; n
     const initial = data(),
       next = mergeWorkspace(initial, packet, mode);
     await replaceWorkspace(initial, next.workspace, next.files, next.remove);
+    if (isAndroid && packet.scope === 'all') hideMigration();
     clearPlayer();
     dismiss();
     const resume = next.workspace.lessons.find((x) => x.id === next.workspace.active);
@@ -275,6 +367,7 @@ export default function Transfer() {
   return (
     <div className="transfer">
       <PageHeader title="资料接力" />
+      <MigrationNotice />
       <div className="connect-grid">
         <DirectCard />
         <CloudCard />

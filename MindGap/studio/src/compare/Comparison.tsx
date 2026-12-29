@@ -14,11 +14,10 @@ import {
 } from 'lucide-react';
 import type { Source } from '../core/model.ts';
 import { data, useData } from '../core/vault.ts';
-import { openSource } from '../core/open.ts';
 import { pause, usePlayer } from '../core/media.ts';
 import { sheet, toast, work } from '../core/navigation.ts';
 import { Btn, Callout, IconBtn, Row } from '../ui/common.tsx';
-import { sourceKey } from '../ui/citation.ts';
+import { resolveCitation, sourceKey } from '../ui/citation.ts';
 import { returnToCitation } from '../ui/citationFocus.ts';
 import { CitationDetails } from '../ui/Citations.tsx';
 import { Rich } from '../ui/Rich.tsx';
@@ -27,10 +26,12 @@ import { differences } from './differences.ts';
 
 export function SearchHit({
   source: s,
+  query,
   held,
   choose,
 }: {
   source: Source;
+  query?: string;
   held?: Excerpt;
   choose: (pick: Excerpt) => void;
 }) {
@@ -50,9 +51,23 @@ export function SearchHit({
       <Row
         className="source-row"
         icon={icon}
-        title={<Rich as="span" className="clamp" lesson={l} page={s.page} text={s.quote} clickable={false} />}
-        sub={[l.course, l.title, location(l, s)].filter(Boolean).join(' · ')}
-        onClick={() => openSource(s)}
+        title={
+          <Rich
+            as="span"
+            className="clamp"
+            lesson={l}
+            page={s.page}
+            text={s.quote}
+            query={query}
+            clickable={false}
+          />
+        }
+        sub={[location(l, s), l.course !== l.title ? l.course : '', l.title].filter(Boolean).join(' · ')}
+        onClick={() => {
+          const result = resolveCitation(l, s);
+          if (result.state === 'unavailable') return toast(result.message, 'info');
+          returnToCitation(l, s, result);
+        }}
       />
       <Btn
         small

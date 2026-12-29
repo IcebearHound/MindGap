@@ -1,4 +1,4 @@
-# 知隙客户端 · 0.11.0
+# 知隙客户端 · 0.12.0
 
 [开始使用](../README.md) · [网页体验](https://icebearhound.github.io/MindGap/) · [互传与同步](docs/CONNECT.md) · [制作离线使用指南](tools/guide/README.md)
 
@@ -6,9 +6,11 @@
 
 从 [GitHub Releases](https://github.com/IcebearHound/MindGap/releases/latest) 下载最新版。也可以在网页端点「下载客户端」，手机在右上角头像里找这个入口。
 
-- **电脑**：Windows 10 1809 或更新版本、x64、Microsoft Edge WebView2 Evergreen。运行 `MindGap-Windows-x64-0.11.0-Setup.exe`，或完整解压同版 ZIP 后启动 `MindGap.exe`。体验版未做发行代码签名。两种启动方式默认共用 `%LOCALAPPDATA%\MindGap\Study`；若需独立资料库，在可写目录用 `MindGap.exe --portable`，不要转发含有 `MindGapData` 的文件夹。
-- **手机**：[Android 9+，WebView 110+](docs/ANDROID.md)。测试 APK 使用项目本地开发签名。换签名、卸载或清空应用前，先在「资料接力」导出可恢复的完整备份。
+- **电脑**：Windows 10 1809 或更新版本、x64、Microsoft Edge WebView2 Evergreen。运行 `MindGap-Windows-x64-0.12.0-Setup.exe`，或完整解压同版 ZIP 后启动 `MindGap.exe`。体验版未做发行代码签名。两种启动方式默认共用 `%LOCALAPPDATA%\MindGap\Study`；若需独立资料库，在可写目录用 `MindGap.exe --portable`，不要转发含有 `MindGapData` 的文件夹。
+- **手机**：[Android 9+，WebView 110+](docs/ANDROID.md)。安装 `MindGap-Android-0.12.0.apk`，打开「知隙 MindGap」。从 0.11.0 或更早版本升级请保留旧版，先用「资料接力」备份全部，再从新版迁入。
 - **网页**：首次联网打开 [GitHub Pages](https://icebearhound.github.io/MindGap/)。想完整离线使用，在「学习画像 → 安装与离线使用」提前下载离线包；安装和下载是两步。[离线与更新](docs/WEB.md)
+
+**回听问题，自己讲一遍。** 从「今日 → [疑问复盘](docs/REWIND.md)」打开一条标记。点字幕循环本句，或自己选一小段。把理解存回原页，对照原句再做题。打开搜索可按课堂、课件、字幕、卡片等筛选并选择两处「对照」。
 
 **在手机上听课。** 课件、笔记、转写和 AI 讲解在上方切换。左右滑动课件翻页，录音或闭卷复习期间请用翻页键。点底部「记一笔」保存当前页和时间。[手机操作](docs/ANDROID.md#单手记课)
 
@@ -30,9 +32,11 @@
 
 从 0.10.0 开始，手机和 Windows 在「学习画像 → [版本与更新](docs/UPDATES.md)」中检查和下载。核对摘要、下载大小后再更新。可跳过一版，也可关闭自动检查。
 
-### 从 0.9.0–0.9.9 升级
+### 从旧版本升级
 
-先在「资料接力」备份，确认录音已保存后再关闭程序。Windows 安装版使用新安装包覆盖原安装目录；解压版请解压到新目录。使用 `--portable` 时，先复制旧目录下的 `MindGapData` 到新目录，再以相同参数启动。Android 使用同一签名的新 APK 直接更新，不要先卸载。网页版保存改动后，从「学习画像 → 安装与离线使用」检查更新。若曾下载过离线包，请在新版本中确认离线状态。
+**Android 0.11.0 及更早版本**采用不同的应用标识和签名，内置更新器无法覆盖安装本版。请从[发布页](https://github.com/IcebearHound/MindGap/releases/tag/v0.12.0)手动下载安装。在旧版中导出学习包，打开「知隙 MindGap → 从旧版迁入」，解锁并预览，按需要合并。核对录音和笔记后再处理旧版。详见[迁入步骤](docs/ANDROID.md)。
+
+先在「资料接力」备份，确认录音已保存后再关闭程序。Windows 安装版使用新安装包覆盖原安装目录；解压版请解压到新目录。使用 `--portable` 时，先复制旧目录下的 `MindGapData` 到新目录，再以相同参数启动。网页版保存改动后，从「学习画像 → 安装与离线使用」检查更新。若曾下载过离线包，请在新版本中确认离线状态。
 
 在「学习画像 → 关于知隙」核对版本号。学习包、双向同步或云同步里有可还原的板面时，请两端都升级到 **0.10.0 或以上**。只保存校正后图片，无需为这张图升级接收端。使用「补一句」和邀请位置回图时，请将两端升级到 **0.9.8 或以上**。两端都需 **0.9.7 或以上**才能配对看题、在对话地图核对研读出处。有个人作答或新卡背来源的资料，请先把收发两端都升级到 **0.9.6 或更高版本**，以保留题目和引文的关联。旧课堂仍按原格式读取。使用位置便笺时，两端都请升级到 **0.9.4 或以上**。打开「发送便笺 → 附上课堂位置」，让对方直接回到同一页和同一秒。
 
@@ -77,7 +81,7 @@ npm run preview
 # 只构建解压包，无需 Inno Setup
 ./tools/windows.ps1 -PortableOnly
 # Android：JDK 17、Android SDK Platform 36、Build Tools 36.0.0
-./tools/android.ps1
+./tools/android.ps1 -Release
 ```
 
 不要将签名密钥、个人备份、真实二维码或安装包提交到源代码仓库。安装包通过 [GitHub Releases](https://github.com/IcebearHound/MindGap/releases/latest) 分发。Android 正式签名说明见 [ANDROID.md](docs/ANDROID.md)。网页端按[静态分支发布流程](docs/WEB.md#发布到-github-pages)从本地构建，只向 `gh-pages` 分支上传检查后的网页资源。提交到 `main` 不会自动部署网页或 Worker；后端独立使用 [D1 迁移与 Worker 发布](docs/CLOUD-SERVER.md)和[跨网接力 Worker](cloud/bridge/README.md)。

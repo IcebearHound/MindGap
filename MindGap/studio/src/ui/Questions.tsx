@@ -5,6 +5,7 @@ import {
   CheckCircle,
   ChevronRight,
   Flag,
+  Headphones,
   Link2,
   MessageCircle,
   NotebookPen,
@@ -30,6 +31,8 @@ import {
   CourseIcon,
 } from './common.tsx';
 import { cardInfo, practice, proposals, makeCard } from '../screens/Practice.tsx';
+import { rewind } from '../rewind/open.tsx';
+import { usePlayer } from '../core/media.ts';
 import '../styles/questions.css';
 
 function useQuestions(deck?: ReviewDeck) {
@@ -107,13 +110,28 @@ function actionLabel(g: Gap) {
 }
 
 export function QuestionPanel({ deck }: { deck?: ReviewDeck }) {
+  const busy = usePlayer((p) => p.recording !== 'off');
   const all = useQuestions(deck);
   const pending = all.filter((g) => !g.n.solved);
   const toShow = pending[0] ?? all[0];
   return (
     <section className="surface pad question-panel">
       <Section title="疑问追踪" icon={Flag} count={pending.length}>
-        <More onClick={() => gapList(deck)}>全部</More>
+        <div className="row">
+          {!busy && pending.length > 0 && (
+            <button
+              className="link rw-entry"
+              onClick={() => {
+                const scope = pending.map(({ l, n }) => ({ lesson: l.id, note: n.id }));
+                rewind(!!pending[0].n.sample, scope[0], deck ? scope : undefined);
+              }}
+            >
+              <Headphones size={16} />
+              复盘
+            </button>
+          )}
+          <More onClick={() => gapList(deck)}>全部</More>
+        </div>
       </Section>
       {toShow ? (
         <>

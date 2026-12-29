@@ -23,6 +23,8 @@ node tools/qa-gallery/build.mjs --trial ../.work/trial/final --holdout ../.work/
 
 ## 现场核对
 
+制作完整三组的发布附件时，保留同版 `dist`，执行 `python tests/qa_gallery_smoke.py --output ../.work/gallery/check`。它在断网 Chrome 中核对两个构建号、题数和统计，检查桌面与手机的筛选、深链接、回查弹窗和阅读页，并将 12 份下载讲义与题库原件逐字节比较。使用自定义文件名时加 `--file 文件路径`。
+
 用支持本地 JavaScript 的浏览器打开生成的文件，无需网络或本地服务。桌面在左栏、手机在「目录」里筛选讲义、搜索问题或查看新版回查缺口。不同套件的同名题可搜完整编号，如 `trial-D1` 和 `fieldcheck-D1`，也可以直接打开文件的对应片段 `#trial-D1`。
 
 1. 先读两版原答。两栏均显示真实构建标识和讲解模式，窄屏先显示新版。

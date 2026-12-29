@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -46,6 +47,28 @@ class Asset:
             for chunk in iter(lambda: source.read(1024 * 1024), b""):
                 checksum.update(chunk)
         return "sha256:" + checksum.hexdigest()
+
+
+def verify_android(apk, version):
+    """Check the packaged manifest and signer, even when someone swapped the APK after building."""
+    if tuple(map(int, version.split("."))) < (0, 12, 0):
+        return
+    require(os.getenv("ANDROID_HOME") and os.getenv("JAVA_HOME"), "请设置 ANDROID_HOME 和 JAVA_HOME 以核对 APK。")
+    tools = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0"
+    suffix = ".exe" if os.name == "nt" else ""
+    cert = (PROJECT / "native/android/release.sha256").read_text("ascii").strip()
+    details = run(str(Path(os.environ["JAVA_HOME"]) / "bin" / ("java" + suffix)),
+                  "-Duser.language=en", "-jar", str(tools / "lib/apksigner.jar"), "verify", "--print-certs", str(apk))
+    signers = re.findall(r"^Signer #\d+ certificate SHA-256 digest: (\S+)", details, re.MULTILINE)
+    require(re.fullmatch("[0-9a-f]{64}", cert) and signers == [cert], "APK 并非指定正式证书签发。")
+    manifest = ET.parse(PROJECT / "native/android/app/src/main/AndroidManifest.xml").getroot()
+    code = manifest.attrib["{http://schemas.android.com/apk/res/android}versionCode"]
+    info = run(str(tools / ("aapt2" + suffix)), "dump", "badging", str(apk))
+    require(manifest.attrib["package"] == "cn.mindgap.study.app"
+            and manifest.attrib["{http://schemas.android.com/apk/res/android}versionName"] == version
+            and info.startswith(
+                f"package: name='cn.mindgap.study.app' versionCode='{code}' versionName='{version}'"),
+            "安装包内的应用标识或版本与源码不一致。")
 
 
 def update_manifest(version, apk, portable, stage):
@@ -108,6 +131,7 @@ def prepare(version, stage):
         return path
 
     apk = local(f"MindGap-Android-{version}.apk")
+    verify_android(apk, version)
     setup = local(f"MindGap-Windows-x64-{version}-Setup.exe")
     portable = local(f"MindGap-Windows-x64-{version}.zip")
     with ZipFile(apk) as phone, ZipFile(portable) as pc:
@@ -173,6 +197,10 @@ def prepare(version, stage):
 def notes(version, build):
     title, changes = (PROJECT / "docs/releases" / f"{version}.md").read_text("utf-8").strip().split("\n", 1)
     require(title.startswith(f"# 知隙 {version} · ") and changes.strip(), "请写明本版名称和变化。")
+    android = ("Android 自 0.12.0 起使用独立应用标识与发行签名。旧版请先在「资料接力」备份，"
+               "从发布页下载安装新版后接收学习包。核对资料前请保留旧版。"
+               if tuple(map(int, version.split("."))) >= (0, 12, 0)
+               else "Android 使用项目开发签名。升级前从「资料接力」导出备份；Android 同签名可覆盖安装，不要先卸载。")
     return (
         title[2:],
         changes.strip()
@@ -184,7 +212,7 @@ def notes(version, build):
 - 先体验：[直接打开网页版](https://icebearhound.github.io/MindGap/)（始终为当前线上版本），或下载 **Guide.html** 查看本版使用指南。
 - 带去演示：**Demo.zip** 已含 Windows 安装版、APK 和示例。**Classroom.zip** 另供课堂试用，只有空白记录工具和示例材料。
 
-Windows 体验版未做发行代码签名，Android 使用项目开发签名。升级前从「资料接力」导出备份；Android 同签名可覆盖安装，不要先卸载。[安装与升级](https://github.com/{REPO}/blob/v{version}/MindGap/README.md)
+Windows 体验版未做发行代码签名。{android}[安装与升级](https://github.com/{REPO}/blob/v{version}/MindGap/README.md)
 
 构建 `{build}`""",
     )
@@ -225,7 +253,14 @@ def publish(version, build, files, title, body, stage):
         "请核对仓库权限。",
     )
     head, pages, old = refs(tag)
-    require(head and pages and head == run("git", "rev-parse", "origin/main"), "请先推送并核对 main。")
+    require(
+        head and pages and head == run("git", "rev-parse", "origin/main") == run("git", "rev-parse", "HEAD"),
+        "本地提交必须与远端 main 一致，请先核对已验证的源码。",
+    )
+    require(
+        not run("git", "status", "--porcelain", "--untracked-files=normal"),
+        "存在未提交的改动，请先核对构建来源。",
+    )
     require(not old or old == head, "标签已指向其他提交，不会移动。")
     require(
         json.loads(run("git", "show", head + ":MindGap/package.json"))["version"] == version,

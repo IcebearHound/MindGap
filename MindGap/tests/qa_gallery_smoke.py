@@ -1,0 +1,127 @@
+"""Open the three-suite release gallery offline, compare both columns and recover the original lessons."""
+
+import argparse
+import json
+import re
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+SUITES = ("trial", "holdout", "fieldcheck")
+
+
+def sources():
+    return {
+        (suite, lesson.name): lesson
+        for suite in SUITES
+        for lesson in (ROOT / "tests" / suite / "inputs").glob("*.md")
+    }
+
+
+def check(browser, args, width):
+    page = browser.new_page(
+        locale="zh-CN",
+        viewport={"width": width, "height": 840},
+        is_mobile=width < 500,
+        has_touch=width < 500,
+        accept_downloads=True,
+        offline=True,
+    )
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.on("request", lambda r: errors.append(r.url[:80]) if r.url.startswith(("http:", "https:")) else None)
+    page.set_default_timeout(6000)
+    page.goto(args.file.resolve().as_uri() + "#trial-D1")
+    loc = page.locator
+    expect(loc("#badge")).to_have_text("D1")
+    data = json.loads(loc("#records").text_content())
+    release = re.search(
+        r'name="mindgap-release" content="([0-9a-f]{24})"', (ROOT / "dist/index.html").read_text("utf-8")
+    )
+    assert release and data["builds"] == ["018fddfb1b9b60806b3a1e5e", release[1]]
+    items = data["items"]
+    answerable = [q for q in items if q["evidence"]]
+    assert (len(items), len(answerable), len(data["courses"])) == (72, 61, 12)
+    for index, field in enumerate(("#before", "#after")):
+        hits = sum(all(q["pair"][index]["hits"]) for q in answerable)
+        expect(loc(field)).to_have_text(f"{hits}/{len(answerable)}")
+        expect(loc(".pair code").nth(index)).to_have_text(data["builds"][index])
+
+    def no_overflow():
+        assert page.evaluate("""() => [document.documentElement, document.body, ...document.querySelectorAll(
+            'main, .workspace, article, dialog[open], dialog[open] #content')].every(
+            el=>el.scrollWidth<=el.clientWidth+1)"""), width
+
+    no_overflow()
+    loc(".pair .foot").last.get_by_role("button", name="回查记录").click()
+    expect(loc("#modal-title")).to_contain_text("新版")
+    row = loc("#modal .click").filter(has=loc("blockquote")).first
+    quote = row.locator("blockquote").first.inner_text()
+    row.get_by_role("button", name="读这页").click()
+    expect(loc("#modal .actual mark").first).to_be_visible()
+    assert quote in loc("#modal .actual").inner_text()
+    no_overflow()
+    loc("#modal .back").click()
+    expect(loc("#modal-title")).to_contain_text("回到课件后的高亮")
+    loc("#modal .close").click()
+
+    if loc("#open-list").is_visible():
+        loc("#open-list").click()
+    loc('[data-scope="missing"]').click()
+    expect(loc("#questions button")).to_have_count(11)
+    loc('[data-scope="all"]').click()
+    loc("#search").fill("fieldcheck-D1")
+    expect(loc("#questions button")).to_have_count(1)
+    loc("#questions button").click()
+    expect(loc("#catalog")).not_to_be_visible()
+    assert page.url.endswith("#fieldcheck-D1")
+    no_overflow()
+    if args.output:
+        page.screenshot(path=args.output / f"gallery-{width}.png", animations="disabled")
+
+    if width > 1000:
+        loc("#search").fill("")
+        files = sources()
+        done = set()
+        with TemporaryDirectory() as tmp:
+            for q in items:
+                c = q["course"]
+                if c in done:
+                    continue
+                loc("#subject").select_option(str(c))
+                deck = data["courses"][c]
+                original = files[(q["key"].split("-")[0], deck["file"])]
+                print("Download", c + 1, original.name, flush=True)
+                with page.expect_download() as save:
+                    loc(".actions .download").click()
+                download = save.value
+                assert download.suggested_filename == original.name
+                target = Path(tmp) / original.name
+                download.save_as(target)
+                assert target.read_bytes() == original.read_bytes()
+                # Pace individual clicks like a reader, not a burst of downloads.
+                page.wait_for_timeout(350)
+                done.add(c)
+        assert len(done) == 12
+        print("PASS all 12 offline Markdown downloads match the test lessons")
+    assert not errors, errors
+    print("PASS", width, "both builds, totals, replayed highlights, missing-source filter and deep links")
+    page.context.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--file", type=Path, default=ROOT.parent / ".work/gallery/问答实测.html")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    if args.output:
+        args.output.mkdir(exist_ok=True, parents=True)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome")
+        try:
+            for width in (1366, 390, 320):
+                check(browser, args, width)
+        finally:
+            browser.close()

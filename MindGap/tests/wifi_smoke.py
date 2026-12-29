@@ -49,6 +49,15 @@ def endpoint(browser, side, scripts, errors):
             }
         }
         window.wifi=await import('/index.ts')
+        // Pass closures directly. String predicates compiled with eval are
+        // forbidden by this two-browser fixture's default-src 'self' policy.
+        window.until=async ready=>{
+            const end=performance.now()+30000
+            while(!ready()){
+                if(performance.now()>=end) throw Error("WebRTC state timed out")
+                await new Promise(resolve=>setTimeout(resolve,20))
+            }
+        }
         window.prepare=()=>{
             window.wire=null;window.problem='';window.rec=[];window.ends=0
             window.controller=new AbortController()
@@ -90,7 +99,7 @@ def pair(a, b, select=None):
         if not select:
             print(len(code), p.evaluate("progress"))
     a.evaluate("async code=>{window.wire=await inv.accept(code)}", reply)
-    b.wait_for_function("!!wire||!!problem")
+    b.evaluate("() => until(() => !!wire || !!problem)")
     assert not b.evaluate("problem")
     for page in (a, b):
         pair_types = page.evaluate("""async()=>{
@@ -111,7 +120,7 @@ def pair(a, b, select=None):
 
 
 def verify(page, sizes):
-    page.wait_for_function("n=>rec.length>=n||!!ends", arg=len(sizes))
+    page.evaluate("n => until(() => rec.length >= n || !!ends)", len(sizes))
     assert page.evaluate("rec") == sizes
 
 
@@ -133,14 +142,14 @@ def run(left, right):
     verify(a, back)
     a.evaluate("wire.close()")
     for p in [a, b]:
-        p.wait_for_function("ends===1&&peer.connectionState==='closed'")
+        p.evaluate("() => until(() => ends === 1 && peer.connectionState === 'closed')")
         assert p.evaluate("wire.send(new Uint8Array(1)).then(()=>false,()=>true)")
     assert pair(a, b) != first
     b.evaluate("subscribe()")
     a.evaluate("send", [0, [1, 16384, 1]])
     verify(b, [1, 16384, 1])
     a.evaluate("controller.abort()")
-    b.wait_for_function("ends===1")
+    b.evaluate("() => until(() => ends === 1)")
     assert not errors, errors
     print("PASS: ordered direct packets, replay, closure, re-pair, abort")
 

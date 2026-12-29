@@ -4,7 +4,7 @@ import { type Lesson } from '../core/model.ts';
 import { clock } from '../core/time.ts';
 import { currentPlace, isBusy, pause } from '../core/media.ts';
 import { getLesson } from '../core/vault.ts';
-import { askPhoto } from '../link/Peer.tsx';
+import { askPhoto } from '../link/open.tsx';
 import { Smartphone } from 'lucide-react';
 import { sheet, close, work } from '../core/navigation.ts';
 import { Btn, ErrorLine, Row, useLayer } from './common.tsx';

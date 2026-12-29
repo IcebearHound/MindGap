@@ -2,6 +2,8 @@
 
 从 [GitHub Releases](https://github.com/IcebearHound/MindGap/releases) 下载安装包；[公开网页](https://icebearhound.github.io/MindGap/)只分发静态客户端。版本发布需要两处都完成。以下命令在 `MindGap` 目录下执行，需要 Git、已授权的 GitHub CLI 和 Python 3.10+。
 
+从 0.12.0 起，正式 APK 用 `./tools/android.ps1 -Release` 构建，开发版不可发布。保留 `ANDROID_HOME` 与 `JAVA_HOME`，发布工具还会使用 Build Tools 36.0.0 核对 APK 内的应用标识、版本、版本代码和唯一的[发行证书摘要](../native/android/release.sha256)。若为 0.11.0 或更早版移交，请先核对[安卓资料迁入](ANDROID.md)，勿假定旧签名可以覆盖安装。后续版本需使用同一发行证书。
+
 ## 准备同一批产物
 
 1. 统一 `package.json`、锁文件和两端原生版本号，递增 Android 的版本代码。在 `docs/releases/版本号.md` 写本版中文说明，首行为 `# 知隙 版本号 · 本版主题`。说明怎么试新功能，把体验版的实际限制说清楚。
@@ -16,7 +18,7 @@ py -B -X utf8 tools/release.py
 py -B -X utf8 tools/release.py --publish
 ```
 
-第一条仅在本地检查，列出八项附件。第二条限定知隙的公开仓库，检查远端版本、对应的 Pages 提交与标签，再创建指向完整源码提交号的草稿。按清单上传、复查大小和 SHA-256 后，发布为最新版本。脚本不从目录通配取文件，也不会上传独立的大模型、真实课堂或本地配置。GitHub 根据标签另提供源代码归档。
+第一条仅在本地检查，列出八项附件。第二条限定知隙的公开仓库，要求工作区干净，且本地 HEAD、origin/main 与远端 main 指向同一提交。工具会检查版本、对应的 Pages 提交与标签，再创建指向完整源码提交号的草稿。按清单上传、复查大小和 SHA-256 后，发布为最新版本。脚本不从目录通配取文件，也不会上传独立的大模型、真实课堂或本地配置。GitHub 根据标签另提供源代码归档。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -30,7 +32,7 @@ py -B -X utf8 tools/release.py --publish
 
 打开脚本返回的发布页，核对 `v版本号`、更新说明和附件。重新打开公开网页上的「下载客户端」，检查三个下载链接均指向新标签，能匿名访问。未登录时打开[最新清单](https://github.com/IcebearHound/MindGap/releases/latest/download/MindGap-update.json)，确认对应这版正式附件。按[应用内更新](UPDATES.md)在两端检查更新。分享这一版的链接，不分享草稿或临时下载地址。
 
-保持本版 `dist`，运行 `py -B -X utf8 tests/release_live.py --output ../.work/release-live`。它用全新 Chrome 分别从手机与桌面入口读取真实发布信息，核对公开页面构建号和版本，以匿名请求读取三个安装包的开头，并将最新更新清单中的版本代码、包大小和摘要与本地版本及公开附件记录核对。需要 Playwright 和 curl。
+保持本版 `dist` 和 `release`，运行 `py -B -X utf8 tests/release_live.py --output ../.work/release-live --packages ../release`。它用全新 Chrome 分别从手机与桌面入口读取真实发布信息，核对公开页面构建号和版本，以匿名请求读取三个安装包的开头。分别按 Android 和 Windows 客户端的 User-Agent 请求最新更新清单，要求两个响应一致，核对版本代码、包大小和 SHA-256，再将本地的七份文件和刚收到的清单逐项与公开附件比对。需要 Playwright 和 curl。
 
 发布工具的离线测试：`py -B -X utf8 tests/github_release.py`。它用临时样本和模拟的草稿验证续传、不覆盖已有文件，以及上传期间远端分支变化时停止发布。从 0.10.0 起，打包时按指南中的示例日期重建材料，发布前再检查一次。只有名称和内容都与仓库中的公开示例一致，才能随指南和演示包发布。课堂试用包只接受指定的六个文件。
 

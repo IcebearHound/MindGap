@@ -1,5 +1,6 @@
 """Open the production build in Chrome. Run from MindGap after npm run build."""
 from functools import partial
+import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -57,6 +58,23 @@ def check(browser, url, width, phone):
     entry.click()
     expect(dialog.get_by_role("status")).to_contain_text("未能获取")
     expect(dialog.get_by_role("link")).to_have_attribute("href", RELEASES + "/latest")
+    expect(direct).to_have_count(0)
+    dialog.get_by_role("button", name="关闭").click()
+    page.unroute(API)
+    version = json.loads((Path(__file__).resolve().parents[1] / "package.json").read_text("utf-8"))["version"]
+    page.route(API, lambda route: route.fulfill(status=403, body="rate limited", headers={
+        "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "X-RateLimit-Remaining",
+        "X-RateLimit-Remaining": "0"
+    }))
+    entry.click()
+    expect(dialog.get_by_role("status")).to_contain_text("未核实附件状态")
+    expect(direct).to_have_count(3)
+    assert {a.get_attribute("href") for a in direct.all()} == {
+        f"{RELEASES}/download/v{version}/{name.replace('1.2.3',version)}" for name in FILES
+    }
+    expect(dialog).to_contain_text("请保留旧版")
+    expect(direct.first).not_to_contain_text("MB")
+    shot("limit")
     page.close()
 
 

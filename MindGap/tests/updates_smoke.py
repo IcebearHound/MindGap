@@ -5,7 +5,8 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 BRIDGE = """
-const phone = innerWidth < 600;
+// The mobile viewport is still 980 CSS pixels before the viewport meta tag.
+const phone = screen.width < 600;
 window.requests = [];
 window.feed = {current:'0.10.0',version:'0.11.0',summary:'课件和录音有了新的回看方式。更新后，已保存的课堂笔记会留在原处。',size:147456789};
 let listener;
@@ -23,7 +24,8 @@ function postMessage(raw) {
         return queueMicrotask(()=>send({event:'update',data:{percent:43}}));
     }
     if (op === 'update.cancel') send({id:downloading,ok:false,error:'已取消下载。'});
-    const result = op === 'update.check' ? window.feed : op==='update.install'? {permission:phone}:{};
+    const result = op === 'update.check' ? window.feed : op==='update.install'? {permission:phone}:
+        op === 'migration.available' ? {available:phone && window.oldApp===true} : {};
     queueMicrotask(()=>send({id,ok:!!result,data:result,error:'未能连接 GitHub。'}));
 }
 if(phone) window.MindGapNative={postMessage};
@@ -50,6 +52,7 @@ def run(browser, url, output, phone):
         p.screenshot(path=output / f"{key}-{size[0]}.png", animations="disabled")
 
     expect(panel).to_be_visible()
+    expect(p.locator(".migration-note")).to_have_count(0)
     capture('available')
     click('跳过此版本')
     expect(panel).to_have_count(0)
@@ -103,6 +106,34 @@ def run(browser, url, output, phone):
     p.close()
 
 
+def migration(browser, url, output):
+    p = browser.new_page(viewport={"width":320,"height":675}, has_touch=True, is_mobile=True, locale="zh-CN")
+    p.add_init_script(BRIDGE + "\nwindow.oldApp=true; window.feed=null;")
+    p.goto(url)
+    notice = p.locator(".migration-note")
+    expect(notice).to_have_count(1)
+    notice.locator("button").first.tap()
+    modal = p.locator("dialog[open]").last
+    expect(modal.locator(".migration-steps li")).to_have_count(3)
+    expect(modal).to_contain_text("完全恢复")
+    expect(modal).to_contain_text("请先不要卸载")
+    assert modal.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    p.screenshot(path=output / "android-migrate-320.png", animations="disabled")
+    modal.get_by_role("button", name="关闭", exact=True).tap()
+    notice.get_by_role("button", name="关闭迁入提示").tap()
+    p.reload()
+    p.locator(".cover-title").wait_for()
+    expect(notice).to_have_count(0)
+    p.get_by_role("button", name="更多功能").tap()
+    modal.get_by_role("button", name="资料接力", exact=True).tap()
+    expect(notice).to_have_count(1)
+    notice.locator("button").first.tap()
+    expect(modal.get_by_role("button", name="选择旧版学习包")).to_be_enabled()
+    assert p.evaluate("requests.filter(r=>r.op==='migration.available').length===1")
+    p.close()
+    print("PASS old Android detected, optional dismissal and migration from Transfer")
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=4177)
@@ -114,6 +145,7 @@ if __name__ == '__main__':
         url = f'http://127.0.0.1:{args.port}/'
         for phone in [True, False]:
             run(browser, url, args.output, phone)
+        migration(browser, url, args.output)
         page = browser.new_page()
         page.goto(url)
         page.get_by_text("学习画像", exact=True).first.click()

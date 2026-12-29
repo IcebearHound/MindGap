@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">知隙</string>
+    <string name="app_name">知隙 MindGap</string>
     <color name="brand">#604BDE</color>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>

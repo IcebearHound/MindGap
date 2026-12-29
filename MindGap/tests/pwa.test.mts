@@ -73,6 +73,33 @@ test('只允许发布清单中的课堂静态资源，不纳入备份、二维�
   ])
     assert.ok(!publicAsset(path), path);
 });
+test('按需打开的小模块和共享依赖首次安装即离线可用，不接受课堂文件或缺失文件', (t) => {
+  const { dir, write } = fixture(t);
+  const entry = (files: string) =>
+    write(
+      'index.html',
+      '<!DOCTYPE html><html><head><meta name="mindgap-shell" content="' +
+        files +
+        '"><script type="module" src="./assets/index-12345678.js"></script></head></html>',
+    );
+  for (const name of [
+    'assets/Session-abcdefgh.js',
+    'assets/Records-abcdefgh.js',
+    'assets/Session-abcdefgh.css',
+  ])
+    write(name, '/* deferred */');
+  entry('assets/Session-abcdefgh.js assets/Records-abcdefgh.js assets/Session-abcdefgh.css');
+  const result = packagePwa(dir);
+  assert.ok(
+    result.records.filter((x) => x[0].endsWith('.js') || x[0].endsWith('.css')).every((row) => row[3]),
+  );
+  assert.deepEqual(packagePwa(dir), result);
+  entry('assets/lecture-ABCDEFGH.wav');
+  assert.throws(() => packagePwa(dir), /不接受/);
+  entry('assets/Sketch-00000000.js');
+  assert.throws(() => packagePwa(dir), /缺少/);
+});
+
 test('构建可重复，内容而非时间决定版本；图标和作用域可直接用于项目子目录', (t) => {
   const { dir, write } = fixture(t);
   const a = packagePwa(dir);

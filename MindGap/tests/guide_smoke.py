@@ -31,6 +31,18 @@ def check(browser, width, height, args):
     p.get_by_role("link", name="90 秒体验").click()
     p.locator(".math summary").click()
     expect(p.locator(".math details p")).to_be_visible()
+    demo = p.locator(".review-demo")
+    expect(p.locator("#review")).to_contain_text("循环选段")
+    expect(p.locator("#migrate")).to_contain_text("合并新内容")
+    expect(p.locator("#migrate")).to_contain_text("请保留旧版")
+    for step in ("listen", "cut", "check", "find"):
+        demo.locator(f'label[for="demo-{step}"]').click()
+        expect(demo.locator("img:visible")).to_have_count(1)
+        expect(demo.locator(f".demo-{step}:visible")).to_have_js_property("naturalWidth", 390)
+        assert p.evaluate("document.body.scrollWidth<=innerWidth")
+        if step == "cut" and width in (1366, 390):
+            demo.evaluate("e=>e.scrollIntoView({block:'center'})")
+            pic("rewind")
     expect(p.locator("#moment")).to_contain_text("回看这一刻")
     replay = p.locator('#try img[alt*="00:48"]')
     expect(replay).to_have_js_property("naturalWidth", 1366)
@@ -164,6 +176,8 @@ def check(browser, width, height, args):
                 file.save_as(dest)
                 files.add(file.suggested_filename)
                 assert dest.read_bytes() == (args.release / "演示材料" / file.suggested_filename).read_bytes()
+                # Give Chrome a normal interval between individual download clicks.
+                p.wait_for_timeout(350)
             assert len(files) == 19 and {"概率论课堂.md","缓冲区·图解.pdf","投影局部.png","斜拍黑板.jpg"} <= files
             assert {"缓冲区.md", "缓冲区.srt", "采访收音.md", "采访收音.srt"} <= files
             assert {"剪辑入门.md", "看展须知.md", "行前说明.srt", "导视走查.md", "口述展签.md", "校时练习·越往后越慢.srt"} <= files

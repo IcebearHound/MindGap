@@ -70,7 +70,7 @@ function boundary(s: string, pos: number) {
   return pos > 0 && pos < s.length && /[\uDC00-\uDFFF]/.test(s[pos]) ? pos - 1 : pos;
 }
 
-export function centered(s: string, at: number, length: number, width = 220) {
+export function centered(s: string, at: number, length: number, width = 220, keepWord = false) {
   const size = Math.min(1998, Math.max(length + 16, width));
   const before = Math.max(0, Math.min(32, Math.floor((size - length) / 2)));
   let start = boundary(s, Math.max(0, at - before));
@@ -80,35 +80,65 @@ export function centered(s: string, at: number, length: number, width = 220) {
       break;
     }
   }
+  if (keepWord && start > 0 && /[a-z0-9_]/i.test(s[start])) {
+    // Avoid beginnings such as "UNT(*)". Only extend by a short prefix so
+    // an identifier or URL cannot push the match out of a compact preview.
+    const prefix = s.slice(Math.max(0, start - 12), start).match(/[a-z0-9_]+$/i)?.[0];
+    if (prefix && prefix.length < 12 && start - prefix.length + size >= at + length) start -= prefix.length;
+  }
   return s.slice(start, boundary(s, start + size)).trim();
+}
+
+/** The query has already been lowercased. Preserve offsets in the original
+ * string even for length-changing case mappings (e.g. dotted capital I). */
+export function* literalSpans(value: string, query: string) {
+  if (!query) return;
+  const folded = value.toLowerCase();
+  let index = folded.indexOf(query);
+  if (index < 0) return;
+  let original = 0,
+    offset = 0;
+  while (index >= 0) {
+    const target = index + query.length;
+    let start = index,
+      end = target;
+    if (folded.length !== value.length) {
+      while (offset < target) {
+        const point = String.fromCodePoint(value.codePointAt(original)!);
+        if (offset <= index) start = original;
+        original += point.length;
+        offset += point.toLowerCase().length;
+      }
+      end = original;
+    }
+    yield { start, end };
+    index = folded.indexOf(query, Math.max(offset, target));
+  }
+}
+
+export function matchText(value: string, query: string) {
+  const match = literalSpans(value, query).next().value;
+  return match ? centered(value, match.start, match.end - match.start, 220, true) : undefined;
+}
+
+// A common word can appear in every caption. Keep the original field until
+// we know a result is visible, then locate its exact span for the citation.
+export function matchingField(m: Material, contains: (value: string) => boolean) {
+  if (contains(m.text)) return m.text;
+  if ('note' in m && m.note.ocr && contains(m.note.ocr)) return m.note.ocr;
+  if (m.title && m.title !== m.text && contains(m.title)) return m.title;
 }
 
 /** Return no more than one hit per owner and look up each note exactly once. */
 export function literalRefs(ls: Lesson[], raw: string, limit = 25) {
-  const q = raw.trim().toLowerCase();
-  if (!q || limit < 1) return [];
+  const query = raw.trim().toLowerCase();
+  if (!query || limit < 1) return [];
   const hits: Source[] = [];
+  const contains = (value: string) => value.toLowerCase().includes(query);
   for (const l of ls)
     for (const m of materials(l)) {
-      for (const s of [...fields(m), m.title]) {
-        const lower = s.toLowerCase();
-        const pos = lower.indexOf(q);
-        if (pos < 0) continue;
-        // Unicode case folding can expand characters, e.g. İ. Translate
-        // offsets only when the original and the folded lengths differ.
-        let at = pos;
-        if (s.length !== lower.length) {
-          let folded = 0;
-          at = 0;
-          for (const c of s) {
-            folded += c.toLowerCase().length;
-            if (folded > pos) break;
-            at += c.length;
-          }
-        }
-        hits.push(citation(m, centered(s, at, q.length)));
-        break;
-      }
+      const field = matchingField(m, contains);
+      if (field) hits.push(citation(m, matchText(field, query)!));
       if (hits.length >= limit) return hits;
     }
   return hits;

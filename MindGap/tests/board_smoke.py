@@ -14,6 +14,14 @@ def dimensions(img):
     return img.evaluate("async e=>{await e.decode();return [e.naturalWidth,e.naturalHeight]}")
 
 
+def expect_view(img, size):
+    # The preview keeps the last decoded frame while loading its replacement.
+    # Calling decode() immediately after a tap can still return that old frame.
+    expect(img).to_have_js_property("naturalWidth", size[0])
+    expect(img).to_have_js_property("naturalHeight", size[1])
+    assert dimensions(img) == size
+
+
 def send(a, photo):
     if a.page.viewport_size["width"] < 720:
         a.tab("笔记")
@@ -110,11 +118,11 @@ def board(a, deck, photo, folder):
     expect(pin).to_have_value("0")
     a.tap("用原图", form)
     expect(form).not_to_contain_text("只存板面")
-    assert dimensions(img) == [1440, 960]
+    expect_view(img, [1440, 960])
     a.tap("用板面", form)
     expect(a.b("按画面找页", form)).to_contain_text("核对 P2", timeout=30000)
     expect(pin).to_have_value("0")
-    assert dimensions(img) == size
+    expect_view(img, size)
     save(a, form, "只保存一份原件")
     thumb = a.l(".note-copy").filter(has_text="只保存一份原件").locator("img")
     expect(thumb).to_be_visible()
@@ -124,10 +132,10 @@ def board(a, deck, photo, folder):
     assert dimensions(opened) == size
     a.shot("board-detail")
     a.tap("看原图", a.top)
-    assert dimensions(opened) == [1440,960]
+    expect_view(opened, [1440, 960])
     assert export_original(a, folder / "full.jpg") == photo.read_bytes()
     a.tap("看板面", a.top)
-    assert dimensions(opened) == size
+    expect_view(opened, size)
     a.close()
     a.page.reload()
     a.l(".cover-title").click()
@@ -146,7 +154,7 @@ def board(a, deck, photo, folder):
     a.tap("保存更改", form)
     expect(form).to_have_count(0)
     expect(a.b("看板面", a.top)).to_have_count(0)
-    assert dimensions(a.top.locator(".enlarge img")) == [1440,960]
+    expect_view(a.top.locator(".enlarge img"), [1440, 960])
     a.close()
     new = send(a, photo)
     expect(a.b("只存板面", new)).to_be_enabled(timeout=25000)

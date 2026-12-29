@@ -16,7 +16,12 @@ def imported(a):
     hero = a.l(".review-hero")
     decks = a.l('[aria-label="复习卡来源"]')
     tabs = a.l('[aria-label="复习队列"]')
+    def show_review():
+        a.l(".day-tabs button").filter(has_text="待复习").click()
+        expect(home).to_be_visible()
+
     # First run has a working sample queue, not just an empty landing page.
+    show_review()
     expect(home.locator(".review-row")).to_have_count(2)
     a.tap("复习")
     expect(hero).to_contain_text("2 张示例卡")
@@ -29,6 +34,7 @@ def imported(a):
     a.tap("进入课堂", a.top)
     a.l(".lesson-head").wait_for()
     a.tap("返回")
+    show_review()
     expect(home.locator(".review-row")).to_have_count(0)
     expect(home).to_contain_text("还没有自己的复习卡")
     a.tap("从课件出题", home)
@@ -49,6 +55,7 @@ def imported(a):
     expect(hero).to_contain_text("1 张复习卡")
     expect(a.l(".review-row")).to_have_count(1)
     a.tap("今日")
+    show_review()
     expect(home.locator(".review-row")).to_have_count(1)
     expect(home).not_to_contain_text("示例卡")
     a.tap("复习")
@@ -89,11 +96,13 @@ def imported(a):
     expect(a.l(".attempts .item-row")).to_have_count(1)
     assert snapshot(a) == personal
     a.tap("今日")
+    show_review()
     expect(home.locator(".review-row")).to_have_count(0)
     expect(a.l(".cover-body")).not_to_contain_text("示例")
     summary = "练习 2 次，含示例卡 1 次（独立答对 1 次）"
+    a.tap("日报", a.l(".day-tabs"))
     expect(a.l(".story-main")).to_contain_text(summary)
-    a.tap("查看日报")
+    a.tap("查看今日记录")
     expect(a.l(".story")).to_contain_text(summary)
     expect(a.l(".story")).to_contain_text(card["question"][:15])
     expect(a.l(".digest-week")).to_contain_text(summary)

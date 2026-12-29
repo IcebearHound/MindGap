@@ -1,10 +1,25 @@
 # 知隙 Android 客户端
 
-在 Android 9（API 28）及以上的手机上安装 `MindGap-Android-0.10.0.apk`，打开「知隙」即可使用。需要系统 WebView 110 或更新版本；如果看到版本提示，请先更新 Android 系统 WebView 或 Chrome。上课前可在飞行模式下试录十秒，拍一张照片，再停止并回听，确认麦克风和录音环境合适。
+在 Android 9（API 28）及以上的手机上安装 `MindGap-Android-0.12.0.apk`，打开「知隙 MindGap」即可使用。需要系统 WebView 110 或更新版本；如果看到版本提示，请先更新 Android 系统 WebView 或 Chrome。上课前可在飞行模式下试录十秒，拍一张照片，再停止并回听，确认麦克风和录音环境合适。
+
+## 从 0.11.0 或更早版本迁入
+
+**请保留旧应用「知隙」。** 0.12.0 使用独立的应用标识和发行签名，旧版内置更新器不能直接覆盖安装。新旧版本可同时保留，资料库各自独立。
+
+1. 在旧版保存笔记、结束录音。点头像 → 资料接力 → 备份全部，设置并记住口令，点「导出学习包」。把 `.mgpack` 保存到下载目录，并另存一份备份。
+2. 从[正式发布页](https://github.com/IcebearHound/MindGap/releases/tag/v0.12.0)手动安装 APK，打开「知隙 MindGap」。点首页「从旧版迁入 → 选择旧版学习包」。隐藏提示后可从资料接力进入。没看到迁入提示时，直接用「接收学习包」。
+3. 选旧版导出的文件。输入口令，解锁后核对预览里的课堂、笔记和录音。已在新版记课时可选「合并新内容」。若两边都编辑过同一篇笔记，用「另存副本」保留两个版本。**完全恢复会覆盖新版资料**，仅在新版没有需要保留的资料且需要恢复画像、日报时选择。
+4. 关闭并重开新版，检查课件、疑问、录音和练习记录。需要提醒时在新版重新授权和开启，留意两端是否重复提醒。设备模型需要单独导入。核对完毕前，不要卸载旧版或清理它的数据。
+
+新版只在本机判断旧应用是否还装着，不读取旧应用私有目录。学习包格式保留原有标识。
+
+## 后续更新
 
 点头像进入「学习画像 → [版本与更新](UPDATES.md)」。原生更新器直接从 GitHub 获取正式版清单，不发送笔记或账号信息。只有点「安装更新」才会请求允许此来源安装应用（`REQUEST_INSTALL_PACKAGES`），并交给 Android 确认。不需要卸载原应用。
 
 ## 单手记课
+
+- **听清一句话。** 从首页打开[疑问复盘](REWIND.md)，点一句字幕循环，或用「选段」调整起止点。写下理解后核对原文。点顶部的复盘进度可切换本轮疑问。
 
 - **接着学。** 在「今日」点上次学到的课。下方可切换日程、待复习和日报。想看别的日期，点日程右侧的日历图标。要导入课表或设置提醒，点底部「日程 → 工具」。
 - **开新课。** 点导航栏中间的「记课」，带课件开始，或先录音、课后再加课件。横屏时，手机的导航栏会移到左边。
@@ -37,11 +52,13 @@ npm run build
 npm run android
 ```
 
-已有完整 `dist` 时，直接执行 `./tools/android.ps1` 即可。脚本调用 SDK 内的 aapt2、D8、zipalign、apksigner 和 JDK 编译工具，检查版本号、资源条目及长度，再校验 APK 签名和对齐。此步骤无需联网、Gradle、ADB 或运行中的模拟器。默认产物为 `../release/MindGap-Android-<版本号>.apk`，版本号取自 [package.json](../package.json)。包名为 `cn.mindgap.study`，目标 API 36。覆盖升级前请核对 [AndroidManifest.xml](../native/android/app/src/main/AndroidManifest.xml) 的 `versionCode`，不要用较小的版本码覆盖新版本。
+已有完整 `dist` 时，直接执行 `./tools/android.ps1` 即可。脚本调用 SDK 内的 aapt2、D8、zipalign、apksigner 和 JDK 编译工具，检查版本号、资源条目及长度，再校验 APK 签名和对齐。此步骤无需联网、Gradle、ADB 或运行中的模拟器。默认产物为 `../release/MindGap-Android-<版本号>.apk`，版本号取自 [package.json](../package.json)。应用标识是 `cn.mindgap.study.app`，Java 类和 R 资源仍使用 `cn.mindgap.study` 命名空间，目标 API 36。覆盖升级前请核对 [AndroidManifest.xml](../native/android/app/src/main/AndroidManifest.xml) 的 `versionCode`，不要用较小的版本码覆盖新版本。
 
 首个本地构建会在 `../.work/android` 创建独立的开发证书库和由当前 Windows 用户保护的口令文件。后续开发构建复用该身份，以便覆盖安装。请勿随 APK 分发构建工作目录或密钥。即使是开发签名，应用也不开放 WebView 调试。
 
-**正式签名。** 仅在已有受管签名证书的发布环境中使用。由密钥管理系统注入 `MINDGAP_ANDROID_KEYSTORE`（证书库路径）、`MINDGAP_ANDROID_KEY_ALIAS`、`MINDGAP_ANDROID_STORE_PASS`、`MINDGAP_ANDROID_KEY_PASS`，再执行 `./tools/android.ps1 -Release -OutputApk ../release/MindGap-Android-production.apk`。缺少配置时构建会失败。开发签名与正式签名不能互相覆盖安装。
+**正式签名。** 执行 `./tools/android.ps1 -Release`。原发布账户可使用仓库外由 Windows 当前用户保护的预配置证书库和口令。受管环境也可同时注入 `MINDGAP_ANDROID_KEYSTORE`、`MINDGAP_ANDROID_KEY_ALIAS`、`MINDGAP_ANDROID_STORE_PASS`、`MINDGAP_ANDROID_KEY_PASS`。四项只提供一部分时会停止。无有效配置时不会新建或改用开发证书。请在受管环境单独保管可恢复的签名备份，不能只迁移绑定原 Windows 账户的加密口令。
+
+脚本与发布前检查都会比对[发行证书公开摘要](../native/android/release.sha256)。换电脑后请恢复同一发行身份。不要在仓库中提交证书库、私钥、口令或开发工作目录。开发签名与正式签名不能互相覆盖安装。[Android 应用签名与更新](https://developer.android.com/studio/publish/app-signing)。
 
 ## 开发联调
 

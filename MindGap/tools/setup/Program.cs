@@ -113,8 +113,16 @@ namespace Setup
             return "\"" + value + new string('\\', value.Length - value.TrimEnd('\\').Length) + "\"";
         }
 
-        internal static int RunEngine(string args, IProgress<int> progress)
+        internal static void CheckPath(string path)
         {
+            for (var p = path; p != null; p = Path.GetDirectoryName(p))
+                if ((File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("检测到目录链接，已跳过此清理项。");
+        }
+
+        internal static int RunEngine(string args, IProgress<int> progress, string target)
+        {
+            var previous = RetiredAssets.BeforeInstall(target);
             string dir = Path.Combine(Path.GetTempPath(), "MindGap-" + Guid.NewGuid().ToString("N"));
             string engine = Path.Combine(dir, "Setup.exe");
             string report = Path.Combine(dir, "progress");
@@ -137,6 +145,7 @@ namespace Setup
                         }
                         catch (IOException) { } // Inno is replacing the progress value.
                     }
+                    if (process.ExitCode == 0 && previous != null) previous.AfterInstall();
                     return process.ExitCode;
                 }
             }
@@ -171,7 +180,11 @@ namespace Setup
                 return 2;
 #else
                 if (args.Any(a => new[] { "/silent", "/verysilent", "/help", "/?" }.Contains(a, StringComparer.OrdinalIgnoreCase)))
-                    return RunEngine(string.Join(" ", args.Select(Quote)), null);
+                {
+                    var dir = args.LastOrDefault(a => a.StartsWith("/DIR=", StringComparison.OrdinalIgnoreCase));
+                    return RunEngine(string.Join(" ", args.Select(Quote)), null,
+                        dir == null ? ReadInstall("InstallLocation") : dir.Substring(5));
+                }
                 return new Shell(null, false).Run();
 #endif
             }
@@ -193,13 +206,6 @@ namespace Setup
         internal long Bytes { get; private set; }
         internal int Count { get { return files.Count; } }
 
-        static void CheckPath(string path)
-        {
-            for (var p = path; p != null; p = Path.GetDirectoryName(p))
-                if ((File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0)
-                    throw new IOException("检测到目录链接，已跳过此清理项。");
-        }
-
         internal Extras(string study, bool cache)
         {
             if (cache)
@@ -220,7 +226,7 @@ namespace Setup
 
         void Scan(string path)
         {
-            CheckPath(path);
+            Program.CheckPath(path);
             foreach (string file in Directory.EnumerateFiles(path)) Add(file);
             foreach (string child in Directory.EnumerateDirectories(path)) Scan(child);
             folders.Add(path);
@@ -228,7 +234,7 @@ namespace Setup
 
         void Add(string path)
         {
-            CheckPath(path);
+            Program.CheckPath(path);
             var file = new FileInfo(path);
             Bytes += file.Length;
             files.Add(file);
@@ -239,7 +245,7 @@ namespace Setup
             foreach (var file in files)
             {
                 if (!File.Exists(file.FullName)) continue;
-                CheckPath(file.FullName);
+                Program.CheckPath(file.FullName);
                 var current = new FileInfo(file.FullName);
                 if (file.Length != current.Length || file.LastWriteTimeUtc != current.LastWriteTimeUtc)
                     throw new IOException("文件已变更，请退出知隙并重新打开卸载程序。");
@@ -248,7 +254,7 @@ namespace Setup
             foreach (var path in folders)
             {
                 if (!Directory.Exists(path)) continue;
-                CheckPath(path);
+                Program.CheckPath(path);
                 if (!Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path);
             }
         }

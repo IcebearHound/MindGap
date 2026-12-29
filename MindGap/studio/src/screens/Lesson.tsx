@@ -50,7 +50,7 @@ import { isBusy, usePlayer, player, loadTrack, playPause, pause, goPage } from '
 import { timeline, originLabel, notesAt, pageOf, cuesAt } from '../core/timeline.ts';
 import { findEvidence } from '../intelligence/retrieval.ts';
 import { MonitorSmartphone } from 'lucide-react';
-import { LinkShortcut, openLink } from '../link/Peer.tsx';
+import { LinkShortcut, openLink } from '../link/open.tsx';
 import {
   Badge,
   Btn,
@@ -571,6 +571,8 @@ function LessonRoom({ id }: { id: string }) {
   const [answers, respond] = useState<Record<number, Recall>>({});
   const i = usePlayer((s) => (s.id === id ? clamp(s.page, 0, l.slides.length - 1) : l.page));
   const busy = usePlayer((s) => s.recording !== 'off');
+  // The recording dock moves between two layout branches when a phone rotates.
+  const micGuide = useState(false);
   const answer = answers[i] || { text: drafts.get(l.slides[i]) || '', visible: false };
   const write = (a: Recall) => {
     if (
@@ -839,7 +841,7 @@ function LessonRoom({ id }: { id: string }) {
           </div>
           <div className="stage-foot">
             <PageControls l={l} i={i} compact={compact} plain={plain} setPlain={reading} />
-            {!compact && !study && <Playback l={l} page={i} />}
+            {!compact && !study && <Playback l={l} page={i} micGuide={micGuide} />}
           </div>
         </div>
         {!focus && (
@@ -903,7 +905,7 @@ function LessonRoom({ id }: { id: string }) {
           {study ? (
             rocker
           ) : (
-            <Playback l={l} page={i}>
+            <Playback l={l} page={i} micGuide={micGuide}>
               {rocker}
             </Playback>
           )}

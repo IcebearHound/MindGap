@@ -239,6 +239,11 @@ def exercise(p, port):
     assert "抽样方法" in first.input_value()
     tap("采纳 1 页", dialog)
     expect(p.locator(".paper-slide")).to_contain_text("抽样方法")
+    assert "抽样方法" in state()["slides"][0]["text"]
+    tap("原页")
+    expect(p.get_by_role("region", name="第 1 页，选中文字查看关联")).to_be_visible()
+    tap("文字")
+    expect(p.locator(".paper-slide")).to_contain_text("抽样方法")
     assert not errors, errors
 
 
