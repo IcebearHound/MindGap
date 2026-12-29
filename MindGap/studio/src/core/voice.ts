@@ -9,12 +9,32 @@ export function spokenPrompt(question: string) {
   return question.includes('【　】') ? question.replaceAll('【　】', '（此处填空）') : undefined;
 }
 export function blankIn(text: string, word: string) {
+  const result = checkBlank(text, word);
+  return typeof result === 'string' ? undefined : result;
+}
+export function checkBlank(text: string, word: string) {
   const term = word.trim();
-  if (!term || term.length > 60 || text.length > 1800 || !/[\p{L}\p{N}]/u.test(term)) return;
+  if (term.length > 60) return '选得有点长，请缩短范围。';
+  if (!/[\p{L}\p{N}]/u.test(term)) return '选区要包含文字或数字。';
+  if (text.length > 1800) return '请先把转写分成短句。';
   const parts = text.trim().split(term);
-  if (parts.length < 2 || !/[\p{L}\p{N}]/u.test(parts.join(''))) return;
-  const question = '补全原句 · ' + parts.join('【　】');
-  if (question.length > 1800 || question.includes(term)) return;
+  if (parts.length < 2) return '请照原句输入，留意大小写、空格和标点。';
+  if (!/[\p{L}\p{N}]/u.test(parts.join(''))) return '请保留一部分原文作线索，换个短词试试。';
+  // Hiding literal repetitions must not leave a combining mark, half of a
+  // surrogate pair, or a joining character stranded next to a blank.
+  if (
+    /^(?:[\p{M}\p{Emoji_Modifier}\u200d]|[\udc00-\udfff])|[\ud800-\udbff\u200d]$/u.test(term) ||
+    parts.some(
+      (p, i) =>
+        (i > 0 && /^[\p{M}\p{Emoji_Modifier}\u200d]/u.test(p)) ||
+        (i < parts.length - 1 && p.endsWith('\u200d')),
+    )
+  )
+    return '这个范围会拆开复合字符，请选完整的字。';
+  const lead = '补全原句'.includes(term) ? '填写空缺' : '补全原句';
+  const question = lead + ' · ' + parts.join('【　】');
+  if (question.length > 1800) return '挖空后题目过长，请选更长的词组或先拆分原句。';
+  if (question.includes(term)) return '题目里仍有这个词，请换一个。';
   return { question, answer: term, count: parts.length - 1 };
 }
 

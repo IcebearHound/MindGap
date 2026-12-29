@@ -1,20 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Captions, Check, TextSelect, Undo2 } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Captions, Check, MousePointerClick, TextSelect, Undo2 } from 'lucide-react';
 import type { Cue, Lesson } from '../core/model.ts';
+import { close, sheet } from '../core/navigation.ts';
 import { Btn, confirmAction } from '../ui/common.tsx';
-import { suggestions } from './cue.ts';
-import { blankIn } from '../core/voice.ts';
+import { aroundCue, suggestions } from './cue.ts';
+import { PickPhrase } from './PickPhrase.tsx';
+import { blankIn, checkBlank } from '../core/voice.ts';
 import './words.css';
 
 type Blanked = NonNullable<ReturnType<typeof blankIn>>;
 export function Words({
   l,
+  page,
   cue,
   question,
   answer,
   fill,
 }: {
   l: Lesson;
+  page: number;
   cue: Cue;
   question: string;
   answer: string;
@@ -24,10 +28,25 @@ export function Words({
   const source = useRef<HTMLParagraphElement>(null);
   const [picked, pick] = useState('');
   const [made, show] = useState<Blanked & { before: [string, string] }>();
-  const tokens = useMemo(() => suggestions(cue.text, l.terms), [cue.text, l.terms]);
+  const tokens = useMemo(
+    () => suggestions(cue.text, l.terms, l.slides[page], aroundCue(l.cues, cue)),
+    [cue, l.cues, l.terms, l.slides, page],
+  );
   const current = made && made.question === question && made.answer === answer ? made : undefined;
-  const typed = blankIn(cue.text, custom);
+  const checked = checkBlank(cue.text, custom);
+  const typed = typeof checked === 'string' ? undefined : checked;
   const selected = blankIn(cue.text, picked);
+  const priorScroll = useRef(0);
+  useLayoutEffect(() => {
+    const el = source.current;
+    if (!el) return;
+    const mark = el.querySelector('mark');
+    if (!mark) el.scrollTop = priorScroll.current;
+    else if (el.scrollHeight > el.clientHeight) {
+      const at = mark.getBoundingClientRect();
+      el.scrollTop += at.top - el.getBoundingClientRect().top - (el.clientHeight - at.height) / 2;
+    }
+  }, [current]);
   useEffect(() => {
     if (current) return;
     const read = () => {
@@ -45,9 +64,11 @@ export function Words({
     document.addEventListener('selectionchange', read);
     return () => document.removeEventListener('selectionchange', read);
   }, [current]);
-  function apply(next?: Blanked) {
+  function apply(next?: Blanked, picker?: string) {
     if (!next) return;
     const update = () => {
+      if (!current) priorScroll.current = source.current?.scrollTop ?? 0;
+      if (picker) close(picker);
       pick('');
       fill(next.question, next.answer);
       show({ ...next, before: current?.before ?? [question, answer] });
@@ -95,8 +116,17 @@ export function Words({
               <TextSelect size={15} />
               遮住所选
             </button>
+          ) : picked ? (
+            <small className="sub">请选取较短的词句</small>
           ) : (
-            <small className="sub">{picked ? '请选取较短的词句' : '可划词挖空'}</small>
+            <button
+              type="button"
+              className="link vc-choose"
+              onClick={() => sheet('点字挖空', <PickPhrase text={cue.text} onChoose={apply} />)}
+            >
+              <MousePointerClick size={16} />
+              点字挖空
+            </button>
           )}
         </div>
         <p ref={source}>
@@ -119,8 +149,8 @@ export function Words({
         </p>
       </div>
       <div>
-        <b>选词挖空</b>
-        <span className="sub"> · 也可以直接在下方写题</span>
+        <b>{tokens.length ? '选词挖空' : '也可以划选原文'}</b>
+        <span className="sub">{tokens.length ? ' · 也可划词或在下方写题' : '，或在下方写题'}</span>
       </div>
       {!!tokens.length && (
         <div className="vc-tokens" role="group" aria-label="遮住原句中的词">
@@ -137,7 +167,7 @@ export function Words({
           ))}
         </div>
       )}
-      <details open={!tokens.length || undefined}>
+      <details>
         <summary>
           <TextSelect size={15} />
           自选原句中的词
@@ -161,9 +191,9 @@ export function Words({
             挖空
           </Btn>
         </div>
-        {custom.trim() && !typed && (
+        {custom.trim() && typeof checked === 'string' && (
           <small role="status" className="sub">
-            请照原文输入一部分，并保留能帮助回忆的上下文。
+            {checked}
           </small>
         )}
       </details>

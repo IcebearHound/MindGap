@@ -172,6 +172,15 @@ def run(browser, site, output):
         line = p.locator(".cue-choose").filter(has_text="按行计数是两次")
         line.click()
         p.locator(".vc-tokens button").first.click()
+        tap("撤销挖空")
+        tap("点字挖空")
+        letters = p.locator(".vc-letters button")
+        letters.filter(has_text="重").first.click()
+        letters.filter(has_text="课").first.click()
+        expect(p.locator(".vc-outcome")).to_contain_text("课程号去重")
+        tap("遮住所选")
+        expect(p.locator(".vc-words").locator("mark")).to_have_count(1)
+        expect(p.locator(".vc-said")).not_to_contain_text("课程号去重")
         tap("加入复习")
         expect(line).to_contain_text("查看原声卡")
         line.click()
@@ -181,7 +190,7 @@ def run(browser, site, output):
         assert exported.value.suggested_filename == "知隙-原声卡-6.4秒.html"
         assert "data:audio/wav;base64," in exported.value.path().read_text("utf-8")
         assert not failures, failures
-        print("PASS offline cold opens, keyword answer, cached voice trial, cloze and single-card HTML")
+        print("PASS offline cold opens, keyword answer, cached voice trial, tap-to-cloze and single-card HTML")
     except Exception:
         if output:
             output.mkdir(exist_ok=True, parents=True)

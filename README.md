@@ -6,17 +6,17 @@
 
 **用手机？** 从「今日」继续回放。课堂上方切换课件、笔记、转写和 AI 讲解，在课件中间左右滑动翻页，听漏了就点底部「没跟上」。上新课点「记课」，找电脑点右上角的双屏图标。头像里有学习画像和资料接力。
 
-下载[离线使用指南](https://github.com/IcebearHound/MindGap/releases/download/v0.13.0/MindGap-0.13.0-Guide.html)，用浏览器打开，点「离线试听第 48 秒」。先猜一次，听完两句讲解再核对。也可以下载[问答实测](https://github.com/IcebearHound/MindGap/releases/download/v0.13.0/MindGap-0.13.0-QA.html)，逐题查看三版原答和引文落点。
+下载[离线使用指南](https://github.com/IcebearHound/MindGap/releases/download/v0.13.1/MindGap-0.13.1-Guide.html)，用浏览器打开，点「离线试听第 48 秒」。先猜一次，听完两句讲解再核对。也可以下载[问答实测](https://github.com/IcebearHound/MindGap/releases/download/v0.13.1/MindGap-0.13.1-QA.html)，逐题查看三版原答和引文落点。
 
 ## 挑一句，明天还能自己讲出来吗？
 
 打开「今日 → 试原声卡」，先猜没选课的小林会被数几次，听 15 秒合成讲解，再换一次选课记录验证。已开始学习时，也可以从「使用指南」打开这个示例。
 
-想试自己的材料，打开带录音的「转写 → 原声制卡」，选一句、遮住一个词。先写下回忆，再翻面听原声、查原句，最后给自己做一次评价。也可[导出单张原声卡](MindGap/docs/VOICE.md)，在浏览器断网练习。文件只附选段、题目和主动勾选的核对要点，未加密。**含原声卡的学习包需要 0.13.0 或更高版本。**
+想试自己的材料，打开带录音的「转写 → 原声制卡」，选一句，打开「点字挖空」。先点首字，再点尾字，连同中间的字一起遮住。先写下回忆，再翻面听原声、查原句，最后给自己做一次评价。也可[导出单张原声卡](MindGap/docs/VOICE.md)，在浏览器断网练习。文件只附选段、题目和主动勾选的核对要点，未加密。**含原声卡的学习包需要 0.13.0 或更高版本。**
 
 <p align="center">
-  <img width="31%" src="MindGap/docs/screenshots/voice-choose-390.png" alt="从课堂转写中挑选一句话">
-  <img width="31%" src="MindGap/docs/screenshots/voice-blank-390.png" alt="选中去重，在原文位置预览空缺">
+  <img width="31%" src="MindGap/docs/screenshots/voice-pick-390.png" alt="点课和重，选中课程号去重">
+  <img width="31%" src="MindGap/docs/screenshots/voice-blank-390.png" alt="遮住五个字，在原文位置预览空缺">
   <img width="31%" src="MindGap/docs/screenshots/voice-check-390.png" alt="翻面回听原声，按引用核对回答">
 </p>
 

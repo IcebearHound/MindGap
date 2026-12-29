@@ -1,0 +1,127 @@
+.vc-caption .vc-choose {
+  gap: 4px;
+  font-weight: 680;
+}
+.vc-picker {
+  gap: 15px;
+}
+.vc-direction {
+  display: flex;
+  align-items: baseline;
+  gap: 3px 12px;
+  flex-wrap: wrap;
+}
+.vc-direction b {
+  font-size: 1.05rem;
+}
+.vc-direction .sub {
+  font-size: 0.91rem;
+}
+.vc-letters {
+  --hit: 2.36rem;
+  padding: 10px;
+  overflow-anchor: none;
+  background: var(--wash);
+  border-radius: 14px;
+  overflow: auto;
+  max-height: min(39vh, 22rem);
+  scroll-padding-block: 12px;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y pinch-zoom;
+}
+.vc-matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--hit), 1fr));
+  grid-auto-rows: var(--hit);
+  row-gap: 6px;
+}
+.vc-letters button {
+  cursor: pointer;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.18rem;
+  line-height: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  min-width: 0;
+  padding: 0;
+  border-radius: 9px;
+  min-height: var(--hit);
+}
+.vc-letters .vc-space {
+  color: var(--sub);
+}
+.vc-letters button[data-repeat] {
+  color: var(--brand-text);
+  text-decoration: underline 2px;
+  text-underline-offset: 5px;
+}
+.vc-letters button[aria-pressed='true'] {
+  color: var(--brand-text);
+  font-weight: 700;
+  background: var(--brand-soft);
+  background: color-mix(in srgb, var(--brand) 12%, var(--paper));
+  border-radius: 0;
+}
+.vc-letters button[data-edge] {
+  background: var(--brand-hi);
+  color: white;
+  border-radius: 9px;
+  box-shadow: 0 3px 6px #20155622;
+}
+.vc-letters button:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.vc-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px 9px;
+  min-width: 0;
+  font-size: 0.92rem;
+  color: var(--sub);
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+.vc-outcome b {
+  color: var(--brand-text);
+  font-size: 1.05rem;
+  white-space: pre-wrap;
+}
+.vc-picker small {
+  font-size: 0.85rem;
+}
+@media (hover: hover) {
+  .vc-letters button:not([aria-pressed='true']):hover {
+    background: var(--paper);
+    color: var(--brand-text);
+  }
+}
+@media (pointer: coarse) {
+  .vc-letters {
+    --hit: max(44px, 2.36rem);
+  }
+  .vc-picker small {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-height: 460px) {
+  .vc-picker {
+    gap: 8px;
+  }
+  .vc-picker .form-actions {
+    margin-top: 0;
+  }
+}

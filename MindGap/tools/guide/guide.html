@@ -95,7 +95,8 @@ figcaption {text-align:center;margin-top:15px}
 .shots img {grid-column:1/-1;display:none;border-radius:18px;border:1px solid var(--line);box-shadow:0 12px 48px #352d6e14}
 #chalk-raw:checked~.chalk-frame,#chalk-text:checked~.chalk-result,#chalk-daily:checked~.chalk-message {display:block}
 .review-demo {grid-template-columns:repeat(4,minmax(0,1fr))}
-#voice-pick:checked~.voice-pick,#voice-word:checked~.voice-word,#voice-flip:checked~.voice-flip {display:block}
+.voice-demo {grid-template-columns:repeat(4,minmax(0,1fr))}
+#voice-pick:checked~.voice-pick,#voice-range:checked~.voice-range,#voice-word:checked~.voice-word,#voice-flip:checked~.voice-flip {display:block}
 #voice {align-self:center}
 #voice details {margin-top:14px}
 #voice details p {font-size:15px;margin-top:9px}
@@ -322,10 +323,11 @@ figcaption {text-align:center;margin-top:15px}
 </div>
 <div id="voice">
 <h3>明天还能补出漏掉的那个词吗？</h3>
-<p>按行计数是两次。先对课程号<span class="gap-word" role="img" aria-label="空缺">　</span>，才知道是同一门课。</p>
+<p>按行计数是两次。先对<span class="gap-word" role="img" aria-label="空缺">　</span>，才知道是同一门课。</p>
 <ol>
 <li><b>选句</b>　打开《聚合与分组》第 3 页。点「转写 → 原声制卡」，选「按行计数是两次」这句。听一次，确认题目需要的条件都在。</li>
-<li><b>挖空</b>　点「去重」预览填空。想改遮「课程号去重」，点「撤销挖空」，选中这五个字，再点「遮住所选」。也可以直接输入或自己写题。选好日期后点「加入复习」。</li>
+<li><b>点字</b>　打开「点字挖空」。点「先对」后面的「课」，再点「重」。反过来点也行。看下方是否选中「课程号去重」。</li>
+<li><b>预览</b>　点「遮住所选」。带下划线的相同字词也会一起遮住。想改成只遮「去重」，点「撤销挖空」，再点「去重」。选好日期后点「加入复习」。</li>
 <li><b>核对</b>　在「复习」里先写，再点「翻开听原声」。这次听 6.4 秒，点引文可以核对转写。最后自己判断还有没有遗漏。自评不会增加客观题答对数。</li>
 </ol>
 <p>没有转写也可以制卡。点「没跟上」留下疑问，课后在「疑问复盘」选取 0.4 到 26 秒的声音，点「存为原声卡」。</p>
@@ -335,12 +337,14 @@ figcaption {text-align:center;margin-top:15px}
 </details>
 </div>
 <fieldset class="voice-demo shots">
-<legend>查看原声卡的三个操作步骤</legend>
+<legend>查看原声卡的四个操作步骤</legend>
 <input type="radio" name="voice" id="voice-pick" checked><label for="voice-pick">选句</label>
-<input type="radio" name="voice" id="voice-word"><label for="voice-word">挖空</label>
+<input type="radio" name="voice" id="voice-range"><label for="voice-range">点字</label>
+<input type="radio" name="voice" id="voice-word"><label for="voice-word">预览</label>
 <input type="radio" name="voice" id="voice-flip"><label for="voice-flip">核对</label>
 <img class="voice-pick" src="{{image:voice-choose-390}}" width="390" height="844" alt="在第 3 页的转写里选择 6.4 秒的句子">
-<img class="voice-word" src="{{image:voice-blank-390}}" width="390" height="844" alt="点去重后，填空预览把它遮住">
+<img class="voice-range" src="{{image:voice-pick-390}}" width="390" height="844" alt="点课和重，选中课程号去重五个字">
+<img class="voice-word" src="{{image:voice-blank-390}}" width="390" height="844" alt="填空预览在先对后面遮住课程号去重">
 <img class="voice-flip" src="{{image:voice-check-390}}" width="390" height="844" alt="翻面回听，用转写引文核对自己的回答">
 </fieldset>
 <div id="review">

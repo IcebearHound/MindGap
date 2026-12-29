@@ -386,6 +386,7 @@ function Layer({ layer, active }: { layer: ReturnType<typeof ui>['layers'][numbe
   const name = useId();
   useEffect(() => {
     const el = root.current!;
+    const opener = document.activeElement;
     el.showModal();
     const input = el.querySelector<HTMLElement>('[data-focus]');
     const focus =
@@ -395,6 +396,17 @@ function Layer({ layer, active }: { layer: ReturnType<typeof ui>['layers'][numbe
     return () => {
       cancelAnimationFrame(focus);
       el.close();
+      // React may already have detached the dialog. In that case close()
+      // cannot return focus to the opener. Don't steal it from a newer sheet.
+      if (opener instanceof HTMLElement && opener !== document.body)
+        queueMicrotask(() => {
+          if (
+            opener.isConnected &&
+            document.activeElement === document.body &&
+            opener.closest('dialog') === document.querySelector('dialog[open]:not(.behind)')
+          )
+            opener.focus({ preventScroll: true });
+        });
     };
   }, []);
   return (

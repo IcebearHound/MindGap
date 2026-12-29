@@ -22,6 +22,7 @@ const pictures = new Set([
   'test-mobile-bridge',
   'moment-1366',
   'voice-choose-390',
+  'voice-pick-390',
   'voice-blank-390',
   'voice-check-390',
   'rewind-390',

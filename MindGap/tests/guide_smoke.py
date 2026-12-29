@@ -81,13 +81,13 @@ def check(browser, width, height, args):
     p.locator(".math summary").click()
     expect(p.locator(".math details p")).to_be_visible()
     cards=p.locator(".voice-demo")
-    for step in ("pick","word","flip"):
+    for step in ("pick","range","word","flip"):
         cards.locator(f'label[for="voice-{step}"]').click()
         expect(cards.locator("img:visible")).to_have_count(1)
         expect(cards.locator(f".voice-{step}:visible")).to_have_js_property("naturalWidth",390)
-        if step=="word" and width in (1366,390):
+        if step in ("range","word") and width in (1366,390):
             cards.evaluate("e=>e.scrollIntoView({block:'center'})")
-            pic("voice")
+            pic("voice-range" if step=="range" else "voice")
         assert p.evaluate("document.body.scrollWidth<=innerWidth")
     p.locator("#voice summary").click()
     expect(p.locator("#voice details")).to_contain_text("未加密")

@@ -104,6 +104,7 @@ function Create({ l, n, cue, page: cuePage, clip }: Props) {
       {cue && (
         <Words
           l={l}
+          page={page}
           cue={cue}
           question={question}
           answer={back}
