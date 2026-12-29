@@ -387,6 +387,7 @@ function Layer({ layer, active }: { layer: ReturnType<typeof ui>['layers'][numbe
   useEffect(() => {
     const el = root.current!;
     const opener = document.activeElement;
+    const parent = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog.sheet[open]')).at(-1);
     el.showModal();
     const input = el.querySelector<HTMLElement>('[data-focus]');
     const focus =
@@ -398,15 +399,25 @@ function Layer({ layer, active }: { layer: ReturnType<typeof ui>['layers'][numbe
       el.close();
       // React may already have detached the dialog. In that case close()
       // cannot return focus to the opener. Don't steal it from a newer sheet.
-      if (opener instanceof HTMLElement && opener !== document.body)
-        queueMicrotask(() => {
-          if (
-            opener.isConnected &&
-            document.activeElement === document.body &&
-            opener.closest('dialog') === document.querySelector('dialog[open]:not(.behind)')
-          )
-            opener.focus({ preventScroll: true });
-        });
+      queueMicrotask(() => {
+        if (document.activeElement !== document.body) return;
+        const active = document.querySelector<HTMLDialogElement>('dialog[open]:not(.behind)');
+        if (active !== (parent ?? null)) return;
+        if (
+          opener instanceof HTMLElement &&
+          opener !== document.body &&
+          opener.isConnected &&
+          opener.closest('dialog') === active
+        )
+          opener.focus({ preventScroll: true });
+        // A completed task may have replaced or disabled its own button.
+        // Keep the keyboard in the original sheet, on its result if available.
+        if (active && document.activeElement === document.body) {
+          const result = active.querySelector<HTMLElement>('[data-return-focus]');
+          const close = active.querySelector<HTMLButtonElement>('.sheet-in > header > button');
+          (result ?? close)?.focus({ preventScroll: true });
+        }
+      });
     };
   }, []);
   return (

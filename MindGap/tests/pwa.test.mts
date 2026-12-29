@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { createRequire } from 'node:module';
 
-type Build = { version: string; records: [string, number, string, boolean][] };
+type Build = { version: string; records: [string, number, string, boolean][]; readers: string[] };
 const { publicAsset, packagePwa } = createRequire(import.meta.url)('../tools/pwa.mjs') as {
   publicAsset: (path: string) => boolean;
   packagePwa: (path: string) => Build;
@@ -145,7 +145,8 @@ function worker(dir: string, cache: Cache) {
   const self = {
     registration: { scope },
     location: new URL('mindgap-sw.js', scope),
-    navigator: {},
+    navigator: { onLine: true },
+    clients: { async claim() {} },
     addEventListener: (name: string, fn: (event: unknown) => void) => {
       hooks[name] = fn;
     },
@@ -185,17 +186,76 @@ function worker(dir: string, cache: Cache) {
   }
   const get = (path: string, init?: RequestInit) =>
     run('fetch', { request: new Request(new URL(path, scope), init) }) as Promise<Response> | undefined;
-  async function command(version: string, op: string) {
-    const messages: { type: string; info?: { complete: boolean } }[] = [];
+  async function command(version: string, op: string, loaded: string[] = []) {
+    const messages: { type: string; info?: { complete: boolean; readingMissing: number } }[] = [];
     await run('message', {
-      data: { kind: 'mindgap-web', version, op },
+      data: { kind: 'mindgap-web', version, op, loaded },
       source: { url: scope, type: 'window' },
       ports: [{ postMessage: (message: { type: string }) => messages.push(message), close() {} }],
     });
     return messages.at(-1);
   }
-  return { run, get, read, command };
+  return { run, get, read, command, navigator: self.navigator };
 }
+
+test('首次接管页面时断网，跳过补存字体，联网后仍能补存', async (t) => {
+  const { dir, write } = fixture(t);
+  const font = 'assets/font-12345678.woff2';
+  write(font, 'font bytes');
+  const { version } = packagePwa(dir);
+  const sw = worker(dir, new Map());
+  await sw.run('install');
+  await sw.run('activate');
+  sw.navigator.onLine = false;
+  assert.equal((await sw.command(version, 'start', [font]))?.type, 'done');
+  assert.ok(!sw.read.includes(scope + font));
+  sw.navigator.onLine = true;
+  assert.equal((await sw.command(version, 'start', [font]))?.type, 'done');
+  assert.ok(sw.read.includes(scope + font));
+});
+
+test('阅读包只取清单内的阅读器和公式，损坏的文件可重试，完整包复用已验收的字节', async (t) => {
+  const { dir, write } = fixture(t);
+  const entry = 'assets/pdf-12345678.js';
+  const font = 'assets/KaTeX_Main-Regular-abcdefgh.woff2';
+  const runner = 'reader/pdf/worker.js';
+  const text = 'reader';
+  mkdirSync(join(dir, 'reader/pdf'), { recursive: true });
+  const html = readFileSync(join(dir, 'index.html'), 'utf8');
+  const declare = (path: string) =>
+    write(
+      'index.html',
+      html.replace('</head>', '<meta name="mindgap-reading" content="' + path + '"></head>'),
+    );
+  declare('models/bge/vocab.txt');
+  assert.throws(() => packagePwa(dir), /不接受/);
+  declare(entry);
+  assert.throws(() => packagePwa(dir), /缺少/);
+  for (const path of [entry, font, runner]) write(path, text);
+  const { version, readers } = packagePwa(dir);
+  assert.deepEqual(readers, [entry, font, runner].sort());
+  const sw = worker(dir, new Map());
+  await sw.run('install');
+  await sw.run('activate');
+  const missing = async () => (await sw.command(version, 'status'))?.info?.readingMissing;
+  assert.equal(await missing(), 3 * text.length);
+  // The first two assets may have come from a previous online visit.
+  await sw.get(entry);
+  await sw.get(font);
+  write(runner, 'broken');
+  assert.equal((await sw.command(version, 'reading'))?.type, 'error');
+  assert.equal(await missing(), text.length);
+  write(runner, text);
+  sw.read.length = 0;
+  const ready = (await sw.command(version, 'reading'))?.info;
+  assert.equal(ready?.readingMissing, 0);
+  assert.equal(ready?.complete, false);
+  assert.deepEqual(sw.read, [scope + runner]);
+  sw.read.length = 0;
+  assert.equal((await sw.command(version, 'fill'))?.info?.complete, true);
+  assert.ok(!sw.read.some((url) => readers.includes(url.slice(scope.length))));
+  assert.equal((await sw.command(version, 'clear'))?.info?.readingMissing, 3 * text.length);
+});
 
 test('生成的 SW 按需缓存、校验已发布字节、支持录音区间、隔离旧版和其他页面', async (t) => {
   const { dir, write } = fixture(t);

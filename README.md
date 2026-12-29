@@ -32,11 +32,13 @@
   <img width="31%" src="MindGap/docs/screenshots/lookup-390.png" alt="搜索 COUNT，筛选出课件中匹配的三页并高亮关键词">
 </p>
 
+**去教室前准备好课件。** 网页端打开「学习画像 → 安装与离线使用」，下载约 8.5 MiB 的[阅读包](MindGap/docs/WEB.md)，就能断网看 PDF、PPTX 和公式。若要识字、转写、做语义检索或听示例录音，可直接下载包含阅读包的完整离线包。
+
 **想查一句话到底有没有写？** 导入演示包中的《图书角借阅统计》，问「每位读者最多可以同时借几本书？」看到「资料不足」，点[查本课原文](MindGap/docs/GAPS.md)，搜「读者」，再搜「最多」。找到的登记示例能说明怎么填表，借阅上限仍待确认。
 
-**Android 0.12.0、0.12.1 可直接更新。** 升级前请结束录音并备份全部。升级后可在「资料接力 → [本机恢复副本](MindGap/docs/ANDROID.md#在本机核验或找回资料)」查看保存时间、核验和修复附件。副本只留在应用内，换机请另存学习包。
+**Android 0.12.0、0.12.1 和 0.13.0 可直接更新。** 升级前请结束录音并备份全部。升级后可在「资料接力 → [本机恢复副本](MindGap/docs/ANDROID.md#在本机核验或找回资料)」查看保存时间、核验和修复附件。副本只留在应用内，换机请另存学习包。
 
-**Android 0.11.0 及更早版本**请在旧版「资料接力」备份全部，从[正式发布页](https://github.com/IcebearHound/MindGap/releases/tag/v0.12.1)手动安装新版 APK，再打开「知隙 MindGap」[迁入学习包](MindGap/docs/ANDROID.md)。两个应用可以同时保留，资料不会自动转移。
+**Android 0.11.0 及更早版本**请在旧版「资料接力」备份全部，从[正式发布页](https://github.com/IcebearHound/MindGap/releases/latest)手动安装新版 APK，再打开「知隙 MindGap」[迁入学习包](MindGap/docs/ANDROID.md)。两个应用可以同时保留，资料不会自动转移。
 
 ## 90 秒试一节课
 
@@ -100,4 +102,4 @@
 - **复习**：[疑问复盘与搜索](MindGap/docs/REWIND.md) · [闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
 - **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [照片隐私](MindGap/docs/PHOTO-PRIVACY.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [加密接力](MindGap/cloud/bridge/README.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
 
-当前版本为 [0.12.1](https://github.com/IcebearHound/MindGap/releases/tag/v0.12.1)。Windows 用户选安装版 EXE 或解压版 ZIP，Android 用户选 APK。升级前请在「资料接力」导出备份。
+本页对应 [0.13.1](https://github.com/IcebearHound/MindGap/releases/tag/v0.13.1)。Windows 用户选安装版 EXE 或解压版 ZIP，Android 用户选 APK。升级前请在「资料接力」导出备份。

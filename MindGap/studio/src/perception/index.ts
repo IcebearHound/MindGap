@@ -49,7 +49,12 @@ function run<T>(
     const aborted = () => new DOMException('已取消', 'AbortError');
     if (signal?.aborted) return reject(aborted());
     if (!file.size) return reject(new Error('文件为空，请重新选择。'));
-    const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    // Waveform inspection only needs the same local decoder used for clips.
+    // Do not load the optional recognition engine when attaching a recording.
+    const worker =
+      kind === 'probe'
+        ? new Worker(new URL('../handout/audio.worker.ts', import.meta.url), { type: 'module' })
+        : new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     function done() {
       signal?.removeEventListener('abort', cancel);
       worker.terminate();

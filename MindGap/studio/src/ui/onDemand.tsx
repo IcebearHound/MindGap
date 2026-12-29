@@ -5,7 +5,10 @@ const styles = () => Array.from(document.head.querySelectorAll<HTMLLinkElement>(
 
 // Keep the active route and underlying sheets intact when opening a feature
 // during a network outage. Cache successes only, so a failed import can retry.
-export function onDemand<P extends object>(load: () => Promise<{ default: ComponentType<P> }>) {
+export function onDemand<P extends object>(
+  load: () => Promise<{ default: ComponentType<P> }>,
+  Fallback?: ComponentType<P>,
+) {
   let cached: ComponentType<P> | undefined;
   let pending: Promise<ComponentType<P>> | undefined;
   const missing: HTMLLinkElement[] = [];
@@ -70,6 +73,7 @@ export function onDemand<P extends object>(load: () => Promise<{ default: Compon
       };
     }, [View, failed]);
     if (View) return <View {...props} />;
+    if (Fallback) return <Fallback {...props} />;
     if (failed)
       return (
         <div className="empty" role="alert">

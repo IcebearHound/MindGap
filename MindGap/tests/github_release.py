@@ -18,6 +18,20 @@ from demo.build import example_files
 from demo.bundle import guide_examples
 
 
+class ReleaseLinks(unittest.TestCase):
+    def test_current_release_and_downloads_in_readmes(self):
+        project = Path(__file__).resolve().parents[1]
+        version = json.loads((project / "package.json").read_text("utf-8"))["version"]
+        releases = f"https://github.com/{release.REPO}/releases"
+        start = (project.parent / "README.md").read_text("utf-8")
+        self.assertIn(f"[{version}]({releases}/tag/v{version})", start)
+        for file in ("Guide.html", "QA.html"):
+            self.assertIn(f"({releases}/download/v{version}/MindGap-{version}-{file})", start)
+        client = (project / "README.md").read_text("utf-8")
+        for name in (f"MindGap-Android-{version}.apk", f"MindGap-Windows-x64-{version}-Setup.exe"):
+            self.assertIn(name, client)
+
+
 class Publication(unittest.TestCase):
     def setUp(self):
         folder = TemporaryDirectory()

@@ -27,4 +27,5 @@ async function pixels(file: Blob, ink: boolean) {
   }
 }
 
-render('image', (task) => pixels(task.file, task.ink));
+const encode = render('image', (task) => pixels(task.file, task.ink));
+self.onmessage = ({ data }) => encode(data);

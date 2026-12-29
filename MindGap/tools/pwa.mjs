@@ -51,7 +51,11 @@ export function publicAsset(path) {
   if (['index.html', 'logo.svg', 'touch.png', 'third-party.md', ...generated].includes(path)) return true;
   // These original illustrations are bundled with the user's guide.
   // The publish check also compares them to their exact source files.
-  if (/^assets\/(?:queue-lesson-[A-Za-z0-9_-]{8}\.pdf|queue-projection-[A-Za-z0-9_-]{8}\.png|queue-chalk-[A-Za-z0-9_-]{8}\.jpg)$/.test(path))
+  if (
+    /^assets\/(?:queue-lesson-[A-Za-z0-9_-]{8}\.pdf|queue-projection-[A-Za-z0-9_-]{8}\.png|queue-chalk-[A-Za-z0-9_-]{8}\.jpg)$/.test(
+      path,
+    )
+  )
     return true;
   if (/^assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(?:css|js|woff2?|ttf|wav|wasm)$/.test(path)) return true;
   if (/^ort\/ort-wasm-simd-threaded\.(?:wasm|mjs)$/.test(path)) return true;
@@ -99,13 +103,21 @@ export function packagePwa(folder) {
   )
     throw Error('请先用 Vite 构建相对路径的网页入口。');
   const shell = new Set(['index.html', 'logo.svg', 'touch.png', ...generated, ...entry]);
-  const extra = html.match(/<meta name="mindgap-shell" content="([^"]+)">/)?.[1];
-  for (const path of extra?.split(' ') ?? []) {
-    if (!publicAsset(path) || !/^assets\/.+\.(js|css)$/.test(path))
-      throw Error('不接受此离线界面文件：' + path);
-    shell.add(path);
+  const reading = new Set();
+  for (const path of paths) {
+    // Keep numeral widths stable while changing the connection. The large
+    // Chinese subsets remain optional and can fall back to the device font.
+    if (/^assets\/manrope-latin-wght-normal-[\w-]{8}\.woff2$/.test(path)) shell.add(path);
+    if (path.startsWith('reader/') || /^assets\/KaTeX_.+\.(woff2?|ttf)$/.test(path)) reading.add(path);
   }
-  for (const name of shell)
+  for (const [, kind, names] of html.matchAll(/<meta name="mindgap-(shell|reading)" content="([^"]+)">/g)) {
+    for (const path of names.split(' ')) {
+      if (!publicAsset(path) || !/^assets\/.+\.(js|css)$/.test(path))
+        throw Error('不接受此离线界面文件：' + path);
+      (kind === 'shell' ? shell : reading).add(path);
+    }
+  }
+  for (const name of [...shell, ...reading])
     if (!paths.includes(name) && !generated.includes(name)) throw Error('缺少离线入口资源：' + name);
   const logo = read('logo.svg').toString('utf8');
   const foreground = logo
@@ -127,7 +139,8 @@ export function packagePwa(folder) {
     if (name !== 'index.html') add(name, read(name));
   // A mutable GitHub Pages path can change while an older tab is still open.
   // Derive each cache key from the exact shipped bytes, including public models.
-  const version = digest(JSON.stringify([worker, records, html])).slice(0, 24);
+  const readers = [...reading].filter((name) => !shell.has(name)).sort();
+  const version = digest(JSON.stringify([worker, records, readers, html])).slice(0, 24);
   const links =
     '<meta name="mindgap-release" content="' +
     version +
@@ -137,9 +150,9 @@ export function packagePwa(folder) {
   save('index.html', page);
   save(
     'mindgap-sw.js',
-    "'use strict';\nconst build=" + JSON.stringify({ version, records }) + ';\n' + worker,
+    "'use strict';\nconst build=" + JSON.stringify({ version, records, readers }) + ';\n' + worker,
   );
-  return { version, records };
+  return { version, records, readers };
 }
 if (resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) {
   if (process.argv.length > 3) throw Error('用法：node tools/pwa.mjs [dist 目录]');

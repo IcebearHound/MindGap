@@ -10,7 +10,7 @@ export function render<K extends Task['kind']>(
   kind: K,
   encode: (task: Extract<Task, { kind: K }>) => Promise<Blob>,
 ) {
-  self.onmessage = async ({ data: task }: MessageEvent<Extract<Task, { kind: K }>>) => {
+  return async (task: Extract<Task, { kind: K }>) => {
     try {
       if (task.kind !== kind) throw Error('不支持这种素材。');
       self.postMessage({ result: await encode(task) });

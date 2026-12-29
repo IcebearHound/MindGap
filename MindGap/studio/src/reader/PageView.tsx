@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { check, format, messageFor, ReaderError, type Page } from './common';
 import { mountPaper, selectionIn, textAt, type TermLookup } from './interact';
+import { readers } from './modules';
 import './reader.css';
 
 export type PageViewProps = {
@@ -24,11 +25,11 @@ async function renderPage(
   check(Number.isInteger(index) && index >= 0, '页码无效。');
   switch (format(file)) {
     case 'lens':
-      return (await import('./lens')).lensPage(file, index, signal);
+      return (await readers.lens()).lensPage(file, index, signal);
     case 'pptx':
-      return (await import('./powerpoint')).pptxPage(file, index, signal, onText);
+      return (await readers.powerpoint()).pptxPage(file, index, signal, onText);
     case 'pdf':
-      return (await import('./pdf')).pdfPage(file, index, signal);
+      return (await readers.pdf()).pdfPage(file, index, signal);
     case 'txt':
     case 'md':
     case 'markdown': {

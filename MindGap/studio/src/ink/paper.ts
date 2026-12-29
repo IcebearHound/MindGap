@@ -1,4 +1,5 @@
 import { check, format, ReaderError, type Page } from '../reader/common.ts';
+import { readers } from '../reader/modules.ts';
 
 // Only rasterize the page requested by this note. Do not screen-capture a
 // mounted reader: it can be showing another page while a recording advances.
@@ -174,10 +175,10 @@ export async function snapshot(file: File, index: number, signal: AbortSignal): 
   let page: Page | undefined;
   try {
     const result = ppt
-      ? await (await import('../reader/powerpoint.ts')).pptxPage(file, index, signal, () => {})
+      ? await (await readers.powerpoint()).pptxPage(file, index, signal, () => {})
       : format(file) === 'lens'
-        ? await (await import('../reader/lens.ts')).lensPage(file, index, signal)
-        : await (await import('../reader/pdf.ts')).pdfPage(file, index, signal);
+        ? await (await readers.lens()).lensPage(file, index, signal)
+        : await (await readers.pdf()).pdfPage(file, index, signal);
     check('element' in result, '课程包没有附上这一页的 PDF，请改用空白纸。');
     page = result;
     signal.throwIfAborted();

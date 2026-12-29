@@ -1,21 +1,24 @@
-// The build step prepends { version, records } to this classic service worker.
+// The build step prepends { version, records, readers } to this classic service worker.
 // No dynamic code, imports, push messages or background sync.
 const scope = self.registration.scope;
 if (new URL(scope).pathname !== '/MindGap/' || scope !== new URL('./', self.location.href).href)
   throw Error('无效的知隙离线范围。');
 const namespace = 'mindgap-offline:1:' + scope;
+const readers = new Set(build.readers);
 const items = build.records.map(([path, size, hash, core]) => ({
   path,
   size,
   hash,
   core,
+  reading: core || readers.has(path),
   url: new URL(path, scope).href,
   key: new URL('.offline/' + hash + '/' + path, scope).href,
 }));
 const index = items.find((x) => x.path === 'index.html');
 const byUrl = new Map(items.map((x) => [x.url, x]));
 byUrl.set(scope, index);
-const total = items.reduce((n, x) => n + x.size, 0);
+const size = (list) => list.reduce((n, item) => n + item.size, 0);
+const total = size(items);
 const open = () => caches.open(namespace);
 let downloading = false,
   epoch = 0;
@@ -114,13 +117,13 @@ async function remember(store, item, response) {
 async function inventory(store) {
   const keys = new Set((await store.keys()).map((request) => request.url));
   const missing = items.filter((i) => !keys.has(i.key));
-  const size = (list) => list.reduce((n, i) => n + i.size, 0);
   return {
     missing,
     info: {
       total,
       saved: total - size(missing),
       optional: size(items.filter((i) => !i.core && keys.has(i.key))),
+      readingMissing: size(missing.filter((i) => i.reading)),
       complete: missing.length === 0,
       downloading,
     },
@@ -221,7 +224,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(serve(item, range));
 });
 
-async function fill(store, port) {
+async function fill(store, port, reading) {
   if (downloading) throw new OfflineError('另一个窗口正在下载离线包。');
   downloading = true;
   const ctrl = new AbortController();
@@ -230,17 +233,21 @@ async function fill(store, port) {
   };
   let last = 0;
   try {
-    const { missing, info } = await inventory(store);
-    let loaded = info.saved;
+    const { missing } = await inventory(store);
+    const pending = reading ? missing.filter((i) => i.reading) : missing;
+    const remaining = size(pending);
+    if (!remaining) return;
+    const target = reading ? remaining : total;
+    let loaded = target - remaining;
     const capacity = await self.navigator.storage?.estimate?.().catch(() => null);
-    if (capacity?.quota && capacity.quota - (capacity.usage || 0) < total - loaded + 8 * 1024 * 1024) {
+    if (capacity?.quota && capacity.quota - (capacity.usage || 0) < remaining + 8 * 1024 * 1024) {
       throw new OfflineError('可用空间不足。请先释放存储空间，给学习资料留出余量。');
     }
     function advance(n) {
       loaded += n;
       if (Date.now() - last < 120) return;
       last = Date.now();
-      port.postMessage({ type: 'progress', loaded, total });
+      port.postMessage({ type: 'progress', loaded, total: target });
     }
     advance(0);
     async function save(i) {
@@ -256,12 +263,12 @@ async function fill(store, port) {
     }
     // Keep memory use predictable on phones. Only parallelise small files.
     await pool(
-      missing.filter((i) => i.size < 1024 * 1024),
+      pending.filter((i) => i.size < 1024 * 1024),
       4,
       save,
     );
     await pool(
-      missing.filter((i) => i.size >= 1024 * 1024),
+      pending.filter((i) => i.size >= 1024 * 1024),
       1,
       save,
     );
@@ -285,7 +292,9 @@ async function command(msg, port) {
       missing.filter((i) => used.has(i.path) && /^assets\/.+\.(woff2?|js)$/.test(i.path)),
       3,
       async (i) => {
-        if (started !== epoch) return;
+        // The first page can go offline as soon as we claim it. Do not
+        // queue speculative font or module fetches after it disconnects.
+        if (started !== epoch || self.navigator.onLine === false) return;
         const response = await retrieve(i).catch(() => null);
         if (response && started === epoch) await remember(store, i, response).catch(() => {});
       },
@@ -301,10 +310,11 @@ async function command(msg, port) {
       4,
       (req) => store.delete(req),
     );
-  } else if (msg.op === 'fill') {
-    await fill(store, port);
+  } else if (msg.op === 'fill' || msg.op === 'reading') {
+    await fill(store, port, msg.op === 'reading');
   } else if (msg.op !== 'status') throw new OfflineError('不支持此操作。');
   const { info } = await inventory(store);
+  if (msg.op === 'reading' && info.readingMissing) throw new OfflineError('阅读包还没存完整，请继续下载。');
   if (msg.op === 'fill' && !info.complete) throw new OfflineError('离线包暂未存完整，请检查可用空间后继续。');
   return info;
 }

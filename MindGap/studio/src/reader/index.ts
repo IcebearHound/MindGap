@@ -1,4 +1,5 @@
 import { check, format, messageFor, progress, ReaderError, type ReadOptions, type Course } from './common';
+import { readers } from './modules';
 
 export { PageView, type PageViewProps } from './PageView';
 export type { Course, ReadOptions };
@@ -10,13 +11,13 @@ export async function readCourse(file: File, options: ReadOptions = {}): Promise
     let book: Course;
     switch (format(file)) {
       case 'pptx':
-        book = await (await import('./pptx')).readPptx(file, options);
+        book = await (await readers.pptx()).readPptx(file, options);
         break;
       case 'pdf':
-        book = await (await import('./pdf')).readPdf(file, options);
+        book = await (await readers.pdf()).readPdf(file, options);
         break;
       case 'lens':
-        book = (await (await import('./lens')).readLens(file, options)).course;
+        book = (await (await readers.lens()).readLens(file, options)).course;
         break;
       case 'txt':
       case 'md':

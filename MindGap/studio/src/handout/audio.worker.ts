@@ -15,7 +15,10 @@ import {
 import { limit } from './limits.ts';
 import type { Interval } from './plan.ts';
 import { append, hz, wave } from './pcm.ts';
-import { render } from './worker.ts';
+import { render, type Task } from './worker.ts';
+import type { Request } from '../perception/api.ts';
+import { probe } from '../perception/audio.ts';
+import { respond } from '../perception/respond.ts';
 
 async function cut(file: Blob, clips: Interval[], duration: number) {
   if (!file.size || file.size > limit.audio) throw Error('原录音为空或超过 300 MB。');
@@ -67,4 +70,9 @@ async function cut(file: Blob, clips: Interval[], duration: number) {
   }
 }
 
-render('audio', (task) => cut(task.file, task.clips, task.duration));
+const encode = render('audio', (task) => cut(task.file, task.clips, task.duration));
+type Job = Extract<Task, { kind: 'audio' }> | (Request & { kind: 'probe' });
+self.onmessage = ({ data }: MessageEvent<Job>) =>
+  data.kind === 'probe'
+    ? respond('probe', (decode, progress) => probe(data.file, decode, progress))
+    : encode(data);

@@ -6,7 +6,7 @@
 
 ## 准备同一批产物
 
-1. 统一 `package.json`、锁文件和两端原生版本号，递增 Android 的版本代码。在 `docs/releases/版本号.md` 写本版中文说明，首行为 `# 知隙 版本号 · 本版主题`。说明怎么试新功能，把体验版的实际限制说清楚。
+1. 统一 `package.json`、锁文件和两端原生版本号，递增 Android 的版本代码。在 `docs/releases/版本号.md` 写本版中文说明，首行为 `# 知隙 版本号 · 本版主题`。说明怎么试新功能，把体验版的实际限制说清楚。同步检查[仓库首页](../../README.md)、[客户端说明](../README.md)和离线指南中的下载链接及升级范围。可用 `py -B -X utf8 tests/github_release.py` 核对首页版本、指南和问答链接以及安装包名称。
 2. [构建、测试](../README.md#回归验证)，检查差异并提交。用同一份 `dist` [打包客户端](../README.md#打包原生客户端)，安装到测试环境，验收实际操作和从上一版保留资料的升级。运行 `py -B -X utf8 tests/client_assets.py --installed "已安装目录"`，核对三份原生包与网页资源。
 3. 只推送已验收的提交到 `origin/main`。[部署 Pages](WEB.md#发布到-github-pages)，确认部署成功，打开公开页面核对构建号、安装和离线更新。不要把安装包、工作目录或用户资料提交到任一分支。
 4. 制作同版本的[使用指南](../tools/guide/README.md)、[问答实测](../tools/qa-gallery/README.md)和[课堂试用包](../tools/field/README.md)。确认只使用自制示例和已获准的测试内容。最后用 `py -B -X utf8 tools/demo/bundle.py --include-qa` 收集[演示包](../tools/demo/README.md)。材料均放在仓库根目录的 `release` 中。不要把整个目录传到 GitHub。

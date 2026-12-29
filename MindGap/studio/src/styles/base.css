@@ -55,7 +55,7 @@
   letter-spacing: 0.003em;
 }
 :root[data-device-fonts] {
-  font-family: 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', system-ui, sans-serif;
+  font-family: Manrope, 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', system-ui, sans-serif;
   font-synthesis: weight;
 }
 :root[data-scale='large'] {

@@ -1,4 +1,4 @@
-"""Offline study with a personal attachment, then a v5 local-copy recovery.
+"""Offline study, encrypted handoff and v5 local-copy recovery.
 
 Runs entirely on loopback. The Android storage bridge is a test double.
 The library belongs to a fresh throwaway Chromium context.
@@ -8,6 +8,7 @@ import base64
 import io
 from pathlib import Path
 import re
+import secrets
 import tempfile
 import wave
 
@@ -17,19 +18,75 @@ import pwa_upgrade as web
 from android_recovery_smoke import BRIDGE, DB, NOTE, Phone, validate
 from client_smoke import App
 from reading_position_smoke import at
-from voice_files_smoke import WAV, attach, home, row
+from voice_files_smoke import WAV, attach, home, row, transfer
+
+
+def disconnect(a):
+    p = a.page
+    assert web.wait_for_control(p) == p.url + web.WORKER
+    # No reload, full package, or first use of the text reader or ZIP tools.
+    loaded = p.evaluate("()=>performance.getEntriesByType('resource').map(e=>e.name)")
+    assert not any(re.search(r"/(?:models/|assets/(?:plain|zip\.js|zip-fs)-)", f) for f in loaded)
+    p.context.set_offline(True)
+    expect(a.l("html")).to_have_attribute("data-device-fonts", "")
+
+
+def handoff(a, tmp, original):
+    transfer(a)
+    a.tap("备份全部")
+    secret = secrets.token_urlsafe(12)
+    a.top.locator("[name=key]").fill(secret)
+    a.top.locator("[name=again]").fill(secret)
+    with a.page.expect_download() as result:
+        a.tap("导出学习包", a.top)
+    file = tmp / "offline.mgpack"
+    result.value.save_as(file)
+    b = App(a.browser, a.port, a.output, scope=web.SCOPE)
+    try:
+        disconnect(b)
+        transfer(b)
+        before = b.page.evaluate(DB, "read")
+        b.pick("接收学习包", file)
+        b.top.locator("[name=key]").fill(secret + "-wrong")
+        b.tap("查看内容", b.top)
+        expect(b.top).to_contain_text("口令不正确")
+        b.tap("知道了", b.top)
+        assert b.page.evaluate(DB, "read") == before
+        b.top.locator("[name=key]").fill(secret)
+        b.tap("查看内容", b.top)
+        expect(b.top).to_contain_text("联结练习")
+        b.top.get_by_text("完全恢复", exact=True).click()
+        b.tap("恢复备份", b.top)
+        b.tap("确认恢复", b.top)
+        expect(b.l(".lesson-name")).to_contain_text("联结练习")
+        b.l(".back-lesson").click()
+        assert b.page.reload().from_service_worker
+        b.l(".cover-title").wait_for()
+        assert b.page.evaluate(DB, "read")["digests"] == original["digests"]
+        row(b).click()
+        expect(b.top).to_contain_text("左连接为什么保留这个学生？")
+        b.tap("先听原声", b.top)
+        expect(b.top.locator(".vc-wave")).to_have_attribute("data-resolution", "selection", timeout=15000)
+        b.shot("offline-transfer")
+        assert not a.failures, a.failures
+        print("PASS offline encrypted transfer, bad password retry, attachments and voice card", flush=True)
+    finally:
+        b.exit()
 
 
 def exercise(a, tmp):
     p = a.page
     failed = []
-    p.on("requestfailed", lambda req: failed.append(req.resource_type) if req.url.startswith("http:") else None)
-    p.wait_for_function("() => !!navigator.serviceWorker.controller", timeout=60000)
+    p.on("requestfailed", lambda req: failed.append((req.url, req.failure)) if req.url.startswith("http:") else None)
+    disconnect(a)
     a.enter(dict(name="联结练习.md", mimeType="text/markdown",
                  buffer="# 观测\n如果没有选课，要统计到哪一行？".encode()))
     # Import the test recording as an actual local attachment. No default
     # sample audio or model download is needed to make the page playable.
     attach(a, dict(name="观测课堂.wav", mimeType="audio/wav", buffer=WAV.read_bytes()))
+    workspace = p.evaluate(DB, "read")["row"]["workspace"]
+    lesson = next(item for item in workspace["lessons"] if item["id"] == workspace["active"])
+    assert len(lesson["peaks"]) == 300 and max(lesson["peaks"]) == 100
     at(a, 48)
     # Include the recovery fixture's sentinel note. Its guard refuses any
     # other profile, even in a temporary browser.
@@ -39,8 +96,7 @@ def exercise(a, tmp):
     a.tap("没跟上")
     home(a)
     loaded = p.evaluate("()=>performance.getEntriesByType('resource').map(e=>e.name)")
-    assert not any("/models/" in f or "/Export-" in f or "/audio.worker-" in f for f in loaded)
-    p.context.set_offline(True)
+    assert not any("/models/" in f or "/Export-" in f or "/assets/worker-" in f for f in loaded)
     p.reload()
     expect(a.l("html")).to_have_attribute("data-device-fonts", "")
     a.l(".cover-title").wait_for()
@@ -73,7 +129,9 @@ def exercise(a, tmp):
     assert before["row"]["workspace"]["version"] == 5 and len(before["digests"]) == 2
     assert not failed, failed
     print("PASS unvisited offline recorder tools, local audio, private HTML export", duration, "s", flush=True)
+    handoff(a, tmp, before)
 
+    assert not failed, failed
     p.context.set_offline(False)
     expect(a.l("html")).not_to_have_attribute("data-device-fonts", "")
     store = Phone()

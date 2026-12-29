@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
-from pwa_upgrade import Build, local_site
+from pwa_upgrade import Build, WORKER, local_site, wait_for_control
 
 
 def retry(browser, site, suffix, module="Session"):
@@ -70,16 +70,7 @@ def run(browser, site, output):
 
     try:
         home()
-        p.evaluate("""async () => {
-            if (navigator.serviceWorker.controller) return;
-            await new Promise((resolve, reject) => {
-                const id = setTimeout(() => reject(Error("service worker activation timed out")), 60000);
-                navigator.serviceWorker.addEventListener('controllerchange', () => {
-                    clearTimeout(id);
-                    resolve();
-                }, {once:true});
-            });
-        }""")
+        assert wait_for_control(p) == site.url + WORKER
         assert not any("/models/" in url for url in fetched)
         required = p.locator('meta[name="mindgap-shell"]').get_attribute("content").split()
         for name in [

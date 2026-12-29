@@ -33,38 +33,64 @@ export default defineConfig({
         // out of modulepreload but remain usable after the first SW install.
         const bundle = context.bundle;
         const core = new Set<string>();
-        function add(file: string) {
-          if (core.has(file)) return;
+        const reading = new Set<string>();
+        function add(files: Set<string>, file: string) {
+          if (files.has(file)) return;
           const part = bundle?.[file];
           if (!part) throw Error('缺少离线依赖：' + file);
-          core.add(file);
+          files.add(file);
           if (part.type === 'chunk') {
-            part.imports.forEach(add);
-            part.viteMetadata?.importedCss.forEach(add);
+            part.imports.forEach((dependency) => add(files, dependency));
+            part.viteMetadata?.importedCss.forEach((style) => add(files, style));
           }
         }
         for (const part of Object.values(bundle ?? {})) {
+          // Reading a local text handout and packing or unlocking a study
+          // archive must work before any optional reader has been opened.
+          // Track the zip entry, not filenames of its shared output chunks.
+          const id = part.type === 'chunk' ? part.facadeModuleId || '' : '';
           if (
-            (part.type === 'chunk' &&
-              /\/(?:(?:Brief|Conversation|Trial|Export|RecoveryScreen|Digest|Map|Preferences|Sketch|Proofreading|Session|Handout|Example|Lookup|Peer)\.tsx|grounding\/reply\.ts)$/.test(
-                part.facadeModuleId || '',
-              )) ||
+            /\/(?:Brief|Conversation|Trial|Export|RecoveryScreen|Digest|Map|Preferences|Sketch|Proofreading|Session|Handout|Example|Lookup|Peer)\.tsx$/.test(
+              id,
+            ) ||
+            /\/(?:grounding\/reply|reader\/plain)\.ts$/.test(id) ||
+            id.endsWith('/@zip.js/zip.js/index.js') ||
             /^assets\/(?:audio|picture|proof)\.worker-[\w-]+\.js$/.test(part.fileName)
           )
-            add(part.fileName);
+            add(core, part.fileName);
+          // Include the optional page readers, math typesetter and their
+          // shared imports without preloading models or the sample recording.
+          if (
+            /\/(?:reader\/(?:pdf|powerpoint|pptx|projection|lens|archive)|scans\/pptx|photo\/pageMatch)\.ts$/.test(
+              id,
+            ) ||
+            id.endsWith('/ui/MathText.tsx') ||
+            /^assets\/(?:lens|crop)\.worker-[\w-]+\.js$/.test(part.fileName)
+          )
+            add(reading, part.fileName);
         }
-        if (!core.size || [...core].some((name) => !/^assets\/[\w.-]+\.(?:js|css)$/.test(name)))
+        for (const file of core) reading.delete(file);
+        if (
+          !core.size ||
+          !reading.size ||
+          [...core, ...reading].some((name) => !/^assets\/[\w.-]+\.(?:js|css)$/.test(name))
+        )
           throw Error('无法确定离线界面文件。');
         const policy =
           "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' data: blob:; connect-src 'self' blob: data: " +
           [origin, bridge, latestRelease].filter(Boolean).join(' ') +
           "; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
+        const charset = '<meta charset="utf-8" />';
+        if (!html.includes(charset)) throw Error('缺少 UTF-8 网页入口声明。');
         return html.replace(
-          '<head>',
-          '<head><meta http-equiv="Content-Security-Policy" content="' +
+          charset,
+          charset +
+            '<meta http-equiv="Content-Security-Policy" content="' +
             policy +
             '"><meta name="mindgap-shell" content="' +
             [...core].sort().join(' ') +
+            '"><meta name="mindgap-reading" content="' +
+            [...reading].sort().join(' ') +
             '">',
         );
       },

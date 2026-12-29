@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, type ReactNode, type MouseEvent } from 'react';
+import { useMemo, type ReactNode, type MouseEvent } from 'react';
 import { BookOpen, Highlighter, Link2, NotebookPen, Pencil, Sparkles, Volume2 } from 'lucide-react';
 import type { Lesson, Source } from '../core/model.ts';
 import { useData, change, getLesson } from '../core/vault.ts';
@@ -16,16 +16,18 @@ import { resolveCitation } from './citation.ts';
 import { returnToCitation } from './citationFocus.ts';
 import { makeCard } from '../screens/Practice.tsx';
 import { highlight } from '../lookup/Highlight.tsx';
+import { onDemand } from './onDemand.tsx';
 import '../styles/rich.css';
 
-const MathText = lazy(() =>
-  import('./MathText.tsx').catch(() => ({
-    default: ({ equation }: { equation: string }) => (
-      <span className="math" aria-label={equation}>
-        {equation}
-      </span>
-    ),
-  })),
+// Keep the source readable offline. Reopening after installing the reading
+// pack must retry both the typesetter and its stylesheet without a reload.
+const MathText = onDemand(
+  () => import('./MathText.tsx'),
+  ({ equation }: { equation: string }) => (
+    <span className="math" aria-label={equation}>
+      {equation}
+    </span>
+  ),
 );
 export function wordAt(e: MouseEvent<HTMLElement>, l?: Lesson, fallback?: string) {
   const host = e.currentTarget;
@@ -116,15 +118,7 @@ export function Rich({
       } else if (v.startsWith('$'))
         bits.push(
           <span key={m.index} className="rich-equation">
-            <Suspense
-              fallback={
-                <span className="math" aria-label={v}>
-                  {v}
-                </span>
-              }
-            >
-              <MathText equation={v} />
-            </Suspense>
+            <MathText equation={v} />
           </span>,
         );
       else if (v.startsWith('**')) bits.push(<strong key={m.index}>{prose(v.slice(2, -2))}</strong>);

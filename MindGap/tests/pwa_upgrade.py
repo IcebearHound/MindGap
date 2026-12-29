@@ -42,6 +42,7 @@ class Build:
         worker = self.files[WORKER].read_text("utf-8")
         manifest = json.loads(worker.split("const build=", 1)[1].split(";\n", 1)[0])
         self.release = manifest["version"]
+        self.readers = set(manifest.get("readers", []))
         html = asset("index.html").read_text("utf-8")
         assert re.fullmatch("[0-9a-f]{24}", self.release)
         assert f'name="mindgap-release" content="{self.release}"' in html, root
@@ -79,7 +80,13 @@ class LocalSite(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(path.stat().st_size))
             self.send_header("Cache-Control", "no-cache")
             self.end_headers()
-            shutil.copyfileobj(stream, self.wfile)
+            try:
+                shutil.copyfileobj(stream, self.wfile)
+            except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                # A browser cancelling an active download closes in-flight
+                # sockets. Surface all disconnects outside that test step.
+                if not getattr(self.server, "cancelling", False):
+                    raise
 
 
 class UpgradeServer(ThreadingHTTPServer):
@@ -122,7 +129,13 @@ def open_home(context, url, build, title=TITLE, offline=False):
     assert response and response.ok and (not offline or response.from_service_worker)
     expect(page.locator(".cover-title")).to_contain_text(title, timeout=90000)
     expect(page.locator('meta[name="mindgap-release"]')).to_have_attribute("content", build.release)
-    controller = page.evaluate("""async () => {
+    assert wait_for_control(page) == url + WORKER
+    return page
+
+
+def wait_for_control(page):
+    # Event-driven wait, without string evaluation under the release CSP.
+    return page.evaluate("""async () => {
         const sw = navigator.serviceWorker;
         if (!sw.controller) await new Promise((ok, fail) => {
             const limit = setTimeout(() => fail(Error('No active controller')), 90000);
@@ -130,8 +143,6 @@ def open_home(context, url, build, title=TITLE, offline=False):
         });
         return sw.controller.scriptURL;
     }""")
-    assert controller == url + WORKER
-    return page
 
 
 def offline_panel(page, build, output=None):
