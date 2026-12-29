@@ -13,6 +13,41 @@
     "education",
     "productivity"
   ],
+  "shortcuts": [
+    {
+      "name": "继续学习",
+      "url": "./#open/resume",
+      "icons": [
+        {
+          "src": "./quick-resume.png",
+          "type": "image/png",
+          "sizes": "96x96"
+        }
+      ]
+    },
+    {
+      "name": "开始记课",
+      "url": "./#open/record",
+      "icons": [
+        {
+          "src": "./quick-record.png",
+          "type": "image/png",
+          "sizes": "96x96"
+        }
+      ]
+    },
+    {
+      "name": "复习",
+      "url": "./#open/review",
+      "icons": [
+        {
+          "src": "./quick-review.png",
+          "type": "image/png",
+          "sizes": "96x96"
+        }
+      ]
+    }
+  ],
   "icons": [
     {
       "src": "./touch.png",

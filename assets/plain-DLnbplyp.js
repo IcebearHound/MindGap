@@ -1,0 +1,3 @@
+import{Gr as e,Hr as t,Ur as n,Vr as r,Xr as i,zr as a}from"./home-UOLIUARo.js";async function o(o){r(o.size<=8*a,`文本过大，请按章节拆分。`);let s=new Uint8Array(await o.arrayBuffer()),c=s[0]*256+s[1],l;try{l=new TextDecoder(c===65534?`utf-16le`:c===65279?`utf-16be`:`utf-8`,{fatal:!0}).decode(s)}catch{l=new TextDecoder(`gb18030`,{fatal:!0}).decode(s)}r(!l.includes(`\0`),`请选择可读的纯文本或 Markdown 课件。`);let u=n(o),d=l.replace(/\r\n?/g,`
+`).split(/\f|^[ \t]*---+[ \t]*$|(?=^#{1,2} )/m,e+1);r(d.length<=e,`文本页数过多，请按章节拆分。`);let f=d.map(t).filter(Boolean).map((e,t)=>({title:e.split(`
+`,1)[0].replace(/^#+\s*/,``).slice(0,80)||i(u,t+1),text:e,source:i(u,t+1)}));return r(f.length,`课件没有可读文字。`),{title:u,slides:f,terms:[]}}export{o as plain};
