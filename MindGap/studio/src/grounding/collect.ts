@@ -33,7 +33,14 @@ function instruction(quote: string) {
     /((?:保留|删去|删除|标出|区分|写成|标为|记作|换成|圈出|写作)(?:[“「][^“”「」\n]{1,10}[”」][、和或]?){0,4}[“「]〔?)(?:好像|听不清|不确定)(?=〕?[”」])/g,
     '$1',
   );
-  return text.replace(
+  // A written response to a listening problem is evidence of what to do.
+  // Exempt only the condition before an explicit directive. Any other
+  // uncertainty marker in the same line still invalidates the sentence.
+  const procedure = text.replace(
+    /^((?!我|比如|例如|示例|例句|自述)[^，,。！？“”「」]{0,42})听不清(?=(?:的?时候|时)[，,](?:请|应当|应该|要|先|须|需要|立即|可以))/,
+    '$1',
+  );
+  return procedure.replace(
     /^((?:若|如果|当|遇到)?)听不清(?=的.{1,18}(?:先|请|要|应|需|写成|记作|标为|[，,].{0,12}(?:就|则|改|不)))/,
     '$1',
   );

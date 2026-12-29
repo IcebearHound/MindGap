@@ -14,6 +14,7 @@ type Packet = {
   event?: 'back' | 'resume' | 'incoming' | 'event' | 'export' | 'closing';
 };
 type WebHost = {
+  recoveryVersion?: () => number;
   postMessage: (message: unknown) => void;
   addEventListener: (event: string, cb: (e: MessageEvent) => void) => void;
 };
@@ -23,6 +24,7 @@ const desktop = (window as DeviceWindow).chrome?.webview;
 export const platform = android ? 'android' : desktop ? 'windows' : 'web';
 export const label = android ? 'Android' : desktop ? 'Windows' : '浏览器';
 export const isAndroid = !!android;
+export const hasRecovery = android?.recoveryVersion?.() === 1;
 const waiting = new Map<
   string,
   {
@@ -154,17 +156,21 @@ export async function saveAs(name: string, file: Blob, share = false, onProgress
   try {
     const size = 192 * 1024;
     for (let pos = 0; pos < file.size; pos += size) {
-      const bytes = new Uint8Array(await file.slice(pos, pos + size).arrayBuffer());
-      let raw = '';
-      for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192));
-      await call('export.chunk', { token, base64: btoa(raw) }, 60000);
-      onProgress?.((pos + bytes.length) / file.size);
+      const part = file.slice(pos, pos + size);
+      await call('export.chunk', { token, base64: await encodeChunk(part) }, 60000);
+      onProgress?.((pos + part.size) / file.size);
     }
     await call('export.end', { token }, 120000);
   } catch (e) {
     await call('export.cancel', { token }).catch(() => {});
     throw e;
   }
+}
+export async function encodeChunk(part: Blob) {
+  const bytes = new Uint8Array(await part.arrayBuffer());
+  let raw = '';
+  for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(raw);
 }
 export const exportText = (name: string, body: string, mime = 'text/plain', share = false) =>
   saveAs(name, new Blob([body], { type: mime + ';charset=utf-8' }), share);

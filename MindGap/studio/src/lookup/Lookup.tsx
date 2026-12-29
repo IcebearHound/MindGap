@@ -13,7 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useData } from '../core/vault.ts';
-import { courseLabel, titleOf, type Lesson, type Source } from '../core/model.ts';
+import { courseLabel, titleOf, type Lesson, type Source, type Turn } from '../core/model.ts';
 import { openLesson } from '../core/open.ts';
 import { work } from '../core/navigation.ts';
 import { dateLabel, excerpt } from '../core/time.ts';
@@ -29,26 +29,49 @@ import { importCourse } from '../ui/Resources.tsx';
 import { categories, findAll, pageSize, type Filter, type Hit } from './find.ts';
 import { highlight } from './Highlight.tsx';
 import { matchText } from '../intelligence/search/passages.ts';
+import { originalOnly, searchWords } from './originals.ts';
 import './lookup.css';
 
 type Smart = { q: string; lessons: Lesson[]; list: Source[]; warning?: string };
 
-export default function Lookup({ initial }: { initial: string }) {
+export default function Lookup({
+  initial,
+  check,
+}: {
+  initial: string;
+  check?: { lesson: string; turn: Turn };
+}) {
   const { lessons, events } = useData();
-  const [text, setText] = useState(initial);
+  const owner = check ? lessons.find((l) => l.id === check.lesson) : undefined;
+  const words = useMemo(
+    () => (check && owner ? searchWords(owner, check.turn.question) : []),
+    [check, owner],
+  );
+  const [text, setText] = useState(() => words[0] ?? initial);
   const query = useDeferredValue(text).trim().toLowerCase();
   const [smart, setSmart] = useState<Smart>();
   const [busy, setBusy] = useState(false);
   const [selected, choose] = useState<Selection>([]);
-  const [scope, setScope] = useState('');
+  const [scope, setScope] = useState(check?.lesson ?? '');
   const [filter, setFilter] = useState<Filter>('全部');
   const [page, flip] = useState(0);
   const root = useRef<HTMLDivElement>(null);
-  const group = useMemo(() => (scope ? lessons.filter((l) => l.id === scope) : lessons), [lessons, scope]);
+  const group = useMemo(() => {
+    if (check) return owner ? [owner] : [];
+    return scope ? lessons.filter((l) => l.id === scope) : lessons;
+  }, [lessons, scope, check, owner]);
   const recent = useMemo(() => [...group].sort((a, b) => b.updated - a.updated).slice(0, 4), [group]);
   const { counts, total } = useMemo(
-    () => findAll(group, scope ? events.filter((e) => e.lesson === scope) : events, query, filter, page),
-    [group, events, scope, query, filter, page],
+    () =>
+      findAll(
+        group,
+        !check && scope ? events.filter((e) => e.lesson === scope) : events,
+        query,
+        filter,
+        page,
+        !!check,
+      ),
+    [group, events, scope, query, filter, page, check],
   );
   const [left, right] = selected;
   const held = left ?? right;
@@ -68,9 +91,13 @@ export default function Lookup({ initial }: { initial: string }) {
     }
   }, [scope, query, filter, page, pairing, enabled]);
 
+  if (check && !owner?.history.includes(check.turn)) return <Empty title="原问题已变动，请重新打开" />;
+  const origin = check && { lesson: check.lesson, turn: check.turn.id, lookup: check.turn };
+
   if (left && right)
     return (
       <Comparison
+        origin={origin}
         pair={[left, right]}
         clear={() => choose([])}
         replace={(index) => choose(index ? [left] : [undefined, right])}
@@ -86,6 +113,7 @@ export default function Lookup({ initial }: { initial: string }) {
     return (
       <SearchHit
         key={key}
+        origin={origin}
         query={query}
         source={s}
         held={held}
@@ -182,7 +210,7 @@ export default function Lookup({ initial }: { initial: string }) {
     if (!q || busy || !group.length) return;
     setBusy(true);
     try {
-      const answer = await findEvidence(group, q, undefined, 8);
+      const answer = await findEvidence(group, q, undefined, 8, check ? originalOnly : undefined);
       setSmart({ q, lessons: group, list: answer.matched ? answer.choices : [], warning: answer.warning });
     } finally {
       setBusy(false);
@@ -212,6 +240,18 @@ export default function Lookup({ initial }: { initial: string }) {
       }}
     >
       <div className="lookup-query">
+        {check && (
+          <div className="original-prompt">
+            <b>{excerpt(check.turn.question, 110)}</b>
+            <p>
+              {owner?.cues.length
+                ? owner.audio
+                  ? '只查本课课件和转写。请回听确认自动转写。'
+                  : '只查本课课件和转写。请核对上下文。'
+                : '只查本课课件，点开核对上下文。'}
+            </p>
+          </div>
+        )}
         <form
           className="row"
           onSubmit={(e) => {
@@ -223,12 +263,14 @@ export default function Lookup({ initial }: { initial: string }) {
             <Search size={18} />
             <input
               type="search"
-              data-focus
-              autoFocus
+              data-focus={check ? undefined : true}
+              autoFocus={!check}
               maxLength={500}
               value={text}
-              aria-label="搜索全部资料"
-              placeholder="搜课件、转写、笔记、问答、复习卡…"
+              aria-label={
+                check ? (owner?.cues.length ? '搜索本课课件和转写' : '搜索本课课件') : '搜索全部资料'
+              }
+              placeholder={check ? '输入原文关键词' : '搜课件、转写、笔记、问答、复习卡…'}
               onChange={(e) => {
                 setText(e.target.value);
                 setSmart(undefined);
@@ -247,27 +289,48 @@ export default function Lookup({ initial }: { initial: string }) {
             语义搜索
           </Btn>
         </form>
-        {held && <Held pick={held} clear={() => choose([])} />}
-        {lessons.length > 0 && (
-          <div className="lookup-scope">
-            <label>
-              <Files size={16} />
-              <select
-                aria-label="限定课堂"
-                value={scope}
-                onChange={(e) => {
-                  setScope(e.target.value);
+        {words.length > 0 && (
+          <div className="original-words" role="group" aria-label="换个关键词">
+            {words.map((word) => (
+              <button
+                type="button"
+                key={word}
+                aria-pressed={query === word.toLowerCase() && !enabled}
+                onClick={() => {
+                  setText(word);
                   focus('全部');
                 }}
               >
-                <option value="">全部课堂</option>
-                {lessons.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {titleOf(l)} · {dateLabel(l.date)}
-                  </option>
-                ))}
-              </select>
-            </label>
+                {word}
+              </button>
+            ))}
+          </div>
+        )}
+        {held && <Held pick={held} clear={() => choose([])} />}
+        {lessons.length > 0 && (
+          <div className="lookup-scope">
+            {check && owner ? (
+              <b className="cut original-title">{titleOf(owner)}</b>
+            ) : (
+              <label>
+                <Files size={16} />
+                <select
+                  aria-label="限定课堂"
+                  value={scope}
+                  onChange={(e) => {
+                    setScope(e.target.value);
+                    focus('全部');
+                  }}
+                >
+                  <option value="">全部课堂</option>
+                  {lessons.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {titleOf(l)} · {dateLabel(l.date)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <span role="status" aria-live="polite">
               {enabled
                 ? smart.list.length + ' 条相近片段'
@@ -305,7 +368,10 @@ export default function Lookup({ initial }: { initial: string }) {
           {!smart.list.length && <p className="sub">现有资料里没找到足够相关的片段。换一个说法试试？</p>}
         </div>
       )}
-      {!query && recent.length > 0 && (
+      {!query && check && (
+        <p className="sub">输入关键词查原话，或用语义搜索找意思相近的片段。选两处「对照」可以核对上下文。</p>
+      )}
+      {!query && !check && recent.length > 0 && (
         <div>
           <Section title={scope ? '当前课堂' : '最近的课堂'} />
           {recent.map((l) => (
@@ -361,7 +427,7 @@ export default function Lookup({ initial }: { initial: string }) {
           detail={total ? '其他来源里找到了相关内容。' : '试试上方的语义搜索，或减少关键词。'}
         >
           {!!total && <Btn onClick={() => focus('全部')}>查看全部 {total} 条匹配</Btn>}
-          {!total && scope && (
+          {!total && scope && !check && (
             <Btn
               onClick={() => {
                 setScope('');

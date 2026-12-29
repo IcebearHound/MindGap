@@ -11,6 +11,43 @@
 .lookup .compare-held {
   margin-top: 0;
 }
+.original-prompt {
+  display: grid;
+  gap: 4px;
+  background: var(--base);
+  padding: 12px 14px;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.original-prompt p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--sub);
+}
+.original-title {
+  min-width: 0;
+  font-size: 0.94rem;
+}
+.original-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.original-words button {
+  color: var(--brand-text);
+  min-height: 40px;
+  max-width: 100%;
+  border-radius: 10px;
+  padding: 6px 11px;
+  overflow-wrap: anywhere;
+  background: var(--base);
+  font-size: 0.9rem;
+  font-weight: 580;
+}
+.original-words button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--brand);
+}
 .lookup-scope,
 .lookup-scope label,
 .lookup-types,
@@ -150,6 +187,7 @@
     padding-bottom: 6px;
   }
   .lookup-scope select,
+  .original-words button,
   .lookup-types button,
   .lookup .compare-hit .btn {
     min-height: 44px;

@@ -70,6 +70,7 @@ import {
   confirmAction,
 } from './common.tsx';
 import { importPack, shareLesson } from '../screens/Transfer.tsx';
+import { SaveIssue } from './SaveIssue.tsx';
 import { photoNote } from './Notes.tsx';
 import { transcribe } from '../perception/index.ts';
 import { stopIndex } from '../intelligence/retrieval.ts';
@@ -567,8 +568,12 @@ export function confirmRecord(l: Lesson) {
   );
 }
 export function manageLesson(l: Lesson) {
-  sheet(
-    '管理课堂',
+  sheet('管理课堂', <LessonActions id={l.id} />);
+}
+function LessonActions({ id }: { id: string }) {
+  const l = useData().lessons.find((x) => x.id === id);
+  if (!l) return null;
+  return (
     <div>
       <Row
         icon={PencilLine}
@@ -589,7 +594,7 @@ export function manageLesson(l: Lesson) {
         className="danger-row"
         onClick={() => removeLessons([getLesson(l.id)])}
       />
-    </div>,
+    </div>
   );
 }
 export function filesFor(l: Lesson) {
@@ -656,6 +661,7 @@ function Files({ id }: { id: string }) {
   }, [l.files]);
   return (
     <div className="stack">
+      <SaveIssue onExport={() => shareLesson()} />
       <div className="between">
         <Badge tone={l.tone}>{l.course}</Badge>
         <Btn small icon={Paperclip} onClick={() => pick('', (f) => addReference(id, f))}>
@@ -724,13 +730,22 @@ function Files({ id }: { id: string }) {
 export function addReference(id: string, file: File) {
   const info = newAttachment(file, file.name, 'file');
   change(id, (x) => x.files.push(info), new Map([[info.id, file]]));
-  toast('已存入课堂文件。');
+  // The vault already reports failed saves and provides its own retry action.
+  void flush().then(
+    () => toast('已存入课堂文件。'),
+    () => {},
+  );
 }
 export function attach(l: Lesson) {
   pause();
-  sheet(
-    '关联课堂资料',
+  sheet('关联课堂资料', <AttachmentActions id={l.id} />);
+}
+function AttachmentActions({ id }: { id: string }) {
+  const l = useData().lessons.find((x) => x.id === id);
+  if (!l) return null;
+  return (
     <div>
+      <SaveIssue onExport={() => shareLesson()} />
       {canAddDeck(l) && (
         <Row
           icon={Presentation}
@@ -767,7 +782,7 @@ export function attach(l: Lesson) {
         onClick={() => pick('', (f) => addReference(l.id, f))}
       />
       <Row icon={Folder} title="课堂文件" sub={l.files.length + ' 个附件'} onClick={() => filesFor(l)} />
-    </div>,
+    </div>
   );
 }
 export function importAudio(id: string, file: File) {

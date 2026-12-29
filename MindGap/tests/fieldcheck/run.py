@@ -91,12 +91,12 @@ def ask(a, q, result, opts):
         check_source(a, expanded_citations(a).nth(i), ref)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--release", help="Expected mindgap-release meta value")
     parser.add_argument("--output", type=Path, required=True)
-    opts = parser.parse_args()
+    opts = parser.parse_args(argv)
     opts.output.mkdir(parents=True, exist_ok=False)
     cases = json.loads((INPUT / "cases.json").read_text("utf-8"))
     failures = []

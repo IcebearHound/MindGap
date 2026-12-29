@@ -15,7 +15,7 @@ import {
 import type { Source } from '../core/model.ts';
 import { data, useData } from '../core/vault.ts';
 import { pause, usePlayer } from '../core/media.ts';
-import { sheet, toast, work } from '../core/navigation.ts';
+import { sheet, toast, work, type QuestionOrigin } from '../core/navigation.ts';
 import { Btn, Callout, IconBtn, Row } from '../ui/common.tsx';
 import { resolveCitation, sourceKey } from '../ui/citation.ts';
 import { returnToCitation } from '../ui/citationFocus.ts';
@@ -26,11 +26,13 @@ import { differences } from './differences.ts';
 
 export function SearchHit({
   source: s,
+  origin,
   query,
   held,
   choose,
 }: {
   source: Source;
+  origin?: QuestionOrigin;
   query?: string;
   held?: Excerpt;
   choose: (pick: Excerpt) => void;
@@ -66,7 +68,7 @@ export function SearchHit({
         onClick={() => {
           const result = resolveCitation(l, s);
           if (result.state === 'unavailable') return toast(result.message, 'info');
-          returnToCitation(l, s, result);
+          returnToCitation(l, s, result, origin);
         }}
       />
       <Btn
@@ -98,7 +100,7 @@ export function Held({ pick, clear }: { pick: Excerpt; clear: () => void }) {
   );
 }
 
-function Original({ pick }: { pick: Excerpt }) {
+function Original({ pick, origin }: { pick: Excerpt; origin?: QuestionOrigin }) {
   const status = verify(useData().lessons, pick);
   const recording = usePlayer((p) => p.recording !== 'off');
   if (typeof status === 'string') return <Callout tone="peach">{status}</Callout>;
@@ -106,7 +108,7 @@ function Original({ pick }: { pick: Excerpt }) {
   function visit() {
     const current = verify(data().lessons, pick);
     if (typeof current === 'string') return toast(current, 'info');
-    returnToCitation(current.lesson, s, current.result);
+    returnToCitation(current.lesson, s, current.result, origin);
   }
   return (
     <div className="stack">
@@ -127,10 +129,12 @@ function Original({ pick }: { pick: Excerpt }) {
 
 export function Comparison({
   pair,
+  origin,
   replace,
   clear,
 }: {
   pair: Pair;
+  origin?: QuestionOrigin;
   replace: (index: number) => void;
   clear: () => void;
 }) {
@@ -216,7 +220,7 @@ export function Comparison({
                     icon={BookOpen}
                     onClick={() => {
                       pause();
-                      sheet('核对原文', <Original pick={pick} />);
+                      sheet('核对原文', <Original pick={pick} origin={origin} />);
                     }}
                   >
                     核对原文

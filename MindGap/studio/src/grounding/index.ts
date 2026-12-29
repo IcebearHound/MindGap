@@ -6,6 +6,7 @@ import { collect, type Passage } from './collect.ts';
 import { choose, type Plan } from './pick.ts';
 import { numberOf, readings, type Definition, type Reading } from './relations.ts';
 import { conditionalReply } from './conditional.ts';
+import { situation } from './goals.ts';
 
 export type { Guide, GuideInput } from './ask.ts';
 
@@ -209,7 +210,7 @@ function explainRule(r: Extract<Reading['relation'], { kind: 'rule' }>, body: st
         (short ? '' : '从' + key + '出发能推到结论，反向也成立。')
       );
     case 'scope':
-      return lead + '\n原句限定了' + key + '。' + (short ? '' : '换了这个前提，不能直接照搬这里的结论。');
+      return q.depth === '详细' ? lead + '\n这条结论的前提是' + key + '。' : lead;
   }
 }
 
@@ -229,13 +230,9 @@ function steps(r: Extract<Reading['relation'], { kind: 'steps' }>, q: Request) {
     if (phrase && current.includes(phrase))
       return text + '\n第' + j + '步和第' + (j + 1) + '步的衔接点是' + say(phrase) + '。';
   }
-  return (
-    text +
-    '\n' +
-    (q.style === '类比'
-      ? '像看路线图，先核对出发点，再按顺序找下一站。这里的次序来自原文。'
-      : '原文按这个顺序列出，单凭顺序还不能断定每一步都不可互换。')
-  );
+  return q.depth === '详细'
+    ? text + '\n原文给出了次序。能否互换，还要看后一步是否用到了前一步的结果。'
+    : text;
 }
 
 function discuss(item: Reading, q: Request) {
@@ -408,8 +405,10 @@ export function interpret(input: GuideInput) {
   const q = ask(input);
   const passages = collect(input, q);
   const rows = readings(passages);
-  const plan = choose(rows, input, q);
-  return { q, passages, rows, plan };
+  const scope = situation(input.question, passages, q);
+  const candidates = scope ? rows.filter((r) => r.passages.some((p) => scope.has(p))) : rows;
+  const plan = choose(candidates, input, q);
+  return { q, passages, rows, plan, scope };
 }
 
 export function guide(input: GuideInput): Guide | undefined {

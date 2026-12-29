@@ -5,7 +5,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 class Side:
-    def __init__(self, browser, url, width, output):
+    def __init__(self, browser, url, width, output, *, receiver=None):
         phone = width < 760
         self.out = output
         self.width = width
@@ -21,7 +21,9 @@ class Side:
         p.locator(".cover-title").wait_for(timeout=60000)
         self.dlg = p.locator("dialog[open]").last
         # Only the test origin is touched. Use the actual Vite modules loaded by the client.
-        p.evaluate("""async phone => {
+        # The receiving profile starts on a different class, even when it
+        # is a second desktop. Width controls the viewport, not the lesson.
+        p.evaluate("""async receiver => {
             const module = name => import(performance.getEntriesByType('resource')
                 .find(r => new URL(r.name).pathname === '/src/core/' + name + '.ts').name);
             const vault = await module('vault'), media = await module('media');
@@ -30,14 +32,14 @@ class Side:
                 const original = w.lessons.find(l => l.id === 'demo-sql');
                 original.pos = 26;
                 original.page = 2;
-                if (!phone) { w.active = original.id; return; }
+                if (!receiver) { w.active = original.id; return; }
                 const [wrong, clone] = w.lessons.filter(l => l.id !== original.id);
                 Object.assign(wrong, {title: '剪辑入门', course: '影视创作', page: 1, pos: 4});
                 Object.assign(clone, {title: original.title, course: original.course, slides: original.slides});
                 w.active = wrong.id;
             });
             await vault.flush();
-        }""", phone)
+        }""", phone if receiver is None else receiver)
 
     def click(self, label):
         self.dlg.get_by_role("button", name=label, exact=True).first.click()
@@ -146,7 +148,7 @@ def exercise(a, b):
     expect(a.p.locator("dialog[open]")).to_have_count(0)
     assert not a.notes(reply)
     a.open()
-    print("PASS mobile reply, desktop follows without saving", flush=True)
+    print("PASS recipient replies, sender follows without saving", flush=True)
     b.click("查看")
     expect(b.dlg.get_by_role("button", name="已存到这里")).to_be_disabled()
     b.p.evaluate("""() => test.vault.change('demo-sql', l => { l.slides[2].text = '已换页'; })""")
@@ -186,6 +188,7 @@ if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome")
         try:
-            exercise(Side(browser, url, 1400, args.output), Side(browser, url, args.width, args.output))
+            exercise(Side(browser, url, 1400, args.output, receiver=False),
+                     Side(browser, url, args.width, args.output, receiver=True))
         finally:
             browser.close()

@@ -153,16 +153,27 @@ export function QuestionReturn({
           refs: turn.refs,
           open: () => openBranch(origin.lesson, turn.id),
         };
-  // Only the reference actually opened from this answer can take the reader
-  // back. A different lesson or a replaced workspace may reuse the same IDs.
+  // A manual check is a transient bookmark, never evidence added to the
+  // answer. Keep the actual turn identity: a replacement workspace can
+  // reuse both IDs. Ordinary citation jumps still require a saved source.
+  const searched =
+    origin.lookup &&
+    origin.lookup === turn &&
+    owner === lesson &&
+    origin.source.lesson === lesson.id &&
+    (origin.source.kind === '课件' || origin.source.kind === '转写');
   const valid =
     !inactive &&
     !closed &&
     lesson.page === origin.source.page &&
     target &&
     owner?.slides[target.page] &&
-    (target.refs?.includes(origin.source) || reviewedReference(lesson, target.refs, origin.source)) &&
-    resolveCitation(lesson, origin.source).state !== 'unavailable';
+    (searched ||
+      target.refs?.includes(origin.source) ||
+      reviewedReference(lesson, target.refs, origin.source)) &&
+    (searched
+      ? resolveCitation(lesson, origin.source).state === 'found'
+      : resolveCitation(lesson, origin.source).state !== 'unavailable');
   useEffect(() => {
     if (!valid) setClosed(true);
   }, [valid]);

@@ -1,4 +1,4 @@
-"""Open the three-suite release gallery offline, compare both columns and recover the original lessons."""
+"""Open the release gallery offline, switch builds and recover every original lesson."""
 
 import argparse
 import json
@@ -9,14 +9,14 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-SUITES = ("trial", "holdout", "fieldcheck")
+SUITES = ("trial", "holdout", "fieldcheck", "scope", "transfer")
 
 
 def sources():
     return {
         (suite, lesson.name): lesson
         for suite in SUITES
-        for lesson in (ROOT / "tests" / suite / "inputs").glob("*.md")
+        for lesson in (ROOT / "tests" / ("scope/transfer" if suite == "transfer" else suite + "/inputs")).glob("*.md")
     }
 
 
@@ -43,7 +43,14 @@ def check(browser, args, width):
     assert release and data["builds"] == ["018fddfb1b9b60806b3a1e5e", release[1]]
     items = data["items"]
     answerable = [q for q in items if q["evidence"]]
-    assert (len(items), len(answerable), len(data["courses"])) == (72, 61, 12)
+    assert (len(items), len(answerable), len(data["courses"])) == (102, 86, 17)
+    assert data["previous"] == {"version": "0.12.0", "build": "c507920cdbcbb101f33b3be4"}
+    expect(loc("#before-version")).to_have_text("0.12.0")
+    expect(loc(".pair code").first).to_have_text(data["previous"]["build"])
+    prior = sum(all(q["prior"]["hits"]) for q in answerable)
+    expect(loc("#before")).to_have_text(f"{prior}/{len(answerable)}")
+    loc("#first").click()
+    expect(loc("#before-version")).to_have_text("0.9.1")
     for index, field in enumerate(("#before", "#after")):
         hits = sum(all(q["pair"][index]["hits"]) for q in answerable)
         expect(loc(field)).to_have_text(f"{hits}/{len(answerable)}")
@@ -55,6 +62,11 @@ def check(browser, args, width):
             el=>el.scrollWidth<=el.clientWidth+1)"""), width
 
     no_overflow()
+    loc("#recent").click()
+    expect(loc("#before-version")).to_have_text("0.12.0")
+    expect(loc(".pair code").first).to_have_text(data["previous"]["build"])
+    expect(loc("#before")).to_have_text(f"{prior}/{len(answerable)}")
+    expect(loc("#badge")).to_have_text("D1")
     loc(".pair .foot").last.get_by_role("button", name="回查记录").click()
     expect(loc("#modal-title")).to_contain_text("新版")
     row = loc("#modal .click").filter(has=loc("blockquote")).first
@@ -70,7 +82,26 @@ def check(browser, args, width):
     if loc("#open-list").is_visible():
         loc("#open-list").click()
     loc('[data-scope="missing"]').click()
-    expect(loc("#questions button")).to_have_count(11)
+    expect(loc("#questions button")).to_have_count(16)
+    loc('[data-scope="different"]').click()
+    changes = sum(q["prior"]["hits"] != q["pair"][1]["hits"] or
+                  ("资料不足" in q["prior"]["mode"]) != ("资料不足" in q["pair"][1]["mode"]) or
+                  bool(q["prior"]["refs"]) != bool(q["pair"][1]["refs"]) for q in items)
+    expect(loc("#questions button")).to_have_count(changes)
+    loc("#item-scope-N18").click()
+    expect(loc("#prompt")).to_have_text("每位读者最多可以同时借几本书？")
+    expect(loc(".pair .text").first).to_contain_text("一天借两本")
+    expect(loc(".pair .text").last).to_contain_text("上限")
+    expect(loc(".pair .foot").last).to_contain_text("未列出处")
+    no_overflow()
+    if args.output:
+        page.screenshot(path=args.output / f"limits-{width}.png", animations="disabled")
+    loc(".pair .foot").first.get_by_role("button", name="回查记录").click()
+    expect(loc("#modal-title")).to_contain_text("0.12.0")
+    expect(loc("#modal .click").first).to_contain_text("一天借两本")
+    loc("#modal .close").click()
+    if loc("#open-list").is_visible():
+        loc("#open-list").click()
     loc('[data-scope="all"]').click()
     loc("#search").fill("fieldcheck-D1")
     expect(loc("#questions button")).to_have_count(1)
@@ -104,10 +135,10 @@ def check(browser, args, width):
                 # Pace individual clicks like a reader, not a burst of downloads.
                 page.wait_for_timeout(350)
                 done.add(c)
-        assert len(done) == 12
-        print("PASS all 12 offline Markdown downloads match the test lessons")
+        assert len(done) == 17
+        print("PASS all 17 offline Markdown downloads match the test lessons")
     assert not errors, errors
-    print("PASS", width, "both builds, totals, replayed highlights, missing-source filter and deep links")
+    print("PASS", width, "three builds, totals, replay, missing-source and change filters, deep links")
     page.context.close()
 
 

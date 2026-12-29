@@ -41,10 +41,16 @@ export function shortHandout(input: GuideInput) {
 }
 
 function missing(label: string): Reply {
+  const advice = label.includes('同一时间')
+    ? '可查「同时」或「同一时刻」，再和每天的累计数区分开。'
+    : /上限|下限/.test(label)
+      ? (label.includes('上限') ? '可查「最多」「不超过」' : '可查「至少」「不低于」') +
+        '，再核对限制的对象和单位。'
+      : '请补充相关原文或老师的说明，再核对这道题。';
   return {
     mode: '资料不足',
     refs: [],
-    answer: '在这节课的可读材料里，没有找到' + label + '。请补充相关原文或老师的说明，再核对这道题。',
+    answer: '在这节课的可读材料里，没有找到' + label + '。' + advice,
   };
 }
 
@@ -99,7 +105,8 @@ async function single(
   similarity?: Similarity,
   activity?: string,
 ): Promise<Reply | undefined> {
-  const { q, passages, rows, plan } = interpret(input);
+  const { q, passages, rows, plan, scope } = interpret(input);
+  if (scope?.size === 0) return missing('这个操作阶段的规定');
   const probability = !activity && conditionalReply(input, q);
   if (probability) return probability;
   const need = q.hint ? undefined : requirement(input.question, q);
@@ -159,7 +166,7 @@ async function single(
   if (q.hint || (!q.name && !need)) return;
   if (q.step) return missing('对应的第' + q.step + '步');
   if (q.counter) return missing('能证实这一点的反例');
-  const target = await focus(input, q, passages, need, similarity, activity);
+  const target = await focus(input, q, passages, need, similarity, activity, scope);
   if (!target)
     return missing(
       need?.label ?? (q.mode === 'compare' ? '可同时说明两者的依据' : '能直接回答这个问题的原句'),

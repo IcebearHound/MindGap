@@ -56,8 +56,10 @@ class LocalContent extends WebViewClient {
     }
 
     @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-        // Opening an external page or frame would also expose the JavascriptInterface to it.
-        return true;
+        // The boot/recovery page may retry the very same packaged document.
+        // Never navigate to a different URL, frame, redirect or external page.
+        return !request.isForMainFrame() || request.isRedirect() || !"GET".equals(request.getMethod())
+            || !PAGE.equals(view.getUrl()) || !PAGE.equals(request.getUrl().toString());
     }
 
     static File incoming(Context app, String url) {

@@ -9,5 +9,4 @@ from trial import run
 
 
 if __name__ == "__main__":
-    run.INPUT = HERE / "inputs"
-    run.main()
+    run.main(folder=HERE / "inputs")

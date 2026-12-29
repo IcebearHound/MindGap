@@ -434,6 +434,14 @@ export const typeTone: Record<Activity['kind'], Tone> = {
 // Validate *before* adding a transferred file to the local vault. References
 // never reach the file system and are regenerated when making another copy.
 export function parsePackage(value: unknown): Workspace {
+  return checkWorkspace(value, false);
+}
+// A private recovery snapshot may refer to an interrupted recording still
+// owned by this Android installation. A transferable package never can.
+export function parsePhoneSnapshot(value: unknown): Workspace {
+  return checkWorkspace(value, true);
+}
+function checkWorkspace(value: unknown, local: boolean): Workspace {
   const parsed = persistedSchema.safeParse(value);
   if (!parsed.success) throw new Error('内容或版本不兼容，请在原设备重新导出学习包。');
   const w = openStored(parsed.data);
@@ -496,6 +504,11 @@ export function parsePackage(value: unknown): Workspace {
     unique(e.id);
     if (e.date + 'T' + e.time >= (e.endDate || e.date) + 'T' + e.end) throw new Error('日程的结束时间有误。');
   });
-  if (w.pending) throw new Error('请结束录音后重新导出。');
+  if (w.pending) {
+    if (!local) throw new Error('请结束录音后重新导出。');
+    const take = w.pending;
+    if (take.platform !== 'android' || !w.lessons.some((l) => l.id === take.lesson))
+      throw Error('待保存的录音没有对应课堂。');
+  }
   return w;
 }

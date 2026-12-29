@@ -6,7 +6,12 @@ import { compared, cues, expands } from './goals.ts';
 import type { Need } from './requirement.ts';
 
 export type Similarity = (query: string, sentences: string[]) => Promise<number[]>;
-type Candidate = { p: Passage; hit: ReturnType<Request['lookup']['compare']>; prior: number };
+type Candidate = {
+  p: Passage;
+  hit: ReturnType<Request['lookup']['compare']>;
+  prior: number;
+  situated: boolean;
+};
 type Scored = Candidate & { sim: number; score: number };
 export type Focus = { main: Passage; used: Passage[]; compare: boolean; basis?: Passage };
 const follow =
@@ -16,7 +21,13 @@ const normalize = (s: string) => s.normalize('NFKC').toLowerCase();
 
 // Spend the on-device budget on full statements. Don't let a long page
 // crowd out all of the shorter sources just because it appeared first.
-function shortlist(input: GuideInput, q: Request, passages: Passage[], activity?: string) {
+function shortlist(
+  input: GuideInput,
+  q: Request,
+  passages: Passage[],
+  activity?: string,
+  scope?: ReadonlySet<Passage>,
+) {
   const rows: Candidate[] = [];
   const match = cues(input.question, q);
   for (const p of passages) {
@@ -40,13 +51,15 @@ function shortlist(input: GuideInput, q: Request, passages: Passage[], activity?
     // In a multi-clause situation the last 的 often belongs to the example,
     // not to a missing attribute like “实验的参考书目”.
     if (/[,，;；？?]/.test(q.name)) hit.incomplete = false;
+    const situated = !!scope?.has(p);
     const prior =
       p.boost * 0.008 +
+      (situated ? 0.2 : 0) +
       task +
       (p.ref.page === input.page ? 0.002 : 0) +
       match(p) +
       (q.mode === 'example' && example.test(p.body) ? 0.03 : 0);
-    rows.push({ p, hit, prior });
+    rows.push({ p, hit, prior, situated });
   }
   const rank = (c: Candidate) => c.hit.lexical + c.hit.weak * 0.16 + c.prior * 3;
   rows.sort((a, b) => rank(b) - rank(a));
@@ -70,6 +83,7 @@ function shortlist(input: GuideInput, q: Request, passages: Passage[], activity?
 
 function credible(c: Scored, median: number, q: Request) {
   const { sim, hit } = c;
+  if (c.situated && hit.hits >= 2 && !hit.incomplete) return true;
   if (hit.exact || (!hit.incomplete && hit.lexical >= 0.42)) return true;
   if (!sim) return hit.hits >= 2 && hit.weak >= 0.45 && !hit.incomplete;
   if (sim >= 0.71) return true;
@@ -229,6 +243,7 @@ export async function focus(
   need?: Need,
   semantic?: Similarity,
   activity?: string,
+  scope?: ReadonlySet<Passage>,
 ) {
   // A choice rule or a number from an adjacent topic is not a candidate
   // when the student explicitly names one section of the handout.
@@ -243,7 +258,7 @@ export async function focus(
       (!only || key(p.body).includes(only) || key(input.lesson.slides[p.ref.page].title) === only));
   // A named order already binds the two operands, property and predicate.
   // Find it before truncating the semantic budget to the best topic hits.
-  const rows = shortlist(input, q, need?.namedOrder ? passages.filter(valid) : passages, activity);
+  const rows = shortlist(input, q, need?.namedOrder ? passages.filter(valid) : passages, activity, scope);
   if (need?.namedOrder) {
     const direct = rows.map((c) => c.p).filter((p, i, all) => all.findIndex((r) => r.body === p.body) === i);
     if (!direct.length) return;
@@ -265,6 +280,6 @@ export async function focus(
       return { ...c, sim, score };
     })
     .sort((a, b) => b.score - a.score);
-  const top = pool.find((c) => valid(c.p) && credible(c, median, q));
+  const top = pool.find((c) => (!scope || c.situated) && valid(c.p) && credible(c, median, q));
   return top && group(pool, top, q, prompt);
 }

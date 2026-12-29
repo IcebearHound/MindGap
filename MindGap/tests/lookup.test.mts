@@ -2,9 +2,56 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newLesson, type Activity, type Lesson } from '../studio/src/core/model.ts';
 import { findAll, pageSize, categories } from '../studio/src/lookup/find.ts';
-import { literalSpans, matchText } from '../studio/src/intelligence/search/passages.ts';
+import { originalOnly, searchWords } from '../studio/src/lookup/originals.ts';
+import { literalSpans, materials, matchText } from '../studio/src/intelligence/search/passages.ts';
 
 const date = '2026-12-26';
+test('从问题回查时只检索课件和转写，按钮关键词不从旧回答或学生笔记取值', () => {
+  const l = lesson();
+  const only = findAll([l], [], '计时', '全部', 0, true);
+  assert.deepEqual([...only.counts.keys()], ['课件', '转写']);
+  assert.equal(only.total, l.slides.length + l.cues.length);
+  const text = [...materials(l)].flatMap((m) => originalOnly(m, m.text) || []);
+  assert.equal(text.length, l.slides.length + l.cues.length);
+  l.notes[0].text = '读者最多借 5 本。';
+  l.history[0].answer = '上限是 5 本。';
+  l.cues.push({ text: '读者证请随身携带。', start: 22, end: 23 });
+  const words = searchWords(l, '每位读者最多可以同时借几本书？');
+  assert.equal(words[0], '读者');
+  assert.ok(words.includes('最多'));
+  assert.ok(words.includes('同时'));
+  assert.ok(!words.some((w) => w.includes('5')));
+  for (const word of ['最多', '上限']) assert.equal(findAll([l], [], word, '全部', 0, true).total, 0);
+  const long = searchWords(l, '“COUNT(*)”' + '为什么'.repeat(5000));
+  assert.ok(long.includes('COUNT(*)'));
+  assert.ok(long.length <= 4);
+});
+test('安卓没有中文词典或按单字切分时仍能查到课件名词、转写短语和英文标识', () => {
+  const l = lesson();
+  l.slides[0].text = '登记时要填写读者号。';
+  l.cues = [{ text: '清点器材后核对登记卡。COUNT(course_id) 只计非空值。', start: 12, end: 21 }];
+  l.notes[0].text = '这条私人笔记提到预约和材料费。';
+  const descriptor = Object.getOwnPropertyDescriptor(Intl, 'Segmenter')!;
+  class SingleChars {
+    segment(q: string) {
+      return Array.from(q, (segment) => ({ segment }));
+    }
+  }
+  try {
+    for (const value of [undefined, SingleChars]) {
+      Object.defineProperty(Intl, 'Segmenter', { value, configurable: true });
+      const terms = searchWords(l, '每位读者最多可以同时借几本书？');
+      assert.equal(terms[0], '读者');
+      assert.ok(terms.includes('上限') && terms.includes('最多'));
+      assert.ok(searchWords(l, '遗失登记卡时，需要交多少材料费？').includes('登记卡'));
+      assert.ok(searchWords(l, '为什么 COUNT 和 null 有关系？').includes('COUNT'));
+      assert.ok(!searchWords(l, '预约活动需要交多少材料费？').some((w) => w === '材料费' || w === '预约'));
+    }
+  } finally {
+    Object.defineProperty(Intl, 'Segmenter', descriptor);
+  }
+});
+
 function lesson(): Lesson {
   const l = newLesson(
     '计时方法',

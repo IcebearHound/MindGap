@@ -45,6 +45,7 @@ public final class StudyActivity extends Activity {
     private WebView web;
     private MobileFiles files;
     private final AppUpdates updates = new AppUpdates(this);
+    private final RecoveryBridge recovery = new RecoveryBridge(this);
     private boolean writing;
 
     boolean canInstallUpdate() { return ready && resumed && !writing && !selectingFile; }
@@ -258,6 +259,7 @@ public final class StudyActivity extends Activity {
     @Override protected void onDestroy() {
         ready = false;
         updates.close();
+        recovery.close();
         models.close();
         finishTransferPicker();
         if (ble != null) ble.close("已离开知隙。");
@@ -301,6 +303,8 @@ public final class StudyActivity extends Activity {
     void fail(String id, String message) { send(json("id", id, "ok", false, "error", message)); }
 
     private final class Bridge {
+        @JavascriptInterface public int recoveryVersion() { return 1; }
+
         @JavascriptInterface public void postMessage(String text) {
             if (text == null || text.length() > 400000) return;
             try {
@@ -320,6 +324,17 @@ public final class StudyActivity extends Activity {
         if (web == null || !LocalContent.PAGE.equals(web.getUrl())) return;
         try {
             switch (op) {
+                case "copy.status":
+                case "copy.disable":
+                case "copy.enable":
+                case "copy.begin":
+                case "copy.keep":
+                case "copy.write":
+                case "copy.publish":
+                case "copy.cancel":
+                case "copy.read":
+                    recovery.post(id, op, data);
+                    return;
                 case "migration.available":
                     // Only check for the previous MindGap package. Never query
                     // arbitrary applications or try to read their private data.

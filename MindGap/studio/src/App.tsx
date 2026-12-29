@@ -33,6 +33,7 @@ import {
   Waypoints,
 } from 'lucide-react';
 import { useSpace, useData, data, flush, getLesson } from './core/vault.ts';
+import { SaveIssue } from './ui/SaveIssue.tsx';
 import { current } from './core/model.ts';
 import { go, back, sheet, toast, work, useUI, ui, type Screen } from './core/navigation.ts';
 import { openLesson } from './core/open.ts';
@@ -70,6 +71,7 @@ import { noteEditor, photoNote } from './ui/Notes.tsx';
 import { importAudio, quickStart, importCourse, importCues, newClass, startASR } from './ui/Resources.tsx';
 import Today from './screens/Today.tsx';
 import { onDemand } from './ui/onDemand.tsx';
+import { useProtection } from './recovery/state.ts';
 import './brief/brief.css';
 import { Orbit } from './brief/Orbit.tsx';
 import Library, { findInLibrary, selectLesson } from './screens/Library.tsx';
@@ -88,6 +90,7 @@ import { ClientDownload } from './pwa/Downloads.tsx';
 import { rewind } from './rewind/open.tsx';
 import { nextSession } from './rewind/session.ts';
 import './styles/frame.css';
+const RecoveryScreen = onDemand(() => import('./recovery/RecoveryScreen.tsx'));
 
 const nav = [
   { screen: 'today', title: '今日学习', short: '今日', icon: House },
@@ -636,6 +639,7 @@ function useHost() {
     { prefs } = w;
   const [night, set] = useState(system.matches);
   const saving = useSpace((s) => s.save);
+  const protecting = useProtection((s) => s.phase === 'updating' || s.phase === 'changing');
   const rec = usePlayer((s) => s.recording);
   const dark = prefs.theme === 'system' ? night : prefs.theme === 'dark';
   const [date, refresh] = useState(today());
@@ -724,8 +728,8 @@ function useHost() {
     if (rec === 'recover') takeRecovery();
   }, [rec]);
   useEffect(() => {
-    notifyState(dark, rec !== 'off', saving !== 'idle');
-  }, [dark, rec, saving]);
+    notifyState(dark, rec !== 'off', saving !== 'idle' || protecting);
+  }, [dark, rec, saving, protecting]);
   useEffect(() => {
     if (isAndroid) {
       void setAlarms(prefs.alert ? w.events : [], prefs.lead).catch(() => {
@@ -767,8 +771,8 @@ function Frame() {
     hidden = opened || focus;
   const day = useHost();
   const rec = usePlayer((p) => p.recording !== 'off');
-  const problem = useSpace((s) => s.problem),
-    status = useSpace((s) => s.save);
+  const problem = useSpace((s) => s.problem);
+  const copyIssue = useProtection((s) => s.phase === 'failed' || s.phase === 'damaged');
   const [drop, setDrop] = useState(false);
   const page = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -802,16 +806,12 @@ function Frame() {
       {!hidden && <Sidebar screen={screen} />}
       <div className="workspace">
         {!hidden && !messages && <Header screen={screen} />}
-        {problem && (
-          <div className="save-warning">
-            <span>{problem}</span>
-            {status === 'failed' && (
-              <Btn small onClick={() => work(flush)}>
-                重试
-              </Btn>
-            )}
-            <Btn small onClick={() => shareLesson()}>
-              导出
+        <SaveIssue onExport={() => shareLesson()} />
+        {!problem && copyIssue && screen !== 'transfer' && !opened && !messages && !focus && (
+          <div className="save-warning" role="status">
+            <span>本机副本未更新，请另存学习包。</span>
+            <Btn small onClick={() => go('transfer')}>
+              检查副本
             </Btn>
           </div>
         )}
@@ -838,6 +838,8 @@ function Frame() {
 }
 export default function App() {
   const status = useSpace((s) => s.save);
+  if (status === 'recover' || (status === 'broken' && useProtection.getState().copy))
+    return <RecoveryScreen />;
   if (status === 'opening' || status === 'broken')
     return (
       <div className="boot">

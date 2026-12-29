@@ -17,7 +17,7 @@
       </div>
       <div class="metric">
         <span>原页高亮全部依据</span>
-        <div>0.9.1 <b id="before"></b>{{ArrowRight}}新版 <b id="after"></b></div>
+        <div aria-live="polite"><span id="before-version">0.9.1</span> <b id="before"></b>{{ArrowRight}}新版 <b id="after"></b></div>
         <small>非答题正确率</small>
       </div>
       <div class="about">
@@ -42,6 +42,7 @@
               <button data-scope="all" aria-pressed="true">全部</button>
               <button data-scope="gap" aria-pressed="false">新版回查不全</button>
               <button data-scope="missing" aria-pressed="false">资料不足题</button>
+              <button data-scope="different" aria-pressed="false">回查有变化</button>
             </div>
           </div>
           <div id="questions"></div>
@@ -58,6 +59,11 @@
               <button id="next" aria-label="下一题" title="下一题">{{ChevronRight}}</button>
             </div>
           </nav>
+          <div class="reference" role="group" aria-label="选择对照版本" hidden>
+            <span>对照版本</span>
+            <button id="recent" aria-pressed="true"></button>
+            <button id="first" aria-pressed="false">0.9.1</button>
+          </div>
           <section id="empty" hidden>
             {{SearchX}}
             <h1>当前筛选下没有题目</h1>
@@ -117,10 +123,11 @@
       </ol>
       <h3>这里只统计回查</h3>
       <p>页首统计本文件中所有可答题，不随筛选改变。只有返回课件后，在对应页高亮了预设的每一条完整支持原句，才计为覆盖。仅忽略空白；引用预览、弹窗标记和到达页码都不能代替正文高亮。</p>
-      <p>覆盖不代表答对。可以先读两版原答，再核对答题要点。资料不足题单列，不参与回查统计；即使系统提供了出处，也不意味着材料能回答问题。</p>
+      <p>覆盖不代表答对。可以先读两版原答，再核对答题要点。资料不足题单列，不参与回查统计。即使系统提供了出处，也不意味着材料能回答问题。</p>
+      <p>「回查有变化」只筛选预设原句的高亮结果、是否提示资料不足或是否附有出处发生变化的题。两版答案的措辞变化要逐题比较。</p>
       <h3>记录来自哪里</h3>
       <p>两版使用同一批讲义、问题和预设依据。采集工具逐一点击出处并记录结果，本页离线重现这些文字，不会重新运行模型。两栏的编号是实际构建标识。</p>
-      <p>早期人工判读及保留题首次盲评见仓库中的题组说明，版本可能与这里不同：</p>
+      <p>仓库的题组说明记录了材料来源与复验方法。早期判读可能使用了其他版本。</p>
       <div id="paths"></div>
     </template>
     <noscript>请在允许本地 JavaScript 的浏览器中打开此离线文件。</noscript>

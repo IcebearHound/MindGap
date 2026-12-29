@@ -34,6 +34,7 @@ export function findAll(
   raw: string,
   filter: Filter = '全部',
   page = 0,
+  originals = false,
 ): Result {
   const query = raw.trim().toLowerCase();
   const counts = new Map<Category, Bucket>();
@@ -56,9 +57,10 @@ export function findAll(
     : (value: string) => value.toLowerCase().includes(query);
   const match = (value: string) => (contains(value) ? value : undefined);
   for (const l of lessons) {
-    const name = match(titleOf(l)) || l.files.find((file) => match(file.name))?.name;
+    const name = !originals && (match(titleOf(l)) || l.files.find((file) => match(file.name))?.name);
     if (name) show('课堂与文件')?.push({ kind: 'lesson', l, name });
     for (const m of materials(l)) {
+      if (originals && 'note' in m) continue;
       const field = matchingField(m, contains);
       if (!field) continue;
       const kind =
@@ -71,6 +73,7 @@ export function findAll(
               : '笔记';
       show(kind)?.push({ kind: 'passage', source: citation(m, matchText(field, query)!) });
     }
+    if (originals) continue;
     for (const card of l.cards) {
       const front = match(card.question);
       const back = front ? undefined : match(card.answer);
@@ -87,6 +90,7 @@ export function findAll(
       if (name || definition) show('术语')?.push({ kind: 'term', l, term, definition });
     }
   }
+  if (originals) return { counts, total };
   for (const event of events) {
     const name = match(event.title);
     const extra = name ? undefined : match(event.location) || match(event.course) || match(event.detail);

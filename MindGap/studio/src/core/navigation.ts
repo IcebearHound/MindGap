@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { create } from 'zustand';
-import { uid, type Source } from './model.ts';
+import { uid, type Source, type Turn } from './model.ts';
 export type Screen =
   'today' | 'brief' | 'library' | 'lesson' | 'review' | 'schedule' | 'digest' | 'map' | 'prefs' | 'transfer';
 export type Tab = 'notes' | 'audio' | 'chat' | 'links';
 export type QuestionOrigin = { lesson: string } & (
-  { turn: string; response?: never } | { response: string; turn?: never }
+  { turn: string; response?: never; lookup?: Turn } | { response: string; turn?: never; lookup?: never }
 );
 export type Route = {
   screen: Screen;

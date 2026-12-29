@@ -1,44 +1,54 @@
-# 问答实测：生成一份可离线复验的 HTML
+# 问答实测 · 离线复验
 
-在 `MindGap` 目录运行。需要项目现有的 Node.js 环境和已安装的项目依赖。生成器只读取题库和已采集的本地记录，不启动应用、不跑问答，也不发布文件。
+发布附件展示知隙真实的提问、回答和点击结果。可以把对照版本在 0.12.0 和 0.9.1 之间切换，左边是所选旧版，右边是本版，窄屏先显示本版。页面不联网，筛选和下载均在本机完成。
 
-## 生成
+在 `MindGap` 目录操作。生成 HTML 需要 Node.js 24 和项目依赖。重新采集还需 Python 3.10+、Playwright 和本机 Chrome。
 
-例如，只看开发题组的首个候选：
+## 复验一个例子
+
+1. 打开「问答实测.html」，搜索 `scope-N18`，也可以直接打开文件的 `#scope-N18` 片段。桌面用左栏，手机打开「目录」。先读「图书角借阅统计」的登记例子，再读两版原答。一次借两本，能否推出每人同时借书的上限？
+2. 点「回查记录」核对每次点击返回的页和高亮范围，点「读这页」看上下文。绿色标出当时实际高亮的内容。从「阅读讲义」或预设原句进入时，紫色标出事先指定的依据。两种颜色的含义不同。
+3. 「下载讲义」导出原始 Markdown。用独立的临时浏览器环境打开知隙，在第 1 页按默认语义导学提问。每题重新开始，保留回答、引用弹窗、落页和高亮。剪贴板被禁用时可以手动复制问题。
+4. 切到「回查有变化」，对照上限、对象和数量条件。切换左栏旧版本后，统计与筛选会相应重算。文字改写未必改变回查结果。
+
+页首统计「在对应原页高亮全部预设原句的题数 / 可答题数」。忽略空白，保留标点。到达对应页、引用卡预览和对话框标记均不能替代原页高亮。材料不足题单独检查有无提示和引文。**这些统计不能衡量回答的完整性或正确率。**
+
+## 采集五组记录
+
+| 组名 | 目录 | 讲义 | 可答 | 材料不足 |
+| --- | --- | ---: | ---: | ---: |
+| trial | tests/trial/inputs | 4 | 21 | 3 |
+| holdout | tests/holdout/inputs | 4 | 20 | 4 |
+| fieldcheck | tests/fieldcheck/inputs | 4 | 20 | 4 |
+| scope | tests/scope/inputs | 3 | 15 | 3 |
+| transfer | tests/scope/transfer | 2 | 10 | 2 |
+
+共 17 份自制讲义、102 道固定问题。每次运行 [qa_capture.py](../../tests/qa_capture.py) 只采集一种构建。脚本使用临时回环端口，在隔离浏览器上下文逐题调用现有试题脚本。用新的工作目录，已有记录不会覆盖。可加 `--suite scope` 等参数单独采一整组，不能挑单题替换结果。
+
+两份历史构建均使用原始 Pages 发布产物。0.9.1 对应提交 `292087771131c86b9a167c1a09dffb9a8aedb057`、入口 `018fddfb1b9b60806b3a1e5e`，0.12.0 对应 `c4f2d1f68c5d914c67de54e13806b77a9985afd8`、入口 `c507920cdbcbb101f33b3be4`。先获取公开的 `gh-pages` 分支（例如 `git fetch origin gh-pages`）。下面的命令保留原文件换行和长度，若有嵌套目录，传入含 `index.html` 和 `mindgap-sw.js` 的目录。
 
 ```powershell
-node tools/qa-gallery/build.mjs --trial ../.work/trial/candidate --release 47873cf9c1c03bb5b09847f0
+$work = "../.work/qa-replay"
+New-Item -ItemType Directory -Path $work,"$work/v091","$work/v0120"
+git -C .. -c core.autocrlf=false archive --format=tar -o .work/qa-replay/v091.tar 292087771131c86b9a167c1a09dffb9a8aedb057
+git -C .. -c core.autocrlf=false archive --format=tar -o .work/qa-replay/v0120.tar c4f2d1f68c5d914c67de54e13806b77a9985afd8
+tar -xf "$work/v091.tar" -C "$work/v091"
+tar -xf "$work/v0120.tar" -C "$work/v0120"
+py -B -X utf8 tests/qa_capture.py --build "$work/v091" --work $work --role baseline
+py -B -X utf8 tests/qa_capture.py --build "$work/v0120" --work $work --role previous
+py -B -X utf8 tests/qa_capture.py --build dist --work $work
 ```
 
-默认写入 `../.work/gallery/问答实测.html`。要合并三组，分别传入**同一个新构建**在三组上的完整采集目录。示例假设目录均取名 `final`，请替换成实际目录：
+每道题读取 `工作目录/组名/baseline|previous|current/题号.json`。旧版缺失证据时保留原始结果。本版出现缺项，请阅读实录、人工核对后再决定能否发布。原始记录和页面截图只保存在工作目录。
 
-```powershell
-node tools/qa-gallery/build.mjs --trial ../.work/trial/final --holdout ../.work/holdout/final --fieldcheck ../.work/fieldcheck/final --output ../.work/gallery/全部题组.html
-```
-
-- 可以只选一组或两组，不支持筛题后生成。每组读取 `tests/<组名>/inputs` 中的四份三页讲义和 24 题。全量为 72 题，其中 61 题有预设支持原句、11 题为资料不足题。
-- 基线从 `../.work/<组名>/baseline` 读取，入口标识固定为 0.9.1 的 `018fddfb1b9b60806b3a1e5e`。可用 `--work DIR` 改变基线根目录。新版的三个参数各自指向对应组的采集目录，不能把不同候选拼成同一个版本。
-- 每道题需要各版的 `<题号>.json`，格式见 [trial](../../tests/trial/run.py)、[holdout](../../tests/holdout/run.py)、[fieldcheck](../../tests/fieldcheck/run.py)。不要用截图、汇总表或人工判定结果替代。生成器检查题号、原问题、默认引擎、构建、采集错误、引用和落页记录。新版可用 `--release` 指定预期构建标识；省略时由首条记录确定，其余须一致。
-- 记录缺失、题面不同或构建混用会让生成失败。先检查命令退出状态，再取用输出；旧文件不会因这类失败而被覆盖。产品没有给出处、回到课件后没有高亮等真实结果会保留。
-
-## 现场核对
-
-制作完整三组的发布附件时，保留同版 `dist`，执行 `python tests/qa_gallery_smoke.py --output ../.work/gallery/check`。它在断网 Chrome 中核对两个构建号、题数和统计，检查桌面与手机的筛选、深链接、回查弹窗和阅读页，并将 12 份下载讲义与题库原件逐字节比较。使用自定义文件名时加 `--file 文件路径`。
-
-用支持本地 JavaScript 的浏览器打开生成的文件，无需网络或本地服务。桌面在左栏、手机在「目录」里筛选讲义、搜索问题或查看新版回查缺口。不同套件的同名题可搜完整编号，如 `trial-D1` 和 `fieldcheck-D1`，也可以直接打开文件的对应片段 `#trial-D1`。
-
-1. 先读两版原答。两栏均显示真实构建标识和讲解模式，窄屏先显示新版。
-2. 点「回查记录」查看采集时实际返回的页和高亮范围，点「读这页」看上下文。绿色代表某次实际高亮；从「阅读讲义」或预设原句进入时，紫色只标出事先规定的依据。可展开查看引用卡片预览和核对弹窗的标记。
-3. 点「下载讲义」导出原始 Markdown，复制题目，在知隙独立环境从第 1 页复验。若浏览器限制剪贴板，按弹窗提示手动复制。原页面不会自动打开站点。
-
-页首只统计**返回课件后高亮所有必需原句的题数 / 全部可答题数**，不随筛选改变。每条证据都要在对应原页定位，忽略空白而保留标点；到达页码、弹窗标记、答复文字均不替代原页高亮。资料不足题仅对照原答，不进入分母。讲解质量需逐题阅读，不能从高亮推断。
-
-这些题已用于开发回归，不代表未见题、真人试用或学习效果。早期人工判定和保留题首次盲测的版本与口径见 [开发题组](../../tests/trial/README.md)、[保留题组](../../tests/holdout/README.md)、[复核题组](../../tests/fieldcheck/README.md)。
-
-## 检查生成器
+## 制作和验收附件
 
 ```powershell
 node --test tools/qa-gallery/build.test.mjs
+node tools/qa-gallery/build.mjs --work $work --all --output ../release/问答实测.html
+py -B -X utf8 tests/qa_gallery_smoke.py --output "$work/check"
 ```
 
-测试使用固定题库和内存中的模拟采集，不需要历史运行目录。它检查同名题、完整性、版本混用、部分高亮及离线封装，不能代替实际问答采集。
+`--all` 选择五个 current 目录并启用两种历史对照。调试时也能把不同组的采集目录分别传给 `--trial`、`--holdout`、`--fieldcheck`、`--scope`、`--transfer`，加 `--previous` 读取 0.12.0。用 `--release 构建号` 可固定待审版本。题号、题面、默认引擎、构建号和引用字段都必须能核对。记录缺失、混用构建或采集出错时，生成器会在写文件前停止。
+
+保留同版 `dist` 运行离线测试。它使用全新 Chrome 核对三个构建号、筛选结果、深链接、回查弹窗和阅读页，将 17 份下载讲义与原件逐字节对比。检查自定义文件时给测试加 `--file 文件路径`。

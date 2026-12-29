@@ -10,8 +10,9 @@ const tests = fileURLToPath(new URL('../../tests/', import.meta.url));
 const baseline = '018fddfb1b9b60806b3a1e5e';
 const options = { work: 'local', trial: 'local/trial/new', holdout: 'local/holdout/new', fieldcheck: 'local/fieldcheck/new' };
 const fixtures = new Map();
-for (const suite of ['trial', 'holdout', 'fieldcheck']) {
-  const file = (name) => readFileSync(join(tests, suite, 'inputs', name), 'utf8');
+for (const suite of ['trial', 'holdout', 'fieldcheck', 'scope', 'transfer']) {
+  const input = suite === 'transfer' ? 'scope/transfer' : join(suite, 'inputs');
+  const file = (name) => readFileSync(join(tests, input, name), 'utf8');
   for (const q of JSON.parse(file('cases.json'))) {
     const pages = file(q.course + '.md').split('---');
     fixtures.set(suite + '-' + q.id, {
@@ -32,7 +33,8 @@ function fixture(change = () => {}) {
     const key = group + '-' + basename(path, '.json');
     const record = structuredClone(fixtures.get(key));
     const old = basename(dirname(path)) === 'baseline';
-    record.release = old ? baseline : 'a'.repeat(24);
+    record.release = old ? baseline :
+      basename(dirname(path)) === 'previous' ? 'c507920cdbcbb101f33b3be4' : 'a'.repeat(24);
     if (!old) {
       change(record, key);
     }
@@ -51,6 +53,23 @@ test('all questions in source order, including both D1s and unanswerable questio
   assert.doesNotMatch(html, /DO_NOT_COPY|<script>alert|<script\s+src/i);
   const payload = JSON.parse(html.match(/<script id="records" type="application\/json">([\s\S]*?)<\/script>/)[1]);
   assert.equal(payload.items[0].pair[1].answer, data.items[0].pair[1].answer);
+});
+
+test('compare three independent builds only when every question and capture is present', () => {
+  const all = { ...options, previous: true, scope: 'local/scope/new', transfer: 'local/transfer/new' };
+  const data = collect(all, fixture());
+  assert.equal(data.courses.length, 17);
+  assert.equal(data.items.length, 102);
+  assert.equal(data.items.filter((item) => !item.evidence.length).length, 16);
+  assert.equal(data.previous.build, 'c507920cdbcbb101f33b3be4');
+  assert.ok(data.items.every((item) => item.prior));
+  assert.doesNotMatch(render(data), /DO_NOT_COPY|<script>alert|<script\s+src/i);
+  assert.throws(() => collect(all, fixture((record, key) => {
+    if (key === 'transfer-S12' && record.release === data.previous.build) record.release = baseline;
+  })), /S12.json.*构建不一致/);
+  assert.throws(() => collect(all, fixture((record, key) => {
+    if (key === 'scope-N18' && record.release === data.previous.build) record.question = '缺少旧记录';
+  })), /N18.json.*题号或题面不符/);
 });
 
 test('preserve missing and partial highlights, not filled in from dialog or card', () => {

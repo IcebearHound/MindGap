@@ -60,7 +60,7 @@ def check_source(a, button, ref):
 
 
 def ask(a, q, result, opts):
-    slide = INPUT / (q["course"] + ".md")
+    slide = opts.input / (q["course"] + ".md")
     pages = slide.read_text("utf-8").split("---")
     for page, quote in q["evidence"]:
         assert quote in pages[page - 1], (page, quote)
@@ -89,14 +89,15 @@ def ask(a, q, result, opts):
         check_source(a, expanded_citations(a).nth(i), ref)
 
 
-def main():
+def main(argv=None, *, folder=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=4177)
     parser.add_argument("--release", help="Expected mindgap-release meta value")
     parser.add_argument("--output", type=Path, required=True)
-    opts = parser.parse_args()
+    parser.set_defaults(input=folder or INPUT)
+    opts = parser.parse_args(argv)
     opts.output.mkdir(parents=True, exist_ok=False)
-    cases = json.loads((INPUT / "cases.json").read_text("utf-8"))
+    cases = json.loads((opts.input / "cases.json").read_text("utf-8"))
     failures = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True)

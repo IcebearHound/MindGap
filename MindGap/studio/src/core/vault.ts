@@ -6,20 +6,21 @@ import {
   findLesson,
   openStored,
   storedWorkspace,
-  type StoredWorkspace,
   type Workspace,
   type Lesson,
   type FileSet,
 } from './model.ts';
 import { examples } from './seed.ts';
 import { durableBlob } from './durable.ts';
+import { hasRecovery } from './native.ts';
+import { useProtection, type Active } from '../recovery/state.ts';
 
 interface StudyDB extends DBSchema {
-  meta: { key: string; value: { revision: number; workspace: StoredWorkspace } };
+  meta: { key: string; value: Active };
   files: { key: string; value: Blob };
   take: { key: [string, number]; value: Blob };
 }
-type Save = 'opening' | 'idle' | 'saving' | 'failed' | 'conflict' | 'broken';
+type Save = 'opening' | 'idle' | 'saving' | 'failed' | 'conflict' | 'broken' | 'recover';
 type State = { data: Workspace; save: Save; problem: string };
 export const useSpace = create<State>(() => ({ data: blank(), save: 'opening', problem: '' }));
 export const data = () => useSpace.getState().data;
@@ -28,12 +29,35 @@ export const getLesson = (id: string) => findLesson(data(), id);
 const report = (save: Save, problem = '') => useSpace.setState({ save, problem });
 let db: IDBPDatabase<StudyDB>;
 let revision = 0;
+let phone: typeof import('../recovery/phone.ts') | undefined;
+let current: Active | undefined;
 let serial = 0;
 let committed = 0;
 let writer: Promise<void> | null = null;
 // Consolidate writes while a large audio file is being saved. Deleted files and
 // new metadata commit in a single IDB transaction, never in alternating steps.
 const changes = new Map<string, Blob | null>();
+function rowFor(snapshot: Workspace, changed: Iterable<string>, number = revision + 1) {
+  const workspace = storedWorkspace(snapshot);
+  const row: Active = { revision: number, workspace };
+  if (phone?.enabled()) row.receipt = phone.receipt(workspace, current?.receipt, new Set(changed));
+  return row;
+}
+async function copyFiles(row: Active, ids: string[]): Promise<FileSet> {
+  const tx = db.transaction(['meta', 'files']);
+  const [stored, blobs] = await Promise.all([
+    tx.objectStore('meta').get('active'),
+    Promise.all(ids.map((id) => tx.objectStore('files').get(id))),
+    tx.done,
+  ]);
+  if (stored?.receipt?.id !== row.receipt?.id || blobs.some((b) => !b)) throw Error('附件已变更。');
+  return new Map(ids.map((id, i) => [id, blobs[i]!]));
+}
+function saved(row: Active) {
+  current = row;
+  revision = row.revision;
+  phone?.queue(row, copyFiles);
+}
 export async function startVault() {
   try {
     db = await openDB<StudyDB>('MindGap.Studio', 1, {
@@ -43,14 +67,70 @@ export async function startVault() {
       },
     });
     const stored = await db.get('meta', 'active');
+    current = stored;
     revision = stored?.revision ?? 0;
+    if (hasRecovery) {
+      phone = await import('../recovery/phone.ts');
+      if (await phone.inspect(stored)) {
+        report('recover');
+        return;
+      }
+    }
     useSpace.setState({ data: stored ? openStored(stored.workspace) : examples(), save: 'idle' });
-    if (!stored) {
+    if (!stored || (phone?.enabled() && !stored.receipt)) {
       serial++;
       await flush();
-    }
+    } else phone?.queue(stored, copyFiles);
   } catch (e) {
+    if (hasRecovery && !phone) {
+      // IDB itself may not open. Keep the independent copy accessible for
+      // encrypted export and avoid issuing any writes to the damaged store.
+      await import('../recovery/phone.ts').then((module) => module.inspect()).catch(() => {});
+    }
     report('broken', e instanceof Error ? e.message : '请检查本地数据库权限。');
+  }
+}
+const sameRevision = (prior?: Active) =>
+  (prior?.revision ?? 0) === revision && prior?.receipt?.id === current?.receipt?.id;
+
+// Check the revision and enqueue the entire update in one transaction.
+// A synchronous error in a later put() does NOT cancel earlier requests.
+// Abort before yielding, then drain all outstanding requests (including
+// tx.done) so the UI can safely offer a retry against the unchanged DB.
+async function commitLibrary(batch: {
+  check: (prior?: Active) => boolean;
+  row?: Active;
+  files?: Iterable<readonly [string, Blob | null]>;
+  remove?: string[];
+  clear?: boolean;
+  durability?: IDBTransactionDurability;
+}) {
+  const tx = db.transaction(['meta', 'files'], 'readwrite', { durability: batch.durability ?? 'strict' });
+  const pending: Promise<unknown>[] = [tx.done];
+  try {
+    const meta = tx.objectStore('meta');
+    const prior = await meta.get('active');
+    if (!batch.check(prior)) {
+      await tx.done;
+      return false;
+    }
+    const files = tx.objectStore('files');
+    if (batch.clear) pending.push(files.clear());
+    for (const [id, blob] of batch.files ?? []) {
+      pending.push(blob ? files.put(blob, id) : files.delete(id));
+    }
+    for (const id of batch.remove ?? []) pending.push(files.delete(id));
+    if (batch.row) pending.push(meta.put(batch.row, 'active'));
+    await Promise.all(pending);
+    return true;
+  } catch (e) {
+    try {
+      tx.abort();
+    } catch {
+      /* already aborted */
+    }
+    await Promise.allSettled(pending);
+    throw e;
   }
 }
 async function writeQueue() {
@@ -61,30 +141,25 @@ async function writeQueue() {
     const stored = await Promise.all(
       [...batch].map(async ([id, file]) => [id, file ? await durableBlob(file) : null] as const),
     );
-    const tx = db.transaction(['meta', 'files'], 'readwrite', {
-      durability: batch.size ? 'strict' : 'default',
+    const next = rowFor(snapshot, batch.keys());
+    const written = await commitLibrary({
+      check: sameRevision,
+      row: next,
+      files: stored,
+      durability: batch.size || phone ? 'strict' : 'default',
     });
-    const old = await tx.objectStore('meta').get('active');
-    if ((old?.revision ?? 0) !== revision) {
-      await tx.done;
+    if (!written) {
       report('conflict', '另一个窗口已保存新内容。请先导出本窗口的资料，再重新打开知隙。');
       return;
     }
-    const files = tx.objectStore('files');
-    const requests = stored.map(([id, value]) => (value ? files.put(value, id) : files.delete(id)));
-    await Promise.all([
-      ...requests,
-      tx.objectStore('meta').put({ revision: revision + 1, workspace: storedWorkspace(snapshot) }, 'active'),
-      tx.done,
-    ]);
     committed = until;
-    revision++;
+    saved(next);
     for (const [id, value] of batch) if (changes.get(id) === value) changes.delete(id);
   }
 }
 function saveSoon() {
   if (writer || useSpace.getState().save === 'conflict') return;
-  report('saving');
+  report('saving', useSpace.getState().save === 'failed' ? '正在重试保存…' : '');
   writer = Promise.resolve()
     .then(writeQueue)
     .then(() => {
@@ -112,15 +187,15 @@ export async function flush() {
 export async function confirmCurrentWorkspace(expected: Workspace) {
   await flush();
   const stored = await db.get('meta', 'active');
-  if ((stored?.revision ?? 0) !== revision)
-    throw Error('另一个窗口已保存新的学习资料。请先刷新，再核对同步内容。');
+  if (!sameRevision(stored)) throw Error('另一个窗口已保存新的学习资料。请先刷新，再核对同步内容。');
   if (expected !== data() || useSpace.getState().save !== 'idle')
     throw Error('本机资料刚刚改变，请重新核对同步内容。');
 }
 export function update(recipe: (value: Workspace) => void, put: FileSet = new Map(), remove: string[] = []) {
   const view = useSpace.getState();
   if (replacing) throw Error('正在接收学习包，请稍等。');
-  if (['conflict', 'broken', 'opening'].includes(view.save)) throw Error(view.problem || '资料库尚未打开。');
+  if (['conflict', 'broken', 'opening', 'recover'].includes(view.save))
+    throw Error(view.problem || '资料库尚未打开。');
   const next = produce(view.data, (d) => {
     recipe(d);
   });
@@ -148,21 +223,15 @@ export async function replaceWorkspace(
     const stored = await Promise.all(
       [...files].map(async ([id, file]) => [id, await durableBlob(file)] as const),
     );
-    const tx = db.transaction(['meta', 'files'], 'readwrite', { durability: 'strict' });
-    const old = await tx.objectStore('meta').get('active');
-    if ((old?.revision ?? 0) !== revision || data() !== expected) {
-      await tx.done;
-      throw Error('本地资料有其他更改，已取消接收。');
-    }
-    const store = tx.objectStore('files');
-    const requests = stored.map(([id, blob]) => store.put(blob, id));
-    await Promise.all([
-      ...requests,
-      ...remove.map((id) => store.delete(id)),
-      tx.objectStore('meta').put({ revision: revision + 1, workspace: storedWorkspace(next) }, 'active'),
-      tx.done,
-    ]);
-    revision++;
+    const row = rowFor(next, files.keys());
+    const written = await commitLibrary({
+      check: (prior) => sameRevision(prior) && data() === expected,
+      row,
+      files: stored,
+      remove,
+    });
+    if (!written) throw Error('本地资料有其他更改，已取消接收。');
+    saved(row);
     useSpace.setState({ data: next, save: 'idle' });
   } catch (e) {
     report('idle');
@@ -173,6 +242,105 @@ export async function replaceWorkspace(
   }
 }
 let replacing = false;
+export async function manageCopy(action: 'enable' | 'disable' | 'retry') {
+  if (!phone) return;
+  if (action === 'disable') return phone.switchCopy(false);
+  await flush();
+  if (useSpace.getState().save !== 'idle') throw Error('请先保存课堂资料。');
+  if (action === 'enable') await phone.switchCopy(true);
+  else if (await phone.inspect(current)) {
+    report('recover');
+    return;
+  }
+  if (!phone.enabled()) return;
+  if (current?.receipt) phone.queue(current, copyFiles);
+  else {
+    serial++;
+    await flush();
+  }
+}
+export const priorLessons = () => current?.workspace.lessons.length;
+export function previousWorkspace() {
+  if (!current || useSpace.getState().save !== 'recover') throw Error('没有可导出的原资料库。');
+  return openStored(current.workspace);
+}
+// An empty patch just checks that a review is still current. A repair never
+// writes metadata, increments progress or replaces other files.
+export async function matchCopy(checked: Active, patch?: FileSet) {
+  await flush();
+  const { copy, phase } = useProtection.getState();
+  const changed = '课堂资料已改变，请重新核验。';
+  if (
+    !copy ||
+    phase !== 'ready' ||
+    checked.receipt?.id !== copy.id ||
+    current?.receipt?.id !== copy.id ||
+    useSpace.getState().save !== 'idle'
+  )
+    throw Error(changed);
+  if (!patch) {
+    if (JSON.stringify(await db.get('meta', 'active')) !== JSON.stringify(checked)) throw Error(changed);
+    return;
+  }
+  try {
+    const written = await commitLibrary({
+      check: (prior) =>
+        JSON.stringify(prior) === JSON.stringify(checked) && useSpace.getState().save === 'idle',
+      files: patch,
+    });
+    if (!written) throw Error(changed);
+  } catch (e) {
+    if (e instanceof DOMException) throw Error('未能写入附件，原文件未更改。请检查手机空间后重试。');
+    throw e;
+  }
+}
+export type RecoveryChoice = 'local' | 'keep' | 'new' | { workspace: Workspace; files: FileSet };
+// Only the isolated recovery screen can commit here. Never overwrite a row
+// that appeared during preview, or expose partially decoded files to React.
+export async function resolveRecovery(
+  choice: RecoveryChoice,
+  progress: (n: number) => void,
+  signal: AbortSignal,
+) {
+  if (!phone || replacing || useSpace.getState().save !== 'recover') throw Error('请重新打开资料库。');
+  replacing = true;
+  try {
+    const copy = useProtection.getState().copy;
+    let row: Active, next: Workspace, files: FileSet | undefined;
+    if (choice === 'local') {
+      if (!copy) throw Error('没有可用的本机副本。');
+      const loaded = await phone.recoverCopy(copy, progress, signal);
+      next = loaded.workspace;
+      files = loaded.files;
+      row = loaded.row;
+    } else {
+      if (choice === 'keep' && current) next = openStored(current.workspace);
+      else if (choice === 'new' && !current) {
+        next = blank();
+        files = new Map();
+      } else if (typeof choice === 'object') {
+        next = choice.workspace;
+        files = choice.files;
+      } else throw Error('请重新核对要保留的课堂。');
+      row = rowFor(next, files?.keys() || [], Math.max(revision, copy?.revision || 0) + 1);
+    }
+    signal.throwIfAborted();
+    const restored = await commitLibrary({
+      check: (prior) => {
+        signal.throwIfAborted();
+        return prior?.revision === current?.revision && sameRevision(prior);
+      },
+      row,
+      files,
+      clear: !!files,
+    });
+    if (!restored) throw Error('资料库有了变化，请重新打开后核对。');
+    saved(row);
+    useSpace.setState({ data: next, save: 'idle', problem: '' });
+  } finally {
+    replacing = false;
+  }
+}
 export function change(id: string, fn: (value: Lesson) => void, files?: FileSet, remove?: string[]) {
   update(
     (s) => {

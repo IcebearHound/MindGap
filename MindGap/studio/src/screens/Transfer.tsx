@@ -33,7 +33,8 @@ import { pick, go, toast, sheet, dismiss } from '../core/navigation.ts';
 import { openLesson } from '../core/open.ts';
 import { isBusy, pause, clearPlayer } from '../core/media.ts';
 import { sizeOf, clock, today } from '../core/time.ts';
-import { saveAs, isAndroid, call } from '../core/native.ts';
+import { saveAs, isAndroid, call, hasRecovery } from '../core/native.ts';
+import { onDemand } from '../ui/onDemand.tsx';
 import {
   Btn,
   IconBtn,
@@ -55,6 +56,7 @@ import { DirectCard } from '../link/open.tsx';
 import '../styles/transfer.css';
 
 const migrationKey = 'mindgap.migrated.012';
+const LocalCopy = onDemand(() => import('../recovery/LocalCopy.tsx'));
 let legacy: Promise<boolean> | undefined;
 let hidden = false;
 function hideMigration() {
@@ -395,6 +397,7 @@ export default function Transfer() {
           <Laptop size={62} />
         </div>
       </section>
+      {hasRecovery && <LocalCopy />}
       <div className="transfer-content">
         <section className="surface pad">
           <Section title="只带走一节课" count={w.lessons.length} />

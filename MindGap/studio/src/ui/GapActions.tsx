@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CircleHelp, GitFork, NotebookPen } from 'lucide-react';
+import { CircleHelp, GitFork, NotebookPen, Search } from 'lucide-react';
+import { checkOriginals } from '../lookup/open.tsx';
 import { isBusy, pause } from '../core/media.ts';
 import { close, requestClose, sheet, toast, work } from '../core/navigation.ts';
 import { excerpt, precise } from '../core/time.ts';
@@ -38,6 +39,7 @@ export function GapActions(target: Target) {
   const [marking, setMarking] = useState(false);
   const question = questionFor(l, h);
   const compare = h.mode.startsWith('出处对照');
+  const readable = !compare && (l.cues.length > 0 || l.slides.some((s) => s.text.trim()));
   const repeat = !compare && l.notes.some((n) => personalAtTurn(l, h, n));
   async function mark() {
     if (question) return showNote(l, question.id);
@@ -50,7 +52,7 @@ export function GapActions(target: Target) {
     }
   }
   return (
-    <div className="actions gap-actions">
+    <div className={'actions gap-actions' + (readable ? ' gap-review' : '')}>
       {!compare && (
         <Btn
           icon={NotebookPen}
@@ -64,6 +66,17 @@ export function GapActions(target: Target) {
           }}
         >
           补充依据
+        </Btn>
+      )}
+      {readable && (
+        <Btn
+          tone="soft"
+          icon={Search}
+          disabled={marking}
+          aria-haspopup="dialog"
+          onClick={() => checkOriginals(l.id, h)}
+        >
+          查本课原文
         </Btn>
       )}
       <Btn tone={compare ? 'accent' : undefined} icon={CircleHelp} spin={marking} onClick={() => work(mark)}>

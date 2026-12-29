@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>知隙 · 使用指南</title>
 <link rel="icon" href="{{logo}}">
 <style>
@@ -21,6 +21,7 @@ h3 {font-size:21px;margin-bottom:10px}
 p+p {margin-top:12px}
 a {color:var(--purple);text-decoration:none}
 a:hover {text-decoration:underline;text-underline-offset:5px}
+p a,.app a {text-decoration:underline;text-underline-offset:.23em;text-decoration-thickness:1px}
 a:focus-visible,summary:focus-visible {outline:3px solid #735df2;outline-offset:4px;border-radius:6px}
 img {display:block;width:100%;height:auto}
 svg {flex:none;vertical-align:-.23em}
@@ -50,9 +51,10 @@ section {padding:78px 0; border-bottom:1px solid var(--line)}
 .btn.secondary {background:#fff;border:1px solid #dad5f9;color:var(--purple)}
 .btn:hover,.file:hover {text-decoration:none;box-shadow:0 3px 14px #6255b72a}
 .app {font-size:14px;color:var(--faint);display:block}
+.app a {display:inline-flex;align-items:center;gap:6px;font-weight:650;padding:5px 0}
 .setup {padding:32px 0 38px;background:#fff}
 .setup .shell {display:grid;grid-template-columns:repeat(3,1fr);gap:30px}
-.setup h3 {font-size:17px;display:flex;gap:9px;align-items:center}
+.setup h2 {font-size:17px;display:flex;gap:9px;align-items:center;margin:0 0 10px;letter-spacing:0}
 .setup svg {color:var(--purple)}
 .setup p,small,figcaption {font-size:14px;line-height:1.8;color:var(--faint)}
 .tint {background:var(--paper)}
@@ -112,6 +114,39 @@ figcaption {text-align:center;margin-top:15px}
 #given-umbrella:checked~.if-rain,#given-rain:checked~.if-umbrella {display:none}
 .topics {display:flex;gap:8px 28px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:28px;padding-bottom:20px;font-size:15px}
 .topics a {padding-block:7px}
+#limits>div {align-self:center}
+.limit-shots {grid-template-columns:repeat(2,minmax(0,1fr))}
+#bound-reply:checked~.bound-reply,#bound-find:checked~.bound-find {display:block}
+.limit-quiz {border:1px solid var(--line);border-radius:16px;background:white;min-width:0;margin:18px 0;padding:12px 16px 16px;break-inside:avoid;display:flex;flex-wrap:wrap}
+.limit-quiz legend {padding:0 4px;font-weight:600;color:var(--ink)}
+.limit-quiz input {position:absolute;width:1px;height:1px;opacity:0}
+.limit-quiz label {display:inline-block;min-height:44px;padding:8px 10px;cursor:pointer;font-weight:600;font-size:15px;border-radius:9px;color:var(--purple);background:var(--light);margin:0 3px 6px 0}
+.limit-quiz input:focus-visible+label {outline:3px solid var(--purple);outline-offset:2px}
+.limit-quiz input:checked+label {background:var(--purple);color:white}
+.limit-quiz output {display:none;margin-top:6px;font-size:15px;order:1;width:100%}
+.limit-quiz input:checked+label+output {display:block}
+.limit-quiz #bound-missing:checked+label+output {color:var(--jade);font-weight:600}
+#listen {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(20px,5vw,76px);padding-block:clamp(22px,4vw,44px);border-block:1px solid var(--line);break-inside:avoid}
+#listen h3 {margin:9px 0 10px;font-size:clamp(22px,2.1vw,28px);line-height:1.4;text-wrap:balance}
+#listen h3 span {display:inline-block}
+#listen p,#listen output {text-wrap:pretty}
+#listen .limit-quiz {margin-bottom:0;gap:6px}
+#listen label {flex:1;white-space:nowrap;text-align:center;color:var(--purple);margin:0;font-variant-numeric:tabular-nums}
+#listen input:checked+label {color:#fff}
+#listen-right:checked+label+output {color:var(--jade);font-weight:600}
+.voice-card {padding:clamp(16px,2vw,26px);border-radius:22px;color:white;background:radial-gradient(ellipse at top right,#6951eb,transparent 75%),#342683;box-shadow:0 12px 30px -14px #32278077}
+.voice-label,.voice-time {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.voice-label b {display:flex;gap:9px;align-items:center;color:white}
+.voice-label svg {color:#ffda72}
+.voice-wave {width:100%;height:auto;display:block;overflow:visible;margin:20px 0 6px}
+.voice-time {font-size:13px;color:#f1efff}
+.voice-card audio {display:block;width:100%;min-width:0;height:48px;margin-top:15px}
+.voice-card audio:focus-visible {outline:3px solid #ffda72;outline-offset:3px}
+#listen details {margin-top:12px}
+#listen details p {margin-top:10px;font-size:15px}
+@media(max-width:800px){#listen {grid-template-columns:minmax(0,1fr)}}
+@media(max-width:380px){#listen .limit-quiz {padding:10px}#listen label {padding-inline:5px;font-size:14px}}
+@media print {#listen audio,.voice-card {display:none}#listen details > p {display:block}}
 #check .actions + details {margin-top:14px}
 .wheel {margin:18px 0 14px;padding:17px 18px 14px;border:1px solid var(--line);border-radius:18px;min-width:0;break-inside:avoid}
 .wheel legend {font-size:16px;color:var(--ink);font-weight:650;padding:0 6px}
@@ -187,7 +222,7 @@ figcaption {text-align:center;margin-top:15px}
   .devices {margin:20px 0 44px;padding-right:6%}
   section {padding-block:46px}
   .setup {padding:26px 0}
-  .setup h3 {margin-bottom:5px}
+  .setup h2 {margin-bottom:5px}
   .label {font-size:13px}
   .last {font-size:13px}
   .last .name small {display:none}
@@ -226,16 +261,16 @@ figcaption {text-align:center;margin-top:15px}
 <div>
 <div class="label"><span>{{version}}</span> 知隙使用指南</div>
 <h1>从一句「没跟上」<br>回到<em>那一页。</em></h1>
-<p>课上标记疑问，课后点回当时的课件和原声。换一个条件，试试自己能不能讲清楚。</p>
+<p>课上留下疑问，课后点回原声和课件。换个条件，再试着讲给自己听。</p>
 <div class="actions"><a class="btn" href="{{url}}" target="_blank" rel="noopener noreferrer">打开网页版 {{icon:ArrowUpRight}}</a><a class="btn secondary" href="#try">{{icon:Play}} 90 秒体验</a></div>
-<small class="app">无需注册。先用内置示例，不用打开麦克风。</small>
+<small class="app">无需注册，也不用打开麦克风。<br><a href="#listen">{{icon:Headphones}} 离线试听第 48 秒</a></small>
 </div>
 <div class="devices"><img src="{{image:test-home}}" width="1400" height="940" alt="今日学习：回到上次的课件位置、查看日程和待复习问题"><img src="{{image:test-mobile-class}}" width="390" height="844" alt="手机课堂：第 3 页课件、底部播放条和没跟上按钮"></div>
 </div></section>
 <section class="setup"><div class="shell">
-<div><h3>{{icon:Monitor}} Windows 电脑</h3><p>从网页版「下载客户端」获取安装包，运行 <b>{{version}}-Setup.exe</b>，或完整解压 Windows ZIP 后运行 MindGap.exe。需要 x64、Windows 10 1809 以上和 WebView2。安装包尚未做发行签名。</p></div>
-<div><h3>{{icon:Smartphone}} Android 手机</h3><p>安装 <b>MindGap-Android-{{version}}.apk</b>，需要 Android 9+ 和 WebView 110+。从 0.11.0 或更早版本升级，先保留旧版「知隙」并备份，再在「知隙 MindGap」中<a href="#migrate">迁入资料</a>。两个应用可以共存。</p></div>
-<div><h3>{{icon:Globe}} 浏览器</h3><p>首次联网打开。到「学习画像 → 安装与离线使用」下载完整离线包，再断网试用。安装图标不会自动下载模型。<a href="#scan">扫码打开网页</a></p></div>
+<div><h2>{{icon:Monitor}} Windows 电脑</h2><p>从网页版「下载客户端」获取安装包，运行 <b>{{version}}-Setup.exe</b>，或完整解压 Windows ZIP 后运行 MindGap.exe。需要 x64、Windows 10 1809 以上和 WebView2。安装包尚未做发行签名。</p></div>
+<div><h2>{{icon:Smartphone}} Android 手机</h2><p>安装 <b>MindGap-Android-{{version}}.apk</b>，需要 Android 9+ 和 WebView 110+。从 0.11.0 或更早版本升级，先保留旧版「知隙」并备份，再在「知隙 MindGap」中<a href="#migrate">迁入资料</a>。两个应用可以共存。</p></div>
+<div><h2>{{icon:Globe}} 浏览器</h2><p>首次联网打开。到「学习画像 → 安装与离线使用」下载完整离线包，再断网试用。安装图标不会自动下载模型。<a href="#scan">扫码打开网页</a></p></div>
 </div></section>
 <section id="try" class="tint"><div class="shell grid">
 <div>
@@ -257,6 +292,28 @@ figcaption {text-align:center;margin-top:15px}
 <tbody><tr><td>所有行</td><td>4</td><td>5</td></tr><tr><td>课程号非空的行</td><td>3</td><td>3</td></tr><tr><td>不同的非空课程号</td><td>2</td><td>2</td></tr></tbody>
 </table>
 <details><summary>为什么只变了第一个数？</summary><p><b>COUNT(*) 数行。</b> 新行虽然没有课程号，仍然是一行。COUNT(course_id) 忽略空值，COUNT(DISTINCT course_id) 还会去掉重复的 DB01。</p></details>
+</div>
+<div id="listen">
+<div>
+<div class="label">P4 · 先猜一猜</div>
+<h3>小林没选课，<span>两个数都是 0 吗？</span></h3>
+<p>学生表左连接选课表。只看小林，<code>COUNT(*)</code> 和 <code>COUNT(course_id)</code> 各是多少？</p>
+<fieldset class="limit-quiz">
+<legend>选一组数字，再听原声核对</legend>
+<input type="radio" name="listen" id="listen-zero" aria-describedby="zero-reason"><label for="listen-zero">0 和 0</label><output id="zero-reason">小林在学生表里。即使他没选课，左连接也会为他保留一行。听听第一句，再数一次。</output>
+<input type="radio" name="listen" id="listen-right" aria-describedby="one-reason"><label for="listen-right">1 和 0</label><output id="one-reason">答对了。左连接保留一行，课程号为空。数行得 1，数非空课程号得 0。</output>
+<input type="radio" name="listen" id="listen-both" aria-describedby="both-reason"><label for="listen-both">1 和 1</label><output id="both-reason">保留下来的一行里，课程号是 NULL。听听第二句，哪一种计数会跳过它？</output>
+</fieldset>
+</div>
+<div>
+<div class="voice-card">
+<div class="voice-label"><b>{{icon:Flag}} 没跟上 · 00:48</b><span>合成示例</span></div>
+<svg class="voice-wave" viewBox="0 0 384 52" aria-hidden="true"><path d="{{waveform}}" fill="none" stroke="#c8bfff" stroke-width="2.6" stroke-linecap="round"/><path stroke="#ffda72" stroke-width="2" d="M{{marker}} 0v52"/><circle fill="#ffda72" cx="{{marker}}" cy="0" r="4"/></svg>
+<div class="voice-time" aria-hidden="true"><span>00:45</span><span>01:00</span></div>
+<audio controls preload="metadata" aria-label="第 48 秒前后的两句讲解" src="{{voice}}">请展开下方逐字稿阅读。</audio>
+</div>
+<details><summary>读这两句原话</summary><p>{{firstCue}}</p><p>{{secondCue}}</p></details>
+</div>
 </div>
 <div id="review">
 <h3>一句话没听清？挑出来再听。</h3>
@@ -290,7 +347,7 @@ figcaption {text-align:center;margin-top:15px}
 </div></section>
 <section id="materials" class="alt"><div class="shell">
 <div class="topics" role="navigation" aria-label="按练习选材料">
-<a href="#explain">换个讲法</a><a href="#check">核对笔记</a><a href="#queue">循环队列</a><a href="#projection">照片找页</a><a href="#probability">条件概率</a><a href="#sound">对齐录音</a><a href="#plan">导入课表</a><a href="#sources">核对出处</a><a href="#cases">综合练习</a>
+<a href="#explain">换个讲法</a><a href="#limits">查本课原文</a><a href="#check">核对笔记</a><a href="#queue">循环队列</a><a href="#projection">照片找页</a><a href="#probability">条件概率</a><a href="#sound">对齐录音</a><a href="#plan">导入课表</a><a href="#sources">核对出处</a><a href="#cases">综合练习</a>
 </div>
 <div class="grid">
 <div>
@@ -302,6 +359,28 @@ figcaption {text-align:center;margin-top:15px}
 <a class="file" href="{{data:physics}}" download="{{file:physics}}">{{icon:FileText}} {{file:physics}} {{icon:Download}}</a>
 </div>
 <figure><img class="preview" src="{{image:desktop-comparison}}" loading="lazy" alt="同一问题的两版讲解：左边比较定义，右边分式推导"><figcaption>遮住讲解，只看两个分子，再说一次区别。</figcaption></figure>
+</div>
+<div class="more" id="limits">
+<div>
+<h3>借了两本，最多能借几本？</h3>
+<p>图书角的登记说明写着「同一读者一天借两本不同的书，表里就写两行」。只看这句话，能确定借书上限吗？</p>
+<fieldset class="limit-quiz">
+<legend>每位读者最多可以同时借几本书？</legend>
+<input type="radio" name="bound" id="bound-two" aria-describedby="why-two"><label for="bound-two">两本</label><output id="why-two">两本是这次借走的数量。把例子换成三本，登记表要写几行？借阅规则会随之改变吗？</output>
+<input type="radio" name="bound" id="bound-open" aria-describedby="why-open"><label for="bound-open">不限本数</label><output id="why-open">这段话只讲怎样登记。没有写上限，也不能据此说想借多少都行。</output>
+<input type="radio" name="bound" id="bound-missing" aria-describedby="why-missing"><label for="bound-missing">无法确定</label><output id="why-missing">对。登记示例只解释两行的来由。要知道同时能借几本，还需要查借阅规则。</output>
+</fieldset>
+<p>下载并导入讲义，在「AI 讲解」用本机导学问上面的问题。看到「资料不足」后，点<b>查本课原文</b>。先读「读者」的三处上下文，再换成「最多」或「上限」。找不到时，先记为疑问，等拿到借阅规则再补充依据。</p>
+<p>试着搜「去重」，点回第 2 页。核对高亮内容，点上方「回到提问」。再问「本月借过多少种书怎么统计？月报哪天交给谁？」分别核对第 2 页的书号和第 3 页的交表日期。</p>
+<a class="file" href="{{data:library}}" download="{{file:library}}">{{icon:FileText}} {{file:library}} {{icon:Download}}</a>
+</div>
+<fieldset class="shots limit-shots">
+<legend>查看资料不足时的两步操作</legend>
+<input type="radio" name="bounds" id="bound-reply" checked><label for="bound-reply">资料不足</label>
+<input type="radio" name="bounds" id="bound-find"><label for="bound-find">查本课原文</label>
+<img class="bound-reply" src="{{image:gap-bounds-390}}" width="390" height="844" loading="lazy" alt="提示缺少借阅上限，可补充依据、查本课原文或记为疑问">
+<img class="bound-find" src="{{image:originals-390}}" width="390" height="844" loading="lazy" alt="只在本课课件和转写里搜索读者，三处匹配可逐一打开或对照">
+</fieldset>
 </div>
 <div class="more" id="check">
 <div>
@@ -520,7 +599,11 @@ figcaption {text-align:center;margin-top:15px}
 <li>输入口令，先预览。已有新笔记时选「合并新内容」。新应用中没有要保留的资料时才选「完全恢复」，这会覆盖新版资料。</li>
 </ol>
 <p>重开新版，核对原课件、笔记、录音和练习记录。检查提醒权限，并把完整备份另存一份。</p></details>
-<details><summary>怎样保留资料升级？</summary><p>先从「资料接力」备份。Windows 安装版选原目录，解压版完整解压到新目录。若使用独立资料库，退出后复制 MindGapData 并继续使用 --portable。Android 从 0.12.0 起可在新版中接收后续同签名更新。手机和电脑在「学习画像 → 版本与更新」检查，保存笔记、结束录音后再安装。网页版到「安装与离线使用」更新。</p></details>
+<details><summary>怎样保留资料升级？</summary><p>保存笔记、结束录音，先从「资料接力」备份全部。Windows 安装版选原目录，解压版完整解压到新目录。若使用独立资料库，退出后复制 MindGapData 并继续使用 --portable。Android 0.12.0 可以直接升级，不用再次迁移。手机和电脑在「学习画像 → 版本与更新」检查。网页版到「安装与离线使用」更新。</p></details>
+<details><summary>Android 怎样找回课堂和附件？</summary>
+<p>从 0.12.1 起，打开「资料接力 → 本机恢复副本」查看时间和大小。单个文件打不开，点「核验副本」，看清文件名后再修复。资料库意外变空时，重新打开，核对时间和课堂数量后再选「恢复本机副本」或「选择完整学习包」。完整学习包来自「备份全部」。</p>
+<p>资料库暂时打不开，有可用副本时，先点「另存加密学习包」。把文件存到应用外并保管好口令。两份记录都能读时，可分别另存，再到另一台设备的「资料接力 → 接收学习包」核对预览。</p>
+<p>默认额外保留最近一次完成的副本，需要手机空间。可在同一处关闭并清除副本。它只在应用内保存，卸载或清除数据也会移除它。换机、升级前先另存学习包。安装本版前已经丢失的内容无法从本机副本补回。</p></details>
 <details><summary>需要另装大模型吗？</summary><p>不用。内置语义导学能查找课堂原句、复算部分题型。记得课件里的原词又赶时间？等待时点「本次改用关键词」，速度更快，但可能漏掉近义说法。下一问恢复语义查找。</p>
 <p>想尝试本机生成，可在「学习画像 → 讲解引擎」导入另行提供的 Qwen3-0.6B-Q4_K_M.gguf（约 378 MiB，演示包不含此文件）。低配置设备可能等几分钟。等不及时点「改用课堂导学」，只影响这次提问。模型可能答错，请对照引文和独立复算结果。模型文件本身不同步。</p></details>
 <details><summary>安卓上能直接问手机里的 ChatGPT 或 DeepSeek 吗？</summary>

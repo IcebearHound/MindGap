@@ -106,7 +106,8 @@ def example_files(base):
              APP / "tests/versions/行前说明.srt", APP / "tests/firstlook/导视走查.md",
              APP / "tests/firstlook/口述展签.md", APP / "tests/conditional/概率论课堂.md",
              APP / "tests/corrections/采访收音.md", APP / "tests/corrections/采访收音.srt",
-             APP / "tests/ring/缓冲区.md", APP / "tests/ring/缓冲区.srt"]
+             APP / "tests/ring/缓冲区.md", APP / "tests/ring/缓冲区.srt",
+             APP / "tests/scope/inputs/图书角借阅统计.md"]
     return {
         **{name: text.encode("utf-8") for name, text in files.items()},
         SQL + ".wav": AUDIO.read_bytes(),

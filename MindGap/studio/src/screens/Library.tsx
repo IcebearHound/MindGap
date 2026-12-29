@@ -26,17 +26,13 @@ import { openLesson } from '../core/open.ts';
 import { close, sheet, toast } from '../core/navigation.ts';
 import { sizeOf, clock, dateLabel, relativeDay } from '../core/time.ts';
 import { Btn, Empty, Row, CourseIcon, IconBtn, PageHeader, Segments } from '../ui/common.tsx';
-import { onDemand } from '../ui/onDemand.tsx';
+import { findInLibrary } from '../lookup/open.tsx';
 import { allNotes, showNote, NoteItem } from '../ui/Notes.tsx';
 import { filesFor, manageLesson, importCourse, newClass, quickStart } from '../ui/Resources.tsx';
 import '../styles/list-page.css';
 import '../styles/library.css';
 
-const Lookup = onDemand(() => import('../lookup/Lookup.tsx'));
-
-export function findInLibrary(initial = '') {
-  sheet('搜索全部资料', <Lookup initial={initial} />, 'l');
-}
+export { findInLibrary };
 export function selectLesson(title: string, action: (lesson: Lesson) => void) {
   const ls = data().lessons;
   if (!ls.length) return toast('先导入课件或新建课堂。', 'info', { label: '开始', fn: quickStart });

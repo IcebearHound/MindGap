@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as icons from 'lucide-react';
+import { excerpt } from './excerpt.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const output = resolve(root, '../release');
@@ -24,6 +25,8 @@ const pictures = new Set([
   'custom-loop-390',
   'differences-390',
   'lookup-390',
+  'gap-bounds-390',
+  'originals-390',
   'projection-match-390',
   'chalk-compare',
   'chalk-read',
@@ -38,6 +41,7 @@ const examples = {
   probability: '概率论课堂.md',
   schedule: '学习日程·课程、实验与考试.ics',
   cinema: '剪辑入门.md',
+  library: '图书角借阅统计.md',
   visit: '看展须知.md',
   plan: '行前说明.srt',
   wayfinding: '导视走查.md',
@@ -73,7 +77,10 @@ const wheel = Array.from({ length: 8 }, (_, rear) => {
   const id = 'rear-' + rear;
   return `<input type="radio" id="${id}" name="rear" aria-label="rear 指向 ${rear} 号格" aria-describedby="${id}-result"><label for="${id}" style="--x:${x}px;--y:${y}px">${rear}</label><output id="${id}-result">${feedback}</output>`;
 }).join('\n');
+const lecture = read(root, 'assets/lecture.wav');
+if (!lecture.equals(read(output, '演示材料', examples.audio))) throw Error('示例录音不一致。');
 const vars = {
+  ...excerpt(lecture, read(root, 'sample.js').toString('utf8')),
   wheel,
   url,
   version,

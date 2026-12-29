@@ -1,4 +1,4 @@
-# 知隙客户端 · 0.12.0
+# 知隙客户端 · 0.12.1
 
 [开始使用](../README.md) · [网页体验](https://icebearhound.github.io/MindGap/) · [互传与同步](docs/CONNECT.md) · [制作离线使用指南](tools/guide/README.md)
 
@@ -6,11 +6,13 @@
 
 从 [GitHub Releases](https://github.com/IcebearHound/MindGap/releases/latest) 下载最新版。也可以在网页端点「下载客户端」，手机在右上角头像里找这个入口。
 
-- **电脑**：Windows 10 1809 或更新版本、x64、Microsoft Edge WebView2 Evergreen。运行 `MindGap-Windows-x64-0.12.0-Setup.exe`，或完整解压同版 ZIP 后启动 `MindGap.exe`。体验版未做发行代码签名。两种启动方式默认共用 `%LOCALAPPDATA%\MindGap\Study`；若需独立资料库，在可写目录用 `MindGap.exe --portable`，不要转发含有 `MindGapData` 的文件夹。
-- **手机**：[Android 9+，WebView 110+](docs/ANDROID.md)。安装 `MindGap-Android-0.12.0.apk`，打开「知隙 MindGap」。从 0.11.0 或更早版本升级请保留旧版，先用「资料接力」备份全部，再从新版迁入。
+- **电脑**：Windows 10 1809 或更新版本、x64、Microsoft Edge WebView2 Evergreen。运行 `MindGap-Windows-x64-0.12.1-Setup.exe`，或完整解压同版 ZIP 后启动 `MindGap.exe`。体验版未做发行代码签名。两种启动方式默认共用 `%LOCALAPPDATA%\MindGap\Study`；若需独立资料库，在可写目录用 `MindGap.exe --portable`，不要转发含有 `MindGapData` 的文件夹。
+- **手机**：[Android 9+，WebView 110+](docs/ANDROID.md)。安装 `MindGap-Android-0.12.1.apk`，打开「知隙 MindGap」。0.12.0 可直接升级。从 0.11.0 或更早版本升级请保留旧版，先用「资料接力」备份全部，再从新版迁入。
 - **网页**：首次联网打开 [GitHub Pages](https://icebearhound.github.io/MindGap/)。想完整离线使用，在「学习画像 → 安装与离线使用」提前下载离线包；安装和下载是两步。[离线与更新](docs/WEB.md)
 
 **回听问题，自己讲一遍。** 从「今日 → [疑问复盘](docs/REWIND.md)」打开一条标记。点字幕循环本句，或自己选一小段。把理解存回原页，对照原句再做题。打开搜索可按课堂、课件、字幕、卡片等筛选并选择两处「对照」。
+
+**查一查原文怎么说。** 遇到「资料不足」，用[查本课原文](docs/GAPS.md)检索这节课的课件和转写。换词、对照，再点回原页或原声。顶部的「回到提问」可继续追问。
 
 **在手机上听课。** 课件、笔记、转写和 AI 讲解在上方切换。左右滑动课件翻页，录音或闭卷复习期间请用翻页键。点底部「记一笔」保存当前页和时间。[手机操作](docs/ANDROID.md#单手记课)
 
@@ -34,7 +36,9 @@
 
 ### 从旧版本升级
 
-**Android 0.11.0 及更早版本**采用不同的应用标识和签名，内置更新器无法覆盖安装本版。请从[发布页](https://github.com/IcebearHound/MindGap/releases/tag/v0.12.0)手动下载安装。在旧版中导出学习包，打开「知隙 MindGap → 从旧版迁入」，解锁并预览，按需要合并。核对录音和笔记后再处理旧版。详见[迁入步骤](docs/ANDROID.md)。
+**Android 0.12.0** 先保存笔记、结束录音并在「资料接力」备份全部，再到「学习画像 → 版本与更新」检查并下载安装，或直接安装同一发行签名的 APK。升级后在「资料接力 → [本机恢复副本](docs/ANDROID.md#在本机核验或找回资料)」查看最近完成的保存时间。副本会占用手机空间，不能代替另存的学习包。
+
+**Android 0.11.0 及更早版本**采用不同的应用标识和签名，内置更新器无法覆盖安装本版。请从[发布页](https://github.com/IcebearHound/MindGap/releases/tag/v0.12.1)手动下载安装。在旧版中导出学习包，打开「知隙 MindGap → 从旧版迁入」，解锁并预览，按需要合并。核对录音和笔记后再处理旧版。详见[迁入步骤](docs/ANDROID.md)。
 
 先在「资料接力」备份，确认录音已保存后再关闭程序。Windows 安装版使用新安装包覆盖原安装目录；解压版请解压到新目录。使用 `--portable` 时，先复制旧目录下的 `MindGapData` 到新目录，再以相同参数启动。网页版保存改动后，从「学习画像 → 安装与离线使用」检查更新。若曾下载过离线包，请在新版本中确认离线状态。
 
@@ -105,13 +109,16 @@ py -X utf8 tests/versions_smoke.py --port 4177
 py -X utf8 tests/phone_shell_smoke.py --output ../.work/mobile
 py -X utf8 tests/lesson_phone_smoke.py --output ../.work/mobile
 py -X utf8 tests/phone_lists_smoke.py --port 4177 --output ../.work/mobile
+py -B -X utf8 tests/originals_smoke.py --build dist --output ../.work/originals
+py -B -X utf8 tests/vault_atomic_smoke.py --build dist --output ../.work/atomic
+py -B -X utf8 tests/android_recovery_smoke.py --build dist --output ../.work/recovery
 ```
 
 测试使用新建的临时配置和模拟媒体，涵盖可点击来源、画像追问、局部遮挡、图像识字、闭卷复习、保存恢复、删除与归档等。`tests/link_smoke.py` 专测双设备互联，`tests/ui_smoke.py` 针对旧原型。`tests/ink_smoke.py` 和 `tests/handout_smoke.py` 提供专项验证。
 
 在 `npm run dev` 启动的开发服务上，另跑 `py -X utf8 tests/peer_mobile_smoke.py --port 4176 --output ../.work/mobile` 和 `py -X utf8 tests/photo_rescue_smoke.py --port 4176`。这两项通过开发模块装入合成课堂，模拟 Android 选图桥，但配对和发送使用真实的本地 WebRTC。`py -X utf8 tests/lesson_swipe_smoke.py --port 4176 --output ../.work/mobile` 同样需要开发服务，检查单指翻页及放大、滚动、手写、录音时的防误触。
 
-[问答复测方法](docs/VALIDATION.md)区分网页端实际点击和单独检索命中。[资料不足](docs/GAPS.md)的落盘、回滚检查以及 `tests/citations_focus.py`、`tests/mixed_sources.py` 要用 `npm run dev` 的端口（默认 4176），不能指向生产预览。
+[问答复测方法](docs/VALIDATION.md)区分网页端实际点击和单独检索命中。[资料不足](docs/GAPS.md)的落盘、回滚检查以及 `tests/citations_focus.py`、`tests/mixed_sources.py`、`tests/position_smoke.py`、`tests/mic_smoke.py` 要用 `npm run dev` 的端口（默认 4176），以便读取测试模块。Android 私有文件与故障恢复的分层测试见[恢复副本验收](tests/android/README.md)。
 
 ## 项目结构
 

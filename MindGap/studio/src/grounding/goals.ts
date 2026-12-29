@@ -1,4 +1,5 @@
 import { subject } from '../intelligence/voice.ts';
+import { queryOf } from '../intelligence/search/rank.ts';
 import { key, type Request } from './ask.ts';
 import type { Passage } from './collect.ts';
 
@@ -16,6 +17,14 @@ function splitPair(chunk: string) {
   const halves = /^(.*[，,。；;])?([^，,。；;]+)[，,；;]([^，,。；;]+)$/u.exec(chunk);
   if (!halves) return [chunk];
   const [, context = '', a, b] = halves;
+  // A cause and the size of its remedy often share the only mention of
+  // the problem. Keep the context when the second request asks for an
+  // adjustment rather than naming a second quantity.
+  if (
+    /(?:怎么一.{1,10}就|为什么|为啥|怎么会)/.test(a) &&
+    /(?:该|要|得|需要|应该)(?:多|少|再).{0,5}多少(?:呢|啊)?[？?。]?$/.test(b)
+  )
+    return [chunk];
   if (
     a.length < 4 ||
     b.length < 5 ||
@@ -149,6 +158,36 @@ export function cues(question: string, q: Request) {
     const inSection = fit && !scoped && heading.length <= 32 && q.lookup.compare(heading).hits >= 2;
     return label + (fit ? 0.1 : 0) + (inSection ? 0.06 : 0) + (process ? 0.06 : 0);
   };
+}
+
+// If the learner asks "when doing X, should I ...?", evidence about X
+// must compete with the often longer description of the ordinary case.
+// A shared word for the action alone is insufficient: look for a second
+// match from the rest of the question, outside the named condition.
+export function situation(question: string, passages: Passage[], q: Request) {
+  if (q.mode === 'compare' || q.selected || q.hint) return;
+  const match =
+    /^(?:请问)?(?:在|当|若|如果)?([\p{Script=Han}]{2,12}?)(?:的?时候|时|期间|的情况下)(?:[，,]|(?=还|要|需|应|得|能|可|该|怎么|是否))(.{4,})$/u.exec(
+      subject(question),
+    );
+  if (!match || /^(?:平常|有的|一般|我们|同学|上课|学习|复习|老师讲)$/.test(match[1])) return;
+  const stage = key(match[1]).replace(/^(?:办理|进行)(?=..)/, '');
+  const rest = queryOf(key(match[2]));
+  const matches = passages.filter((p) => {
+    if (p.warnings.length || p.ref.kind === '词条' || (q.wanted && p.ref.kind !== q.wanted)) return false;
+    const body = key(p.body);
+    return (
+      (body.includes(stage) || key(p.heading) === stage) && rest.compare(body.replaceAll(stage, ' ')).hits > 0
+    );
+  });
+  if (matches.length) return new Set(matches);
+  // An explicit exception or repeat action isn't covered by a rule
+  // expressly limited to the first attempt. Keep the gap visible.
+  if (
+    /^(?:补|续|换|再次|重新|第二次)/.test(stage) &&
+    passages.some((p) => /首次|初次|第一次|初次办理/.test(p.body) && rest.compare(key(p.body)).hits > 0)
+  )
+    return new Set<Passage>();
 }
 
 // Resolve just the named ends of a contrast. Keep the original question

@@ -284,6 +284,15 @@
 .save-warning span {
   flex: 1;
 }
+.sheet-content .save-warning {
+  padding: 12px;
+  border-radius: var(--small-r);
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.sheet-content .save-warning > span {
+  flex-basis: 100%;
+}
 .recording-banner {
   color: var(--bad);
   background: var(--badbg);

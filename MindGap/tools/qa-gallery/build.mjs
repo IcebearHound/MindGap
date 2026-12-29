@@ -13,7 +13,14 @@ const root = resolve(here, '../..');
 const work = resolve(root, '../.work');
 const read = (path) => readFileSync(path, 'utf8');
 const baseline = '018fddfb1b9b60806b3a1e5e';
-const suites = { trial: '开发题组', holdout: '保留题组', fieldcheck: '复核题组' };
+const previous = { version: '0.12.0', build: 'c507920cdbcbb101f33b3be4' };
+const suites = {
+  trial: { group: '开发题组', size: 24, decks: 4 },
+  holdout: { group: '保留题组', size: 24, decks: 4 },
+  fieldcheck: { group: '复核题组', size: 24, decks: 4 },
+  scope: { group: '条件与数量', size: 18, decks: 3 },
+  transfer: { group: '换场景复验', size: 12, decks: 2, input: 'scope/transfer' },
+};
 const courseNames = {
   physics: '普通物理实验',
   survey: '社会调查方法',
@@ -29,7 +36,7 @@ const cases = z.array(z.object({
   id, course: z.string().regex(/^[A-Za-z\u4e00-\u9fff]+$/),
   question: text, must: list, avoid: list, type: text.optional(), kind: text.optional(),
   evidence: z.array(z.tuple([page, text])),
-})).length(24);
+}));
 
 const capture = z.object({
   id, question: text, answer: text, mode: text, error: z.never().optional(),
@@ -71,10 +78,11 @@ export function collect(options, load = (file) => JSON.parse(read(file))) {
   const courses = [];
   const items = [];
   let release = options.release;
-  for (const [suite, group] of Object.entries(suites)) {
+  for (const [suite, config] of Object.entries(suites)) {
     if (!options[suite]) continue;
-    const input = join(root, 'tests', suite, 'inputs');
-    const questions = cases.parse(JSON.parse(read(join(input, 'cases.json'))));
+    const { group, size } = config;
+    const input = join(root, 'tests', config.input || join(suite, 'inputs'));
+    const questions = cases.length(size).parse(JSON.parse(read(join(input, 'cases.json'))));
     const decks = new Map();
     for (const q of questions) {
       const key = suite + '-' + q.id;
@@ -98,24 +106,28 @@ export function collect(options, load = (file) => JSON.parse(read(file))) {
       for (const [n, quote] of q.evidence) {
         check(pages[n - 1].body.includes(quote), key + ' 预定原句不在指定页');
       }
-      const pair = [join(options.work || work, suite, 'baseline'), options[suite]].map((dir, i) => {
+      const folder = join(options.work || work, suite);
+      function readAnswer(dir, expected) {
         const path = join(dir, q.id + '.json');
         try {
           const raw = load(path);
-          const answer = packAnswer(q, pages, raw, i === 0 ? baseline : release);
-          if (i === 1) release = raw.release;
+          const answer = packAnswer(q, pages, raw, expected);
+          if (!expected) release = raw.release;
           return answer;
         } catch (e) {
           throw new Error(path + '：' + e.message);
         }
-      });
-      items.push({ ...q, kind, course, key, pair });
+      }
+      const pair = [readAnswer(join(folder, 'baseline'), baseline), readAnswer(options[suite], release)];
+      const prior = options.previous ? readAnswer(join(folder, 'previous'), previous.build) : undefined;
+      items.push({ ...q, kind, course, key, pair, prior });
     }
-    check(decks.size === 4, suite + ' 讲义数不符');
+    check(decks.size === config.decks, suite + ' 讲义数不符');
   }
-  check(items.length, '请至少指定一组新版本采集目录：--trial、--holdout 或 --fieldcheck');
+  check(items.length, '请至少指定一组新版本采集目录，如 --trial 或 --scope');
   check(release !== baseline, '新版本不能与 0.9.1 基线相同');
-  return { builds: [baseline, release], courses, items };
+  check(!options.previous || release !== previous.build, '新版本不能与所选对照版相同');
+  return { builds: [baseline, release], previous: options.previous ? previous : undefined, courses, items };
 }
 
 export function render(data) {
@@ -135,8 +147,17 @@ export function render(data) {
 function build() {
   const { values } = parseArgs({ options: {
     trial: { type: 'string' }, holdout: { type: 'string' }, fieldcheck: { type: 'string' },
+    scope: { type: 'string' }, transfer: { type: 'string' }, previous: { type: 'boolean' },
+    all: { type: 'boolean' },
     release: { type: 'string' }, output: { type: 'string' }, work: { type: 'string' },
   } });
+  if (values.all) {
+    for (const suite of Object.keys(suites)) {
+      check(!values[suite], '--all 使用五组 current 目录，请不要另选采集路径。');
+      values[suite] = join(values.work || work, suite, 'current');
+    }
+    values.previous = true;
+  }
   const data = collect(values);
   const html = render(data);
   const target = resolve(values.output || join(work, 'gallery', '问答实测.html'));

@@ -197,8 +197,8 @@ def prepare(version, stage):
 def notes(version, build):
     title, changes = (PROJECT / "docs/releases" / f"{version}.md").read_text("utf-8").strip().split("\n", 1)
     require(title.startswith(f"# 知隙 {version} · ") and changes.strip(), "请写明本版名称和变化。")
-    android = ("Android 自 0.12.0 起使用独立应用标识与发行签名。旧版请先在「资料接力」备份，"
-               "从发布页下载安装新版后接收学习包。核对资料前请保留旧版。"
+    android = ("Android 0.12.0 起可直接安装同签名更新。0.11.0 或更早版本请在「资料接力 → 备份全部」导出学习包，"
+               "手动安装新版 APK，打开「知隙 MindGap」选择「从旧版迁入」。核对资料前请保留旧版。"
                if tuple(map(int, version.split("."))) >= (0, 12, 0)
                else "Android 使用项目开发签名。升级前从「资料接力」导出备份；Android 同签名可覆盖安装，不要先卸载。")
     return (
@@ -208,9 +208,9 @@ def notes(version, build):
 
 ## 怎么选下载
 
-- 手机上安装 **APK**；Windows 选 **Setup.exe** 或解压版 **x64 ZIP**，不需要三个都下。
-- 先体验：[直接打开网页版](https://icebearhound.github.io/MindGap/)（始终为当前线上版本），或下载 **Guide.html** 查看本版使用指南。
-- 带去演示：**Demo.zip** 已含 Windows 安装版、APK 和示例。**Classroom.zip** 另供课堂试用，只有空白记录工具和示例材料。
+- 手机选 **APK**。Windows 选 **Setup.exe** 或解压版 **x64 ZIP**。
+- 可以[直接打开网页版](https://icebearhound.github.io/MindGap/)，或下载 **Guide.html** 查看本版使用指南。下载 **QA.html** 可离线核对回答和出处。
+- **Demo.zip** 已含 Windows 安装版、APK、指南、问答和示例。**Classroom.zip** 另供课堂试用，只有空白记录工具和示例材料。
 
 Windows 体验版未做发行代码签名。{android}[安装与升级](https://github.com/{REPO}/blob/v{version}/MindGap/README.md)
 

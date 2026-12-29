@@ -1,6 +1,9 @@
 const $ = (selector, root = document) => root.querySelector(selector);
-const { builds, items, courses } = JSON.parse($('#records').textContent);
-const versions = ['0.9.1 基线', '新版'];
+const { builds, items, courses, previous } = JSON.parse($('#records').textContent);
+let useRecent = !!previous;
+const reference = () => useRecent ? previous.version : '0.9.1';
+const version = (index) => index ? '新版' : reference() + ' 对照';
+const sides = (q) => useRecent ? [q.prior, q.pair[1]] : q.pair;
 const main = $('main');
 const aside = $('aside');
 const list = $('#questions');
@@ -14,8 +17,14 @@ const filters = {
   all: () => true,
   gap: (q) => q.evidence.length && !complete(q.pair[1]),
   missing: (q) => !q.evidence.length,
+  different: (q) => {
+    const [a, b] = sides(q);
+    return a.hits.some((hit, i) => hit !== b.hits[i]) ||
+      a.mode.includes('资料不足') !== b.mode.includes('资料不足') || !!a.refs.length !== !!b.refs.length;
+  },
 };
-let selected = items.find((q) => '#' + q.key === location.hash) ?? items[0];
+let selected = items.find((q) => '#' + q.key === location.hash) ??
+  items.find((q) => q.key === 'scope-N18') ?? items[0];
 let filtered = items;
 let scope = 'all';
 let toastTimer;
@@ -92,7 +101,8 @@ function manual() {
   const view = $('#manual').content.cloneNode(true);
   const sources = new Map(items.map((q) => [q.key.split('-')[0], courses[q.course].group]));
   for (const [id, label] of sources) {
-    $('#paths', view).append(element('p', label), element('code', 'MindGap/tests/' + id + '/README.md'));
+    const folder = id === 'transfer' ? 'scope' : id;
+    $('#paths', view).append(element('p', label), element('code', 'MindGap/tests/' + folder + '/README.md'));
   }
   openModal('复验说明', view);
 }
@@ -142,13 +152,13 @@ function reader(page = 1, clicked = null) {
     ? '紫色标出本题预设依据，不代表某版已经回查到。'
     : '这是一道资料不足题，未预设支持原句。';
   if (clicked) {
-    openModal(versions[clicked.index] + ' · ' + deck.name, controls, paper,
+    openModal(version(clicked.index) + ' · ' + deck.name, controls, paper,
       button('返回回查记录', 'back', () => records(clicked.index)));
   } else openModal(deck.name, controls, paper, element('p', caption, 'hint'));
 }
 
 function records(index) {
-  const { refs } = selected.pair[index];
+  const { refs } = sides(selected)[index];
   const deck = courses[selected.course];
   const rows = refs.map((r, i) => {
     const block = element('section', undefined, 'click');
@@ -171,21 +181,21 @@ function records(index) {
     block.append(details);
     return block;
   });
-  openModal(versions[index] + ' · 回到课件后的高亮', element('p', selected.question, 'lead'), ...rows);
+  openModal(version(index) + ' · 回到课件后的高亮', element('p', selected.question, 'lead'), ...rows);
 }
 
 function compare(q) {
   const pair = $('.pair');
   pair.replaceChildren();
-  q.pair.forEach((side, index) => {
+  sides(q).forEach((side, index) => {
     const card = $('#answer').content.cloneNode(true);
-    $('.version h2', card).textContent = versions[index];
+    $('.version h2', card).textContent = version(index);
     const state = $('.version span', card);
     if (q.evidence.length) {
       state.textContent = complete(side) ? '高亮完整' : '高亮不全';
       state.className = complete(side) ? 'full' : 'gap';
     } else state.textContent = '不计回查';
-    $('code', card).textContent = builds[index];
+    $('code', card).textContent = !index && useRecent ? previous.build : builds[index];
     $('.text', card).textContent = side.answer;
     $('.foot span', card).textContent = side.mode;
     const inspect = $('.foot button', card);
@@ -206,19 +216,19 @@ function evidence(q) {
     zone.append(element('p', '请对照两版原答，看它是否说明缺少的信息，而不是用相似段落代替。'));
   } else {
     const labels = element('div', undefined, 'row labels');
-    labels.append(element('span', '讲义原文 · 点击读整页'), element('span', '0.9.1'), element('span', '新版'));
+    labels.append(element('span', '讲义原文 · 点击读整页'), element('span', reference()), element('span', '新版'));
     zone.append(labels);
     q.evidence.forEach(([n, quote], i) => {
       const line = element('div', undefined, 'row');
       const source = button('', 'sentence', () => reader(n));
       source.append(element('b', 'P' + n), element('span', quote));
       line.append(source);
-      q.pair.forEach(({ hits, refs }, index) => {
+      sides(q).forEach(({ hits, refs }, index) => {
         const here = refs.filter((r) => r.page === n);
         const label = hits[i] ? '已高亮' : !here.length ? '未到页' :
           here.some((r) => r.highlight.join('').trim()) ? '未标全' : '无高亮';
         const cell = element('span', undefined, hits[i] ? 'found' : 'lost');
-        cell.append(element('small', index ? '新版' : '0.9.1'), label);
+        cell.append(element('small', index ? '新版' : reference()), label);
         line.append(cell);
       });
       zone.append(line);
@@ -298,9 +308,27 @@ function reset() {
   refresh();
 }
 
-for (const [i, selector] of ['#before', '#after'].entries()) {
-  $(selector).textContent = answerable.filter((q) => complete(q.pair[i])).length + '/' + answerable.length;
+function metrics() {
+  $('#before-version').textContent = reference();
+  for (const [i, selector] of ['#before', '#after'].entries()) {
+    $(selector).textContent = answerable.filter((q) => complete(sides(q)[i])).length + '/' + answerable.length;
+  }
+  $('[data-scope="different"]').textContent = '回查有变化 ' + items.filter(filters.different).length;
 }
+if (previous) {
+  $('.reference').hidden = false;
+  $('#recent').textContent = previous.version;
+  for (const id of ['recent', 'first']) {
+    $('#' + id).onclick = () => {
+      useRecent = id === 'recent';
+      $('#recent').setAttribute('aria-pressed', useRecent);
+      $('#first').setAttribute('aria-pressed', !useRecent);
+      metrics();
+      refresh();
+    };
+  }
+}
+metrics();
 const subject = $('#subject');
 subject.add(new Option('全部讲义 · ' + items.length + ' 题', ''));
 let group;

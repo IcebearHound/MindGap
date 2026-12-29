@@ -145,7 +145,8 @@ class Publication(unittest.TestCase):
 
     def test_public_examples_must_match_the_guide_and_repository_not_just_an_extension(self):
         samples = example_files(date(2024, 2, 29))
-        self.assertEqual(len(samples), 19)
+        self.assertEqual(len(samples), 20)
+        self.assertIn("图书角借阅统计.md", samples)
         self.assertIn("斜拍黑板.jpg", samples)
 
         def links(files):

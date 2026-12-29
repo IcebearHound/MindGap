@@ -1,0 +1,147 @@
+.local-copy {
+  margin-bottom: var(--gap);
+  scroll-margin-block: 14px;
+  overflow: hidden;
+}
+.local-copy > button {
+  width: 100%;
+  padding: 16px 20px;
+  display: flex;
+  text-align: left;
+  align-items: center;
+  gap: 12px;
+}
+.local-copy > button:disabled {
+  opacity: 1;
+}
+.local-copy > button:focus-visible {
+  outline-offset: -4px;
+}
+.local-copy > button[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+}
+.local-copy > button span {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+.local-copy small,
+.recovery-note small {
+  font-size: 0.89rem;
+  color: var(--sub);
+}
+.local-copy .copy-alert {
+  color: var(--bad);
+}
+.copy-details {
+  padding: 0 20px 18px;
+  font-size: 0.93rem;
+  color: var(--sub);
+  display: grid;
+  gap: 8px;
+}
+.copy-details .actions {
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.copy-details .btn {
+  min-height: 44px;
+  white-space: normal;
+  height: auto;
+}
+.copy-details p,
+.recovery-hint,
+.recovery-card p {
+  text-wrap: pretty;
+}
+.repair-names {
+  margin: 0;
+  padding-inline-start: 1.3em;
+  max-height: 32vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.recovery-task progress::-webkit-progress-value {
+  transition: none;
+}
+.recovery-screen {
+  height: 100%;
+  overflow-y: auto;
+  padding: 26px clamp(16px, 5vw, 38px) calc(26px + var(--safe-bottom));
+  background: radial-gradient(ellipse 95% 50% at 30% 0, var(--brand-soft), transparent), var(--base);
+  display: flex;
+  flex-direction: column;
+}
+.recovery-screen > div {
+  width: min(100%, 440px);
+  flex-shrink: 0;
+  margin: auto;
+}
+.recovery-card,
+.recovery-card form,
+.recovery-task {
+  display: grid;
+  gap: 12px;
+}
+.recovery-card {
+  padding: clamp(18px, 5vw, 28px);
+  color: var(--fore);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.recovery-card h1 {
+  font-size: 1.36rem;
+  line-height: 1.4;
+  color: var(--ink);
+  outline: none;
+}
+.recovery-card .btn {
+  min-height: 46px;
+  height: auto;
+  white-space: normal;
+}
+.recovery-brand,
+.recovery-hint,
+.recovery-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.recovery-brand {
+  font-weight: 750;
+  margin: 0 4px 20px;
+}
+.recovery-note {
+  border-radius: var(--small-r);
+  padding: 14px;
+  margin: 4px 0;
+  color: var(--brand-text);
+  background: var(--brand-soft);
+  gap: 14px;
+}
+.recovery-note small {
+  display: block;
+  color: var(--fore);
+}
+.recovery-hint {
+  font-size: 0.85rem;
+  color: var(--sub);
+  align-items: flex-start;
+  margin: 16px 6px 0;
+}
+.recovery-hint svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.recovery-error {
+  padding: 12px;
+  color: var(--bad);
+  background: var(--badbg);
+  border-radius: var(--small-r);
+}
+.recovery-task progress {
+  width: 100%;
+  accent-color: var(--brand);
+}

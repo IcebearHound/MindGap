@@ -6,6 +6,8 @@
 
 **用手机？** 从「今日」继续回放。课堂上方切换课件、笔记、转写和 AI 讲解，在课件中间左右滑动翻页，听漏了就点底部「没跟上」。上新课点「记课」，找电脑点右上角的双屏图标。头像里有学习画像和资料接力。
 
+下载[离线使用指南](https://github.com/IcebearHound/MindGap/releases/download/v0.12.1/MindGap-0.12.1-Guide.html)，用浏览器打开，点「离线试听第 48 秒」。先猜一次，听完两句讲解再核对。也可以下载[问答实测](https://github.com/IcebearHound/MindGap/releases/download/v0.12.1/MindGap-0.12.1-QA.html)，逐题查看三版原答和引文落点。
+
 ## 先听懂漏掉的那一句
 
 点 **今日 → [疑问复盘](MindGap/docs/REWIND.md)**，在内置示例里听一听 00:48 前后的原声。没选过课的学生，为什么也会被 `COUNT(*)` 算进去？点字幕循环本句，或拖动起点、终点挑几秒反复听。再点「我来讲讲」，写下自己的解释，对照原文，做一道关联题。自己的问题可在课上点「没跟上」留下。
@@ -18,7 +20,11 @@
   <img width="31%" src="MindGap/docs/screenshots/lookup-390.png" alt="搜索 COUNT，筛选出课件中匹配的三页并高亮关键词">
 </p>
 
-**Android 旧版升级请保留原应用。** 从 0.11.0 或更早版本升级时，在旧版「资料接力」备份全部，从[正式发布页](https://github.com/IcebearHound/MindGap/releases/tag/v0.12.0)手动安装新版 APK，再打开「知隙 MindGap」[迁入学习包](MindGap/docs/ANDROID.md)。两个应用可以同时保留，资料不会自动转移。
+**想查一句话到底有没有写？** 导入演示包中的《图书角借阅统计》，问「每位读者最多可以同时借几本书？」看到「资料不足」，点[查本课原文](MindGap/docs/GAPS.md)，搜「读者」，再搜「最多」。找到的登记示例能说明怎么填表，借阅上限仍待确认。
+
+**Android 0.12.0 可直接更新。** 升级前请结束录音并备份全部。0.12.1 可在「资料接力 → [本机恢复副本](MindGap/docs/ANDROID.md#在本机核验或找回资料)」查看保存时间、核验和修复附件。副本只留在应用内，换机请另存学习包。
+
+**Android 0.11.0 及更早版本**请在旧版「资料接力」备份全部，从[正式发布页](https://github.com/IcebearHound/MindGap/releases/tag/v0.12.1)手动安装新版 APK，再打开「知隙 MindGap」[迁入学习包](MindGap/docs/ANDROID.md)。两个应用可以同时保留，资料不会自动转移。
 
 ## 90 秒试一节课
 
@@ -51,9 +57,11 @@
 
 ## 讲解能不能核对？
 
+导入[图书角借阅统计](MindGap/tests/scope/inputs/图书角借阅统计.md)，问「每位读者最多可以同时借几本书？」。登记示例中的两本能确定上限吗？看到「资料不足」后点 **[查本课原文](MindGap/docs/GAPS.md)**，试着查「读者」「最多」「上限」。点进课件，核对上下文，再点「回到提问」。
+
 [剪辑入门](MindGap/tests/holdout/inputs/剪辑入门.md)第 1 页并没有答案。试问「班长那段对话，反打时右边的同学该往哪看？后面插的夕阳下的教学楼又是在暗示什么？」点第一问的 **P2** 看视线，点「回到课件」查原句，再从标题下的「回到提问」点第二问的 **P3** 看时间变化。再问镜头焦段，看看资料不足时如何[补证后重问](MindGap/docs/GAPS.md)。
 
-如果课件、字幕和笔记给出的说法不一致，用[看展案例](MindGap/tests/versions/README.md)检查它能否分别指出三处原文。[72 题复测记录与复验方法](MindGap/docs/VALIDATION.md)把答全、回查和缺项提示分开记录。
+如果课件、字幕和笔记给出的说法不一致，用[看展案例](MindGap/tests/versions/README.md)检查它能否分别指出三处原文。[102 题复测记录与复验方法](MindGap/docs/VALIDATION.md)把答全、回查和缺项提示分开记录。
 
 对照[两份陌生讲义](MindGap/tests/firstlook/README.md)和[带字幕与笔记的模拟课](MindGap/tests/classroom/README.md)，看看有出处的答案漏掉了什么。想在课堂里比较，可用[离线试用包](MindGap/tools/field/README.md)记录学生找到课件和原声的用时，再收起资料，让他们独立做一道新题。
 
@@ -80,4 +88,4 @@
 - **复习**：[疑问复盘与搜索](MindGap/docs/REWIND.md) · [闭卷回忆](MindGap/docs/RECALL.md) · [局部遮挡](MindGap/docs/OCCLUSION.md) · [疑问追踪](MindGap/docs/QUESTIONS.md) · [日程](MindGap/docs/AGENDA.md) · [日报](MindGap/docs/DIGEST.md) · [离线讲义](MindGap/docs/HANDOUT.md)
 - **交付**：[通信和账号](MindGap/docs/CONNECT.md) · [照片隐私](MindGap/docs/PHOTO-PRIVACY.md) · [Worker 与 D1](MindGap/docs/CLOUD-SERVER.md) · [加密接力](MindGap/cloud/bridge/README.md) · [资源授权](MindGap/docs/THIRD_PARTY.md)
 
-当前版本为 [0.12.0](https://github.com/IcebearHound/MindGap/releases/tag/v0.12.0)。Windows 用户选安装版 EXE 或解压版 ZIP，Android 用户选 APK。升级前请在「资料接力」导出备份。
+当前版本为 [0.12.1](https://github.com/IcebearHound/MindGap/releases/tag/v0.12.1)。Windows 用户选安装版 EXE 或解压版 ZIP，Android 用户选 APK。升级前请在「资料接力」导出备份。
