@@ -50,7 +50,7 @@ def verify_bytes(path, with_back=False):
 def export(a, output, w):
     clip(a,w)
     a.l(".review-row").filter(has=a.l(".vc-kind")).first.locator(".review-source").click()
-    a.top.locator(".vc-export-link").click()
+    a.top.get_by_role("button", name="导出单张原声卡 离线 HTML", exact=True).click()
     expect(a.b("保存 HTML",a.top)).to_be_enabled(timeout=15000)
     assert not a.top.locator("input[type=checkbox]").is_checked()
     expect(a.top.locator("[name=back]")).to_have_count(0)
@@ -66,7 +66,7 @@ def export(a, output, w):
     verify_bytes(card)
     expect(a.top).to_contain_text("没选过课")
     expect(a.top).not_to_contain_text(QUESTION)
-    a.top.locator(".vc-export-link").click()
+    a.top.get_by_role("button", name="导出单张原声卡 离线 HTML", exact=True).click()
     a.top.locator("input[type=checkbox]").check()
     expect(a.top.locator("[name=back]")).to_have_value(SECRET)
     a.top.locator("[name=back]").fill("临时编辑 " + SECRET)

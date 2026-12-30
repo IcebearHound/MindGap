@@ -1,17 +1,24 @@
+import { prefix, readBookmark } from '../../listen/bookmark.ts';
 import { bridgePin, bridgePrefix, cleanCode } from '../../link/room.ts';
 import { maxCode, unpack } from '../../link/wifi/signal.ts';
 import { decode } from '../codec.ts';
 
 export type Target =
-  { kind: 'key' } | { kind: 'join' } | { kind: 'bridge' } | { kind: 'reply'; offer: string };
+  | { kind: 'bookmark' }
+  | { kind: 'key' }
+  | { kind: 'join' }
+  | { kind: 'bridge' }
+  | { kind: 'reply'; offer: string };
 export const label = (target: Target) =>
-  target.kind === 'key'
-    ? '账号密钥'
-    : target.kind === 'reply'
-      ? '离线回应码'
-      : target.kind === 'bridge'
-        ? '跨网接力码'
-        : '设备配对码';
+  target.kind === 'bookmark'
+    ? '声音书签'
+    : target.kind === 'key'
+      ? '账号密钥'
+      : target.kind === 'reply'
+        ? '离线回应码'
+        : target.kind === 'bridge'
+          ? '跨网接力码'
+          : '设备配对码';
 const wrongKey = '这是账号密钥。请改扫另一台设备的配对码。';
 const wrongType = '请使用知隙账号密钥的二维码或密钥文件。';
 const broken = '请使用完整的知隙账号密钥或密钥文件。';
@@ -21,6 +28,11 @@ const broken = '请使用完整的知隙账号密钥或密钥文件。';
 export function readValue(raw: string, target: Target) {
   const value = raw.trim();
   if (!value || value.length > maxCode) throw Error('不是有效的知隙' + label(target) + '。');
+  if (target.kind === 'bookmark') {
+    readBookmark(value);
+    return value;
+  }
+  if (value.startsWith(prefix)) throw Error('这是声音书签。请在课堂的「原声精听 → 以声定位」中读取。');
   if (target.kind === 'key') {
     if (!value.startsWith('MG1.')) throw Error(wrongType);
     const match = /^MG1\.[a-z0-9_]{4,32}\.([a-zA-Z0-9_-]{43})$/.exec(value);

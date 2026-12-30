@@ -81,6 +81,7 @@ import { takeRecovery } from './TakeRecovery.tsx';
 import { OriginalAudio } from './Memory.tsx';
 import { Proofreading } from '../proofing/index.ts';
 import { forCue } from '../voice/cue.ts';
+import { listen } from '../listen/index.tsx';
 import { clipLength, clipTime } from '../core/voice.ts';
 import { Rich } from './Rich.tsx';
 import { noteEditor, jumpTime, stampDoubt, photoNote, drawNote, showNote } from './Notes.tsx';
@@ -226,11 +227,18 @@ export function Transcript({ l, page: i }: { l: Lesson; page: number }) {
           )}
         </div>
       )}
-      {l.cues.length > 0 && (
+      {(audio || l.cues.length > 0) && (
         <div className="transcript-actions">
-          <Btn icon={audio ? Headphones : FileText} small tone="soft" onClick={() => proofread(l)}>
-            {audio ? '对照课件听校' : '对照课件校对'}
-          </Btn>
+          {audio && !selectVoice && (
+            <Btn icon={AudioWaveform} small tone="soft" onClick={() => listen(l)}>
+              原声精听
+            </Btn>
+          )}
+          {l.cues.length > 0 && (
+            <Btn icon={audio ? Headphones : FileText} small tone="soft" onClick={() => proofread(l)}>
+              {audio ? '对照课件听校' : '对照课件校对'}
+            </Btn>
+          )}
           {audio && list.length > 0 && (
             <Btn
               icon={SquareStack}
@@ -747,6 +755,18 @@ export function Playback({
                 <Field label="分:秒或秒数">
                   <input data-focus name="to" defaultValue={precise(time)} />
                 </Field>
+                {ready && (
+                  <Btn
+                    icon={AudioLines}
+                    tone="soft"
+                    onClick={() => {
+                      close();
+                      listen(l, true);
+                    }}
+                  >
+                    以声定位
+                  </Btn>
+                )}
               </Form>,
               's',
             )
@@ -774,6 +794,11 @@ export function Playback({
         )}
         {children}
         <span className="grow" />
+        {!compact && ready && (
+          <button type="button" className="tape-listen" title="分句精听与以声定位" onClick={() => listen(l)}>
+            <Headphones size={17} /> 精听
+          </button>
+        )}
         {l.sample === 'sql' && l.audio === 'demo' && (
           <button
             className="record-info"

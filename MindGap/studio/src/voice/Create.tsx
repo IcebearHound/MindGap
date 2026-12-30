@@ -16,7 +16,7 @@ import { cueReference, forCue } from './cue.ts';
 import { Words } from './Words.tsx';
 
 type Props = { l: Lesson; clip: Selection } & (
-  { n: Note; cue?: never; page?: never } | { n?: never; cue: Cue; page: number }
+  { n: Note; cue?: never; page?: never } | { n?: never; cue?: Cue; page: number }
 );
 
 function Create({ l, n, cue, page: cuePage, clip }: Props) {
@@ -38,7 +38,7 @@ function Create({ l, n, cue, page: cuePage, clip }: Props) {
       live.files !== l.files ||
       (n
         ? !live.notes.includes(n) || pageOf(live, n) !== page
-        : !live.cues.includes(cue) || live.slides[page] !== l.slides[page])
+        : (cue && !live.cues.includes(cue)) || live.slides[page] !== l.slides[page])
     )
       throw Error('课堂录音、转写或疑问已变化，请重新选段。');
     recording(live, clip);
@@ -114,13 +114,13 @@ function Create({ l, n, cue, page: cuePage, clip }: Props) {
           }}
         />
       )}
-      <Field label={cue ? '回忆题目' : '先回答这个问题'}>
+      <Field label={n ? '先回答这个问题' : '回忆题目'}>
         <textarea
           rows={2}
           required
           name="question"
           maxLength={1800}
-          placeholder={cue ? '听到这句话，你想记住什么？' : undefined}
+          placeholder={!n ? '听到这句话，你想记住什么？' : undefined}
           value={question}
           onChange={(e) => ask(e.currentTarget.value)}
         />
@@ -151,6 +151,15 @@ function Create({ l, n, cue, page: cuePage, clip }: Props) {
       <small className="sub">与原课堂共用录音，无需再存一份。</small>
     </Form>
   );
+}
+
+export function fromPassage(l: Lesson, clip: Selection) {
+  if (isBusy()) return toast('请先结束录音，再从选段制卡。', 'info');
+  const match = matchingVoice(l, undefined, clip);
+  if (match) return cardInfo(l, match);
+  pause();
+  const page = segmentAt(l, clip.from / 10).page;
+  sheet('把这句存为原声卡', <Create l={l} clip={clip} page={page} />, 'm');
 }
 
 export function fromCue(l: Lesson, page: number, cue: Cue) {

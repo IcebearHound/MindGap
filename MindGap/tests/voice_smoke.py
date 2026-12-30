@@ -121,7 +121,7 @@ def without_decoder(a, width):
     a.tap("播放卡片原声",a.top)
     p.wait_for_function("a=>!a.paused && a.currentTime>=47.1 && a.currentTime<51",arg=original)
     a.shot(f"local-only-{width}")
-    a.top.locator(".vc-export-link").click()
+    a.top.get_by_role("button", name="导出单张原声卡 离线 HTML", exact=True).click()
     expect(a.top.locator(".vc-error")).to_be_visible()
     expect(a.b("保存 HTML",a.top)).to_be_disabled()
     expect(a.top.locator("audio")).to_have_count(0)

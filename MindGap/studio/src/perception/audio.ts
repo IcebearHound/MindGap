@@ -28,6 +28,19 @@ interface Track {
 
 function readChannels(sample: AudioSample) {
   const { numberOfFrames: n, numberOfChannels: channels } = sample;
+  if (
+    !Number.isFinite(sample.timestamp) ||
+    !Number.isSafeInteger(n) ||
+    n < 1 ||
+    n > 1024 * 1024 ||
+    !Number.isSafeInteger(channels) ||
+    channels < 1 ||
+    channels > 8 ||
+    !Number.isSafeInteger(sample.sampleRate) ||
+    sample.sampleRate < 1000 ||
+    sample.sampleRate > 384000
+  )
+    throw new PerceptionError('录音采样格式异常。');
   const mono = new Float32Array(n);
   sample.copyTo(mono, { planeIndex: 0, format: 'f32-planar' });
   if (channels > 1) {
@@ -42,21 +55,37 @@ function readChannels(sample: AudioSample) {
 }
 
 // Only self-contained formats. No HLS playlists or external URL sources.
-async function open(file: Blob, decodeClip: ClipDecoder): Promise<Track> {
+async function open(file: Blob, decodeClip: ClipDecoder, maximum = 7 * 86400): Promise<Track> {
   const input = new Input({
     source: new BlobSource(file, { maxCacheSize: 2 * 1024 * 1024 }),
     formats: [WAVE, MP4, WEBM, MP3, OGG, ADTS, FLAC, QTFF, MATROSKA],
   });
   const track = await input.getPrimaryAudioTrack().catch(() => null);
-  if (!track) throw new PerceptionError('未找到音轨，请选择有效的录音文件。');
-  // Does not rely on the Duration header (missing on MediaRecorder WebM).
-  const duration = await track.computeDuration();
-  if (!Number.isFinite(duration) || duration <= 0 || duration > 7 * 86400)
-    throw new PerceptionError('录音时长无效，请重新导出录音。');
-  if (!(await track.canDecode())) {
+  if (!track) {
+    input.dispose();
+    throw new PerceptionError('未找到音轨，请选择有效的录音文件。');
+  }
+  const ready = await (async () => {
+    try {
+      // MediaRecorder WebM may have no duration header.
+      const duration = await track.computeDuration();
+      if (!Number.isFinite(duration) || duration <= 0 || duration > 7 * 86400)
+        throw new PerceptionError('录音时长无效，请重新导出录音。');
+      if (duration > maximum)
+        throw new PerceptionError(
+          maximum < 60 ? '请选择 3 到 26 秒的声音片段。' : '请使用 3 小时以内的课堂录音。',
+        );
+      return { duration, supported: await track.canDecode() };
+    } catch (error) {
+      input.dispose();
+      throw error;
+    }
+  })();
+  const { duration } = ready;
+  if (!ready.supported) {
+    input.dispose();
     if (duration > 600 || file.size > 32 * 1024 * 1024)
       throw new PerceptionError('设备缺少此音频解码器，请转为 WAV 或 MP3 再导入。');
-    input.dispose();
     const mono = await decodeClip();
     return {
       duration: mono.length / 16000,
@@ -175,6 +204,19 @@ async function* seconds(track: Track) {
     }
   }
   if (block && n) yield { pcm: block.convert(block.buf.subarray(0, n)), time: t };
+}
+
+// Decode only local media, in one-second blocks. Unlike speech recognition,
+// clip search never needs to decode an entire file on the main thread.
+export async function localAudio(file: Blob, maximum: number) {
+  const track = await open(
+    file,
+    async () => {
+      throw new PerceptionError('设备无法解码这份录音，请换用 WAV 或 MP3。');
+    },
+    maximum,
+  );
+  return { duration: track.duration, samples: seconds(track) };
 }
 
 // Lowest-energy 220 ms interval in the last half; prefer a later cut when

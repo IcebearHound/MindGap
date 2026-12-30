@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as icons from 'lucide-react';
+import { byEar } from './ear.mjs';
 import { excerpt } from './excerpt.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -88,6 +89,7 @@ const lecture = read(root, 'assets/lecture.wav');
 if (!lecture.equals(read(output, '演示材料', examples.audio))) throw Error('示例录音不一致。');
 const vars = {
   ...excerpt(lecture, read(root, 'sample.js').toString('utf8')),
+  ...(await byEar(lecture)),
   wheel,
   url,
   version,

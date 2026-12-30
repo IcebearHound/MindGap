@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src blob:; script-src 'sha256-{{hash}}'; style-src 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<link rel="icon" href="{{logo}}">
+<title>知隙 · 以声定位 · {{version}}</title>
+<style>{{css}}</style>
+</head>
+<body>
+<header><div class="shell">
+<span class="wordmark"><img src="{{logo}}" alt="">知隙 <small>MindGap</small></span>
+<span class="offline">本机计算</span>
+<a href="https://icebearhound.github.io/MindGap/" rel="noopener noreferrer" target="_blank">打开网页版 <span aria-hidden="true">↗</span></a>
+</div></header>
+<main class="shell">
+<div class="intro">
+<div>
+<p class="kicker">以声定位　/　合成课堂示例</p>
+<h1>同一句话，<span>剪掉开头还找得到吗？</span></h1>
+<p>先听这 6.4 秒，再动一动剪切点。知隙用剩下的声音重新找位置。</p>
+</div>
+<button type="button" id="reset"><span aria-hidden="true">↺</span> 重置</button>
+</div>
+<noscript>运行这个示例需要浏览器启用脚本。也可以在离线使用指南中试听两段声音，查看四种结果。</noscript>
+<div class="bench">
+<section class="panel controls" aria-label="试听与剪辑">
+<div class="head"><h2><b class="a">A</b> 要找的片段</h2><button id="export-a" class="text">保存片段</button></div>
+<fieldset id="kind" class="choices">
+<legend class="sr">选择片段处理方式</legend>
+<input name="signal" type="radio" value="clean" id="clean"><label for="clean">原声</label>
+<input name="signal" type="radio" value="noise" id="noise" checked><label for="noise">加噪声</label>
+<input name="signal" type="radio" value="change" id="change"><label for="change">换一小段</label>
+</fieldset>
+<div class="audition">
+<button id="listen" class="round" aria-label="试听片段" title="试听片段"><i aria-hidden="true"></i></button>
+<svg id="short-wave" viewBox="0 0 360 64" preserveAspectRatio="none" aria-hidden="true"></svg>
+</div>
+<p class="caption" id="effect">降低音量，再加少量底噪。</p>
+<hr>
+<div class="head"><h2><b class="b">B</b> 课堂录音</h2><button id="export-b" class="text">保存录音</button></div>
+<label class="range" for="crop">剪掉开头 <output for="crop" id="cut">7.5 秒</output></label>
+<input id="crop" type="range" min="0" max="400" value="75" step="1" aria-label="剪掉开头">
+<div class="endpoints"><span>0 秒</span><span>40 秒</span></div>
+<div class="actions">
+<label class="toggle"><input type="checkbox" id="loop"><span></span>连放两遍</label>
+<button id="remove" class="quiet">剪掉整句</button>
+</div>
+<a id="compact" href="#result"><span id="mini">正在准备…</span><span>看结果 ↓</span></a>
+</section>
+<section id="result" tabindex="-1" class="panel result" aria-label="定位和对听">
+<div class="head">
+<h2>在 B 中查找</h2>
+<fieldset class="choices" id="method"><legend class="sr">查找依据</legend>
+<input name="basis" type="radio" value="piece" id="piece" checked><label for="piece">用片段</label>
+<input name="basis" type="radio" value="mark" id="mark"><label for="mark">用书签</label>
+</fieldset>
+</div>
+<div id="where" role="status" aria-atomic="true">
+<span id="state">正在准备示例…</span>
+<strong id="time"></strong>
+</div>
+<div class="track">
+<svg id="long-wave" viewBox="0 0 660 94" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div class="endpoints"><span>00:00.0</span><span id="end">01:00.0</span></div>
+</div>
+<div id="candidates" role="group" aria-label="切换匹配位置" hidden></div>
+<p id="help" class="caption">先试听两段，再核对数字和条件。</p>
+<div id="buttons">
+<button id="play" class="primary"><i aria-hidden="true"></i><span>听课堂原声</span></button>
+<button id="compare" class="quiet" aria-expanded="false" aria-controls="pair"><span aria-hidden="true">⇄</span> 逐段对听</button>
+</div>
+<div id="pair" hidden>
+<div id="parts" role="group" aria-label="对听范围"></div>
+<div class="head" id="focus" hidden><span id="spot"></span><button id="zoom" class="quiet" aria-pressed="false">只听变化附近</button></div>
+<div class="head"><span id="interval" aria-live="polite" aria-atomic="true"></span><button class="quiet" id="ab"><i aria-hidden="true"></i><span>先听 A，再听 B</span></button></div>
+</div>
+<div class="metrics">
+<span id="frames"></span><span id="ms"></span>
+</div>
+</section>
+</div>
+<section class="share panel">
+<img id="book" src="{{qr}}" alt="用于定位合成示例原句的声音书签。可在下方查看和复制内容。">
+<div>
+<p class="kicker">另一台设备　/　声音书签</p>
+<h2>不传录音，也能指给同学听。</h2>
+<p>在知隙的「使用指南 → 试试以声定位 → 读取声音书签」里扫这个码。在完整的《聚合与分组》示例课里，这句话从 <b>00:33.0</b> 开始。</p>
+<p>这里的书签始终来自未加工的原句。它含时长、节奏和频谱变化，没有声音、字幕或原课中的起点。只能在同一来源的录音中找，分享前请先征得同意。</p>
+<div class="download"><a class="quiet" href="{{qr}}" download="知隙-示例声音书签.png">保存书签图片</a>
+<button id="show-code" class="text" aria-controls="token" aria-expanded="false">查看书签内容</button></div>
+<textarea id="token" readonly spellcheck="false" rows="3" hidden aria-label="示例声音书签内容">{{code}}</textarea>
+</div>
+</section>
+<details>
+<summary>怎么验证？这些数字代表什么？</summary>
+<p>示例取自《聚合与分组》前 67.5 秒，讲的是「按行计数是两次。先对课程号去重，才知道是同一门课」。拖动剪切点改变 B，或切换 A 的处理方式。点「用书签」时，程序只用下方二维码中的特征在 B 里找。</p>
+<p>匹配程序只接收本地音频特征，没有字幕、剪切点或原时间。先按频谱变化筛选，再逐段核对。每 20 毫秒取一帧。图上的绿色区域代表候选位置，最多显示五处。对听时，两段声音的波形足够相似，才会进一步校准时间。发现一小处变化时，可以选「只听变化附近」，带着前后几个音节先听 A，再听 B。没有提示也要核对数字和条件。片段不完整、噪声、录音设备或讲法改变都可能导致误判。</p>
+<p>耗时是本机最近一次建立索引和查找的时间，不含音频播放、绘图或文件解码。课堂录音没有改变时可以复用索引。此处只用一份合成示例，不代表实际课堂的识别率。</p>
+<p>「保存片段」和「保存录音」会分别导出 A 和 B 的 WAV 文件。把 B 关联到测试课堂，再在「以声定位」里选择 A，核对另一端的结果。录音不足三秒或太安静时，可换一段更长的连续人声。</p>
+</details>
+<div id="error" role="alert"></div>
+</main>
+<footer class="shell">知隙 MindGap　·　{{version}}　·　使用随软件发布的合成讲解。全程不录音、不上传。</footer>
+<template id="source">{{pcm}}</template>
+<script>{{script}}</script>
+</body>
+</html>

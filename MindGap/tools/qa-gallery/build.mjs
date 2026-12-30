@@ -159,7 +159,7 @@ function build() {
   const { values } = parseArgs({ options: {
     trial: { type: 'string' }, holdout: { type: 'string' }, fieldcheck: { type: 'string' },
     scope: { type: 'string' }, transfer: { type: 'string' }, previous: { type: 'boolean' },
-    all: { type: 'boolean' },
+    all: { type: 'boolean' }, build: { type: 'string' },
     release: { type: 'string' }, output: { type: 'string' }, work: { type: 'string' },
   } });
   if (values.all) {
@@ -170,10 +170,11 @@ function build() {
     values.previous = true;
   }
   const data = collect(values);
-  const dist = join(root, 'dist');
+  const dist = resolve(values.build || join(root, 'dist'));
   const local = (name) => existsSync(join(dist, name)) ? read(join(dist, name)) : '';
   data.current = currentVersion(data.builds[1], JSON.parse(read(join(root, 'package.json'))).version,
     local('index.html'), local);
+  if (values.build) check(data.current, '指定客户端的版本或构建号与问答实录不一致。');
   const html = render(data);
   const target = resolve(values.output || join(work, 'gallery', '问答实测.html'));
   check(target.endsWith('.html'), '请使用 .html 文件名');

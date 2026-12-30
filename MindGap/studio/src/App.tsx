@@ -36,7 +36,7 @@ import {
 import { useSpace, useData, data, flush, getLesson, confirmCaptureClosed } from './core/vault.ts';
 import { takeRecovery } from './ui/TakeRecovery.tsx';
 import { SaveIssue } from './ui/SaveIssue.tsx';
-import { current } from './core/model.ts';
+import { current, isDemoAudio } from './core/model.ts';
 import { go, back, sheet, toast, work, useUI, ui, type Screen } from './core/navigation.ts';
 import { openLesson } from './core/open.ts';
 import { dueCards } from './core/practice.ts';
@@ -60,6 +60,7 @@ import { noteEditor, photoNote } from './ui/Notes.tsx';
 import { importAudio, quickStart, importCourse, importCues, newClass, startASR } from './ui/Resources.tsx';
 import Today from './screens/Today.tsx';
 import { exampleQuestion, tryCard } from './voice/intro.tsx';
+import { listen } from './listen/index.tsx';
 import { onDemand } from './ui/onDemand.tsx';
 import { useProtection } from './recovery/state.ts';
 import { receiveShortcut } from './ui/launch.ts';
@@ -79,7 +80,7 @@ import { useDailyUpdate } from './ui/Updates.tsx';
 import { ContinuationBar } from './study/Bar.tsx';
 import { useVisibleViewport } from './ui/viewport.ts';
 import { ClientDownload } from './pwa/Downloads.tsx';
-import { textExample } from './pwa/status.ts';
+import { textExample, canListen } from './pwa/status.ts';
 import { rewind } from './rewind/open.tsx';
 import { nextSession } from './rewind/session.ts';
 import './styles/frame.css';
@@ -211,6 +212,18 @@ function guide() {
             onClick={() => {
               if (isBusy()) return toast('请先保存本次录音，再试听示例。', 'info');
               tryCard(example, firstCard);
+            }}
+          />
+        )}
+        {example && isDemoAudio(example) && canListen(example) && (
+          <Row
+            icon={Headphones}
+            title="试试以声定位"
+            sub="用 6.4 秒加噪片段找回原句，再做一枚能扫码的声音书签"
+            onClick={() => {
+              if (isBusy()) return toast('请先保存本次录音。', 'info');
+              openLesson(example, { tab: 'audio' });
+              listen(example, true);
             }}
           />
         )}

@@ -77,6 +77,45 @@ def check(browser, width, height, args):
         listen.locator("summary").click()
     listen.evaluate("e=>e.scrollIntoView({block:'center'})")
     pic("listen")
+    p.get_by_role("link", name="试试声音书签").click()
+    ear = p.locator("#ear")
+    heard = []
+    for which in ["normal", "hiss"]:
+        expect(ear.locator("audio:visible")).to_have_count(2)
+        source = ear.locator(f"audio.ear-{which}")
+        expect(source).to_have_count(1)
+        assert source.evaluate("a=>a.paused && !a.autoplay")
+        data = base64.b64decode(source.get_attribute("src").split(",")[1], validate=True)
+        with wave.open(io.BytesIO(data)) as clip:
+            assert (clip.getframerate(), clip.getsampwidth(), clip.getnchannels()) == (16000, 2, 1)
+            assert clip.getnframes() == 102400
+            heard.append(clip.readframes(102400))
+        source.evaluate("async a=>{a.muted=true; await a.play()}")
+        p.wait_for_function("()=>[...document.querySelectorAll('#ear audio')].some(a=>a.currentTime>.09)")
+        source.evaluate("a=>{a.pause(); a.currentTime=0}")
+        for key, times, boxes in [
+            ("full", "00:33.0", 1), ("skip", "00:25.5", 1),
+            ("gone", "没有可靠的匹配", 0), ("twice", "00:25.5 和 01:25.5", 2),
+        ]:
+            ear.locator(f'label[for="ear-{key}"]').click()
+            panel = ear.locator("output:visible")
+            expect(panel).to_have_count(1)
+            expect(panel.locator("b")).to_have_text(times)
+            expect(panel.locator("rect")).to_have_count(boxes)
+            assert p.evaluate("document.body.scrollWidth<=innerWidth")
+    assert heard[0] != heard[1] and all(any(buf) for buf in heard)
+    ear.evaluate("e=>e.scrollIntoView()")
+    pic("ear")
+    if args.output:
+        ear.locator("img").screenshot(path=args.output / f"ear-scan-{width}.png")
+    ear.locator("summary").click()
+    token = ear.locator("textarea").input_value()
+    assert token.startswith("MG-EAR1.") and len(token) == 350
+    assert p.evaluate("document.body.scrollWidth<=innerWidth")
+    ear.locator("summary").click()
+    ear.locator("#ear-twice").focus()
+    p.keyboard.press("ArrowRight")
+    expect(ear.locator("#ear-gone")).to_be_checked()
     p.get_by_role("link", name="90 秒体验").click()
     p.locator(".math summary").click()
     expect(p.locator(".math details p")).to_be_visible()
@@ -279,16 +318,20 @@ def check(browser, width, height, args):
         # Decode the pixels of the static public QR, not its neighbouring link.
         jsqr = Path(__file__).resolve().parents[1] / "node_modules/jsqr/dist/jsQR.js"
         decoder = jsqr.read_text(encoding="utf8")
-        decoded = p.locator("#scan img").evaluate("""i => {
+        decode = """i => {
             const c = document.createElement('canvas');
             c.width = i.naturalWidth; c.height = i.naturalHeight;
             const ctx = c.getContext('2d'); ctx.drawImage(i,0,0);
             const module = { exports: {} }; const exports = module.exports;
             """ + decoder + """
             return module.exports(ctx.getImageData(0,0,c.width,c.height).data, c.width, c.height).data;
-        }""")
-        assert decoded == "https://icebearhound.github.io/MindGap/"
-        print("PASS all 20 downloads byte-for-byte and QR target")
+        }"""
+        assert p.locator("#scan img").evaluate(decode) == "https://icebearhound.github.io/MindGap/"
+        assert ear.locator("img").evaluate(decode) == token
+        if args.output:
+            data = ear.locator("img").get_attribute("src")
+            (args.output / "ear-code.png").write_bytes(base64.b64decode(data.split(",")[1], validate=True))
+        print("PASS all 20 downloads byte-for-byte, URL and bookmark QR, 2 sounds × 4 edits")
     p.locator('footer a[href="#top"]').click()
     assert p.evaluate("scrollY") < 1
     assert not errors, errors

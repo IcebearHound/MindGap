@@ -45,7 +45,8 @@ import { type Lesson as Course, uid, courseLabel } from '../core/model.ts';
 import { canListen } from '../pwa/status.ts';
 import { today, excerpt, clamp, dateLabel } from '../core/time.ts';
 import { pageCard } from '../core/practice.ts';
-import { useUI, ui, back, focusMode, go, sheet, toast, work, type Tab } from '../core/navigation.ts';
+import { useUI, ui, back, close, focusMode, go, sheet, toast, work, type Tab } from '../core/navigation.ts';
+import { listen } from '../listen/index.tsx';
 import { openMap } from '../core/open.ts';
 import { isBusy, usePlayer, player, loadTrack, playPause, pause, goPage } from '../core/media.ts';
 import { timeline, originLabel, notesAt, pageOf, cuesAt } from '../core/timeline.ts';
@@ -294,6 +295,17 @@ function lessonMenu(l: Course, i: number) {
       <Row icon={MonitorSmartphone} title="设备互联" sub="接收手机拍照、课堂文件和便笺" onClick={openLink} />
       <Row icon={Paperclip} title="关联课堂资料" sub="录音、照片、字幕和附件" onClick={() => attach(l)} />
       <Row icon={Folder} title="课堂文件" sub={l.files.length + ' 个附件'} onClick={() => filesFor(l)} />
+      {audio && (
+        <Row
+          icon={Headphones}
+          title="原声精听"
+          sub="按停顿分句、留白复述、用声音找位置"
+          onClick={() => {
+            close();
+            listen(l);
+          }}
+        />
+      )}
       {audio && (
         <Row icon={AudioWaveform} title="本机语音转写" sub="在设备上识别普通话" onClick={() => startASR(l)} />
       )}

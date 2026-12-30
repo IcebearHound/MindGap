@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import QR from 'qrcode';
+import { localContrast } from '../studio/src/network/scan/contrast.ts';
 import { readValue } from '../studio/src/network/scan/value.ts';
 import { cameraMessage, scan } from '../studio/src/network/scan/camera.ts';
 import { pack, type Signal } from '../studio/src/link/wifi/signal.ts';
@@ -82,6 +83,54 @@ test('长码沿用局域网协议校验：区分邀请、回应、过期与另�
   const stale = 'MGW1.' + Buffer.from(expired).toString('base64url');
   assert.throws(() => readValue(stale, { kind: 'join' }), /已过期/);
 });
+test('扫码 · 移动窗口与逐像素局部亮度一致，含透明边缘和非方形图片', () => {
+  // The short edge here caps the local radius at six pixels.
+  const width = 83,
+    height = 51;
+  const bytes = Uint8ClampedArray.from(
+    { length: width * height * 4 },
+    (_, i) => (i * 47 + ((i * i) % 157)) % 256,
+  );
+  const original = bytes.slice();
+  assert.equal(localContrast(bytes, width, height), true);
+  const luminance = Array.from({ length: width * height }, (_, i) => {
+    const j = i * 4;
+    const grey = Math.round((original[j] + 2 * original[j + 1] + original[j + 2]) / 4);
+    return 255 - Math.round(((255 - grey) * original[j + 3]) / 255);
+  });
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      let sum = 0,
+        count = 0;
+      for (let a = Math.max(0, y - 6); a <= Math.min(y + 6, height - 1); a++)
+        for (let b = Math.max(0, x - 6); b <= Math.min(x + 6, width - 1); b++) {
+          sum += luminance[a * width + b];
+          count++;
+        }
+      const i = y * width + x;
+      const expected = luminance[i] + 3 < sum / count ? 0 : 255;
+      assert.deepEqual(Array.from(bytes.subarray(4 * i, 4 * i + 4)), [expected, expected, expected, 255]);
+    }
+});
+
+test('扫码 · 空镜头、极低对比和异常尺寸跳过重试', () => {
+  const data = new Uint8ClampedArray(42 * 42 * 4).fill(255);
+  for (let i = 0; i < data.length; i += 4) data[i] = 240;
+  const copy = data.slice();
+  for (const [width, height] of [
+    [42, 42],
+    [12, 147],
+    [147, 12],
+    [41, 42],
+    [NaN, 42],
+    [42, 42.1],
+    [2100, 2200],
+  ]) {
+    assert.equal(localContrast(data, width, height), false);
+    assert.deepEqual(data, copy);
+  }
+});
+
 test('实际扫码 worker 从合成像素读取短码、长码与合成密钥', async (t) => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'self');
   t.after(() => {
@@ -116,6 +165,30 @@ test('实际扫码 worker 从合成像素读取短码、长码与合成密钥', 
     worker.onmessage!({ data: { width: n, height: n, data: rgba } });
     assert.equal(result === text, true, 'unexpected decoded QR text');
   }
+  // A faint synthetic label under a pronounced left-to-right lighting
+  // gradient. The source is still legible, but there is no global cutoff.
+  const text = 'MG-EAR1.' + 'Q7N02W4H15'.repeat(34) + 'XZ';
+  const { size, data } = QR.create(text, { errorCorrectionLevel: 'M' }).modules;
+  for (const scale of [4, 7, 10]) {
+    const n = (size + 8) * scale,
+      rgba = new Uint8ClampedArray(n * n * 4);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const col = Math.floor(x / scale) - 4,
+          row = Math.floor(y / scale) - 4;
+        const ink = col >= 0 && col < size && row >= 0 && row < size && data[row * size + col];
+        const v = 90 + Math.round((90 * x) / n) - (ink ? 20 : 0);
+        rgba.set([v, v, v, 255], (y * n + x) * 4);
+      }
+    const before = rgba.slice();
+    worker.onmessage!({ data: { width: n, height: n, data: rgba } });
+    assert.equal(result, text, 'faint code must be read exactly');
+    assert.notDeepEqual(rgba, before, 'low contrast fallback was exercised');
+  }
+  worker.onmessage!({
+    data: { width: 220, height: 220, data: new Uint8ClampedArray(220 * 220 * 4).fill(255) },
+  });
+  assert.equal(result, '');
 });
 test('权限错误不透出浏览器原始信息；退出时迟到的授权只释放，不启用取景', async (t) => {
   for (const [name, message] of [

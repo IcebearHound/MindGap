@@ -51,6 +51,8 @@ node tools/qa-gallery/build.mjs --work $work --all --output ../release/问答实
 py -B -X utf8 tests/qa_gallery_smoke.py --output "$work/check"
 ```
 
+如需同时验证多个构建，可在生成和浏览器测试时都传入 `--build 生产构建目录`。显式指定时会检查实录的构建号、网页入口及客户端版本，任一不符就停止生成。浏览器测试还可加 `--channel msedge`。正式发布仍需在同版的 `dist` 中复核。
+
 `--all` 选择五个 current 目录并启用两种历史对照。调试时也能把不同组的采集目录分别传给 `--trial`、`--holdout`、`--fieldcheck`、`--scope`、`--transfer`，加 `--previous` 读取 0.12.0。用 `--release 构建号` 可固定待审版本。题号、题面、默认引擎、构建号和引用字段都必须能核对。记录缺失、混用构建或采集出错时，生成器会在写文件前停止。
 
 保留同版 `dist` 运行离线测试。它使用全新 Chrome 核对三个构建号、筛选结果、深链接、回查弹窗和阅读页，将 17 份下载讲义与原件逐字节对比。检查自定义文件时给测试加 `--file 文件路径`。

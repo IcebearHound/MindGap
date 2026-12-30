@@ -1,20 +1,13 @@
+import { N, reverse, spectrum } from './fft.ts';
 // Icefall's input is a matrix of Kaldi-style 80-bin log mel powers. The
 // model consumes samples in [-1, 1], with dither disabled, no CMVN.
-const N = 512,
-  windowSize = 400,
+const windowSize = 400,
   hop = 160,
   bands = 80;
 const windowFn = Float32Array.from(
   { length: windowSize },
   (_, i) => (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (windowSize - 1))) ** 0.85,
 );
-const cos = Float32Array.from({ length: N / 2 }, (_, i) => Math.cos((2 * Math.PI * i) / N));
-const sin = Float32Array.from({ length: N / 2 }, (_, i) => -Math.sin((2 * Math.PI * i) / N));
-const reverse = Uint16Array.from({ length: N }, (_, i) => {
-  let x = 0;
-  for (let mask = 1; mask < N; mask <<= 1) x = x * 2 + Number((i & mask) !== 0);
-  return x;
-});
 const mel = (hz: number) => 1127 * Math.log1p(hz / 700);
 const filters = Array.from({ length: bands }, (_, i) => {
   const step = (mel(7600) - mel(20)) / (bands + 1);
@@ -29,25 +22,6 @@ const filters = Array.from({ length: bands }, (_, i) => {
   }
   return { first, weights };
 });
-
-// Radix-2 FFT; frames are loaded in bit-reversed order.
-function spectrum(re: Float32Array, im: Float32Array) {
-  for (let half = 1; half < N; half <<= 1) {
-    const stride = N / (half * 2);
-    for (let start = 0; start < N; start += half * 2) {
-      for (let a = start, k = 0; a < start + half; a++, k += stride) {
-        const b = a + half;
-        const x = re[b] * cos[k] - im[b] * sin[k];
-        const y = re[b] * sin[k] + im[b] * cos[k];
-        re[b] = re[a] - x;
-        im[b] = im[a] - y;
-        re[a] += x;
-        im[a] += y;
-      }
-    }
-  }
-  for (let k = 0; k < N / 2; k++) re[k] = re[k] * re[k] + im[k] * im[k];
-}
 
 export function features(pcm: Float32Array) {
   const frames = Math.floor((pcm.length + hop / 2) / hop);

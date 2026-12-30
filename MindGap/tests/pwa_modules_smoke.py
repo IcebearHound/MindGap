@@ -175,7 +175,7 @@ def run(browser, site, output):
         tap("加入复习")
         expect(line).to_contain_text("查看原声卡")
         line.click()
-        p.locator(".vc-export-link").click()
+        p.get_by_role("button", name="导出单张原声卡 离线 HTML", exact=True).click()
         with p.expect_download() as exported:
             tap("保存 HTML")
         assert exported.value.suggested_filename == "知隙-原声卡-6.4秒.html"

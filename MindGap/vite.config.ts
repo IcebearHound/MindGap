@@ -50,12 +50,13 @@ export default defineConfig({
           // Track the zip entry, not filenames of its shared output chunks.
           const id = part.type === 'chunk' ? part.facadeModuleId || '' : '';
           if (
-            /\/(?:Brief|Conversation|Trial|Export|RecoveryScreen|Digest|Map|Preferences|Sketch|Proofreading|Session|Handout|Example|Lookup|Peer)\.tsx$/.test(
+            /\/(?:Brief|Conversation|Trial|Export|RecoveryScreen|Digest|Map|Preferences|Sketch|Proofreading|Session|Handout|Example|Lookup|Peer|Listen|Bookmarks)\.tsx$/.test(
               id,
             ) ||
             /\/(?:grounding\/reply|reader\/plain)\.ts$/.test(id) ||
             id.endsWith('/@zip.js/zip.js/index.js') ||
-            /^assets\/(?:audio|picture|proof)\.worker-[\w-]+\.js$/.test(part.fileName)
+            id.endsWith('/qrcode/lib/browser.js') ||
+            /^assets\/(?:audio|picture|proof|frame)\.worker-[\w-]+\.js$/.test(part.fileName)
           )
             add(core, part.fileName);
           // Include the optional page readers, math typesetter and their

@@ -19,6 +19,8 @@ import { render, type Task } from './worker.ts';
 import type { Request } from '../perception/api.ts';
 import { probe } from '../perception/audio.ts';
 import { respond } from '../perception/respond.ts';
+import { locateSnippet } from '../listen/locate.ts';
+import type { Locate } from '../listen/query.ts';
 
 async function cut(file: Blob, clips: Interval[], duration: number) {
   if (!file.size || file.size > limit.audio) throw Error('原录音为空或超过 300 MB。');
@@ -71,8 +73,10 @@ async function cut(file: Blob, clips: Interval[], duration: number) {
 }
 
 const encode = render('audio', (task) => cut(task.file, task.clips, task.duration));
-type Job = Extract<Task, { kind: 'audio' }> | (Request & { kind: 'probe' });
+type Job = Extract<Task, { kind: 'audio' }> | (Request & { kind: 'probe' }) | Locate;
 self.onmessage = ({ data }: MessageEvent<Job>) =>
-  data.kind === 'probe'
-    ? respond('probe', (decode, progress) => probe(data.file, decode, progress))
-    : encode(data);
+  data.kind === 'locate'
+    ? locateSnippet(data)
+    : data.kind === 'probe'
+      ? respond('probe', (decode, progress) => probe(data.file, decode, progress))
+      : encode(data);

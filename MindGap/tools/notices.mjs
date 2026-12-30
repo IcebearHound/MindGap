@@ -239,6 +239,14 @@ function main() {
     '# 知隙 MindGap · 随包资源与第三方补充声明',
     '以下内容补充构建工具列出的依赖。许可文本和版权声明归各上游所有，链接用于查证来源；应用运行时无需联网读取。',
     publishedPackages(vite),
+    // Vite's main license list omits dependencies used solely in workers.
+    ...(vite.includes('## jsqr - ')
+      ? []
+      : [
+          '## 二维码识别',
+          `[jsQR ${version('jsqr')}](https://www.npmjs.com/package/jsqr/v/${version('jsqr')}) 用于在本机扫描图片与取景画面。`,
+          original('jsQR · Apache-2.0', npm('jsqr/LICENSE')),
+        ]),
     ...fonts(assets),
     ...inference(),
     ...reader(),

@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Clock3,
   Download,
+  QrCode,
   Eye,
   Headphones,
   Lightbulb,
@@ -45,6 +46,7 @@ import {
 } from '../core/cardBack.ts';
 import { BackField, CardCheck, saveCardEdit } from '../ui/CardCheck.tsx';
 import { VoicePlayer } from '../voice/Player.tsx';
+import { onDemand } from '../ui/onDemand.tsx';
 import { clipLength, clipRange, clipTime, sameTrack, spokenPrompt } from '../core/voice.ts';
 import { ObjectiveStep, QuestionPanel } from '../ui/Questions.tsx';
 import { findLesson, titleOf, type Lesson, type Card, type Note, type Attempt } from '../core/model.ts';
@@ -591,6 +593,7 @@ function Challenge({ id, card, returnToReview }: { id: string; card: string; ret
   );
 }
 
+const CardBookmark = onDemand(() => import('../listen/Bookmarks.tsx'));
 export function cardInfo(l: Lesson, c: Card) {
   if (c.voice) pause();
   sheet(c.voice ? '原声卡详情' : c.sample ? '示例卡详情' : '复习卡详情', <CardInfo id={l.id} card={c.id} />);
@@ -693,16 +696,30 @@ function CardInfo({ id, card }: { id: string; card: string }) {
         </Btn>
       </div>
       {c.voice?.audio && (
-        <button
-          className="vc-export-link"
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => work(async () => (await import('../voice/Export.tsx')).exportVoice(l, c))}
-        >
-          <Download size={16} />
-          导出单张原声卡
-          <small>离线 HTML</small>
-        </button>
+        <div className="vc-share-options">
+          <button
+            className="vc-export-link"
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => work(async () => (await import('../voice/Export.tsx')).exportVoice(l, c))}
+          >
+            <Download size={16} />
+            导出单张原声卡
+            <small>离线 HTML</small>
+          </button>
+          {c.voice.to - c.voice.from >= 30 && (
+            <button
+              className="vc-export-link"
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => c.voice && sheet('声音书签', <CardBookmark l={l} voice={c.voice} />)}
+            >
+              <QrCode size={16} />
+              生成声音书签
+              <small>二维码 · 不含原音</small>
+            </button>
+          )}
+        </div>
       )}
       {log.length > 0 && (
         <div>

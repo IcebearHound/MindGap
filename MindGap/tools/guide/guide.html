@@ -256,6 +256,39 @@ figcaption {text-align:center;margin-top:15px}
   details>p{display:block!important}
   summary{padding:8px 0}
 }
+#ear {background:linear-gradient(120deg,#fafaff,#f3f6fe)}
+#ear h2 {margin:14px 0}
+.ear-lab {grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);margin-top:28px;gap:42px;align-items:start}
+.ear-panel {padding:clamp(16px,2.25vw,28px);border-radius:24px;background:#fff;border:1px solid #e4e6f3;box-shadow:0 10px 36px -26px #3c259459}
+#ear fieldset {min-width:0;margin:0;padding:0;border:0}
+#ear legend {font-size:15px;font-weight:700;color:var(--ink);padding:0;margin-bottom:10px}
+#ear input {position:absolute;width:1px;height:1px;margin:0;padding:0;clip-path:inset(50%);overflow:hidden}
+#ear input:focus-visible+label {outline:3px solid #29207d;outline-offset:3px}
+#ear label {line-height:1.5;font-size:14px;font-weight:600;display:flex;justify-content:center;align-items:center;cursor:pointer;text-align:center;min-height:44px;border-radius:12px;border:1px solid var(--line);color:var(--body);padding:7px}
+#ear input:checked+label {background:#5140cc;color:#fff;border-color:#5140cc}
+#ear .ear-query {display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:10px;margin-bottom:24px}
+.ear-query .ear-kind {font-size:14px;font-weight:650;color:var(--purple)}
+.ear-query audio {display:block;width:100%;height:44px;min-width:0}
+.ear-query audio:focus-visible {outline:3px solid var(--purple);outline-offset:3px}
+@media(max-width:550px){#ear .ear-query {grid-template-columns:minmax(0,1fr);gap:6px}}
+.ear-move {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#ear output {display:none;grid-column:1/-1;padding:14px 17px 17px;border-radius:16px;background:#f5f4ff;font-size:14px;line-height:1.6}
+#ear-full:checked~#ear-result-full,#ear-skip:checked~#ear-result-skip,#ear-twice:checked~#ear-result-twice,#ear-gone:checked~#ear-result-gone {display:grid;gap:6px}
+#ear output span:first-child {font-variant-numeric:tabular-nums;color:#545879}
+#ear output b {color:#086854;font-size:clamp(16px,2vw,21px);font-variant-numeric:tabular-nums}
+#ear output svg {width:100%;height:auto;display:block;color:#6252d9}
+#ear #ear-result-gone b {color:var(--body)}
+.ear-note {font-size:14px;line-height:1.7;color:#505e7b;margin-top:15px}
+.ear-book {display:grid;grid-template-columns:minmax(0,172px) minmax(0,1fr);align-items:center;gap:18px;margin:18px 0 14px}
+.ear-book img {border-radius:16px;width:100%;max-width:238px;box-shadow:0 0 0 1px var(--line)}
+.ear-book p {font-size:15px;margin-top:6px}
+#ear details {border-top:0}
+#ear summary {font-size:15px;padding:12px 0;color:var(--purple)}
+#ear textarea {resize:vertical;display:block;width:100%;padding:12px;border-radius:10px;background:#fff;border:1px solid var(--line);font:14px/1.6 ui-monospace,monospace;color:var(--ink);word-break:break-all}
+@media(max-width:1020px){.ear-book {grid-template-columns:1fr}.ear-move {grid-template-columns:1fr 1fr}}
+@media(max-width:900px){.ear-lab {grid-template-columns:1fr;gap:26px}.ear-book {grid-template-columns:180px 1fr}}
+@media(max-width:550px){.ear-book {grid-template-columns:1fr}.ear-book img {margin:auto}#ear label {padding-inline:4px}}
+@media print{#ear {break-inside:avoid}#ear .ear-query,#ear .ear-move>label {display:none}#ear output {display:block}}
 </style>
 </head>
 <body id="top">
@@ -270,7 +303,7 @@ figcaption {text-align:center;margin-top:15px}
 <h1>从一句「没跟上」<br>回到<em>那一页。</em></h1>
 <p>课上留下疑问，课后点回原声和课件。换个条件，再试着讲给自己听。</p>
 <div class="actions"><a class="btn" href="{{url}}" target="_blank" rel="noopener noreferrer">打开网页版 {{icon:ArrowUpRight}}</a><a class="btn secondary" href="#try">{{icon:Play}} 90 秒体验</a></div>
-<small class="app">无需注册，也不用打开麦克风。<br><a href="#listen">{{icon:Headphones}} 离线试听第 48 秒</a></small>
+<small class="app">无需注册，也不用打开麦克风。<br><a href="#listen">{{icon:Headphones}} 离线试听第 48 秒</a>　<a href="#ear">{{icon:AudioLines}} 试试声音书签</a></small>
 </div>
 <div class="devices"><img src="{{image:test-home}}" width="1400" height="940" alt="今日学习：回到上次的课件位置、查看日程和待复习问题"><img src="{{image:test-mobile-class}}" width="390" height="844" alt="手机课堂：第 3 页课件、底部播放条和没跟上按钮"></div>
 </div></section>
@@ -378,6 +411,38 @@ figcaption {text-align:center;margin-top:15px}
 </div>
 <figure><img class="preview" src="{{image:moment-1366}}" loading="lazy" alt="在 00:48 回看疑问，左边是第 4 页和上一页的板书，右边高亮当时的转写"><figcaption>这里把示例板书作为照片存到了 00:44。点照片可放大，点「打开课堂」才会切换阅读位置。</figcaption></figure>
 </div></section>
+<section id="ear"><div class="shell">
+<div class="label">{{icon:AudioLines}} 以声定位 · 6.4 秒</div>
+<h2>同一句话，剪掉开头还找得到吗？</h2>
+<p>试着改变录音，找回这句讲解。「按行计数是两次。先对课程号去重，才知道是同一门课。」</p>
+<div class="grid ear-lab">
+<div class="ear-panel">
+<fieldset class="ear-query"><legend>1　先听原句，再听加噪片段</legend>
+<span class="ear-kind">A　课堂原声</span>
+<audio class="ear-normal" controls preload="none" src="{{earAudio}}" aria-label="原片段，6.4 秒"></audio>
+<span class="ear-kind">B　降音量，加噪声</span>
+<audio class="ear-hiss" controls preload="none" src="{{earNoise}}" aria-label="降音量并加噪声，6.4 秒"></audio>
+</fieldset>
+<fieldset class="ear-move"><legend>2　换一份录音，看看匹配落在哪里</legend>
+{{earOptions}}
+{{earResults}}
+</fieldset>
+<p class="ear-note">深绿色框标出相似片段。两种声音和示例书签都得到相同位置。结果由本版程序制作指南时实际计算，打开这个文件无需运行脚本。</p>
+</div>
+<div>
+<h3>只传一枚声音书签</h3>
+<p>两个人手里有同一来源的录音，起点可能不同。书签把这一句的节奏和频谱变化带过去，对方在自己的录音中找。</p>
+<div class="ear-book">
+<img src="{{earQr}}" width="684" height="684" alt="可在知隙《聚合与分组》示例课中读取的声音书签">
+<div><b>用知隙扫这个码</b>
+<p>打开「使用指南 → 试试以声定位 → 读取声音书签」。扫码、拍照或选图，再点「用书签定位」。在完整示例课中找到 00:33.0 后，点「精听这一处」。</p>
+</div></div>
+<details><summary>在同一台设备上？复制书签内容</summary>
+<textarea rows="4" readonly spellcheck="false" aria-label="用于粘贴的示例声音书签">{{earCode}}</textarea></details>
+<p>想听细节，点「试找 6.4 秒示例 → 逐段对听」。选中一段，先听 A，再听 B。点「换一小段」，示例 A 会换入 0.26 秒其他讲解。选「只听变化附近」，再播放 A 和 B，核对 00:36.0 左右的声音。进精听后可点「留白复述」练习。</p>
+<p class="ear-note">声音特征可能关联到原录音，分享前请征得同意。相近的读音和噪声都会影响结果。老师说的数字和条件，请回到原声确认。</p>
+</div>
+</div></div></section>
 <section id="materials" class="alt"><div class="shell">
 <div class="topics" role="navigation" aria-label="按练习选材料">
 <a href="#explain">换个讲法</a><a href="#limits">查本课原文</a><a href="#check">核对笔记</a><a href="#queue">循环队列</a><a href="#projection">照片找页</a><a href="#probability">条件概率</a><a href="#mic">课前试音</a><a href="#sound">对齐录音</a><a href="#plan">导入课表</a><a href="#sources">核对出处</a><a href="#cases">综合练习</a>

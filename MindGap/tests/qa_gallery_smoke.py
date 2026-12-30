@@ -38,7 +38,7 @@ def check(browser, args, width):
     expect(loc("#badge")).to_have_text("D1")
     data = json.loads(loc("#records").text_content())
     release = re.search(
-        r'name="mindgap-release" content="([0-9a-f]{24})"', (ROOT / "dist/index.html").read_text("utf-8")
+        r'name="mindgap-release" content="([0-9a-f]{24})"', (args.build / "index.html").read_text("utf-8")
     )
     assert release and data["builds"] == ["018fddfb1b9b60806b3a1e5e", release[1]]
     version = json.loads((ROOT / "package.json").read_text("utf-8"))["version"]
@@ -161,11 +161,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--file", type=Path, default=ROOT.parent / ".work/gallery/问答实测.html")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--build", type=Path, default=ROOT / "dist")
+    parser.add_argument("--channel", choices=["chrome", "msedge"], default="chrome")
     args = parser.parse_args()
     if args.output:
         args.output.mkdir(exist_ok=True, parents=True)
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome")
+        browser = pw.chromium.launch(channel=args.channel)
         try:
             for width in (1366, 390, 320):
                 check(browser, args, width)

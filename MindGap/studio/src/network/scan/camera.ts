@@ -89,11 +89,14 @@ export function scan(video: HTMLVideoElement, target: Target, feedback: Feedback
       return;
     }
     try {
-      // Same centre square as object-fit: cover. Periodically take a denser
-      // sample for long offline offers, with at most one frame being decoded.
-      const n = Math.min(side, ++frame % 3 === 0 ? 1200 : 720);
+      // Try the whole visible square first. If it failed, sample its middle
+      // at 2x scale on the next frame, then use the full, denser square for
+      // long offers. Never change the actual camera zoom or queue frames.
+      const phase = ++frame % 3;
+      const source = phase === 2 ? Math.floor(side / 2) : side;
+      const n = Math.min(side, phase === 0 ? 1200 : 720);
       if (canvas.width !== n) canvas.width = canvas.height = n;
-      ctx.drawImage(video, (width - side) / 2, (height - side) / 2, side, side, 0, 0, n, n);
+      ctx.drawImage(video, (width - source) / 2, (height - source) / 2, source, source, 0, 0, n, n);
       const image = ctx.getImageData(0, 0, n, n);
       worker.postMessage(image, [image.data.buffer]);
     } catch {

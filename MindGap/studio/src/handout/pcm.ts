@@ -30,18 +30,24 @@ export function wave(duration: number) {
  * half-open source interval before mixing/resampling. Every destination
  * offset is absolute so per-packet rounding does not drift over time. */
 export function append(d: DataView, clip: Interval, start: number, rate: number, mono: Float32Array) {
-  const first = Math.max(0, Math.ceil((clip.from - start) * rate));
-  const last = Math.min(mono.length, Math.ceil((clip.to - start) * rate));
+  // A clip may be decoded directly or selected inside a longer window.
+  // Subtracting two large timestamps loses a few low bits. Snap only the
+  // resulting floating-point uncertainty at an exact sample boundary, before
+  // rounding in either direction. Preserve actual sub-sample offsets.
+  const epsilon = 8 * Number.EPSILON * Math.max(1, Math.abs(start), clip.to);
+  const sourceError = epsilon * rate;
+  const first = Math.max(0, Math.ceil((clip.from - start) * rate - sourceError));
+  const last = Math.min(mono.length, Math.ceil((clip.to - start) * rate - sourceError));
   if (last <= first) return 0;
   const offset = Math.round(clip.at * hz);
-  const from = Math.max(0, Math.ceil((start - clip.from) * hz));
+  const from = Math.max(0, Math.ceil((start - clip.from - epsilon) * hz));
   const to = Math.min(
     Math.round((clip.to - clip.from) * hz),
-    Math.ceil((start + mono.length / rate - clip.from) * hz),
+    Math.ceil((start + mono.length / rate - clip.from - epsilon) * hz),
   );
   const ratio = rate / hz;
   for (let i = from; i < to; i++) {
-    const cursor = (clip.from - start) * rate + i * ratio;
+    const cursor = (clip.from - start) * rate + i * ratio + sourceError;
     const p = Math.min(last - 1, Math.max(first, Math.floor(cursor)));
     const q = Math.min(last, Math.max(p + 1, Math.floor(cursor + ratio)));
     let sum = 0;

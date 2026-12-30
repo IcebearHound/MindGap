@@ -132,6 +132,22 @@
 .transport {
   gap: 9px;
 }
+.tape-listen {
+  gap: 5px;
+  padding: 7px 10px;
+  min-height: 38px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-weight: 650;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+@media (max-width: 1200px) {
+  .tape-listen {
+    display: none;
+  }
+}
 .play-primary {
   width: 42px;
   height: 42px;

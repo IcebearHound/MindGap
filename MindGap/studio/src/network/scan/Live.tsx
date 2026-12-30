@@ -66,7 +66,7 @@ export function Live({ target, found }: { target: Target; found: (value: string)
       ) : (
         <p className="row small-text">
           <ScanLine size={19} className="brand-ink" />
-          完整放入框内，长码请先放大。
+          请将二维码完整对准框中央。
         </p>
       )}
       <small className="sub">只在本机识别，不保存画面。扫码后仍需你确认。</small>

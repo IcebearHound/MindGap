@@ -125,7 +125,7 @@ def exercise(a, tmp):
     a.top.locator("[name=answer]").fill("不随单张卡片分享的要点")
     a.tap("加入复习", a.top)
     a.l(".rewind .vc-saved").click()
-    a.top.locator(".vc-export-link").click()
+    a.top.get_by_role("button", name="导出单张原声卡 离线 HTML", exact=True).click()
     expect(a.b("保存 HTML", a.top)).to_be_enabled(timeout=15000)
     duration = a.top.locator("audio").evaluate("a=>a.duration")
     assert 0.4 <= duration <= 26

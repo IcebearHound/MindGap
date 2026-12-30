@@ -42,7 +42,7 @@ def capture(a, folder):
     a.page.reload()
     a.l(".cover-title").wait_for()
     row(a).click()
-    a.top.locator(".vc-export-link").click()
+    a.top.get_by_role("button", name="导出单张原声卡 离线 HTML", exact=True).click()
     expect(a.b("保存 HTML",a.top)).to_be_enabled(timeout=15000)
     a.shot("voice-record-export")
     with a.page.expect_download() as d:

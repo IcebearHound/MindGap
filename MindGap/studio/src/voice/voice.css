@@ -53,6 +53,18 @@
     min-width: 102px;
   }
 }
+.vc-share-options {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.vc-share-options .vc-export-link svg {
+  flex: none;
+}
+.vc-share-options .vc-export-link small {
+  max-width: 44%;
+  text-align: end;
+}
 .vc-export-link {
   display: flex;
   align-items: center;
