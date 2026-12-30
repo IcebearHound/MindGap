@@ -1,0 +1,3 @@
+import{Jr as e,Kr as t,Wr as n,Xr as r,qr as i,ti as a}from"./home-q69iFJD5.js";async function o(o){t(o.size<=8*n,`文本过大，请按章节拆分。`);let s=new Uint8Array(await o.arrayBuffer()),c=s[0]*256+s[1],l;try{l=new TextDecoder(c===65534?`utf-16le`:c===65279?`utf-16be`:`utf-8`,{fatal:!0}).decode(s)}catch{l=new TextDecoder(`gb18030`,{fatal:!0}).decode(s)}t(!l.includes(`\0`),`请选择可读的纯文本或 Markdown 课件。`);let u=e(o),d=l.replace(/\r\n?/g,`
+`).split(/\f|^[ \t]*---+[ \t]*$|(?=^#{1,2} )/m,r+1);t(d.length<=r,`文本页数过多，请按章节拆分。`);let f=d.map(i).filter(Boolean).map((e,t)=>({title:e.split(`
+`,1)[0].replace(/^#+\s*/,``).slice(0,80)||a(u,t+1),text:e,source:a(u,t+1)}));return t(f.length,`课件没有可读文字。`),{title:u,slides:f,terms:[]}}export{o as plain};
